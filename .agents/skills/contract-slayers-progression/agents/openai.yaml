@@ -1,0 +1,4 @@
+interface:
+  display_name: "Contract Slayers Progression"
+  short_description: "Contracts, rewards, upgrades, and safe local saves"
+  default_prompt: "Use $contract-slayers-progression to implement the requested contract or profile feature from the GDD."

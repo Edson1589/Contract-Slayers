@@ -1,0 +1,42 @@
+---
+name: contract-slayers-validation
+description: Plan or perform scoped Contract Slayers multiplayer, combat fairness, progression, and save validation using Fusion diagnostics, Unity Multiplayer Play Mode, builds, and focused tests. Use for regression checks, release evidence, or reproducing desynchronization; never treat a test plan as proof of a passed run.
+---
+
+# Contract Slayers validation
+
+Read [acceptance scenarios](references/acceptance-scenarios.md) and select only the rows relevant to the request or changed behavior. They derive from GDD v0.1 sections 11 and 12 and the mechanics those sections depend on. A full campaign audit needs broader evidence than a connection test.
+
+## Scope and evidence
+
+- Inspect current code, package versions, editor readiness, and existing tests before choosing the smallest useful check. Do not install an alternative network stack or create broad test infrastructure for a narrow fix.
+- Respect execution constraints. Read-only diagnosis means no Play Mode, builds, imports, scene saves, or test runs. If execution is not authorized, produce a concrete reproduction/check plan and mark it unexecuted.
+- When editor execution is requested and MCP is available, use the MCP orchestration skill, identify the exact instance and active scene, and inspect compilation and play state before acting. Do not interrupt an existing session without task authority.
+- Keep compilation, static inspection, editor testing, standalone testing, visual checks, and human playtests distinct. Record actual outcomes and logs; do not infer runtime success from code structure.
+- A test run does not authorize destructive cache deletion, resetting profiles, editing vendor packages, or modifying another scene. Use disposable test profiles and isolated fixtures when saves or progress are involved.
+
+## Multiplayer diagnosis
+
+- Confirm the same intended scene, app configuration, region, session identifier, and SDK line on peers without exposing credentials.
+- Capture startup/shutdown results and exceptions on both host and client. Separate transport failure, simulation divergence, and local camera/UI bugs.
+- Multiplayer Play Mode virtual players are separate player contexts. Fusion multi-peer mode is multiple runners in one process; do not confuse the two or change `PeerMode` reflexively.
+- Inspect virtual-player logs, package synchronization, and compilation errors before clearing generated state. Historical missing-manifest errors require fresh evidence before becoming a diagnosis.
+- If the harness is suspect and a build is authorized, compare an editor-plus-standalone run. This isolates harness behavior; it is not a universal requirement for every change.
+- Use available Fusion diagnostics for simulated latency and loss. Record whether a configured value is round-trip or one-way delay. Do not infer real network conditions from a UI label or normal localhost success.
+
+## Meaningful checks
+
+For new nontrivial logic, add or reuse a focused test of observable behavior when within scope: one payment for duplicate completion, no deduction on failed upgrade, one phase transition, or a single accepted action from repeated input. Avoid tests that merely repeat private implementation steps.
+
+Keep test definitions and execution separate. No tests should modify live personal saves. Human-readable telegraphs, camera comfort, and learning require visual or human evidence; unit tests cannot establish them.
+
+## Report
+
+State the tested revision/context, peer count and modes, scene, relevant configuration, actions, observed result, and decisive log evidence. For each selected case use **passed**, **failed**, or **not run**. Include reproduction steps for failures and the remaining uncertainty. Do not mark an entire stage complete from a subset of passing rows.
+
+## References
+
+- [Fusion disconnect and timeout diagnosis](https://doc.photonengine.com/fusion/v2/troubleshooting/analyzing-disconnects)
+- [Fusion multi-peer mode](https://doc.photonengine.com/fusion/v2/manual/testing-and-tooling/multipeer)
+- [Multiplayer Play Mode 2.0](https://docs.unity3d.com/Packages/com.unity.multiplayer.playmode@2.0/manual/index.html)
+- [Unity Test Framework 1.7](https://docs.unity3d.com/Packages/com.unity.test-framework@1.7/manual/index.html)

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Contract Slayers Boss AI"
+  short_description: "Boss phases, telegraphs, Behavior, and NavMesh"
+  default_prompt: "Use $contract-slayers-boss-ai to implement the requested boss behavior within the GDD encounter rules."

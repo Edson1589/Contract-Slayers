@@ -1,0 +1,49 @@
+---
+name: contract-slayers-combat
+description: Build Contract Slayers hunter movement, sword and shield combat, dodges, parries, healing, input, and local third-person camera using Fusion 2, Simple KCC, Input System, Cinemachine, and Animation Rigging. Use for player mechanics and their network correctness, not boss decision logic.
+---
+
+# Contract Slayers hunter combat
+
+Read [combat and input rules](references/combat-rules.md) for GDD v0.1 sections 3, 4, 8, and 9. Balance numbers are initial tunables; preserve mechanics unless the user changes them. Read the relevant existing scripts and prefab components before adding a controller.
+
+## Movement and input
+
+- Use the installed **Simple KCC**, not Advanced KCC examples or an added Rigidbody controller. Verify its actual API and the movement integration already used in this project.
+- Capture local Input System intent and accumulate button edges until Fusion consumes them. Supply network input through the existing runner callback; read it in Fusion simulation. Avoid losing presses on frames with no tick or repeating one press across multiple ticks.
+- Store previous network buttons in rollback-compatible state when edge detection depends on simulated history. Handle missing input deliberately; do not replay a stale one-shot action indefinitely.
+- Use Fusion tick time and rollback-aware state for cooldowns, action phases, stamina, invulnerability, and accepted movement. Do not drive authoritative combat with coroutines, `Time.time`, animation events, or independent Unity `Update` damage checks.
+- Let KCC own player displacement and collision. Do not let Animator root motion, animation rigging, and KCC independently write the same root transform.
+- Separate gameplay facing and aim from local camera presentation. Network the intent needed to resolve attacks; do not network a Cinemachine camera transform merely to reproduce a viewport.
+
+## Damage and defense
+
+- State Authority confirms damage, resource spending, healing, and posture changes. Clients cannot nominate an arbitrary victim, damage amount, or successful dodge.
+- Represent windup, active, and recovery phases explicitly. Enforce the allowed cancel windows and resource checks in simulation.
+- Give each attack instance a stable simulated identity and an appropriate hit policy. A sword overlapping for several ticks must not deal unintended repeated damage; legitimate combo strikes remain separate attacks.
+- Evaluate range, frontal blocking, parryable tags, dodge timing, target life state, and friendly-fire exclusion at the authoritative resolution point.
+- Verify the chosen latency policy with Fusion's installed hitbox/query API. Lag-compensated queries cover registered hitboxes; ordinary PhysX colliders are not automatically rewound. Do not promise that enabling a checkbox fixes melee fairness.
+- Keep presentation repeat-safe under prediction and resimulation. Do not emit duplicate sounds, hit sparks, inventory writes, or rewards from replayed ticks. Confirmed results and predicted feedback must reconcile.
+
+## Camera and animation
+
+- Cinemachine 3 is the installed line; do not paste Cinemachine 2 namespaces or virtual-camera components without checking compatibility.
+- Only the local hunter owns gameplay camera input and an active AudioListener. Remote hunters must not steal the view.
+- Support free look and boss lock-on, collision correction, vertical inversion, sensitivity, and reduced camera motion. Keep floor hazards and the boss readable.
+- Match camera updates to KCC's rendered/interpolated pose and the existing Cinemachine Brain settings. Do not force every camera to `LateUpdate` without checking the integration.
+- Rig constraints adjust visuals; they cannot decide hits or displace the network root. Inspect the existing Animator and rig evaluation order before adding constraints.
+
+Use official Unity skills for package-specific rigging, UI, physics, or package operations when available. Use the MCP orchestration skill for requested editor changes; inspect live state and preserve unrelated objects. These instructions do not authorize Play Mode or package installs on their own.
+
+## Verification
+
+For the mechanic changed, test a meaningful invariant: one hit per permitted strike, one resource charge per action, no wall penetration, or correct cancellation. Include remote-player behavior and differing frame/tick rates when executing network tests is authorized. Use the validation skill for a full multiplayer pass.
+
+## References
+
+- [Simple KCC](https://doc.photonengine.com/fusion/v2/addons/simple-kcc)
+- [Fusion input](https://doc.photonengine.com/fusion/v2/manual/data-transfer/player-input)
+- [Fusion lag compensation](https://doc.photonengine.com/fusion/v2/manual/advanced/lag-compensation)
+- [Cinemachine 3.1](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/index.html)
+- [Input System 1.20](https://docs.unity3d.com/Packages/com.unity.inputsystem@1.20/manual/index.html)
+- [Animation Rigging 1.4](https://docs.unity3d.com/Packages/com.unity.animation.rigging@1.4/manual/index.html)

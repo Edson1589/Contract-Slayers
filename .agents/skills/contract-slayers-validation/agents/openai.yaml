@@ -1,0 +1,4 @@
+interface:
+  display_name: "Contract Slayers Validation"
+  short_description: "Scoped multiplayer checks and GDD acceptance evidence"
+  default_prompt: "Use $contract-slayers-validation to plan or run the authorized checks for the requested Contract Slayers change."

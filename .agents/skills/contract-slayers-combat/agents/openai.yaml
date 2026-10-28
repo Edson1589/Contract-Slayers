@@ -1,0 +1,4 @@
+interface:
+  display_name: "Contract Slayers Combat"
+  short_description: "Hunter combat, Simple KCC, input, and camera"
+  default_prompt: "Use $contract-slayers-combat to build the requested hunter mechanic with Fusion and Simple KCC."

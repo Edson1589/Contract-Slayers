@@ -1,0 +1,4 @@
+interface:
+  display_name: "Contract Slayers Fusion"
+  short_description: "Fusion sessions, authority, spawning, and recovery"
+  default_prompt: "Use $contract-slayers-fusion to implement or diagnose the requested Contract Slayers networking flow."
