@@ -25,6 +25,7 @@ namespace ContractSlayers.Editor
         private const string ModelPath = "Assets/05_Art/Characters/Hunter/tripo_convert_53c9d9a7-8ed6-4c9a-b0cf-8e29f3746659.fbx";
         private const string InputPath = "Assets/10_Input/HunterControls.inputactions";
         private const string ControllerPath = "Assets/04_Animations/Player/HunterLocomotion.controller";
+        private const string RunClipPath = "Assets/04_Animations/Player/Run.anim";
         private static TMP_FontAsset font;
 
         [MenuItem("Contract Slayers/Create First Playable Scene")]
@@ -164,7 +165,7 @@ namespace ContractSlayers.Editor
             AssetDatabase.SaveAssets();
             Fusion.Editor.NetworkProjectConfigUtilities.RebuildPrefabTable();
             SceneView.lastActiveSceneView?.LookAt(new Vector3(0, 1, 0), Quaternion.Euler(40, -25, 0), 24);
-            Validate();
+            CombatSetup.Apply();
         }
 
         private static T CreateData<T>(string path) where T : ScriptableObject
@@ -236,7 +237,37 @@ namespace ContractSlayers.Editor
             toIdle.duration = 0.15f;
             toIdle.AddCondition(AnimatorConditionMode.Less, 0.1f, "Speed");
             machine.defaultState = idle;
+            ConfigureRun(controller);
             return controller;
+        }
+
+        internal static void ConfigureRun(AnimatorController controller)
+        {
+            if (!controller.parameters.Any(p => p.name == "Sprinting"))
+                controller.AddParameter("Sprinting", AnimatorControllerParameterType.Bool);
+            var machine = controller.layers[0].stateMachine;
+            var idle = machine.states.Single(s => s.state.name == "Idle").state;
+            var walk = machine.states.Single(s => s.state.name == "Walk").state;
+            var run = machine.states.FirstOrDefault(s => s.state.name == "Run").state ?? machine.AddState("Run", new Vector3(450, 65));
+            run.motion = AssetDatabase.LoadAssetAtPath<AnimationClip>(RunClipPath);
+            Require(run.motion != null, "Prepared Run clip is missing.");
+            run.speedParameter = "PlaybackSpeed";
+            run.speedParameterActive = true;
+            var idleWalk = idle.transitions.Single(t => t.destinationState == walk);
+            if (!idleWalk.conditions.Any(c => c.parameter == "Sprinting"))
+                idleWalk.AddCondition(AnimatorConditionMode.IfNot, 0, "Sprinting");
+            foreach (var pair in new[] { (idle, run), (walk, run), (run, walk), (run, idle) })
+            {
+                var transition = pair.Item1.transitions.FirstOrDefault(t => t.destinationState == pair.Item2) ?? pair.Item1.AddTransition(pair.Item2);
+                transition.hasExitTime = false;
+                transition.hasFixedDuration = true;
+                transition.duration = 0.15f;
+                transition.conditions = Array.Empty<AnimatorCondition>();
+                transition.AddCondition(pair.Item2 == idle ? AnimatorConditionMode.Less : AnimatorConditionMode.Greater, 0.1f, "Speed");
+                if (pair.Item2 != idle)
+                    transition.AddCondition(pair.Item2 == run ? AnimatorConditionMode.If : AnimatorConditionMode.IfNot, 0, "Sprinting");
+            }
+            EditorUtility.SetDirty(controller);
         }
 
         private static void CreateInput()
@@ -318,7 +349,7 @@ namespace ContractSlayers.Editor
             return mesh.gameObject;
         }
 
-        private static RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
+        internal static RectTransform Rect(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size)
         {
             var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
             rect.SetParent(parent, false);
@@ -328,8 +359,9 @@ namespace ContractSlayers.Editor
             return rect;
         }
 
-        private static TextMeshProUGUI Text(string name, string text, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, float fontSize = 22)
+        internal static TextMeshProUGUI Text(string name, string text, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, float fontSize = 22)
         {
+            font ??= AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
             var label = Rect(name, parent, anchor, position, size).gameObject.AddComponent<TextMeshProUGUI>();
             label.font = font;
             label.text = text;
@@ -339,7 +371,7 @@ namespace ContractSlayers.Editor
             return label;
         }
 
-        private static UnityEngine.UI.Slider Bar(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Color color)
+        internal static UnityEngine.UI.Slider Bar(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Color color)
         {
             var rect = Rect(name, parent, anchor, position, size);
             var background = rect.gameObject.AddComponent<UnityEngine.UI.Image>();
@@ -360,7 +392,7 @@ namespace ContractSlayers.Editor
             return slider;
         }
 
-        private static UnityEngine.UI.Button Button(string name, string text, Transform parent, float y)
+        internal static UnityEngine.UI.Button Button(string name, string text, Transform parent, float y)
         {
             var rect = Rect(name, parent, new Vector2(0.5f, 1), new Vector2(0, y), new Vector2(360, 48));
             var image = rect.gameObject.AddComponent<UnityEngine.UI.Image>();
@@ -450,7 +482,31 @@ namespace ContractSlayers.Editor
             Require(prefab.GetComponent<Rigidbody>().isKinematic && !prefab.GetComponent<Rigidbody>().useGravity, "KCC must own movement and gravity.");
             var animator = prefab.GetComponentInChildren<Animator>();
             Require(animator != null && animator.avatar != null && animator.avatar.isValid && !animator.applyRootMotion, "Hunter animation setup is invalid.");
-            Require(animator.runtimeAnimatorController.animationClips.Select(c => c.name).Distinct().Count() == 2, "Expected only Idle and Walk.");
+            Require(animator.runtimeAnimatorController.animationClips.Select(c => c.name).Distinct().OrderBy(n => n)
+                .SequenceEqual(new[] { "Idle", "Run", "Walk" }), "Expected Idle, Walk and Run.");
+            var controller = (AnimatorController)animator.runtimeAnimatorController;
+            var states = controller.layers[0].stateMachine.states.Select(s => s.state).ToArray();
+            var run = states.Single(s => s.name == "Run");
+            Require(run.motion == AssetDatabase.LoadAssetAtPath<AnimationClip>(RunClipPath) &&
+                run.speedParameterActive && run.speedParameter == "PlaybackSpeed", "Run playback is not connected.");
+            Require(states.Where(s => s.name != "Run").All(s => s.transitions.Any(t => t.destinationState == run &&
+                !t.hasExitTime && t.conditions.Any(c => c.parameter == "Sprinting" && c.mode == AnimatorConditionMode.If))),
+                "Idle and Walk must enter Run only while sprinting.");
+            Require(run.transitions.Any(t => t.destinationState.name == "Idle") &&
+                run.transitions.Any(t => t.destinationState.name == "Walk" &&
+                t.conditions.Any(c => c.parameter == "Sprinting" && c.mode == AnimatorConditionMode.IfNot)), "Run exits are missing.");
+            var bonePaths = animator.GetComponentsInChildren<Transform>(true)
+                .Select(t => AnimationUtility.CalculateTransformPath(t, animator.transform)).ToHashSet();
+            Require(AnimationUtility.GetCurveBindings((AnimationClip)run.motion).All(b => bonePaths.Contains(b.path)), "Run has unmatched bone paths.");
+            var hips = animator.transform.Find("Armature/Hips");
+            foreach (var axis in new[] { "x", "y" })
+            {
+                var binding = EditorCurveBinding.FloatCurve("Armature/Hips", typeof(Transform), "m_LocalPosition." + axis);
+                var curve = AnimationUtility.GetEditorCurve((AnimationClip)run.motion, binding);
+                float expected = axis == "x" ? hips.localPosition.x : hips.localPosition.y;
+                Require(curve != null && curve.keys.All(k => Mathf.Abs(k.value - expected) < 0.05f),
+                    "Run must stay centered horizontally over the KCC root.");
+            }
             foreach (var clip in animator.runtimeAnimatorController.animationClips)
                 Require(clip.isLooping, $"{clip.name} must loop.");
             foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())

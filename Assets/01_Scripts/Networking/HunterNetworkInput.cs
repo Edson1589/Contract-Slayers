@@ -12,5 +12,6 @@ namespace ContractSlayers
         public NetworkButtons Buttons;
         // Presses survive render frames without a simulation tick, then are consumed once.
         public NetworkButtons Presses;
+        public TrainingAttack TestAttack;
     }
 }

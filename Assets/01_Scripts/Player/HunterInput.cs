@@ -13,6 +13,7 @@ namespace ContractSlayers
         private NetworkButtons presses;
         private bool uiCapture;
         private bool resetRequested;
+        private TrainingAttack testAttack;
         public bool MenuOpen { get; private set; }
         public bool GameplayEnabled => Application.isFocused && !MenuOpen && !uiCapture && !TextInputSelected();
         public Vector2 Look => GameplayEnabled ? gameplay.FindAction("Look").ReadValue<Vector2>() : Vector2.zero;
@@ -34,6 +35,7 @@ namespace ContractSlayers
             {
                 if (!gameplay.enabled) gameplay.Enable();
                 Capture("Dodge", HunterButton.Dodge);
+                Capture("Block", HunterButton.Block);
                 Capture("Heal", HunterButton.Heal);
                 Capture("Ability", HunterButton.Ability);
                 Capture("Interact", HunterButton.Interact);
@@ -65,6 +67,8 @@ namespace ContractSlayers
         }
 
         public void RequestReset() => resetRequested = true;
+        public void ClearPending() { presses = default; resetRequested = false; testAttack = TrainingAttack.None; }
+        public void RequestTestAttack(TrainingAttack attack) { testAttack = attack; SetMenuOpen(false); }
 
         public HunterNetworkInput Consume(float cameraYaw)
         {
@@ -80,6 +84,8 @@ namespace ContractSlayers
                 input.Presses = presses;
             }
             input.Presses.Set(HunterButton.Reset, resetRequested);
+            input.TestAttack = testAttack;
+            testAttack = TrainingAttack.None;
             resetRequested = false;
             presses = default;
             return input;

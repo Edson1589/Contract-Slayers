@@ -1,0 +1,60 @@
+using UnityEngine;
+
+namespace ContractSlayers
+{
+    public readonly struct HitResolution
+    {
+        public readonly DamageOutcome Outcome;
+        public readonly float Damage;
+        public readonly float StaminaCost;
+        public readonly float PostureContribution;
+        public HitResolution(DamageOutcome outcome, float damage = 0, float staminaCost = 0, float postureContribution = 0)
+        { Outcome = outcome; Damage = damage; StaminaCost = staminaCost; PostureContribution = postureContribution; }
+    }
+
+    public static class CombatRules
+    {
+        public static bool IsLight(HunterAction action) => action >= HunterAction.Light1 && action <= HunterAction.Light3;
+        public static bool IsAttack(HunterAction action) => IsLight(action) || action == HunterAction.Heavy;
+        public static int Ticks(float seconds, float delta) => Mathf.Max(0, Mathf.CeilToInt(seconds / delta - 0.00001f));
+        public static int TotalTicks(ActionTiming timing, float delta) => Ticks(timing.Windup, delta) + Ticks(timing.Active, delta) + Ticks(timing.Recovery, delta);
+        public static ActionWindow Window(ActionTiming timing, int elapsed, float delta) => elapsed < Ticks(timing.Windup, delta) ?
+            ActionWindow.Windup : elapsed < Ticks(timing.Windup, delta) + Ticks(timing.Active, delta) ? ActionWindow.Active : ActionWindow.Recovery;
+
+        public static float RecoveryProgress(ActionTiming timing, int elapsed, float delta) => Mathf.Clamp01(
+            (float)(elapsed - Ticks(timing.Windup, delta) - Ticks(timing.Active, delta)) / Mathf.Max(1, Ticks(timing.Recovery, delta)));
+
+        public static bool CanChain(HunterAction action, ActionTiming timing, int elapsed, float delta, float from, float to) =>
+            action >= HunterAction.Light1 && action < HunterAction.Light3 && Window(timing, elapsed, delta) == ActionWindow.Recovery &&
+            RecoveryProgress(timing, elapsed, delta) >= from && RecoveryProgress(timing, elapsed, delta) <= to;
+
+        public static bool CanDodgeCancel(HunterAction action, ActionTiming timing, int elapsed, float delta) =>
+            IsAttack(action) && timing.AllowDodgeCancel && Window(timing, elapsed, delta) == ActionWindow.Recovery &&
+            RecoveryProgress(timing, elapsed, delta) >= timing.DodgeCancelFrom;
+
+        public static bool InArc(Vector3 forward, Vector3 toSource, float arc)
+        {
+            if (arc >= 360f) return true;
+            forward.y = toSource.y = 0;
+            return toSource.sqrMagnitude > 0.0001f && Vector3.Dot(forward.normalized, toSource.normalized) >= Mathf.Cos(arc * 0.5f * Mathf.Deg2Rad);
+        }
+
+        public static bool CanReceive(bool authority, bool sameRunner, CombatTeam source, CombatTeam target, float health) =>
+            authority && sameRunner && source != target && health > 0;
+
+        public static HitResolution ResolveDefense(AttackDefinition attack, bool invulnerable, bool blocking, bool frontal,
+            bool parryWindow, float stamina, float blockMultiplier, float parryPosture)
+        {
+            if (invulnerable) return new HitResolution(DamageOutcome.Evaded);
+            if (blocking && frontal && !attack.Unblockable)
+            {
+                if (parryWindow && attack.Parryable && !attack.IsArea)
+                    return new HitResolution(DamageOutcome.Parried, postureContribution: parryPosture);
+                bool enough = stamina >= attack.BlockCost;
+                return new HitResolution(stamina <= attack.BlockCost ? DamageOutcome.GuardBroken : DamageOutcome.Blocked,
+                    enough ? attack.Damage * blockMultiplier : attack.Damage, Mathf.Min(stamina, attack.BlockCost));
+            }
+            return new HitResolution(DamageOutcome.Hit, attack.Damage, postureContribution: attack.PostureContribution);
+        }
+    }
+}

@@ -21,6 +21,13 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Button stopButton;
         [SerializeField] private UnityEngine.UI.Toggle invertToggle;
         [SerializeField] private UnityEngine.UI.Slider sensitivitySlider;
+        [SerializeField] private TMP_Text combatText;
+        [SerializeField] private TMP_Text trainingText;
+        [SerializeField] private UnityEngine.UI.Slider dummyHealthBar;
+        [SerializeField] private UnityEngine.UI.Button normalAttackButton;
+        [SerializeField] private UnityEngine.UI.Button parryableAttackButton;
+        [SerializeField] private UnityEngine.UI.Button unblockableAttackButton;
+        [SerializeField] private UnityEngine.UI.Button areaAttackButton;
 
         private void Awake()
         {
@@ -29,6 +36,10 @@ namespace ContractSlayers
             resetButton.onClick.AddListener(input.RequestReset);
             startButton.onClick.AddListener(session.StartSession);
             stopButton.onClick.AddListener(session.StopSession);
+            normalAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Normal));
+            parryableAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Parryable));
+            unblockableAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Unblockable));
+            areaAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Area));
             invertToggle.SetIsOnWithoutNotify(hunterCamera.InvertY);
             invertToggle.onValueChanged.AddListener(value => hunterCamera.InvertY = value);
             sensitivitySlider.SetValueWithoutNotify(hunterCamera.Sensitivity);
@@ -52,7 +63,36 @@ namespace ContractSlayers
             resetButton.interactable = ready && !session.Busy;
             startButton.interactable = !session.IsRunning && !session.Busy;
             stopButton.interactable = session.IsRunning && !session.Busy;
+            normalAttackButton.interactable = parryableAttackButton.interactable = unblockableAttackButton.interactable =
+                areaAttackButton.interactable = ready && session.Emitter != null && session.Emitter.Mode == TrainingAttack.None;
+            combatText.text = ready ? $"CURAS  {hunter.HealingCharges}/{hunter.Combat.HealingCharges}\n{ActionName(hunter.Action)} · {WindowName(hunter.Window)}" +
+                (hunter.ComboWindowOpen ? " · ENCADENAR" : "") + (hunter.IsInvulnerable ? " · INVULNERABLE" : hunter.IsParrying ? " · PARRY" : "") +
+                $"\n{(hunter.HasFeedback ? OutcomeName(hunter.LastOutcome) : OutcomeName(hunter.Hitbox.LastOutcome))}" : "CURAS  —";
+            var dummy = session.Dummy;
+            bool targetReady = dummy != null && dummy.Object != null && dummy.Object.IsValid;
+            dummyHealthBar.value = targetReady ? dummy.Health / dummy.MaxHealth : 0;
+            var emitter = session.Emitter;
+            trainingText.text = (targetReady ? $"MUÑECO  {dummy.Health:0}/{dummy.MaxHealth:0}" : "MUÑECO  —") +
+                (emitter != null && emitter.Object.IsValid && emitter.Mode != TrainingAttack.None ?
+                $"\nEMISOR: {TrainingName(emitter.Mode)}\n{WindowName(emitter.Window)} · {emitter.SecondsUntilImpact:0.00} s al impacto" : "\nEsc: solicitar golpe de prueba");
         }
+
+        private static string ActionName(HunterAction action) => action switch
+        {
+            HunterAction.Ready => "Disponible", HunterAction.Light1 => "Ligero 1/3", HunterAction.Light2 => "Ligero 2/3",
+            HunterAction.Light3 => "Ligero 3/3", HunterAction.Heavy => "Pesado", HunterAction.Dodge => "Esquiva",
+            HunterAction.Block => "Bloqueo", HunterAction.Heal => "Curación", HunterAction.Staggered => "Vulnerable",
+            HunterAction.Dead => "Sin vida · Esc para restaurar", _ => "Soltando defensa"
+        };
+        private static string WindowName(ActionWindow window) => window switch
+        { ActionWindow.Windup => "Preparación", ActionWindow.Active => "ACTIVA", ActionWindow.Recovery => "Recuperación", _ => "" };
+        private static string OutcomeName(DamageOutcome outcome) => outcome switch
+        {
+            DamageOutcome.Hit => "Impacto confirmado", DamageOutcome.Blocked => "Bloqueado", DamageOutcome.Parried => "¡PARRY!",
+            DamageOutcome.Evaded => "Evitado", DamageOutcome.GuardBroken => "Guardia rota", _ => ""
+        };
+        private static string TrainingName(TrainingAttack attack) => attack switch
+        { TrainingAttack.Normal => "Normal", TrainingAttack.Parryable => "Parryable", TrainingAttack.Unblockable => "IMBLOQUEABLE", _ => "ÁREA" };
 
         private void OnDestroy()
         {
