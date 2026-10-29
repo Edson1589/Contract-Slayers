@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
+using Fusion;
+using Fusion.Sockets;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ContractSlayers
+{
+    public sealed class TrialSession : MonoBehaviour, INetworkRunnerCallbacks
+    {
+        [SerializeField] private NetworkObject hunterPrefab;
+        [SerializeField] private Transform spawnPoint;
+        [SerializeField] private ContractDefinition contract;
+        [SerializeField] private HunterInput input;
+        [SerializeField] private HunterCamera hunterCamera;
+        private NetworkRunner runner;
+        private bool busy;
+        private bool destroying;
+        public HunterController Hunter { get; private set; }
+        public bool Busy => busy;
+        public bool IsRunning => runner != null && runner.IsRunning;
+        public string Status { get; private set; } = "Sin sesión";
+        public int AttemptNumber { get; private set; }
+        public ContractDefinition Contract => contract;
+
+        private void Start() => StartSession();
+
+        public async void StartSession()
+        {
+            if (busy || IsRunning || destroying) return;
+            busy = true;
+            Status = "Iniciando sesión individual…";
+            try
+            {
+                await CleanupRunner();
+                if (destroying) return;
+                if (hunterPrefab == null || spawnPoint == null || contract == null)
+                    throw new InvalidOperationException("Trial scene references are incomplete.");
+                int buildIndex = gameObject.scene.buildIndex;
+                if (buildIndex < 0) throw new InvalidOperationException("Add TestArena to the build scene list.");
+                runner = new GameObject("SoloRunner").AddComponent<NetworkRunner>();
+                runner.ProvideInput = true;
+                runner.AddCallbacks(this);
+                var scenes = new NetworkSceneInfo();
+                scenes.AddSceneRef(SceneRef.FromIndex(buildIndex), LoadSceneMode.Additive);
+                var result = await runner.StartGame(new StartGameArgs
+                {
+                    GameMode = GameMode.Single,
+                    PlayerCount = 1,
+                    Scene = scenes,
+                    SceneManager = runner.gameObject.AddComponent<TrialSceneManager>(),
+                    ObjectProvider = runner.gameObject.AddComponent<NetworkObjectProviderDefault>()
+                });
+                if (!result.Ok) throw new InvalidOperationException(result.ShutdownReason.ToString());
+                if (destroying) { await CleanupRunner(); return; }
+                var spawned = runner.Spawn(hunterPrefab, spawnPoint.position, spawnPoint.rotation, runner.LocalPlayer);
+                runner.SetPlayerObject(runner.LocalPlayer, spawned);
+                Hunter = spawned.GetComponent<HunterController>();
+                hunterCamera.Bind(Hunter);
+                AttemptNumber++;
+                Status = "Individual · Preparación";
+                input.SetMenuOpen(false);
+            }
+            catch (Exception error)
+            {
+                Status = "Error al iniciar: " + error.Message;
+                Debug.LogError("Solo session startup failed: " + error, this);
+                try { await CleanupRunner(); }
+                catch (Exception cleanupError) { Debug.LogError("Solo cleanup failed: " + cleanupError, this); }
+                if (!destroying) input.SetMenuOpen(true);
+            }
+            finally { busy = false; }
+        }
+
+        public async void StopSession()
+        {
+            if (busy || destroying) return;
+            busy = true;
+            Status = "Finalizando sesión…";
+            try
+            {
+                await CleanupRunner();
+                Status = "Sesión finalizada";
+            }
+            catch (Exception error)
+            {
+                Status = "Error al finalizar: " + error.Message;
+                Debug.LogError("Solo session shutdown failed: " + error, this);
+            }
+            finally { busy = false; if (!destroying) input.SetMenuOpen(true); }
+        }
+
+        private async Task CleanupRunner()
+        {
+            Hunter = null;
+            if (hunterCamera != null) hunterCamera.Bind(null);
+            var oldRunner = runner;
+            runner = null;
+            if (oldRunner == null) return;
+            try { await oldRunner.Shutdown(destroyGameObject: false); }
+            finally { if (oldRunner != null) Destroy(oldRunner.gameObject); }
+        }
+
+        private async void OnDestroy()
+        {
+            destroying = true;
+            if (busy) return;
+            try { await CleanupRunner(); }
+            catch (Exception error) { Debug.LogWarning("Solo teardown failed: " + error.Message); }
+        }
+
+        public void OnInput(NetworkRunner source, NetworkInput networkInput) => networkInput.Set(input.Consume(hunterCamera.Yaw));
+        public void OnInputMissing(NetworkRunner source, PlayerRef player, NetworkInput networkInput) => networkInput.Set(default(HunterNetworkInput));
+        public void OnShutdown(NetworkRunner source, ShutdownReason reason)
+        {
+            if (source != runner || destroying) return;
+            Hunter = null;
+            hunterCamera.Bind(null);
+            Status = "Sesión cerrada: " + reason;
+            input.SetMenuOpen(true);
+            runner = null;
+            Destroy(source.gameObject);
+        }
+        public void OnPlayerJoined(NetworkRunner source, PlayerRef player) { }
+        public void OnPlayerLeft(NetworkRunner source, PlayerRef player) { }
+        public void OnConnectedToServer(NetworkRunner source) { }
+        public void OnDisconnectedFromServer(NetworkRunner source, NetDisconnectReason reason) { }
+        public void OnConnectRequest(NetworkRunner source, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) => request.Refuse();
+        public void OnConnectFailed(NetworkRunner source, NetAddress address, NetConnectFailedReason reason) { }
+        public void OnUserSimulationMessage(NetworkRunner source, SimulationMessagePtr message) { }
+        public void OnSessionListUpdated(NetworkRunner source, List<SessionInfo> sessions) { }
+        public void OnCustomAuthenticationResponse(NetworkRunner source, Dictionary<string, object> data) { }
+        public void OnHostMigration(NetworkRunner source, HostMigrationToken token) { }
+        public void OnSceneLoadDone(NetworkRunner source) { }
+        public void OnSceneLoadStart(NetworkRunner source) { }
+        public void OnObjectExitAOI(NetworkRunner source, NetworkObject obj, PlayerRef player) { }
+        public void OnObjectEnterAOI(NetworkRunner source, NetworkObject obj, PlayerRef player) { }
+        public void OnReliableDataReceived(NetworkRunner source, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }
+        public void OnReliableDataProgress(NetworkRunner source, PlayerRef player, ReliableKey key, float progress) { }
+    }
+}

@@ -1,0 +1,102 @@
+using Fusion;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+namespace ContractSlayers
+{
+    public sealed class HunterInput : MonoBehaviour
+    {
+        [SerializeField] private InputActionAsset actions;
+        private InputActionAsset instance;
+        private InputActionMap gameplay;
+        private NetworkButtons presses;
+        private bool uiCapture;
+        private bool resetRequested;
+        public bool MenuOpen { get; private set; }
+        public bool GameplayEnabled => Application.isFocused && !MenuOpen && !uiCapture && !TextInputSelected();
+        public Vector2 Look => GameplayEnabled ? gameplay.FindAction("Look").ReadValue<Vector2>() : Vector2.zero;
+        public bool LockPressed => GameplayEnabled && gameplay.FindAction("LockTarget").WasPressedThisFrame();
+        public event System.Action<bool> MenuChanged;
+
+        private void Awake()
+        {
+            instance = Instantiate(actions);
+            gameplay = instance.FindActionMap("Gameplay", true);
+            instance.FindActionMap("UI", true).Enable();
+        }
+
+        private void Update()
+        {
+            if (instance.FindAction("UI/Menu").WasPressedThisFrame())
+                SetMenuOpen(!MenuOpen);
+            if (GameplayEnabled)
+            {
+                if (!gameplay.enabled) gameplay.Enable();
+                Capture("Dodge", HunterButton.Dodge);
+                Capture("Heal", HunterButton.Heal);
+                Capture("Ability", HunterButton.Ability);
+                Capture("Interact", HunterButton.Interact);
+                if (gameplay.FindAction("LightAttack").WasPressedThisFrame())
+                    presses.Set(gameplay.FindAction("Sprint").IsPressed() ? HunterButton.HeavyAttack : HunterButton.LightAttack, true);
+            }
+            else
+            {
+                gameplay.Disable();
+                presses = default;
+            }
+            Cursor.lockState = GameplayEnabled ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !GameplayEnabled;
+        }
+
+        private void Capture(string name, HunterButton button)
+        {
+            if (gameplay.FindAction(name).WasPressedThisFrame()) presses.Set(button, true);
+        }
+
+        public void SetUiCapture(bool captured) => uiCapture = captured;
+
+        public void SetMenuOpen(bool open)
+        {
+            MenuOpen = open;
+            presses = default;
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+            MenuChanged?.Invoke(open);
+        }
+
+        public void RequestReset() => resetRequested = true;
+
+        public HunterNetworkInput Consume(float cameraYaw)
+        {
+            var input = new HunterNetworkInput { CameraYaw = cameraYaw };
+            // The developer reset remains available from the menu; gameplay intent does not.
+            if (GameplayEnabled)
+            {
+                input.Move = Vector2.ClampMagnitude(gameplay.FindAction("Move").ReadValue<Vector2>(), 1f);
+                input.Buttons.Set(HunterButton.Sprint, gameplay.FindAction("Sprint").IsPressed());
+                input.Buttons.Set(HunterButton.Block, gameplay.FindAction("Block").IsPressed());
+                input.Buttons.Set(HunterButton.LightAttack, gameplay.FindAction("LightAttack").IsPressed() && !input.Buttons.IsSet(HunterButton.Sprint));
+                input.Buttons.Set(HunterButton.HeavyAttack, gameplay.FindAction("HeavyAttack").IsPressed());
+                input.Presses = presses;
+            }
+            input.Presses.Set(HunterButton.Reset, resetRequested);
+            resetRequested = false;
+            presses = default;
+            return input;
+        }
+
+        private static bool TextInputSelected()
+        {
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            return selected != null && (selected.GetComponent<TMPro.TMP_InputField>() != null ||
+                selected.GetComponent<UnityEngine.UI.InputField>() != null);
+        }
+
+        private void OnDestroy()
+        {
+            if (instance != null) { instance.Disable(); Destroy(instance); }
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+    }
+}

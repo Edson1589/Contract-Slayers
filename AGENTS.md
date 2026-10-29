@@ -1,5 +1,3 @@
-@C:\Users\usser\.codex\RTK.md
-
 # Contract Slayers
 
 ## Project and design
@@ -81,6 +79,8 @@ For direct editor operations, use MCP for Unity with the `unity-mcp-orchestrator
 - Keep credentials and personal save data out of source, logs, and reports. Do not change ignore rules, commit, or push unless the task includes that action.
 
 ## Validation
+
+Do not enter or exit Play Mode. Runtime gameplay tests are performed manually by the user. Compilation, console inspection and edit-mode checks are allowed.
 
 For documentation-only or read-only tasks, do not start Play Mode, builds, or asset imports. For implementation tasks, choose focused checks within the authorized scope; honor any explicit no-test or no-execution instruction. Do not turn missing test infrastructure into an unrelated setup task.
 

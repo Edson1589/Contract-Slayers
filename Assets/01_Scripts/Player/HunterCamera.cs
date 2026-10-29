@@ -1,0 +1,74 @@
+using Unity.Cinemachine;
+using UnityEngine;
+
+namespace ContractSlayers
+{
+    public sealed class HunterCamera : MonoBehaviour
+    {
+        [SerializeField] private HunterInput input;
+        [SerializeField] private CinemachineCamera virtualCamera;
+        [SerializeField] private CinemachineBrain brain;
+        [SerializeField] private Transform pivot;
+        [SerializeField] private Transform lockTarget;
+        [SerializeField] private LayerMask obstructionMask = 1;
+        [SerializeField, Min(0.01f)] private float sensitivity = 0.12f;
+        [SerializeField] private bool invertY;
+        [SerializeField, Min(1)] private float lockRange = 25f;
+        [SerializeField, Min(0.1f)] private float rotationSmoothing = 10f;
+        private HunterController hunter;
+        private float yaw;
+        private float pitch = 15f;
+        public bool IsLocked { get; private set; }
+        public float Yaw => pivot.eulerAngles.y;
+        public float Sensitivity { get => sensitivity; set => sensitivity = Mathf.Clamp(value, 0.01f, 1f); }
+        public bool InvertY { get => invertY; set => invertY = value; }
+
+        public void Bind(HunterController localHunter)
+        {
+            if (localHunter != null && !localHunter.HasInputAuthority) return;
+            hunter = localHunter;
+            IsLocked = false;
+            if (hunter == null) return;
+            yaw = hunter.transform.eulerAngles.y;
+            pitch = 15f;
+            pivot.SetPositionAndRotation(hunter.transform.position + Vector3.up * 1.4f, Quaternion.Euler(pitch, yaw, 0));
+            virtualCamera.PreviousStateIsValid = false;
+        }
+
+        private bool CanLock()
+        {
+            if (hunter == null || lockTarget == null) return false;
+            var origin = hunter.transform.position + Vector3.up * 1.4f;
+            var offset = lockTarget.position - origin;
+            return offset.sqrMagnitude <= lockRange * lockRange &&
+                !Physics.Raycast(origin, offset.normalized, offset.magnitude, obstructionMask, QueryTriggerInteraction.Ignore);
+        }
+
+        private void LateUpdate()
+        {
+            if (hunter != null)
+            {
+                if (input.LockPressed) IsLocked = !IsLocked && CanLock();
+                if (IsLocked && !CanLock()) IsLocked = false;
+                pivot.position = hunter.transform.position + Vector3.up * 1.4f;
+                if (IsLocked)
+                {
+                    var direction = lockTarget.position - pivot.position;
+                    yaw = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+                    pitch = Mathf.Clamp(-Mathf.Atan2(direction.y, new Vector2(direction.x, direction.z).magnitude) * Mathf.Rad2Deg, -35f, 65f);
+                }
+                else if (input.GameplayEnabled)
+                {
+                    var look = input.Look * sensitivity;
+                    // Mouse delta is already per-frame; multiplying by deltaTime makes sensitivity FPS-dependent.
+                    yaw = Mathf.Repeat(yaw + look.x, 360f);
+                    pitch = Mathf.Clamp(pitch + look.y * (invertY ? 1f : -1f), -35f, 65f);
+                }
+                pivot.rotation = Quaternion.Slerp(pivot.rotation, Quaternion.Euler(pitch, yaw, 0f),
+                    1f - Mathf.Exp(-rotationSmoothing * Time.deltaTime));
+            }
+            // KCC renders in Fusion's Update; evaluate Cinemachine after the rendered target and local pivot.
+            brain.ManualUpdate();
+        }
+    }
+}
