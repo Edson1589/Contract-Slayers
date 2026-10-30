@@ -105,8 +105,8 @@ namespace ContractSlayers.Editor
                 var hunter = root.GetComponent<HunterController>();
                 TrialSetup.Set(hunter, "combat", data);
                 TrialSetup.Set(hunter, "hitbox", hitbox);
-                var sword = HandAnchor(root, "Right_Hand", "PracticeSwordPivot");
-                var shield = HandAnchor(root, "Left_Hand", "PracticeShieldPivot");
+                var sword = HandAnchor(root, "mixamorig:RightHand", "PracticeSwordPivot");
+                var shield = HandAnchor(root, "mixamorig:LeftHand", "PracticeShieldPivot");
                 foreach (var weapon in new[] { ("Sword", sword), ("Shield", shield) })
                 {
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02_Prefabs/Weapons/{weapon.Item1}.prefab");
@@ -246,6 +246,8 @@ namespace ContractSlayers.Editor
             foreach (var weapon in new[] { "Sword", "Shield" })
             {
                 var pivot = hunter.GetComponentsInChildren<Transform>(true).Single(t => t.name == "Practice" + weapon + "Pivot");
+                Require(pivot.parent.name == (weapon == "Sword" ? "mixamorig:RightHand" : "mixamorig:LeftHand"),
+                    weapon + " must follow the Mixamo hand bone.");
                 Require(pivot.childCount == 1 && PrefabUtility.GetCorrespondingObjectFromSource(pivot.GetChild(0).gameObject) ==
                     AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/02_Prefabs/Weapons/{weapon}.prefab"), weapon + " prefab is not equipped.");
                 Require(pivot.GetComponentsInChildren<Renderer>(true).All(r => r.sharedMaterials.All(m =>

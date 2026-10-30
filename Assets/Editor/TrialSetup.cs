@@ -10,10 +10,12 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Animations;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.ProBuilder;
+using UnityEngine.Playables;
 using UnityEngine.SceneManagement;
 
 namespace ContractSlayers.Editor
@@ -22,10 +24,11 @@ namespace ContractSlayers.Editor
     {
         public const string ScenePath = "Assets/00_Scenes/Arenas/TestArena.unity";
         public const string PrefabPath = "Assets/02_Prefabs/Player/Hunter.prefab";
-        private const string ModelPath = "Assets/05_Art/Characters/Hunter/tripo_convert_53c9d9a7-8ed6-4c9a-b0cf-8e29f3746659.fbx";
+        private const string ModelPath = "Assets/05_Art/Characters/Hunter.fbx";
         private const string InputPath = "Assets/10_Input/HunterControls.inputactions";
         private const string ControllerPath = "Assets/04_Animations/Player/HunterLocomotion.controller";
-        private const string RunClipPath = "Assets/04_Animations/Player/Run.anim";
+        private const string WalkClipPath = "Assets/04_Animations/Player/Hunter_Walk.fbx";
+        private const string RunClipPath = "Assets/04_Animations/Player/Hunter_Run.fbx";
         private static TMP_FontAsset font;
 
         [MenuItem("Contract Slayers/Create First Playable Scene")]
@@ -48,10 +51,8 @@ namespace ContractSlayers.Editor
             var stone = Material("AshStone", new Color(0.22f, 0.25f, 0.3f));
             var wall = Material("DarkIron", new Color(0.105f, 0.13f, 0.17f));
             var marker = Material("MutedGold", new Color(0.65f, 0.43f, 0.16f));
-            var hunterMaterial = Material("Hunter", Color.white);
-            var texturePath = ModelPath.Replace(".fbx", ".fbm/Hunter_basecolor.JPEG");
-            hunterMaterial.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath));
-            EditorUtility.SetDirty(hunterMaterial);
+            var hunterMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/03_Materials/MVP/Hunter.mat");
+            Require(hunterMaterial != null, "Hunter material is missing.");
             var prefab = CreateHunter(hunterData, controller, hunterMaterial);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -193,37 +194,46 @@ namespace ContractSlayers.Editor
 
         private static void PrepareModel()
         {
-            var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath);
-            Require(importer != null, "Hunter FBX is missing.");
-            importer.animationType = ModelImporterAnimationType.Generic;
-            importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
-            importer.motionNodeName = "Armature";
-            var clips = importer.clipAnimations;
-            Require(clips.Any(c => c.name == "Idle") && clips.Any(c => c.name == "Walk"), "Idle/Walk clips are missing.");
-            foreach (var clip in clips)
+            foreach (var path in new[] { ModelPath, WalkClipPath, RunClipPath })
             {
-                if (clip.name != "Idle" && clip.name != "Walk") continue;
-                clip.loopTime = true;
-                clip.loopPose = true;
-                clip.lockRootRotation = true;
-                clip.lockRootHeightY = true;
-                clip.lockRootPositionXZ = true;
+                var importer = (ModelImporter)AssetImporter.GetAtPath(path);
+                Require(importer != null, "Hunter FBX is missing: " + path);
+                importer.animationType = ModelImporterAnimationType.Human;
+                if (path == ModelPath) importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                else
+                {
+                    importer.avatarSetup = ModelImporterAvatarSetup.CopyFromOther;
+                    importer.sourceAvatar = AssetDatabase.LoadAllAssetsAtPath(ModelPath).OfType<Avatar>().Single();
+                }
+                // The supplied Mixamo exports are 100 times smaller than Unity's meter scale.
+                importer.globalScale = 100f;
+                var clips = importer.clipAnimations.Length > 0 ? importer.clipAnimations : importer.defaultClipAnimations;
+                foreach (var clip in clips)
+                {
+                    clip.loopTime = true;
+                    clip.loopPose = true;
+                    clip.lockRootRotation = true;
+                    clip.lockRootHeightY = true;
+                    clip.lockRootPositionXZ = true;
+                }
+                importer.clipAnimations = clips;
+                importer.SaveAndReimport();
             }
-            importer.clipAnimations = clips;
-            importer.SaveAndReimport();
         }
+
+        private static AnimationClip LoadClip(string path, string name) =>
+            AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Single(c => c.name == name);
 
         private static AnimatorController CreateAnimator()
         {
             var controller = AnimatorController.CreateAnimatorControllerAtPath(ControllerPath);
             controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
             controller.AddParameter("PlaybackSpeed", AnimatorControllerParameterType.Float);
-            var clips = AssetDatabase.LoadAllAssetsAtPath(ModelPath).OfType<AnimationClip>().ToArray();
             var machine = controller.layers[0].stateMachine;
             var idle = machine.AddState("Idle");
-            idle.motion = clips.Single(c => c.name == "Idle");
+            idle.motion = LoadClip(ModelPath, "Hunter_Idle");
             var walk = machine.AddState("Walk");
-            walk.motion = clips.Single(c => c.name == "Walk");
+            walk.motion = LoadClip(WalkClipPath, "Hunter_Walk");
             walk.speedParameter = "PlaybackSpeed";
             walk.speedParameterActive = true;
             var toWalk = idle.AddTransition(walk);
@@ -249,7 +259,9 @@ namespace ContractSlayers.Editor
             var idle = machine.states.Single(s => s.state.name == "Idle").state;
             var walk = machine.states.Single(s => s.state.name == "Walk").state;
             var run = machine.states.FirstOrDefault(s => s.state.name == "Run").state ?? machine.AddState("Run", new Vector3(450, 65));
-            run.motion = AssetDatabase.LoadAssetAtPath<AnimationClip>(RunClipPath);
+            idle.motion = LoadClip(ModelPath, "Hunter_Idle");
+            walk.motion = LoadClip(WalkClipPath, "Hunter_Walk");
+            run.motion = LoadClip(RunClipPath, "Hunter_Run");
             Require(run.motion != null, "Prepared Run clip is missing.");
             run.speedParameter = "PlaybackSpeed";
             run.speedParameterActive = true;
@@ -317,7 +329,8 @@ namespace ContractSlayers.Editor
                 var renderer = visual.GetComponentInChildren<SkinnedMeshRenderer>();
                 float scale = 1.75f / renderer.bounds.size.y;
                 visual.transform.localScale = Vector3.one * scale;
-                visual.transform.localPosition = Vector3.up * (-renderer.bounds.min.y);
+                // The Mixamo root is at ground level; renderer bounds include padding below the soles.
+                visual.transform.localPosition = Vector3.zero;
                 foreach (var child in visual.GetComponentsInChildren<Transform>()) child.gameObject.layer = 2;
                 renderer.sharedMaterial = material;
                 var animator = visual.GetComponent<Animator>() ?? visual.AddComponent<Animator>();
@@ -480,35 +493,7 @@ namespace ContractSlayers.Editor
             Require(AssetDatabase.GetLabels(prefab).Contains("FusionPrefab"), "Hunter lacks Fusion prefab registration.");
             Require(Fusion.Editor.NetworkProjectConfigUtilities.TryGetPrefabId(PrefabPath, out _), "Hunter is missing from the Fusion prefab table.");
             Require(prefab.GetComponent<Rigidbody>().isKinematic && !prefab.GetComponent<Rigidbody>().useGravity, "KCC must own movement and gravity.");
-            var animator = prefab.GetComponentInChildren<Animator>();
-            Require(animator != null && animator.avatar != null && animator.avatar.isValid && !animator.applyRootMotion, "Hunter animation setup is invalid.");
-            Require(animator.runtimeAnimatorController.animationClips.Select(c => c.name).Distinct().OrderBy(n => n)
-                .SequenceEqual(new[] { "Idle", "Run", "Walk" }), "Expected Idle, Walk and Run.");
-            var controller = (AnimatorController)animator.runtimeAnimatorController;
-            var states = controller.layers[0].stateMachine.states.Select(s => s.state).ToArray();
-            var run = states.Single(s => s.name == "Run");
-            Require(run.motion == AssetDatabase.LoadAssetAtPath<AnimationClip>(RunClipPath) &&
-                run.speedParameterActive && run.speedParameter == "PlaybackSpeed", "Run playback is not connected.");
-            Require(states.Where(s => s.name != "Run").All(s => s.transitions.Any(t => t.destinationState == run &&
-                !t.hasExitTime && t.conditions.Any(c => c.parameter == "Sprinting" && c.mode == AnimatorConditionMode.If))),
-                "Idle and Walk must enter Run only while sprinting.");
-            Require(run.transitions.Any(t => t.destinationState.name == "Idle") &&
-                run.transitions.Any(t => t.destinationState.name == "Walk" &&
-                t.conditions.Any(c => c.parameter == "Sprinting" && c.mode == AnimatorConditionMode.IfNot)), "Run exits are missing.");
-            var bonePaths = animator.GetComponentsInChildren<Transform>(true)
-                .Select(t => AnimationUtility.CalculateTransformPath(t, animator.transform)).ToHashSet();
-            Require(AnimationUtility.GetCurveBindings((AnimationClip)run.motion).All(b => bonePaths.Contains(b.path)), "Run has unmatched bone paths.");
-            var hips = animator.transform.Find("Armature/Hips");
-            foreach (var axis in new[] { "x", "y" })
-            {
-                var binding = EditorCurveBinding.FloatCurve("Armature/Hips", typeof(Transform), "m_LocalPosition." + axis);
-                var curve = AnimationUtility.GetEditorCurve((AnimationClip)run.motion, binding);
-                float expected = axis == "x" ? hips.localPosition.x : hips.localPosition.y;
-                Require(curve != null && curve.keys.All(k => Mathf.Abs(k.value - expected) < 0.05f),
-                    "Run must stay centered horizontally over the KCC root.");
-            }
-            foreach (var clip in animator.runtimeAnimatorController.animationClips)
-                Require(clip.isLooping, $"{clip.name} must loop.");
+            ValidateHunterVisual();
             foreach (var root in SceneManager.GetActiveScene().GetRootGameObjects())
             foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true))
                 ValidateReferences(component);
@@ -531,6 +516,105 @@ namespace ContractSlayers.Editor
             CheckResourceRules();
             CheckBuildSceneResolution();
             Debug.Log("MVP edit-mode validation passed: references, prefab, animation loops, UI, build scene, resource arithmetic. Gameplay was not run.");
+        }
+
+        public static void ValidateHunterVisual()
+        {
+            Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Validation is edit-mode only.");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
+            var animator = prefab.GetComponentInChildren<Animator>();
+            Require(animator != null && animator.avatar != null && animator.avatar.isValid && animator.isHuman &&
+                !animator.applyRootMotion, "Hunter needs a valid Humanoid avatar with root motion disabled.");
+            Require(PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(animator.gameObject) == ModelPath,
+                "Hunter prefab must use the current Hunter model.");
+            var controller = (AnimatorController)animator.runtimeAnimatorController;
+            Require(controller.animationClips.Select(c => c.name).Distinct().OrderBy(n => n).SequenceEqual(
+                new[] { "Hunter_Idle", "Hunter_Run", "Hunter_Walk" }), "Expected the three Mixamo locomotion clips.");
+            var states = controller.layers[0].stateMachine.states.Select(s => s.state).ToArray();
+            foreach (var entry in new[] { ("Idle", ModelPath), ("Walk", WalkClipPath), ("Run", RunClipPath) })
+            {
+                var state = states.Single(s => s.name == entry.Item1);
+                Require(state.motion == LoadClip(entry.Item2, "Hunter_" + entry.Item1), "Wrong motion in " + state.name);
+                Require(entry.Item1 == "Idle" || (state.speedParameterActive && state.speedParameter == "PlaybackSpeed"),
+                    "Movement playback must follow actual KCC speed.");
+                var clip = (AnimationClip)state.motion;
+                Require(clip.isLooping && clip.isHumanMotion, clip.name + " must be a looping Humanoid clip.");
+                var importer = (ModelImporter)AssetImporter.GetAtPath(entry.Item2);
+                Require(entry.Item1 == "Idle" || (importer.avatarSetup == ModelImporterAvatarSetup.CopyFromOther &&
+                    importer.sourceAvatar == animator.avatar), "Movement clips must share Hunter's avatar and ground reference.");
+                var settings = importer.clipAnimations.Single(c => c.name == clip.name);
+                Require(settings.lockRootRotation && settings.lockRootHeightY && settings.lockRootPositionXZ,
+                    clip.name + " must stay in place over the KCC root.");
+            }
+            var run = states.Single(s => s.name == "Run");
+            Require(states.Where(s => s != run).All(s => s.transitions.Any(t => t.destinationState == run &&
+                !t.hasExitTime && t.conditions.Any(c => c.parameter == "Sprinting" && c.mode == AnimatorConditionMode.If))),
+                "Idle and Walk must enter Run only while sprinting.");
+            Require(run.transitions.Any(t => t.destinationState.name == "Idle") &&
+                run.transitions.Any(t => t.destinationState.name == "Walk" &&
+                t.conditions.Any(c => c.parameter == "Sprinting" && c.mode == AnimatorConditionMode.IfNot)), "Run exits are missing.");
+            CheckAnimationPlayback(animator);
+        }
+
+        private static void CheckAnimationPlayback(Animator original)
+        {
+            float prefabRootHeight = original.transform.root.position.y;
+            var scene = EditorSceneManager.NewPreviewScene();
+            var visual = UnityEngine.Object.Instantiate(original.gameObject);
+            SceneManager.MoveGameObjectToScene(visual, scene);
+            var animator = visual.GetComponent<Animator>();
+            animator.runtimeAnimatorController = null;
+            var graph = PlayableGraph.Create("Hunter Animation Check");
+            var mesh = new Mesh();
+            try
+            {
+                graph.SetTimeUpdateMode(DirectorUpdateMode.Manual);
+                var playback = AnimatorControllerPlayable.Create(graph, original.runtimeAnimatorController);
+                AnimationPlayableOutput.Create(graph, "Pose", animator).SetSourcePlayable(playback);
+                graph.Play();
+                var rootPosition = visual.transform.position;
+                var renderer = visual.GetComponentInChildren<SkinnedMeshRenderer>();
+                foreach (var state in new[] { "Idle", "Walk", "Run" })
+                {
+                    playback.SetFloat("Speed", state == "Idle" ? 0 : 3);
+                    playback.SetFloat("PlaybackSpeed", 1);
+                    playback.SetBool("Sprinting", state == "Run");
+                    playback.Play("Base Layer." + state, 0, 0);
+                    graph.Evaluate(0);
+                    var hips = animator.GetBoneTransform(HumanBodyBones.Hips);
+                    var foot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                    var footPosition = foot.position;
+                    var hipsPosition = hips.position;
+                    graph.Evaluate(0.25f);
+                    Require(playback.GetCurrentAnimatorClipInfo(0).Any(c => c.clip.name == "Hunter_" + state && c.weight > 0.99f),
+                        "Unexpected clip during " + state);
+                    Require(state == "Idle" || (foot.position - footPosition).sqrMagnitude > 0.000001f,
+                        state + " must animate Hunter's foot.");
+                    var offset = hips.position - hipsPosition;
+                    Require(new Vector2(offset.x, offset.z).magnitude < 0.25f, state + " drifts away from the collider.");
+                    Require((visual.transform.position - rootPosition).sqrMagnitude < 0.000001f, "Animation must not displace the root.");
+                    float lowestSole = float.PositiveInfinity;
+                    float highestSole = float.NegativeInfinity;
+                    for (int sample = 0; sample < 30; sample++)
+                    {
+                        playback.Play("Base Layer." + state, 0, sample / 30f);
+                        graph.Evaluate(0);
+                        renderer.BakeMesh(mesh);
+                        float sole = mesh.vertices.Min(v => renderer.transform.TransformPoint(v).y) - prefabRootHeight;
+                        lowestSole = Mathf.Min(lowestSole, sole);
+                        highestSole = Mathf.Max(highestSole, sole);
+                    }
+                    Require(Mathf.Abs(lowestSole) < 0.02f, state + " must contact the ground within 2 cm.");
+                    Require(state != "Idle" || highestSole < 0.02f, "Idle must not hover above the ground.");
+                }
+            }
+            finally
+            {
+                graph.Destroy();
+                UnityEngine.Object.DestroyImmediate(mesh);
+                UnityEngine.Object.DestroyImmediate(visual);
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
         }
 
         private static void CheckBuildSceneResolution()
