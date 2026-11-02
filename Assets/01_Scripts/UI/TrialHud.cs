@@ -28,12 +28,18 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Button parryableAttackButton;
         [SerializeField] private UnityEngine.UI.Button unblockableAttackButton;
         [SerializeField] private UnityEngine.UI.Button areaAttackButton;
+        [SerializeField] private UnityEngine.UI.Slider bossPostureBar;
+        [SerializeField] private TMP_Text bossCueText;
+        [SerializeField] private GameObject resultPanel;
+        [SerializeField] private TMP_Text resultText;
+        [SerializeField] private UnityEngine.UI.Button retryButton;
 
         private void Awake()
         {
             input.MenuChanged += ShowMenu;
             resumeButton.onClick.AddListener(() => input.SetMenuOpen(false));
             resetButton.onClick.AddListener(input.RequestReset);
+            retryButton.onClick.AddListener(input.RequestReset);
             startButton.onClick.AddListener(session.StartSession);
             stopButton.onClick.AddListener(session.StopSession);
             normalAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Normal));
@@ -53,6 +59,15 @@ namespace ContractSlayers
         {
             var hunter = session.Hunter;
             bool ready = hunter != null && hunter.Object != null && hunter.Object.IsValid;
+            var boss = session.Boss;
+            bool bossReady = boss != null && boss.Object != null && boss.Object.IsValid;
+            bool finished = bossReady && (boss.Result == AttemptPhase.Victory || boss.Result == AttemptPhase.Defeat);
+            resultPanel.SetActive(finished);
+            resultText.text = finished && boss.Result == AttemptPhase.Victory ? "VICTORIA\nGuardián de Ceniza derrotado" :
+                "DERROTA\nObserva la preparación. Castiga la recuperación.";
+            retryButton.interactable = ready && !session.Busy;
+            input.SetUiCapture(finished);
+            menu.SetActive(input.MenuOpen && !finished);
             healthBar.value = ready ? hunter.Health / hunter.Definition.MaxHealth : 0f;
             staminaBar.value = ready ? hunter.Stamina / hunter.Definition.MaxStamina : 0f;
             healthText.text = ready ? $"VIDA  {hunter.Health:0} / {hunter.Definition.MaxHealth:0}" : "VIDA  —";
@@ -75,6 +90,17 @@ namespace ContractSlayers
             trainingText.text = (targetReady ? $"MUÑECO  {dummy.Health:0}/{dummy.MaxHealth:0}" : "MUÑECO  —") +
                 (emitter != null && emitter.Object.IsValid && emitter.Mode != TrainingAttack.None ?
                 $"\nEMISOR: {TrainingName(emitter.Mode)}\n{WindowName(emitter.Window)} · {emitter.SecondsUntilImpact:0.00} s al impacto" : "\nEsc: solicitar golpe de prueba");
+            bossPostureBar.gameObject.SetActive(session.IsBossTrial);
+            bossCueText.gameObject.SetActive(session.IsBossTrial);
+            if (session.IsBossTrial)
+            {
+                dummyHealthBar.value = bossReady ? boss.Health / boss.MaxHealth : 0;
+                bossPostureBar.value = bossReady ? boss.Posture / boss.Definition.Boss.MaxPosture : 0;
+                trainingText.text = bossReady ? $"{boss.Definition.Boss.DisplayName}\nVIDA {boss.Health:0}/{boss.MaxHealth:0} · FASE {boss.Phase}\nPOSTURA {boss.Posture:0}/{boss.Definition.Boss.MaxPosture:0}" : "GUARDIÁN DE CENIZA";
+                bossCueText.text = bossReady ? BossVisuals.Cue(boss.State, boss.Pattern, boss.Step, boss.Phase) +
+                    (boss.AshPresent ? (boss.AshActive ? "\nCENIZA ACTIVA · SAL DE LA FRANJA" : "\n¡CENIZA! · ABANDONA LA FRANJA") : "") : "";
+                if (bossReady) statusText.text = $"Individual · Intento {session.AttemptNumber}";
+            }
         }
 
         private static string ActionName(HunterAction action) => action switch
@@ -96,6 +122,7 @@ namespace ContractSlayers
 
         private void OnDestroy()
         {
+            if (input != null) input.SetUiCapture(false);
             if (input != null) input.MenuChanged -= ShowMenu;
         }
     }

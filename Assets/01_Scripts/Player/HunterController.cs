@@ -54,7 +54,6 @@ namespace ContractSlayers
                 SpawnPosition = transform.position;
                 SpawnYaw = transform.eulerAngles.y;
                 ResetHunter();
-                Phase = AttemptPhase.Preparation;
             }
         }
 
@@ -67,6 +66,11 @@ namespace ContractSlayers
             {
                 ResetHunter();
                 if (Runner.GameMode == GameMode.Single && trial != null) trial.RestoreTraining();
+                kcc.Move(Vector3.zero);
+                return;
+            }
+            if (Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat)
+            {
                 kcc.Move(Vector3.zero);
                 return;
             }
@@ -197,7 +201,8 @@ namespace ContractSlayers
             return true;
         }
 
-        protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) => CombatRules.ResolveDefense(attack,
+        protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) =>
+            Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat ? new HitResolution(DamageOutcome.Rejected) : CombatRules.ResolveDefense(attack,
             IsInvulnerable, Action == HunterAction.Block, CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
             IsParrying, Stamina, combat.BlockDamageMultiplier, combat.ParryPostureContribution);
 
@@ -212,17 +217,30 @@ namespace ContractSlayers
 
         private void ResetHunter()
         {
+            Phase = AttemptPhase.Preparation;
             Health = MaxHealth;
             Stamina = definition.MaxStamina;
             HealingCharges = combat.HealingCharges;
             Enter(HunterAction.Ready);
             HealApplied = false;
             ClearFeedback();
+            RecoveryTicks = 0;
+            DodgeDirection = Vector3.zero;
             hitbox.BeginStrike();
             SprintExhausted = false;
             RegenerationTimer = TickTimer.None;
             kcc.SetPosition(SpawnPosition);
             kcc.SetLookRotation(0f, SpawnYaw);
+            kcc.ResetVelocity();
+        }
+
+        public void FinishAttempt(AttemptPhase result)
+        {
+            if (!HasStateAuthority) return;
+            Phase = result;
+            Enter(Health <= 0 ? HunterAction.Dead : HunterAction.Ready);
+            HealApplied = false;
+            hitbox.BeginStrike();
             kcc.ResetVelocity();
         }
 

@@ -1,0 +1,122 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1576ab98772aecb43b6ac8507a787ad8, type: 3}
+  m_Name: AshGuardianCombat
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossCombatDefinition
+  Boss: {fileID: 11400000, guid: 11b0e8915df5e264f83027cbe65e7055, type: 2}
+  DetectionRange: 24
+  MoveSpeed: 2.6
+  TurnSpeed: 180
+  PreferredDistance: 2.3
+  SequencePause: 0.75
+  TransitionDuration: 2.5
+  PostureBreakDuration: 3
+  HeavyPostureMultiplier: 1
+  ParryPostureMultiplier: 1
+  VulnerableDamageMultiplier: 1.25
+  Combo:
+  - Timing:
+      Windup: 0.7
+      Active: 0.18
+      Recovery: 0.35
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 18
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 3.3
+    Arc: 120
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 0
+  - Timing:
+      Windup: 0.5
+      Active: 0.18
+      Recovery: 1.15
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 20
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 3.3
+    Arc: 120
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 0
+  - Timing:
+      Windup: 1.05
+      Active: 0.2
+      Recovery: 1.5
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 24
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 3.5
+    Arc: 130
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 0
+  Thrust:
+    Timing:
+      Windup: 0.9
+      Active: 0.18
+      Recovery: 1.35
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 26
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 4.2
+    Arc: 30
+    Parryable: 1
+    Unblockable: 0
+    IsArea: 0
+  Overhead:
+    Timing:
+      Windup: 1.5
+      Active: 0.22
+      Recovery: 2.4
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 36
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 4.5
+    Arc: 38
+    Parryable: 0
+    Unblockable: 1
+    IsArea: 0
+  AshWarning: 0.85
+  AshDuration: 3
+  AshSize: {x: 1.5, y: 6}
+  AshDamage:
+    Timing:
+      Windup: 0.22
+      Active: 0.12
+      Recovery: 0.35
+      AllowDodgeCancel: 1
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 18
+    BlockCost: 20
+    PostureContribution: 0
+    Range: 2.4
+    Arc: 110
+    Parryable: 0
+    Unblockable: 1
+    IsArea: 1

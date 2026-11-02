@@ -28,9 +28,22 @@ namespace ContractSlayers
 
         public void Resolve(AttackDefinition attack)
         {
+            ResolveTargets(attack, false, Vector2.zero);
+        }
+
+        public void ResolveBox(AttackDefinition attack, Vector2 size)
+        {
+            ResolveTargets(attack, true, size);
+        }
+
+        private void ResolveTargets(AttackDefinition attack, bool box, Vector2 size)
+        {
             if (!HasStateAuthority || attack == null) return;
             var physics = Runner.GetPhysicsScene();
-            int count = physics.OverlapSphere(Origin, attack.Range, overlaps, collisionMask, QueryTriggerInteraction.Ignore);
+            int strike = StrikeId;
+            int count = box ? physics.OverlapBox(Origin, new Vector3(size.x * 0.5f, 1.8f, size.y * 0.5f), overlaps,
+                transform.rotation, collisionMask, QueryTriggerInteraction.Ignore) :
+                physics.OverlapSphere(Origin, attack.Range, overlaps, collisionMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var target = overlaps[i].GetComponentInParent<Combatant>();
@@ -39,7 +52,8 @@ namespace ContractSlayers
                 for (int j = 0; j < HitCount; j++) if (HitTargets[j] == target.Object.Id) alreadyHit = true;
                 if (alreadyHit || HitCount >= HitTargets.Length) continue;
                 Vector3 point = overlaps[i].ClosestPoint(Origin);
-                if ((point - Origin).sqrMagnitude > attack.Range * attack.Range ||
+                if (box ? !BossRules.InsideAsh(target.transform.position, transform.position, transform.rotation, size) :
+                    (point - Origin).sqrMagnitude > attack.Range * attack.Range ||
                     !CombatRules.InArc(transform.forward, target.AimPoint - Origin, attack.IsArea ? 360 : attack.Arc)) continue;
                 Vector3 sight = target.AimPoint - Origin;
                 if (physics.Raycast(Origin, sight.normalized, out var obstacle, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore) &&
@@ -49,6 +63,8 @@ namespace ContractSlayers
                 var result = target.ReceiveHit(this, attack);
                 LastOutcome = result.Outcome;
                 LastPostureContribution = result.PostureContribution;
+                GetComponentInParent<Combatant>()?.OnAttackResolved(result);
+                if (StrikeId != strike) return;
             }
         }
     }

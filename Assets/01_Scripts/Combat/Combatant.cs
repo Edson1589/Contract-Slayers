@@ -30,6 +30,7 @@ namespace ContractSlayers
         protected virtual HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) =>
             new HitResolution(DamageOutcome.Hit, attack.Damage, postureContribution: attack.PostureContribution);
         protected virtual void OnHitResolved(HitResolution result) { }
+        public virtual void OnAttackResolved(HitResolution result) { }
         protected void ClearFeedback() { LastOutcome = DamageOutcome.Rejected; FeedbackTimer = TickTimer.None; }
     }
 }

@@ -22,6 +22,7 @@ namespace ContractSlayers
         public float Yaw => pivot.eulerAngles.y;
         public float Sensitivity { get => sensitivity; set => sensitivity = Mathf.Clamp(value, 0.01f, 1f); }
         public bool InvertY { get => invertY; set => invertY = value; }
+        public void SetLockTarget(Transform target) { lockTarget = target; IsLocked = false; }
 
         public void Bind(HunterController localHunter)
         {
@@ -41,7 +42,8 @@ namespace ContractSlayers
             var origin = hunter.transform.position + Vector3.up * 1.4f;
             var offset = lockTarget.position - origin;
             return offset.sqrMagnitude <= lockRange * lockRange &&
-                !Physics.Raycast(origin, offset.normalized, offset.magnitude, obstructionMask, QueryTriggerInteraction.Ignore);
+                (!Physics.Raycast(origin, offset.normalized, out var hit, offset.magnitude, obstructionMask, QueryTriggerInteraction.Ignore) ||
+                 hit.collider.transform.root == lockTarget.root);
         }
 
         private void LateUpdate()

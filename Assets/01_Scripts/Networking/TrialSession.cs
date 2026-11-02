@@ -19,12 +19,16 @@ namespace ContractSlayers
         [SerializeField] private NetworkObject emitterPrefab;
         [SerializeField] private Transform trainingSpawn;
         [SerializeField] private Transform emitterSpawn;
+        [SerializeField] private NetworkObject bossPrefab;
+        [SerializeField] private Transform bossSpawn;
         private NetworkRunner runner;
         private bool busy;
         private bool destroying;
         public HunterController Hunter { get; private set; }
         public TrainingDummy Dummy { get; private set; }
         public TrainingEmitter Emitter { get; private set; }
+        public BossController Boss { get; private set; }
+        public bool IsBossTrial => bossPrefab != null;
         public bool Busy => busy;
         public bool IsRunning => runner != null && runner.IsRunning;
         public string Status { get; private set; } = "Sin sesión";
@@ -42,7 +46,8 @@ namespace ContractSlayers
             {
                 await CleanupRunner();
                 if (destroying) return;
-                if (hunterPrefab == null || spawnPoint == null || contract == null || dummyPrefab == null || emitterPrefab == null || trainingSpawn == null || emitterSpawn == null)
+                if (hunterPrefab == null || spawnPoint == null || contract == null ||
+                    (IsBossTrial ? bossSpawn == null : dummyPrefab == null || emitterPrefab == null || trainingSpawn == null || emitterSpawn == null))
                     throw new InvalidOperationException("Trial scene references are incomplete.");
                 int buildIndex = gameObject.scene.buildIndex;
                 if (buildIndex < 0) throw new InvalidOperationException("Add TestArena to the build scene list.");
@@ -64,9 +69,15 @@ namespace ContractSlayers
                 var spawned = runner.Spawn(hunterPrefab, spawnPoint.position, spawnPoint.rotation, runner.LocalPlayer);
                 runner.SetPlayerObject(runner.LocalPlayer, spawned);
                 Hunter = spawned.GetComponent<HunterController>();
-                Dummy = runner.Spawn(dummyPrefab, trainingSpawn.position, trainingSpawn.rotation).GetComponent<TrainingDummy>();
-                Emitter = runner.Spawn(emitterPrefab, emitterSpawn.position, emitterSpawn.rotation).GetComponent<TrainingEmitter>();
+                if (IsBossTrial)
+                    Boss = runner.Spawn(bossPrefab, bossSpawn.position, bossSpawn.rotation).GetComponent<BossController>();
+                else
+                {
+                    Dummy = runner.Spawn(dummyPrefab, trainingSpawn.position, trainingSpawn.rotation).GetComponent<TrainingDummy>();
+                    Emitter = runner.Spawn(emitterPrefab, emitterSpawn.position, emitterSpawn.rotation).GetComponent<TrainingEmitter>();
+                }
                 hunterCamera.Bind(Hunter);
+                if (Boss != null) hunterCamera.SetLockTarget(Boss.LockPoint);
                 AttemptNumber++;
                 Status = "Individual · Preparación";
                 input.SetMenuOpen(false);
@@ -106,6 +117,7 @@ namespace ContractSlayers
             Hunter = null;
             Dummy = null;
             Emitter = null;
+            Boss = null;
             if (hunterCamera != null) hunterCamera.Bind(null);
             var oldRunner = runner;
             runner = null;
@@ -130,6 +142,15 @@ namespace ContractSlayers
             if (runner == null || runner.GameMode != GameMode.Single) return;
             if (Dummy != null) Dummy.Restore();
             if (Emitter != null) Emitter.ResetEmitter();
+            if (Boss != null)
+            {
+                Boss.Restore();
+                AttemptNumber++;
+                input.ClearPending();
+                input.SetMenuOpen(false);
+                hunterCamera.Bind(Hunter);
+                hunterCamera.SetLockTarget(Boss.LockPoint);
+            }
         }
         public void OnInputMissing(NetworkRunner source, PlayerRef player, NetworkInput networkInput) => networkInput.Set(default(HunterNetworkInput));
         public void OnShutdown(NetworkRunner source, ShutdownReason reason)
@@ -138,6 +159,7 @@ namespace ContractSlayers
             Hunter = null;
             Dummy = null;
             Emitter = null;
+            Boss = null;
             hunterCamera.Bind(null);
             Status = "Sesión cerrada: " + reason;
             input.ClearPending();
@@ -145,7 +167,12 @@ namespace ContractSlayers
             runner = null;
             Destroy(source.gameObject);
         }
-        public void OnPlayerJoined(NetworkRunner source, PlayerRef player) { }
+        public void OnPlayerJoined(NetworkRunner source, PlayerRef player)
+        {
+            if (source != runner || player != source.LocalPlayer || Hunter == null) return;
+            // Single mode can add its local player after StartGame returns, replacing the earlier player metadata.
+            source.SetPlayerObject(player, Hunter.Object);
+        }
         public void OnPlayerLeft(NetworkRunner source, PlayerRef player) { }
         public void OnConnectedToServer(NetworkRunner source) { }
         public void OnDisconnectedFromServer(NetworkRunner source, NetDisconnectReason reason) { }
