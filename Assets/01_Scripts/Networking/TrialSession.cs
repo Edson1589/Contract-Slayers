@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 
 namespace ContractSlayers
 {
-    public sealed class TrialSession : MonoBehaviour, INetworkRunnerCallbacks
+    public sealed partial class TrialSession : MonoBehaviour, INetworkRunnerCallbacks
     {
         [SerializeField] private NetworkObject hunterPrefab;
         [SerializeField] private Transform spawnPoint;
@@ -28,17 +28,22 @@ namespace ContractSlayers
         public TrainingDummy Dummy { get; private set; }
         public TrainingEmitter Emitter { get; private set; }
         public BossController Boss { get; private set; }
-        public bool IsBossTrial => bossPrefab != null;
+        public bool IsBossTrial => IsExpedition ? Boss != null : bossPrefab != null;
         public bool Busy => busy;
         public bool IsRunning => runner != null && runner.IsRunning;
         public string Status { get; private set; } = "Sin sesión";
         public int AttemptNumber { get; private set; }
         public ContractDefinition Contract => contract;
 
-        private void Start() => StartSession();
+        private void Start()
+        {
+            if (!IsExpedition) StartSession();
+            else { Options.Apply(hunterCamera); input.SetUiCapture(true); }
+        }
 
         public async void StartSession()
         {
+            if (IsExpedition) { await StartExpeditionSession(); return; }
             if (busy || IsRunning || destroying) return;
             busy = true;
             Status = "Iniciando sesión individual…";
@@ -51,20 +56,7 @@ namespace ContractSlayers
                     throw new InvalidOperationException("Trial scene references are incomplete.");
                 int buildIndex = gameObject.scene.buildIndex;
                 if (buildIndex < 0) throw new InvalidOperationException("Add TestArena to the build scene list.");
-                runner = new GameObject("SoloRunner").AddComponent<NetworkRunner>();
-                runner.ProvideInput = true;
-                runner.AddCallbacks(this);
-                var scenes = new NetworkSceneInfo();
-                scenes.AddSceneRef(SceneRef.FromIndex(buildIndex), LoadSceneMode.Additive);
-                var result = await runner.StartGame(new StartGameArgs
-                {
-                    GameMode = GameMode.Single,
-                    PlayerCount = 1,
-                    Scene = scenes,
-                    SceneManager = runner.gameObject.AddComponent<TrialSceneManager>(),
-                    ObjectProvider = runner.gameObject.AddComponent<NetworkObjectProviderDefault>()
-                });
-                if (!result.Ok) throw new InvalidOperationException(result.ShutdownReason.ToString());
+                await StartRunner(buildIndex, LoadSceneMode.Additive);
                 if (destroying) { await CleanupRunner(); return; }
                 var spawned = runner.Spawn(hunterPrefab, spawnPoint.position, spawnPoint.rotation, runner.LocalPlayer);
                 runner.SetPlayerObject(runner.LocalPlayer, spawned);
@@ -114,6 +106,11 @@ namespace ContractSlayers
         private async Task CleanupRunner()
         {
             if (input != null) input.ClearPending();
+            PracticeActive = false;
+            practiceRequested = false;
+            CurrentInteraction = null;
+            SceneContext = null;
+            interactions = Array.Empty<RefugeInteraction>();
             Hunter = null;
             Dummy = null;
             Emitter = null;
@@ -129,6 +126,7 @@ namespace ContractSlayers
         private async void OnDestroy()
         {
             destroying = true;
+            if (Active == this) Active = null;
             if (busy) return;
             try { await CleanupRunner(); }
             catch (Exception error) { Debug.LogWarning("Solo teardown failed: " + error.Message); }
@@ -145,17 +143,24 @@ namespace ContractSlayers
             if (Boss != null)
             {
                 Boss.Restore();
-                AttemptNumber++;
+                if (IsExpedition) { Boss.PrepareEncounter(); SceneContext.ArenaGate.enabled = false; }
+                else AttemptNumber++;
                 input.ClearPending();
                 input.SetMenuOpen(false);
                 hunterCamera.Bind(Hunter);
                 hunterCamera.SetLockTarget(Boss.LockPoint);
             }
+            if (IsExpedition && IsRefuge) RestorePractice();
         }
         public void OnInputMissing(NetworkRunner source, PlayerRef player, NetworkInput networkInput) => networkInput.Set(default(HunterNetworkInput));
         public void OnShutdown(NetworkRunner source, ShutdownReason reason)
         {
             if (source != runner || destroying) return;
+            PracticeActive = false;
+            practiceRequested = false;
+            CurrentInteraction = null;
+            SceneContext = null;
+            interactions = Array.Empty<RefugeInteraction>();
             Hunter = null;
             Dummy = null;
             Emitter = null;

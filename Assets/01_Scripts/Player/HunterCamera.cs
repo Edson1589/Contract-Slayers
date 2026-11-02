@@ -12,6 +12,7 @@ namespace ContractSlayers
         [SerializeField] private Transform lockTarget;
         [SerializeField] private LayerMask obstructionMask = 1;
         [SerializeField, Min(0.01f)] private float sensitivity = 0.12f;
+        [SerializeField, Min(0.01f)] private float verticalSensitivity = 0.12f;
         [SerializeField] private bool invertY;
         [SerializeField, Min(1)] private float lockRange = 25f;
         [SerializeField, Min(0.1f)] private float rotationSmoothing = 10f;
@@ -21,6 +22,7 @@ namespace ContractSlayers
         public bool IsLocked { get; private set; }
         public float Yaw => pivot.eulerAngles.y;
         public float Sensitivity { get => sensitivity; set => sensitivity = Mathf.Clamp(value, 0.01f, 1f); }
+        public float VerticalSensitivity { get => verticalSensitivity; set => verticalSensitivity = Mathf.Clamp(value, 0.01f, 1f); }
         public bool InvertY { get => invertY; set => invertY = value; }
         public void SetLockTarget(Transform target) { lockTarget = target; IsLocked = false; }
 
@@ -61,7 +63,7 @@ namespace ContractSlayers
                 }
                 else if (input.GameplayEnabled)
                 {
-                    var look = input.Look * sensitivity;
+                    var look = Vector2.Scale(input.Look, new Vector2(sensitivity, verticalSensitivity));
                     // Mouse delta is already per-frame; multiplying by deltaTime makes sensitivity FPS-dependent.
                     yaw = Mathf.Repeat(yaw + look.x, 360f);
                     pitch = Mathf.Clamp(pitch + look.y * (invertY ? 1f : -1f), -35f, 65f);

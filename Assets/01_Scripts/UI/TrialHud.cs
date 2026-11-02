@@ -36,6 +36,7 @@ namespace ContractSlayers
 
         private void Awake()
         {
+            if (session.IsExpedition) return;
             input.MenuChanged += ShowMenu;
             resumeButton.onClick.AddListener(() => input.SetMenuOpen(false));
             resetButton.onClick.AddListener(input.RequestReset);
@@ -49,7 +50,7 @@ namespace ContractSlayers
             invertToggle.SetIsOnWithoutNotify(hunterCamera.InvertY);
             invertToggle.onValueChanged.AddListener(value => hunterCamera.InvertY = value);
             sensitivitySlider.SetValueWithoutNotify(hunterCamera.Sensitivity);
-            sensitivitySlider.onValueChanged.AddListener(value => hunterCamera.Sensitivity = value);
+            sensitivitySlider.onValueChanged.AddListener(value => { hunterCamera.Sensitivity = value; hunterCamera.VerticalSensitivity = value; });
             ShowMenu(input.MenuOpen);
         }
 
@@ -62,12 +63,15 @@ namespace ContractSlayers
             var boss = session.Boss;
             bool bossReady = boss != null && boss.Object != null && boss.Object.IsValid;
             bool finished = bossReady && (boss.Result == AttemptPhase.Victory || boss.Result == AttemptPhase.Defeat);
-            resultPanel.SetActive(finished);
+            resultPanel.SetActive(finished && !session.IsExpedition);
             resultText.text = finished && boss.Result == AttemptPhase.Victory ? "VICTORIA\nGuardián de Ceniza derrotado" :
                 "DERROTA\nObserva la preparación. Castiga la recuperación.";
             retryButton.interactable = ready && !session.Busy;
-            input.SetUiCapture(finished);
-            menu.SetActive(input.MenuOpen && !finished);
+            if (!session.IsExpedition)
+            {
+                input.SetUiCapture(finished);
+                menu.SetActive(input.MenuOpen && !finished);
+            }
             healthBar.value = ready ? hunter.Health / hunter.Definition.MaxHealth : 0f;
             staminaBar.value = ready ? hunter.Stamina / hunter.Definition.MaxStamina : 0f;
             healthText.text = ready ? $"VIDA  {hunter.Health:0} / {hunter.Definition.MaxHealth:0}" : "VIDA  —";
@@ -122,7 +126,7 @@ namespace ContractSlayers
 
         private void OnDestroy()
         {
-            if (input != null) input.SetUiCapture(false);
+            if (input != null && !session.IsExpedition) input.SetUiCapture(false);
             if (input != null) input.MenuChanged -= ShowMenu;
         }
     }

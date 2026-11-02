@@ -110,6 +110,7 @@ namespace ContractSlayers
             kcc.Move(velocity);
             // Resolve test hits after this tick's defensive intent and KCC displacement.
             if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveTrainingTick();
+            if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveExpeditionTick(input);
         }
 
         private void UpdateAction(HunterNetworkInput input, Vector3 direction)
@@ -242,6 +243,20 @@ namespace ContractSlayers
             HealApplied = false;
             hitbox.BeginStrike();
             kcc.ResetVelocity();
+        }
+
+        public void PlaceForPractice(Transform point)
+        {
+            if (!HasStateAuthority || trial == null || !trial.IsRefuge || point == null) return;
+            kcc.SetPosition(point.position);
+            kcc.SetLookRotation(0, point.eulerAngles.y);
+            kcc.ResetVelocity();
+        }
+
+        public void PreparePracticeHealing()
+        {
+            if (HasStateAuthority && trial != null && trial.IsRefuge && trial.PracticeActive)
+                Health = Mathf.Min(Health, MaxHealth * 0.6f);
         }
 
         public override void Render()

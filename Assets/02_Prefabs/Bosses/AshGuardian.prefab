@@ -2084,6 +2084,7 @@ GameObject:
   - component: {fileID: 2495013947344342307}
   - component: {fileID: 2458932202322049722}
   - component: {fileID: 8980519748492955203}
+  - component: {fileID: 368285580563609977}
   m_Layer: 2
   m_Name: AshGuardian
   m_TagString: Untagged
@@ -2273,6 +2274,12 @@ MonoBehaviour:
   _Target: {fileID: 0}
   _StartedTick: 0
   _Attempt: 0
+  _EncounterEnabled:
+    RawValue: 0
+  _AttemptId:
+    _length: 0
+    _data:
+      Data: 00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000
   _AshPresent:
     RawValue: 0
   _AshStartedTick: 0
@@ -2401,6 +2408,19 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &368285580563609977
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7314599325036935399}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0030c9de20d2ab54191c11b28f65522e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.SessionAudioVolume
+  IsMusic: 0
 --- !u!1 &8829611586464783335
 GameObject:
   m_ObjectHideFlags: 0

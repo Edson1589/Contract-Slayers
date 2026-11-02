@@ -19,6 +19,8 @@ namespace ContractSlayers
         [Networked] public NetworkObject Target { get; private set; }
         [Networked] public int StartedTick { get; private set; }
         [Networked] public int Attempt { get; private set; }
+        [Networked] public NetworkBool EncounterEnabled { get; private set; }
+        [Networked] public NetworkString<_64> AttemptId { get; private set; }
         [Networked] private int SequenceNumber { get; set; }
         [Networked] private TickTimer Pause { get; set; }
         [Networked] private Vector3 SpawnPosition { get; set; }
@@ -58,6 +60,8 @@ namespace ContractSlayers
             Step = 0;
             Target = null;
             Result = AttemptPhase.Preparation;
+            EncounterEnabled = true;
+            AttemptId = "";
             Pause = TickTimer.None;
             Attempt++;
             CancelHazard();
@@ -68,7 +72,7 @@ namespace ContractSlayers
 
         public override void FixedUpdateNetwork()
         {
-            if (!HasStateAuthority || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
+            if (!HasStateAuthority || !EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
             if (State == BossState.Staggered || State == BossState.PhaseTransition)
             {
                 float duration = State == BossState.Staggered ? definition.PostureBreakDuration : definition.TransitionDuration;
@@ -119,7 +123,7 @@ namespace ContractSlayers
         // Resolve after all hunters have submitted this tick's defense and KCC displacement.
         public void AfterTick()
         {
-            if (!HasStateAuthority || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
+            if (!HasStateAuthority || !EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
             if (Runner.GameMode == GameMode.Single && Target != null && !LivingTarget()) { Finish(AttemptPhase.Defeat); return; }
             if (State == BossState.Attacking)
             {
@@ -169,7 +173,7 @@ namespace ContractSlayers
 
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack)
         {
-            if (Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || State == BossState.PhaseTransition)
+            if (!EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || State == BossState.PhaseTransition)
                 return new HitResolution(DamageOutcome.Rejected);
             return new HitResolution(DamageOutcome.Hit, attack.Damage * (State == BossState.Staggered ? definition.VulnerableDamageMultiplier : 1),
                 postureContribution: attack.PostureContribution * definition.HeavyPostureMultiplier);
@@ -216,6 +220,22 @@ namespace ContractSlayers
             AshCenter = new Vector3(AshCenter.x, SpawnPosition.y, AshCenter.z);
             ashHitbox.transform.SetPositionAndRotation(AshCenter, AshRotation);
             ashHitbox.BeginStrike();
+        }
+        public void PrepareEncounter()
+        {
+            if (!HasStateAuthority) return;
+            EncounterEnabled = false;
+            Target = null;
+            CancelHazard();
+            Enter(BossState.Idle);
+        }
+
+        public bool BeginEncounter(string attemptId)
+        {
+            if (!HasStateAuthority || EncounterEnabled || Result != AttemptPhase.Preparation || string.IsNullOrWhiteSpace(attemptId)) return false;
+            AttemptId = attemptId;
+            EncounterEnabled = true;
+            return true;
         }
         private void CancelHazard() { AshPresent = false; AshCreated = false; AshStartedTick = 0; ashHitbox.BeginStrike(); }
         private void Finish(AttemptPhase result)

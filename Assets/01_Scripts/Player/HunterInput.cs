@@ -12,10 +12,11 @@ namespace ContractSlayers
         private InputActionMap gameplay;
         private NetworkButtons presses;
         private bool uiCapture;
+        private bool waitForRelease;
         private bool resetRequested;
         private TrainingAttack testAttack;
         public bool MenuOpen { get; private set; }
-        public bool GameplayEnabled => Application.isFocused && !MenuOpen && !uiCapture && !TextInputSelected();
+        public bool GameplayEnabled => Application.isFocused && !MenuOpen && !uiCapture && !waitForRelease && !TextInputSelected();
         public Vector2 Look => GameplayEnabled ? gameplay.FindAction("Look").ReadValue<Vector2>() : Vector2.zero;
         public bool LockPressed => GameplayEnabled && gameplay.FindAction("LockTarget").WasPressedThisFrame();
         public event System.Action<bool> MenuChanged;
@@ -29,6 +30,9 @@ namespace ContractSlayers
 
         private void Update()
         {
+            if (waitForRelease && !(Keyboard.current != null && Keyboard.current.anyKey.isPressed) &&
+                !(Mouse.current != null && (Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed || Mouse.current.middleButton.isPressed)))
+                waitForRelease = false;
             if (instance.FindAction("UI/Menu").WasPressedThisFrame())
                 SetMenuOpen(!MenuOpen);
             if (GameplayEnabled)
@@ -56,10 +60,17 @@ namespace ContractSlayers
             if (gameplay.FindAction(name).WasPressedThisFrame()) presses.Set(button, true);
         }
 
-        public void SetUiCapture(bool captured) => uiCapture = captured;
+        public void SetUiCapture(bool captured)
+        {
+            if (uiCapture && !captured) waitForRelease = true;
+            uiCapture = captured;
+            if (captured) presses = default;
+        }
 
         public void SetMenuOpen(bool open)
         {
+            if (MenuOpen == open) return;
+            if (!open) waitForRelease = true;
             MenuOpen = open;
             presses = default;
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
@@ -68,7 +79,7 @@ namespace ContractSlayers
 
         public void RequestReset() => resetRequested = true;
         public void ClearPending() { presses = default; resetRequested = false; testAttack = TrainingAttack.None; }
-        public void RequestTestAttack(TrainingAttack attack) { testAttack = attack; SetMenuOpen(false); }
+        public void RequestTestAttack(TrainingAttack attack) { SetMenuOpen(false); testAttack = attack; }
 
         public HunterNetworkInput Consume(float cameraYaw)
         {

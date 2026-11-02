@@ -282,7 +282,7 @@ namespace ContractSlayers.Editor
                 foreach (var component in root.GetComponentsInChildren<MonoBehaviour>(true)) CheckReferences(component);
             Require(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0, "No runner may be started by validation.");
             Require(UnityEngine.Object.FindAnyObjectByType<TrialSession>().IsBossTrial, "Trial is not configured for the boss.");
-            Require(EditorBuildSettings.scenes.First(s => s.enabled).path == TrialSetup.ScenePath, "TestArena must be the first enabled build scene.");
+            Require(EditorBuildSettings.scenes.Any(s => s.enabled && s.path == TrialSetup.ScenePath), "TestArena must remain available for focused combat checks.");
             Debug.Log("Phase 3 edit-mode checks passed: boss data, defense rules, phase boundaries, posture, hazard geometry, serialized references and Fusion prefab baking. No gameplay was run.");
         }
 
