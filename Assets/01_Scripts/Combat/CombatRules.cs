@@ -43,16 +43,17 @@ namespace ContractSlayers
             authority && sameRunner && source != target && health > 0;
 
         public static HitResolution ResolveDefense(AttackDefinition attack, bool invulnerable, bool blocking, bool frontal,
-            bool parryWindow, float stamina, float blockMultiplier, float parryPosture)
+            bool parryWindow, float stamina, float blockMultiplier, float parryPosture, float blockCostMultiplier = 1f)
         {
             if (invulnerable) return new HitResolution(DamageOutcome.Evaded);
             if (blocking && frontal && !attack.Unblockable)
             {
                 if (parryWindow && attack.Parryable && !attack.IsArea)
                     return new HitResolution(DamageOutcome.Parried, postureContribution: parryPosture);
-                bool enough = stamina >= attack.BlockCost;
-                return new HitResolution(stamina <= attack.BlockCost ? DamageOutcome.GuardBroken : DamageOutcome.Blocked,
-                    enough ? attack.Damage * blockMultiplier : attack.Damage, Mathf.Min(stamina, attack.BlockCost));
+                float blockCost = attack.BlockCost * blockCostMultiplier;
+                bool enough = stamina >= blockCost;
+                return new HitResolution(stamina <= blockCost ? DamageOutcome.GuardBroken : DamageOutcome.Blocked,
+                    enough ? attack.Damage * blockMultiplier : attack.Damage, Mathf.Min(stamina, blockCost));
             }
             return new HitResolution(DamageOutcome.Hit, attack.Damage, postureContribution: attack.PostureContribution);
         }

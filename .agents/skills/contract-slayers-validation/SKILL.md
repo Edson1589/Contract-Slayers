@@ -1,16 +1,18 @@
 ---
 name: contract-slayers-validation
-description: Plan or perform scoped Contract Slayers multiplayer, combat fairness, progression, and save validation using Fusion diagnostics, Unity Multiplayer Play Mode, builds, and focused tests. Use for regression checks, release evidence, or reproducing desynchronization; never treat a test plan as proof of a passed run.
+description: Review Contract Slayers checklist acceptance, plan user-run gameplay and multiplayer checks, and perform authorized static or edit-mode validation. Use for phase gates, regression evidence, save checks, or desynchronization diagnosis; never treat a test plan as proof of a passed run.
 ---
 
 # Contract Slayers validation
 
 Read [acceptance scenarios](references/acceptance-scenarios.md) and select only the rows relevant to the request or changed behavior. They derive from GDD v0.1 sections 11 and 12 and the mechanics those sections depend on. A full campaign audit needs broader evidence than a connection test.
 
+For sequential development or phase acceptance, also read the [checklist phase map](references/sequential-checklist.md). Identify task IDs and prerequisites before choosing checks. Use each task's original completion criterion in the [repository checklist](../../../Docs/Design/Contract_Slayers_Checklist_Secuencial.docx); the map does not replace the 120 source tasks.
+
 ## Scope and evidence
 
 - Inspect current code, package versions, editor readiness, and existing tests before choosing the smallest useful check. Do not install an alternative network stack or create broad test infrastructure for a narrow fix.
-- Respect execution constraints. Read-only diagnosis means no Play Mode, builds, imports, scene saves, or test runs. If execution is not authorized, produce a concrete reproduction/check plan and mark it unexecuted.
+- Do not enter or exit Play Mode. Runtime gameplay checks are performed manually by the user. Respect other execution constraints: read-only diagnosis means no builds, imports, scene saves, or test runs. Prepare concrete manual steps and mark them not run until evidence is supplied.
 - When editor execution is requested and MCP is available, use the MCP orchestration skill, identify the exact instance and active scene, and inspect compilation and play state before acting. Do not interrupt an existing session without task authority.
 - Keep compilation, static inspection, editor testing, standalone testing, visual checks, and human playtests distinct. Record actual outcomes and logs; do not infer runtime success from code structure.
 - A test run does not authorize destructive cache deletion, resetting profiles, editing vendor packages, or modifying another scene. Use disposable test profiles and isolated fixtures when saves or progress are involved.
@@ -33,6 +35,8 @@ Keep test definitions and execution separate. No tests should modify live person
 ## Report
 
 State the tested revision/context, peer count and modes, scene, relevant configuration, actions, observed result, and decisive log evidence. For each selected case use **passed**, **failed**, or **not run**. Include reproduction steps for failures and the remaining uncertainty. Do not mark an entire stage complete from a subset of passing rows.
+
+For checklist work, record phase, task IDs, implementation status, acceptance evidence, and pending user checks separately. Source checkboxes and earlier reports are not current proof; preserve pending gates until their completion criteria have evidence.
 
 ## References
 

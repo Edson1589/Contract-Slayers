@@ -86,7 +86,8 @@ namespace ContractSlayers
                 areaAttackButton.interactable = ready && session.Emitter != null && session.Emitter.Mode == TrainingAttack.None;
             combatText.text = ready ? $"CURAS  {hunter.HealingCharges}/{hunter.Combat.HealingCharges}\n{ActionName(hunter.Action)} · {WindowName(hunter.Window)}" +
                 (hunter.ComboWindowOpen ? " · ENCADENAR" : "") + (hunter.IsInvulnerable ? " · INVULNERABLE" : hunter.IsParrying ? " · PARRY" : "") +
-                $"\n{(hunter.HasFeedback ? OutcomeName(hunter.LastOutcome) : OutcomeName(hunter.Hitbox.LastOutcome))}" : "CURAS  —";
+                $"\n{(hunter.HasFeedback ? OutcomeName(hunter.LastOutcome) : OutcomeName(hunter.Hitbox.LastOutcome))}" +
+                (session.IsExpedition ? "\n" + AbilityStatus(hunter) : "") : "CURAS  —";
             var dummy = session.Dummy;
             bool targetReady = dummy != null && dummy.Object != null && dummy.Object.IsValid;
             dummyHealthBar.value = targetReady ? dummy.Health / dummy.MaxHealth : 0;
@@ -114,6 +115,9 @@ namespace ContractSlayers
             HunterAction.Block => "Bloqueo", HunterAction.Heal => "Curación", HunterAction.Staggered => "Vulnerable",
             HunterAction.Dead => "Sin vida · Esc para restaurar", _ => "Soltando defensa"
         };
+        private static string AbilityStatus(HunterController hunter) => !hunter.ImpulsoEquipped ? "HABILIDAD: sin equipar" :
+            hunter.ImpulsoActive ? $"IMPULSO ACTIVO {hunter.ImpulsoSeconds:0.0}s · CD {hunter.ImpulsoCooldownSeconds:0.0}s" :
+            hunter.ImpulsoCooldownSeconds > 0 ? $"IMPULSO · CD {hunter.ImpulsoCooldownSeconds:0.0}s" : "E · IMPULSO LISTO";
         private static string WindowName(ActionWindow window) => window switch
         { ActionWindow.Windup => "Preparación", ActionWindow.Active => "ACTIVA", ActionWindow.Recovery => "Recuperación", _ => "" };
         private static string OutcomeName(DamageOutcome outcome) => outcome switch

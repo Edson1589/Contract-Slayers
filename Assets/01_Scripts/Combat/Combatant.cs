@@ -10,6 +10,7 @@ namespace ContractSlayers
         [Networked] private TickTimer FeedbackTimer { get; set; }
         public abstract CombatTeam Team { get; }
         public abstract float MaxHealth { get; }
+        public virtual float OutgoingDamageMultiplier => 1f;
         public Vector3 AimPoint => transform.position + Vector3.up;
         public bool HasFeedback => !FeedbackTimer.ExpiredOrNotRunning(Runner);
 
@@ -19,7 +20,10 @@ namespace ContractSlayers
                 source.Runner == Runner, source.Team, Team, Health) || !HunterResourceRules.IsFinite(attack.Damage) ||
                 !HunterResourceRules.IsFinite(attack.BlockCost) || attack.Damage < 0 || attack.BlockCost < 0)
                 return new HitResolution(DamageOutcome.Rejected);
-            var result = ResolveHit(source, attack);
+            float multiplier = source.GetComponentInParent<Combatant>()?.OutgoingDamageMultiplier ?? 1f;
+            if (!HunterResourceRules.IsFinite(multiplier) || multiplier < 0) return new HitResolution(DamageOutcome.Rejected);
+            var resolved = ResolveHit(source, attack);
+            var result = new HitResolution(resolved.Outcome, resolved.Damage * multiplier, resolved.StaminaCost, resolved.PostureContribution);
             Health = Mathf.Clamp(Health - result.Damage, 0, MaxHealth);
             LastOutcome = result.Outcome;
             FeedbackTimer = TickTimer.CreateFromSeconds(Runner, 0.65f);

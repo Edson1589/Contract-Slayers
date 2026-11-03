@@ -21,7 +21,7 @@ namespace ContractSlayers
         public RefugeInteraction CurrentInteraction { get; private set; }
         public bool PracticeOffered { get; set; }
         public bool PracticeActive { get; private set; }
-        public bool PracticeCompleted { get; private set; }
+        public bool PracticeCompleted => Progression != null && Progression.Profile.TutorialCompleted;
         public PracticeStep PracticeStep { get; private set; }
         public event Action<RefugeService> InteractionRequested;
         private RefugeInteraction[] interactions = Array.Empty<RefugeInteraction>();
@@ -36,6 +36,7 @@ namespace ContractSlayers
             if (IsExpedition && Active != null && Active != this) { Destroy(transform.root.gameObject); return; }
             Active = this;
             if (IsExpedition) DontDestroyOnLoad(transform.root.gameObject);
+            InitializeProgression();
         }
 
         private async Task StartRunner(int buildIndex, LoadSceneMode loadMode)
@@ -88,6 +89,7 @@ namespace ContractSlayers
 
         public async void BeginExpedition()
         {
+            if (Progression == null || !Progression.CanSave) { Status = "Perfil no disponible para guardar. Revisa el registro del cazador."; return; }
             if (!IsRefuge || busy || !Preparation.TryStart()) return;
             contract = Preparation.Selected;
             await Travel(contract.ArenaScenePath);
@@ -95,6 +97,7 @@ namespace ContractSlayers
         public async void ReturnToRefuge()
         {
             if (!IsExpedition || !IsRunning || busy || IsRefuge) return;
+            if (!SettleVictory()) return;
             Preparation.ResetReady();
             await Travel(RefugeScenePath);
         }
@@ -140,6 +143,9 @@ namespace ContractSlayers
 
         private void ClearExpeditionActors()
         {
+            AppliedReward = null;
+            attemptReward = null;
+            settlementObserved = null;
             hunterCamera.Bind(null);
             PracticeActive = false;
             practiceRequested = false;
@@ -173,6 +179,7 @@ namespace ContractSlayers
                 hunterCamera.SetLockTarget(Boss.LockPoint);
                 interactions = Array.Empty<RefugeInteraction>();
             }
+            Hunter.ApplyProfileLoadout(Progression.Profile);
             Options.Apply(hunterCamera);
         }
 
@@ -184,6 +191,7 @@ namespace ContractSlayers
                 if (Boss != null && !Boss.EncounterEnabled && SceneContext.IsAtThreshold(Hunter.transform.position) &&
                     Boss.BeginEncounter(Guid.NewGuid().ToString("N")))
                 {
+                    CaptureAttemptReward(Boss.AttemptId.ToString());
                     AttemptNumber++;
                     SceneContext.ArenaGate.enabled = true;
                     Status = "Contrato en combate";
@@ -246,7 +254,12 @@ namespace ContractSlayers
                     break;
                 case PracticeStep.Heal:
                     if (Hunter.HealingCharges < practiceCharges && Hunter.Health > Hunter.MaxHealth * 0.6f)
-                    { PracticeStep = PracticeStep.Complete; PracticeCompleted = true; PracticeActive = false; }
+                    {
+                        PracticeStep = PracticeStep.Complete;
+                        tutorialPending = true;
+                        tutorialSaveAttempted = false;
+                        PracticeActive = false;
+                    }
                     break;
             }
         }
@@ -254,6 +267,7 @@ namespace ContractSlayers
         public async void QuitApplication()
         {
             if (busy || destroying) return;
+            if (!SettleVictory()) return;
             busy = true;
             input.ClearPending();
             input.SetUiCapture(true);

@@ -31,6 +31,8 @@ namespace ContractSlayers
         private bool changing;
         private bool wasBusy;
         private bool wasReady;
+        private int profileRevision = -1;
+        private RewardReceipt shownReward;
         public ExpeditionScreen Screen => screen;
 
         private void Awake()
@@ -100,13 +102,14 @@ namespace ContractSlayers
                 case ExpeditionScreen.Main:
                     title.text = "CONTRACT SLAYERS";
                     body.text = "GREMIO DE LOS CAZADORES\n\nPrepárate en el refugio. Estudia al Guardián de Ceniza.\nEsquiva, administra tu resistencia y aprovecha sus recuperaciones.\n\n" + session.Status;
+                    if (session.Progression != null) body.text += "\n\n" + session.Progression.Message;
                     Action(0, "Jugar solo", session.StartSession);
                     Action(1, "Opciones", OpenOptions);
                     Action(2, "Salir", session.QuitApplication);
                     break;
                 case ExpeditionScreen.Pause:
                     title.text = "EXPEDICIÓN";
-                    body.text = "La simulación continúa con el menú abierto.\n\nWASD: mover · Ratón: cámara · Central: fijar\nLMB: ligero · Shift+LMB: pesado\nEspacio: esquiva · RMB: bloqueo/parry\nQ: curación · F: interactuar · Esc: cerrar\n\n" + session.Status;
+                    body.text = "La simulación continúa con el menú abierto.\n\nWASD: mover · Ratón: cámara · Central: fijar\nLMB: ligero · Shift+LMB: pesado\nEspacio: esquiva · RMB: bloqueo/parry\nQ: curación · E: Impulso\nF: interactuar · Esc: cerrar\n\n" + session.Status;
                     Action(0, "Continuar", () => Show(ExpeditionScreen.None));
                     Action(1, "Opciones", OpenOptions);
                     if (session.IsRefuge)
@@ -117,26 +120,32 @@ namespace ContractSlayers
                     else
                     {
                         Action(2, "Abandonar y volver al refugio", session.ReturnToRefuge);
-                        Action(3, "Reintentar desde la zona segura", input.RequestReset);
+                        Action(3, "Reintentar desde la zona segura", input.RequestReset, session.CanResetAttempt);
                     }
                     break;
                 case ExpeditionScreen.Contracts:
                     title.text = "TABLÓN DE CONTRATOS";
                     body.text = contract.DisplayName + "\nDificultad: " + contract.Difficulty + " · " + contract.PhaseCount + " fases\nArena: " + contract.ArenaDisplayName +
                         "\nCondición: " + contract.Conditions + "\nAcceso: " + contract.Requirements + "\n\nPAGO PREVISTO\n" + contract.ExpectedReward +
-                        "\nTodavía no se entrega este pago.\n\nEstado: " + (!contract.IsAvailable ? "No disponible" : session.Preparation.Ready ? "LISTO PARA PARTIR" :
+                        "\nSe guarda una vez al vencer.\n\nEstado: " + (!contract.IsAvailable ? "No disponible" : session.Preparation.Ready ? "LISTO PARA PARTIR" :
                         session.Preparation.Selected == contract ? "Seleccionado · falta confirmar" : "Disponible desde el inicio");
+                    body.text += "\n\n" + Wallet(session.Progression.Profile);
                     Action(0, "Seleccionar Guardián normal", () => { session.ProposeContract(); RenderScreen(); }, contract.IsAvailable);
                     Action(1, "Confirmar preparación", () => { session.ConfirmPreparation(); RenderScreen(); }, session.Preparation.Selected != null);
-                    Action(2, "Iniciar expedición", session.BeginExpedition, session.Preparation.Ready);
+                    Action(2, "Iniciar expedición", session.BeginExpedition, session.Preparation.Ready && session.Progression.CanSave);
                     break;
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
-                    body.text = "ESPADA Y ESCUDO\n\nEl herrero preparará mejoras para ambos objetos.\n\nServicio disponible próximamente.\nTodavía no se realizan compras ni se consumen recursos.\n\nTu equipo inicial permite vencer al Guardián aprendiendo sus patrones.";
+                    body.text = SmithDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
+                    Action(0, "Mejorar espada al rango 1", () => session.BuyFirstUpgrade(EquipmentSlot.Sword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave);
+                    Action(1, "Mejorar escudo al rango 1", () => session.BuyFirstUpgrade(EquipmentSlot.Shield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave);
                     break;
                 case ExpeditionScreen.Record:
                     title.text = "REGISTRO DEL CAZADOR";
-                    body.text = $"Equipo inicial: espada y escudo\nVida base: {session.Hunter.MaxHealth:0}\nResistencia base: {session.Hunter.Definition.MaxStamina:0}\nCuraciones por intento: {session.Hunter.Combat.HealingCharges}\n\nPráctica inicial: {(session.PracticeCompleted ? "completada" : "disponible")}\n\nAtributos, habilidades y trofeos: próximamente.\nEl progreso todavía no se conserva al cerrar la aplicación.";
+                    body.text = RecordDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
+                    Action(0, "Equipar Impulso", () => session.EquipImpulso(true), session.Progression.CanSave && session.Progression.Profile.EquippedAbility != PlayerProfile.ImpulsoId);
+                    Action(1, "Retirar habilidad", () => session.EquipImpulso(false), session.Progression.CanSave && session.Progression.Profile.EquippedAbility != "");
+                    if (session.TutorialSavePending) Action(2, "Reintentar guardado de práctica", session.RetryProfileSave);
                     break;
                 case ExpeditionScreen.Training:
                     title.text = "PRÁCTICA DEL CAZADOR";
@@ -160,11 +169,12 @@ namespace ContractSlayers
                     bool victory = session.Boss.Result == AttemptPhase.Victory;
                     title.text = victory ? "VICTORIA · CONTRATO COMPLETADO" : "DERROTA · CONTRATO FALLIDO";
                     body.text = contract.DisplayName + "\n" + contract.ArenaDisplayName + "\n\n" +
-                        (victory ? "Pago previsto: " + contract.ExpectedReward + "\nEste pago todavía no se entrega." :
+                        (victory ? RewardDescription(session.AppliedReward, session.Status) :
                         "No hay pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones.") +
-                        "\n\nReintentar restaura ambos combatientes.\nEl nuevo intento comienza al cruzar el umbral.";
-                    Action(0, "Reintentar contrato", input.RequestReset);
-                    Action(1, "Volver al refugio", session.ReturnToRefuge);
+                        "\n\n" + Wallet(session.Progression.Profile) + "\n\nReintentar restaura ambos combatientes.\nEl nuevo intento comienza al cruzar el umbral.";
+                    Action(0, "Reintentar contrato", input.RequestReset, session.CanResetAttempt);
+                    Action(1, "Volver al refugio", session.ReturnToRefuge, !session.PendingVictory);
+                    if (session.PendingVictory) Action(2, "Reintentar guardado del pago", session.RetryProfileSave);
                     break;
             }
         }
@@ -176,12 +186,19 @@ namespace ContractSlayers
             foreach (var element in gameplayHud) element.SetActive(ready);
             interactionHint.text = ready && session.IsRefuge && screen == ExpeditionScreen.None && session.CurrentInteraction != null ?
                 "F · " + session.CurrentInteraction.DisplayName : "";
-            practiceHint.text = ready && session.PracticeActive ? PracticeInstruction(session.PracticeStep) :
+            practiceHint.text = ready && session.TutorialSavePending ? "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador." :
+                ready && session.PracticeActive ? PracticeInstruction(session.PracticeStep) :
                 ready && session.IsRefuge && session.PracticeCompleted ? "Práctica completada · F junto al muñeco permite repetirla." :
                 ready && !session.IsRefuge && session.Boss != null && !session.Boss.EncounterEnabled ? "ZONA SEGURA · Cruza el arco para iniciar el contrato." : "";
             if (wasBusy != session.Busy) { wasBusy = session.Busy; RenderScreen(); }
             input.SetUiCapture(screen != ExpeditionScreen.None || session.Busy);
             if (session.Busy) return;
+            if (session.Progression != null && (profileRevision != session.Progression.Revision || shownReward != session.AppliedReward))
+            {
+                profileRevision = session.Progression.Revision;
+                shownReward = session.AppliedReward;
+                if (screen != ExpeditionScreen.None) RenderScreen();
+            }
             if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options) Show(ExpeditionScreen.Main);
             else if (ready && screen == ExpeditionScreen.Main) Show(ExpeditionScreen.None);
             if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
@@ -190,6 +207,18 @@ namespace ContractSlayers
             { session.PracticeOffered = true; Show(ExpeditionScreen.Training); }
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
         }
+
+        public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · XP: {profile.Experience}\nHierro: {profile.Iron} · Colmillos: {profile.Fangs} · Núcleos: {profile.Cores}";
+        public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot) =>
+            (slot == EquipmentSlot.Sword ? profile.SwordRank : profile.ShieldRank) == 0 &&
+            profile.Coins >= EquipmentRules.FirstRankCoins && profile.Iron >= EquipmentRules.FirstRankIron;
+        public static string SmithDescription(PlayerProfile profile) => Wallet(profile) +
+            $"\n\nEspada: rango {profile.SwordRank} · +{profile.SwordRank * 8}% daño base\nEscudo: rango {profile.ShieldRank} · −{profile.ShieldRank * 5}% coste de bloqueo\n\nCada mejora a rango 1 cuesta:\n150 monedas + 2 fragmentos de hierro.\n\nCompra y guardado en una sola operación.\nLos rangos 2 y 3 aún no están disponibles.";
+        public static string RecordDescription(PlayerProfile profile) => Wallet(profile) +
+            $"\n\nNivel: {profile.Level} · Avance aún no disponible\nVictorias distintas: {profile.Victories.Count} · Sellos: {profile.LegendarySeals.Count}\nPráctica: {(profile.TutorialCompleted ? "completada y guardada" : "disponible")}\n\nHabilidad: {(profile.EquippedAbility == PlayerProfile.ImpulsoId ? "Impulso" : "ninguna")}\nE: próximo pesado en 5 s causa +25% daño.\nSe consume al iniciar el pesado, aunque falle.\nEnfriamiento: 25 s. Sin coste de resistencia.\n\nAtributos y otras habilidades: no disponibles.";
+        public static string RewardDescription(RewardReceipt receipt, string message) => receipt == null ?
+            "PAGO SIN CONFIRMAR\n" + message + "\nReintenta guardar antes de salir." :
+            $"PAGO APLICADO Y GUARDADO\n+{receipt.Coins} monedas · +{receipt.Iron} hierro\n+{receipt.Experience} XP\nVictoria registrada.";
         public static string PracticeInstruction(PracticeStep step) => step switch
         {
             PracticeStep.Movement => "1/5 · WASD: muévete al menos 1,5 m. Ratón: gira la cámara.",

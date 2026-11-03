@@ -1,6 +1,6 @@
 # Boss identities and encounter modifiers
 
-Source: GDD v0.1, sections 3 through 7. Names are content identifiers; preserve Spanish display names unless localization is requested.
+Source: GDD v0.1, sections 3 through 7, with the T101 refinement from the sequential checklist dated October 29, 2026. Names are content identifiers; preserve Spanish display names unless localization is requested.
 
 ## Shared rules
 
@@ -20,7 +20,7 @@ Health/posture scaling for one through four hunters is 1.0, 1.7, 2.4, and 3.1. P
 
 Boss I exposes flanks/back after a missed vertical heavy. Boss II exposes a punish window after a sidestepped charge and warns before punishing prolonged rear positioning. Boss III exposes its core after a two-arm hit. Boss IV exposes recovery after the complete combo and permits parrying the thrust. Boss V exposes its core after a sequence for longer than III.
 
-Boss V's 20% trigger must latch independently of its phase transition. The GDD does not define lethal-hit precedence, queued fury when crossing both thresholds at once, or exact overlap ordering with posture exposure; settle relevant ambiguities before coding them.
+Boss V's 20% trigger must latch independently of its phase transition. Checklist T101 requires one fury per threshold without overlapping fury states. Lethal-hit precedence, scheduling when one hit crosses both thresholds, and ordering with posture exposure remain unspecified; settle relevant ambiguities before coding them.
 
 ## Conditions
 

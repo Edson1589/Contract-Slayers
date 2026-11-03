@@ -27,6 +27,10 @@ namespace ContractSlayers
         [Networked] private NetworkBool SprintExhausted { get; set; }
         [Networked] private Vector3 SpawnPosition { get; set; }
         [Networked] private float SpawnYaw { get; set; }
+        [Networked] public int SwordRank { get; private set; }
+        [Networked] public int ShieldRank { get; private set; }
+        [Networked] public NetworkBool ImpulsoEquipped { get; private set; }
+        [Networked] public ImpulsoState Impulso { get; private set; }
         private TrialSession trial;
         private static readonly int SpeedId = Animator.StringToHash("Speed");
         private static readonly int PlaybackId = Animator.StringToHash("PlaybackSpeed");
@@ -36,6 +40,11 @@ namespace ContractSlayers
         public MeleeHitbox Hitbox => hitbox;
         public override CombatTeam Team => CombatTeam.Hunters;
         public override float MaxHealth => definition.MaxHealth;
+        public override float OutgoingDamageMultiplier => EquipmentRules.DamageMultiplier(SwordRank) *
+            (Action == HunterAction.Heavy && Impulso.BoostedStrike ? 1.25f : 1f);
+        public bool ImpulsoActive => Impulso.IsActive(Runner.Tick.Raw);
+        public float ImpulsoSeconds => Mathf.Max(0, Impulso.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime;
+        public float ImpulsoCooldownSeconds => Mathf.Max(0, Impulso.ReadyTick - Runner.Tick.Raw) * Runner.DeltaTime;
         public int ActionElapsedTicks => Runner.Tick.Raw - ActionStartedTick;
         public ActionTiming Timing => combat.GetAttack(Action)?.Timing ?? (Action == HunterAction.Dodge ? combat.Dodge : Action == HunterAction.Heal ? combat.Heal : null);
         public ActionWindow Window => Timing != null ? CombatRules.Window(Timing, ActionElapsedTicks, Runner.DeltaTime) :
@@ -64,6 +73,7 @@ namespace ContractSlayers
             if (!GetInput(out HunterNetworkInput input)) input = default;
             if (input.Presses.IsSet(HunterButton.Reset))
             {
+                if (trial != null && !trial.CanResetAttempt) { kcc.Move(Vector3.zero); return; }
                 ResetHunter();
                 if (Runner.GameMode == GameMode.Single && trial != null) trial.RestoreTraining();
                 kcc.Move(Vector3.zero);
@@ -116,6 +126,11 @@ namespace ContractSlayers
         private void UpdateAction(HunterNetworkInput input, Vector3 direction)
         {
             if (Action == HunterAction.Dead) return;
+            if (input.Presses.IsSet(HunterButton.Ability))
+            {
+                var ability = Impulso;
+                if (ability.TryActivate(ImpulsoEquipped, Action, Runner.Tick.Raw, Runner.DeltaTime)) Impulso = ability;
+            }
             if (Action == HunterAction.Staggered || Action == HunterAction.BlockRecovery)
             {
                 if (ActionElapsedTicks >= RecoveryTicks) Enter(HunterAction.Ready);
@@ -168,6 +183,10 @@ namespace ContractSlayers
         {
             if (!TrySpendStamina(combat.GetAttack(action).StaminaCost)) return;
             Enter(action);
+            var ability = Impulso;
+            // The next accepted heavy consumes Impulso even if it misses or is later canceled.
+            ability.BeginStrike(action, Runner.Tick.Raw);
+            Impulso = ability;
             hitbox.BeginStrike();
             Face(direction.sqrMagnitude > 0.001f ? direction : Quaternion.Euler(0, cameraYaw, 0) * Vector3.forward, true);
         }
@@ -205,7 +224,7 @@ namespace ContractSlayers
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) =>
             Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat ? new HitResolution(DamageOutcome.Rejected) : CombatRules.ResolveDefense(attack,
             IsInvulnerable, Action == HunterAction.Block, CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
-            IsParrying, Stamina, combat.BlockDamageMultiplier, combat.ParryPostureContribution);
+            IsParrying, Stamina, combat.BlockDamageMultiplier, combat.ParryPostureContribution, EquipmentRules.BlockCostMultiplier(ShieldRank));
 
         protected override void OnHitResolved(HitResolution result)
         {
@@ -230,6 +249,7 @@ namespace ContractSlayers
             hitbox.BeginStrike();
             SprintExhausted = false;
             RegenerationTimer = TickTimer.None;
+            Impulso = default;
             kcc.SetPosition(SpawnPosition);
             kcc.SetLookRotation(0f, SpawnYaw);
             kcc.ResetVelocity();
@@ -243,6 +263,15 @@ namespace ContractSlayers
             HealApplied = false;
             hitbox.BeginStrike();
             kcc.ResetVelocity();
+        }
+
+        internal void ApplyProfileLoadout(PlayerProfile profile)
+        {
+            if (!HasStateAuthority || profile == null) return;
+            SwordRank = profile.SwordRank;
+            ShieldRank = profile.ShieldRank;
+            ImpulsoEquipped = profile.EquippedAbility == PlayerProfile.ImpulsoId;
+            Impulso = default;
         }
 
         public void PlaceForPractice(Transform point)

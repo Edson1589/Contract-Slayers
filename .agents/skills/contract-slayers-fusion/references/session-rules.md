@@ -38,7 +38,7 @@ Profiles are individual. Hosting a room does not transfer the host's unlocks to 
 ## Disconnect and results
 
 - A departing client does not end the other hunters' attempt. No rejoining that combat in version one.
-- Host departure ends the session without payment or penalty. No host migration.
+- Host departure ends the session without pending payment or penalty. Already-confirmed, saved payments remain intact (sequential checklist, October 29, 2026, T047). No host migration.
 - A completed victory pays each eligible participant the full personal reward once. No contested loot or split pool.
 - Failure pays no XP and consumes no coins or materials. Abandonment pays nothing. Retry restores healing charges and attempt state.
 - The exact reward eligibility policy for a client that leaves immediately before resolution is unspecified. Do not invent reconnect delivery or offline reward escrow.

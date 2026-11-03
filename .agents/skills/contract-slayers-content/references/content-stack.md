@@ -20,14 +20,16 @@ Hunter HUD: health, stamina, healing charges, equipped ability/cooldown, and all
 
 Online menus do not pause gameplay. Camera supports free look and lock-on, sensitivity, vertical inversion, collision correction, and reduced motion. Alerts combine form, animation, and sound rather than color alone. After the first defeat, show a short relevant tip without interrupting every retry.
 
+Sequential checklist T031 (October 29, 2026) refines the initial practice: teach movement, lock-on, attack, dodge, and healing; offer repetition from training without blocking access to the board. T033-T034 persist completion in the local profile. T111 adds a brief introduction and contract/trophy descriptions explaining the guild and five seals before the first expedition; no branching dialogue or elaborate cinematics.
+
 ## Existing project paths
 
-Observed October 28, 2026; inspect again before editing:
+Use these categories and inspect current contents before editing:
 
 | Path | Intended asset category |
 | --- | --- |
-| `Assets/00_Scenes` | Game scenes; observed `SampleScene.unity` |
-| `Assets/01_Scripts` | Project C# scripts; empty at skill-authoring inspection |
+| `Assets/00_Scenes` | Game scenes |
+| `Assets/01_Scripts` | Project C# scripts |
 | `Assets/02_Prefabs` | Prefabs |
 | `Assets/03_Materials` | Materials |
 | `Assets/04_Animations` | Animation assets |
@@ -46,7 +48,7 @@ Existing `Assets/Settings` and template folders are not permission to move or de
 
 ## Observed installed baseline
 
-Unity **6000.5.6f1**. Manifest versions: URP **17.5.0**, Input System **1.20.1**, Cinemachine **3.1.7**, Animation Rigging **1.4.1**, AI Navigation **2.0.16**, Multiplayer Play Mode **2.0.2**, Behavior **1.0.16**, ProBuilder **6.1.4**, Addressables **2.9.1**, Test Framework **1.7.0**.
+Snapshot from October 28, 2026; recheck the project version, manifest, and lockfile before package-specific work. Unity **6000.5.6f1**. Manifest versions: URP **17.5.0**, Input System **1.20.1**, Cinemachine **3.1.7**, Animation Rigging **1.4.1**, AI Navigation **2.0.16**, Multiplayer Play Mode **2.0.2**, Behavior **1.0.16**, ProBuilder **6.1.4**, Addressables **2.9.1**, Test Framework **1.7.0**.
 
 Shader Graph is associated with the rendering stack; check its resolved version in `Packages/packages-lock.json`. Fusion 2 lives under `Assets/Photon/Fusion`; Simple KCC under `Assets/Photon/FusionAddons/SimpleKCC`. Check SDK assembly metadata/source before selecting a version-specific API. Do not substitute Advanced KCC, Unity Netcode, or legacy Cinemachine APIs.
 

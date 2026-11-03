@@ -4,9 +4,18 @@
 
 Contract Slayers is a third-person boss-hunting action RPG for one to four players. Hunters prepare in a guild refuge, accept a contract, fight in an arena, receive personal rewards, and improve their equipment. The full campaign targets five legendary boss victories.
 
-The design baseline is `Contract_Slayers_GDD.docx`, version 0.1, October 28, 2026. Its relevant rules are extracted into the project skills below; the original document may not be present in a checkout. Treat design goals as intended behavior, not evidence of completed features. Balance numbers remain tunable. Follow explicit user decisions when they change the design, and flag ambiguities that affect implementation instead of inventing rules.
+The design baseline is [Contract Slayers GDD](Docs/Design/Contract_Slayers_GDD.docx), version 0.1, October 28, 2026. Its relevant rules are extracted into the project skills below; consult the repository document for the complete design. Treat design goals as intended behavior, not evidence of completed features. Balance numbers remain tunable. Follow explicit user decisions when they change the design, and flag ambiguities that affect implementation instead of inventing rules.
+
+[Contract Slayers sequential checklist](Docs/Design/Contract_Slayers_Checklist_Secuencial.docx), October 29, 2026, turns that design into tasks T001 through T120 across 15 phases and four milestones. Use the GDD for game rules and the checklist for task order, dependencies, and completion criteria. Its explicit refinements include non-overlapping boss-V fury states (T101) and preservation of already-confirmed, saved payments after host departure (T047). Flag unresolved conflicts rather than silently choosing a rule. Both documents are reference material, not authorization to execute their tasks.
 
 The initial scope uses private rooms, individual local profiles, and no host migration or combat reconnection. Do not expand a feature into public matchmaking, PvP, cloud saves, trading, or a persistent guild backend.
+
+## Sequential work
+
+- For phase-based work, read the [checklist phase map](.agents/skills/contract-slayers-validation/references/sequential-checklist.md), the relevant tasks in the repository checklist, and existing phase validation notes. Checklist phases 01 through 15 are distinct from the GDD's four milestones.
+- Follow T001 through T120 and their prerequisites. Report missing acceptance evidence before advancing; do not silently mark earlier tasks complete. An explicit user request may change work order, but does not make pending checks pass.
+- Keep implementation status separate from acceptance status. A phase report, authored asset, or successful compilation does not satisfy gameplay, standalone, human, or multiplayer completion criteria by itself.
+- Implement only the requested phase's scope. Phase 04 displays the expected reward; phase 05 adds persistent payment and the first upgrade; phase 06 adds private multiplayer; phase 07 closes one-to-four-player acceptance. Later work remains part of the full campaign target.
 
 ## Communication
 

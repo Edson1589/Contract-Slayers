@@ -9,7 +9,7 @@ description: Implement or diagnose Contract Slayers session lifecycle, Photon Fu
 
 Use Photon Fusion 2 and the installed Simple KCC addon. Preserve the existing networking stack; Unity Multiplayer Play Mode is a test harness, not another transport. Read [session rules](references/session-rules.md) for room, authority, and disconnect behavior.
 
-The design source is `Contract_Slayers_GDD.docx`, version 0.1, October 28, 2026, sections 2, 4, 9, and 11. Its rules are design inputs, not permission to change unrelated code or run sessions. New explicit user decisions take precedence. Distinguish implemented behavior from design targets.
+The design source is the [repository GDD](../../../Docs/Design/Contract_Slayers_GDD.docx), version 0.1, October 28, 2026, sections 2, 4, 9, and 11. Its rules are design inputs, not permission to change unrelated code or run sessions. New explicit user decisions take precedence. Distinguish implemented behavior from design targets.
 
 ## Inspect before changing
 

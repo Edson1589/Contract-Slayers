@@ -1,6 +1,6 @@
 # Acceptance scenarios
 
-Source: GDD v0.1, sections 3 through 12. Select relevant cases; this is not an instruction to run every test for every change. Exact timings and balance are initial targets.
+Source: GDD v0.1, sections 3 through 12, plus the sequential checklist dated October 29, 2026. Select relevant cases; this is not an instruction to run every test for every change. Exact timings and balance are initial targets. Use the [phase map](sequential-checklist.md) for task ranges and additional phase/release gates.
 
 ## Session and input
 
@@ -13,7 +13,7 @@ Source: GDD v0.1, sections 3 through 12. Select relevant cases; this is not an i
 | Change proposed contract after players confirm | Readiness clears; all members see the same new requirements and reward |
 | One member lacks a required victory/seal | Expedition cannot start; missing individual requirement is visible |
 | Client leaves during combat | Remaining players continue; boss health/posture scaling does not change |
-| Host leaves during combat | Session ends with an explanation; no payment, penalty, or profile deletion |
+| Host leaves during combat or after a saved payment | Session ends with an explanation; no pending payment or penalty; existing progress and already-confirmed, saved payments survive (T047) |
 | Open an online menu | Session continues; menu input does not trigger attacks |
 | Vary rendering FPS relative to tick rate | One-shot input is neither lost nor duplicated; held actions behave consistently |
 
@@ -27,7 +27,7 @@ Source: GDD v0.1, sections 3 through 12. Select relevant cases; this is not an i
 | Exhaust stamina while blocking | Defined vulnerable opening; stamina never becomes an unintended credit |
 | Switch aggro or use Desafío during an active attack | Target changes at a permitted sequence boundary; no instant impact-turn |
 | Cross 50% health with a large hit | One announced phase transition; posture reset; no unavoidable transition damage |
-| Boss V crosses 20% in phase two | Its second fury triggers once; no invented phase three |
+| Boss V crosses 20% in phase two | Its second fury triggers once without overlapping the first fury; no invented phase three (T101) |
 | Break posture; retry; defeat boss with hazards active | Exposure lasts the intended time; no stale timers/hitboxes/hazards survive cleanup |
 | Use Caza sin auxilio | Healing and rescue are unavailable; zero health means spectating; no standing hunters means failure |
 | Use Furia prolongada or Terreno inestable | Fury shows its 25-second timer and 80% reduction; hazard sectors retain a safe route |
@@ -50,6 +50,7 @@ The GDD does not specify a packet-loss percentage, FPS threshold, or maximum err
 | Save, close, reopen; exercise failed/interrupted writes | Profile survives; recoverable previous progress is not silently replaced |
 | Join a more advanced host | Personal unlocks and profile remain individual |
 | Repeat one normal boss three times | Does not satisfy three distinct normal victories |
+| Complete practice; close and reopen; repeat from training | Tutorial completion persists; repeat remains available without blocking board access (T031, T033-T034) |
 
 ## Human and content acceptance
 
@@ -61,7 +62,9 @@ The GDD does not specify a packet-loss percentage, FPS threshold, or maximum err
 - Record voluntary replay choices; forced farming is not evidence of replay interest.
 - Initial successful-fight targets: normal four to seven minutes, legendary six to ten. Campaign six to ten hours; exploration/mastery twelve to twenty. These are hypotheses, not verified completion times.
 
-## Stage gates
+## GDD milestone gates
+
+These four milestones are distinct from the checklist's 15 phases. Use the source task's completion criterion to close individual tasks; this summary alone is insufficient.
 
 1. Combat prototype: hunter, sword, dodge, boss I normal; readable and satisfying without upgrades.
 2. Vertical slice: refuge-contract-result loop, one upgrade, rewards, two phases, stable one-to-four-player attempts and progress.

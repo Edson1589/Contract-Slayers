@@ -1,6 +1,6 @@
 # Economy, contracts, and local profile rules
 
-Source: GDD v0.1, sections 2, 5, 8, and 12. All balance values are provisional. Keep Spanish content names unless translation is requested.
+Source: GDD v0.1, sections 2, 5, 8, and 12, plus sequential checklist T033-T034 and T047, October 29, 2026. All balance values are provisional. Keep Spanish content names unless translation is requested.
 
 ## Contract rewards
 
@@ -14,7 +14,7 @@ Difficulty is relative to normal; player-count scaling follows it. For three hun
 
 One optional difficult condition increases only coins by 25%, rounded down: floor(170 times 1.25) = **212**. Materials remain 3 and XP remains 150. Legendary mandatory conditions are already priced into 250/4/200; no extra bonus. Each player's first legendary victory for a boss also grants that boss's seal.
 
-Victory pays once per eligible participant. Failure gives no payment or XP and costs no coins/materials. Abandonment gives no payment. A host departure ends the session without payment or penalty. Retry restores healing charges. Room membership does not overwrite or copy profiles.
+Victory pays once per eligible participant. Failure gives no payment or XP and costs no coins/materials. Abandonment gives no payment. A host departure ends the session without pending payment or penalty; already-confirmed, saved payments remain intact (T047). Retry restores healing charges. Room membership does not overwrite or copy profiles.
 
 ## Unlocks
 
@@ -62,6 +62,6 @@ Impulso is initially available. Aliento unlocks after II normal; Desafío after 
 
 ## Persistence acceptance cases
 
-Persist coins, three material balances, XP/level, attribute allocations, sword/shield ranks, unlocked/equipped ability, boss victories, seals, and processed completion IDs as needed by the implemented stage. Keep derived values derived when practical.
+Persist coins, three material balances, XP/level, attribute allocations, sword/shield ranks, unlocked/equipped ability, boss victories, seals, tutorial completion, and processed completion IDs as needed by the implemented stage. T033-T034 introduce the versioned profile and persistent tutorial state: first entry offers practice, completion records it, and training allows repetition. Keep derived values derived when practical.
 
 At minimum, verify duplicate completion delivery, duplicate first-legendary seal, unaffordable purchase, rank cap, several level-ups from one payment, reload after victory, corrupt/truncated input, and interrupted saving. A failure must not erase existing progress or partially deduct costs.
