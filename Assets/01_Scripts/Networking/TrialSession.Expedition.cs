@@ -17,7 +17,8 @@ namespace ContractSlayers
         public ExpeditionOptions Options => options;
         public SoloPreparation Preparation { get; } = new SoloPreparation();
         public ExpeditionScene SceneContext { get; private set; }
-        public bool IsRefuge => IsExpedition && IsRunning && SceneContext != null && SceneContext.IsRefuge;
+        public bool IsRefuge => IsExpedition && IsRunning && SceneContext != null && SceneContext.IsRefuge &&
+            (!IsOnline || Room != null && Room.InRefuge && !Room.Travelling);
         public RefugeInteraction CurrentInteraction { get; private set; }
         public bool PracticeOffered { get; set; }
         public bool PracticeActive { get; private set; }
@@ -84,20 +85,33 @@ namespace ContractSlayers
             finally { busy = false; }
         }
 
-        public void ProposeContract() { if (IsRefuge && !busy) Preparation.Propose(contract); }
-        public void ConfirmPreparation() { if (IsRefuge && !busy) Preparation.Confirm(); }
+        public void ProposeContract()
+        {
+            if (!IsRefuge || Busy) return;
+            if (IsOnline) { if (IsHost) Room.Propose(); }
+            else Preparation.Propose(contract);
+        }
+        public void ConfirmPreparation()
+        {
+            if (!IsRefuge || Busy) return;
+            if (IsOnline) { SendLocalProfile(); Room.RPC_Ready(Progression.Revision); }
+            else Preparation.Confirm();
+        }
 
         public async void BeginExpedition()
         {
             if (Progression == null || !Progression.CanSave) { Status = "Perfil no disponible para guardar. Revisa el registro del cazador."; return; }
-            if (!IsRefuge || busy || !Preparation.TryStart()) return;
-            contract = Preparation.Selected;
+            if (!IsRefuge || Busy || !IsHost) return;
+            if (IsOnline) { if (Room == null || !Room.StartTravel(false)) return; }
+            else { if (!Preparation.TryStart()) return; contract = Preparation.Selected; }
             await Travel(contract.ArenaScenePath);
         }
         public async void ReturnToRefuge()
         {
             if (!IsExpedition || !IsRunning || busy || IsRefuge) return;
             if (!SettleVictory()) return;
+            if (IsOnline && (!IsHost || !PaymentsSaved || !Room.StartTravel(true)))
+            { Status = "El anfitrión coordina el regreso cuando todos los pagos estén guardados."; return; }
             Preparation.ResetReady();
             await Travel(RefugeScenePath);
         }
@@ -123,6 +137,7 @@ namespace ContractSlayers
                 await runner.LoadScene(SceneRef.FromIndex(index), LoadSceneMode.Single);
                 if (destroying) return;
                 SpawnExpeditionActors(path);
+                if (IsOnline) { Room.CompleteTravel(SceneContext.IsRefuge); sentProfileRevision = -1; sentSceneGeneration = -1; }
                 Status = IsRefuge ? "Refugio del gremio" : "Zona segura · Cruza el umbral para comenzar";
                 input.SetMenuOpen(false);
             }
@@ -150,7 +165,10 @@ namespace ContractSlayers
             PracticeActive = false;
             practiceRequested = false;
             CurrentInteraction = null;
-            foreach (var actor in new NetworkBehaviour[] { Boss, Emitter, Dummy, Hunter })
+            if (IsOnline)
+                foreach (var player in runner.ActivePlayers)
+                    if (runner.TryGetPlayerObject(player, out var obj) && obj.IsValid) runner.Despawn(obj);
+            foreach (var actor in new NetworkBehaviour[] { Boss, Emitter, Dummy, IsOnline ? null : Hunter })
                 if (actor != null && actor.Object != null && actor.Object.IsValid) runner.Despawn(actor.Object);
             Boss = null; Emitter = null; Dummy = null; Hunter = null;
             SceneContext = null;
@@ -160,9 +178,17 @@ namespace ContractSlayers
         {
             SceneContext = ExpeditionScene.RequireContext(SceneManager.GetSceneByPath(scenePath));
             spawnPoint = SceneContext.HunterSpawn;
-            var obj = runner.Spawn(hunterPrefab, spawnPoint.position, spawnPoint.rotation, runner.LocalPlayer);
-            Hunter = obj.GetComponent<HunterController>();
-            runner.SetPlayerObject(runner.LocalPlayer, obj);
+            if (IsOnline)
+            {
+                foreach (var player in runner.ActivePlayers) SpawnOnlineHunter(player);
+                if (runner.TryGetPlayerObject(runner.LocalPlayer, out var local)) Hunter = local.GetComponent<HunterController>();
+            }
+            else
+            {
+                var obj = runner.Spawn(hunterPrefab, spawnPoint.position, spawnPoint.rotation, runner.LocalPlayer);
+                Hunter = obj.GetComponent<HunterController>();
+                runner.SetPlayerObject(runner.LocalPlayer, obj);
+            }
             hunterCamera.Bind(Hunter);
             if (SceneContext.IsRefuge)
             {
@@ -179,16 +205,16 @@ namespace ContractSlayers
                 hunterCamera.SetLockTarget(Boss.LockPoint);
                 interactions = Array.Empty<RefugeInteraction>();
             }
-            Hunter.ApplyProfileLoadout(Progression.Profile);
+            if (!IsOnline) Hunter.ApplyProfileLoadout(Progression.Profile);
             Options.Apply(hunterCamera);
         }
 
         public void ResolveExpeditionTick(HunterNetworkInput intent)
         {
-            if (!IsExpedition || busy || Hunter == null || !Hunter.HasStateAuthority || SceneContext == null) return;
+            if (!IsExpedition || Busy || Hunter == null || (!IsOnline && !Hunter.HasStateAuthority) || SceneContext == null) return;
             if (!SceneContext.IsRefuge)
             {
-                if (Boss != null && !Boss.EncounterEnabled && SceneContext.IsAtThreshold(Hunter.transform.position) &&
+                if (!IsOnline && Boss != null && !Boss.EncounterEnabled && SceneContext.IsAtThreshold(Hunter.transform.position) &&
                     Boss.BeginEncounter(Guid.NewGuid().ToString("N")))
                 {
                     CaptureAttemptReward(Boss.AttemptId.ToString());
@@ -213,7 +239,7 @@ namespace ContractSlayers
 
         public void RequestPractice()
         {
-            if (!IsRefuge || busy || practiceRequested) return;
+            if (!IsRefuge || IsOnline || busy || practiceRequested) return;
             practiceRequested = true;
             input.RequestReset();
         }
@@ -267,7 +293,7 @@ namespace ContractSlayers
         public async void QuitApplication()
         {
             if (busy || destroying) return;
-            if (!SettleVictory()) return;
+            if (!IsOnline && !SettleVictory()) return;
             busy = true;
             input.ClearPending();
             input.SetUiCapture(true);

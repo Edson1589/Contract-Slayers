@@ -124,7 +124,7 @@ namespace ContractSlayers
         public void AfterTick()
         {
             if (!HasStateAuthority || !EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
-            if (Runner.GameMode == GameMode.Single && Target != null && !LivingTarget()) { Finish(AttemptPhase.Defeat); return; }
+            if (!AnyLivingHunter()) { Finish(AttemptPhase.Defeat); return; }
             if (State == BossState.Attacking)
             {
                 if (Phase == 2 && Pattern == BossPattern.Overhead && !AshCreated) CreateAsh();
@@ -136,7 +136,14 @@ namespace ContractSlayers
                 if (AshElapsed >= definition.AshWarning + definition.AshDuration) CancelHazard();
                 else if (AshActive) ashHitbox.ResolveBox(definition.AshDamage, definition.AshSize);
             }
-            if (Runner.GameMode == GameMode.Single && Target != null && !LivingTarget()) Finish(AttemptPhase.Defeat);
+            if (!AnyLivingHunter()) Finish(AttemptPhase.Defeat);
+        }
+
+        private bool AnyLivingHunter()
+        {
+            foreach (var player in Runner.ActivePlayers)
+                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.Health > 0) return true;
+            return false;
         }
 
         private bool LivingTarget() => Target != null && Target.IsValid && Target.TryGetComponent<HunterController>(out var hunter) && hunter.Health > 0;
@@ -144,7 +151,7 @@ namespace ContractSlayers
         {
             float closest = definition.DetectionRange * definition.DetectionRange;
             Target = null;
-            // shortcut: nearest living hunter at sequence boundaries; add threat/taunt policy when cooperative encounters are introduced.
+            // shortcut: nearest living hunter at sequence boundaries; recent-damage targeting belongs to T049.
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.Health > 0)
                 {
@@ -242,6 +249,8 @@ namespace ContractSlayers
         {
             if (Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
             Result = result;
+            if (result == AttemptPhase.Victory && TrialSession.Active != null && TrialSession.Active.Room != null)
+                TrialSession.Active.Room.ConfirmVictory(AttemptId.ToString());
             CancelHazard();
             hitbox.BeginStrike();
             Pause = TickTimer.None;

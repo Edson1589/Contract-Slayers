@@ -1,0 +1,176 @@
+using System.Collections.Generic;
+using Fusion;
+using UnityEngine;
+
+namespace ContractSlayers
+{
+    [RequireComponent(typeof(NetworkObject))]
+    public sealed class PrivateRoomState : NetworkBehaviour
+    {
+        [Networked, Capacity(4)] public NetworkDictionary<PlayerRef, RoomMember> Members => default;
+        [Networked] public NetworkBool Proposed { get; private set; }
+        [Networked] public NetworkBool InRefuge { get; private set; }
+        [Networked] public NetworkBool Travelling { get; private set; }
+        [Networked] public NetworkBool VictoryConfirmed { get; private set; }
+        [Networked] public NetworkString<_64> AttemptId { get; private set; }
+        [Networked] public int SceneGeneration { get; private set; }
+        [Networked] public int Revision { get; private set; }
+        private TrialSession session;
+
+        public override void Spawned()
+        {
+            Runner.MakeDontDestroyOnLoad(gameObject);
+            session = TrialSession.Active;
+            if (session != null) session.AttachRoom(this);
+            if (HasStateAuthority)
+            {
+                InRefuge = true;
+                foreach (var player in Runner.ActivePlayers) AddMember(player);
+            }
+        }
+
+        public void AddMember(PlayerRef player)
+        {
+            if (!HasStateAuthority || Members.ContainsKey(player) || Members.Count >= PrivateRoomRules.Capacity) return;
+            Members.Add(player, new RoomMember { ProfileRevision = -1, SceneGeneration = -1 });
+            ClearReady();
+        }
+        public void RemoveMember(PlayerRef player)
+        {
+            if (!HasStateAuthority) return;
+            Members.Remove(player);
+            if (InRefuge) ClearReady();
+            Revision++;
+        }
+        private List<PlayerRef> Players()
+        {
+            var players = new List<PlayerRef>();
+            foreach (var pair in Members) players.Add(pair.Key);
+            return players;
+        }
+        private void ClearReady()
+        {
+            foreach (var player in Players()) Members.Set(player, PrivateRoomRules.ClearReady(Members[player]));
+            Revision++;
+        }
+        public void Propose()
+        {
+            if (!HasStateAuthority || !InRefuge || Travelling || session == null || !session.Contract.IsAvailable) return;
+            Proposed = true;
+            ClearReady();
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
+        public void RPC_Profile(int sword, int shield, bool impulso, bool canSave, int revision, RpcInfo info = default)
+        {
+            if (!InRefuge || Travelling || !Members.TryGet(info.Source, out var member) ||
+                !PrivateRoomRules.ValidLoadout(sword, shield) || revision < member.ProfileRevision) return;
+            member.SwordRank = sword; member.ShieldRank = shield; member.Impulso = impulso;
+            member.ProfileReceived = true; member.CanSave = canSave; member.ProfileRevision = revision;
+            member.Ready = false;
+            Members.Set(info.Source, member);
+            if (Runner.TryGetPlayerObject(info.Source, out var obj) && obj.TryGetComponent<HunterController>(out var hunter))
+                hunter.ApplyNetworkLoadout(sword, shield, impulso);
+            Revision++;
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
+        public void RPC_Ready(int revision, RpcInfo info = default)
+        {
+            if (!InRefuge || Travelling || !Proposed || !Members.TryGet(info.Source, out var member) ||
+                !member.ProfileReceived || !member.CanSave || revision != member.ProfileRevision) return;
+            member.Ready = true; Members.Set(info.Source, member); Revision++;
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
+        public void RPC_SceneReady(int generation, RpcInfo info = default)
+        {
+            if (generation != SceneGeneration || !Members.TryGet(info.Source, out var member)) return;
+            member.SceneGeneration = generation; Members.Set(info.Source, member); Revision++;
+        }
+
+        [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
+        public void RPC_Saved(string attemptId, RpcInfo info = default)
+        {
+            if (!Members.TryGet(info.Source, out var member) || !PrivateRoomRules.CanPay(member, VictoryConfirmed) ||
+                attemptId != AttemptId.ToString()) return;
+            member.Saved = true; Members.Set(info.Source, member); Revision++;
+        }
+
+        public bool AllReady
+        {
+            get
+            {
+                var values = new List<RoomMember>();
+                foreach (var pair in Members)
+                {
+                    if (pair.Value.SceneGeneration != SceneGeneration || !Runner.TryGetPlayerObject(pair.Key, out var obj) || !obj.IsValid) return false;
+                    values.Add(pair.Value);
+                }
+                return PrivateRoomRules.CanDepart(values, Proposed);
+            }
+        }
+        public bool AllPaymentsSaved
+        {
+            get
+            {
+                foreach (var pair in Members)
+                    if (PrivateRoomRules.CanPay(pair.Value, VictoryConfirmed) && !pair.Value.Saved) return false;
+                return true;
+            }
+        }
+        public bool StartTravel(bool refuge)
+        {
+            if (!HasStateAuthority || Travelling || !AllPaymentsSaved || (!refuge && InRefuge && !AllReady)) return false;
+            foreach (var player in Players())
+            {
+                var member = Members[player];
+                member.Participant = !refuge;
+                member.RewardEligible = false; member.Saved = false; member.Ready = false; member.SceneGeneration = -1;
+                Members.Set(player, member);
+            }
+            Travelling = true; InRefuge = false; SceneGeneration++;
+            VictoryConfirmed = false; AttemptId = ""; Revision++;
+            Runner.SessionInfo.IsOpen = false;
+            return true;
+        }
+        public void CompleteTravel(bool refuge)
+        {
+            if (!HasStateAuthority) return;
+            InRefuge = refuge; Travelling = false; Revision++;
+            Runner.SessionInfo.IsOpen = refuge;
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority || InRefuge || Travelling || session == null || session.SceneContext == null) return;
+            var boss = session.Boss;
+            if (boss == null || !boss.Object.IsValid) return;
+            if (!boss.EncounterEnabled)
+            {
+                foreach (var pair in Members)
+                    if (pair.Value.Participant && pair.Value.SceneGeneration != SceneGeneration) return;
+                foreach (var pair in Members)
+                    if (pair.Value.Participant && Runner.TryGetPlayerObject(pair.Key, out var obj) &&
+                        session.SceneContext.IsAtThreshold(obj.transform.position))
+                    {
+                        string id = System.Guid.NewGuid().ToString("N");
+                        if (boss.BeginEncounter(id)) { AttemptId = id; Revision++; }
+                        break;
+                    }
+            }
+        }
+
+        public void ConfirmVictory(string attemptId)
+        {
+            if (!HasStateAuthority || VictoryConfirmed || string.IsNullOrEmpty(attemptId) || attemptId != AttemptId.ToString()) return;
+            foreach (var player in Players())
+            {
+                var member = Members[player];
+                member.RewardEligible = member.Participant;
+                Members.Set(player, member);
+            }
+            VictoryConfirmed = true; Revision++;
+        }
+    }
+}

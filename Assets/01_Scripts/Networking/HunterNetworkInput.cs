@@ -7,6 +7,7 @@ namespace ContractSlayers
 
     public struct HunterNetworkInput : INetworkInput
     {
+        public int Sequence;
         public Vector2 Move;
         public float CameraYaw;
         public NetworkButtons Buttons;

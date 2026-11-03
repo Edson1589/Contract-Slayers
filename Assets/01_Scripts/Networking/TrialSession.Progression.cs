@@ -7,8 +7,11 @@ namespace ContractSlayers
     {
         public PlayerProgression Progression { get; private set; }
         public RewardReceipt AppliedReward { get; private set; }
-        public bool CanResetAttempt => !IsExpedition || Boss == null || Boss.Result != AttemptPhase.Victory || AppliedReward != null;
-        public bool PendingVictory => IsExpedition && Boss != null && Boss.Result == AttemptPhase.Victory && AppliedReward == null;
+        public bool CanResetAttempt => IsOnline ? IsHost && Room != null && !Room.Travelling && PaymentsSaved && !PendingVictory :
+            !IsExpedition || Boss == null || Boss.Result != AttemptPhase.Victory || AppliedReward != null;
+        public bool PendingVictory => IsOnline ? IsRunning && Room != null && Room.Object.IsValid &&
+            Room.Members.TryGet(runner.LocalPlayer, out var member) && PrivateRoomRules.CanPay(member, Room.VictoryConfirmed) && AppliedReward == null :
+            IsExpedition && Boss != null && Boss.Result == AttemptPhase.Victory && AppliedReward == null;
         public bool TutorialSavePending => tutorialPending;
         private RewardReceipt attemptReward;
         private string settlementObserved;
@@ -25,9 +28,15 @@ namespace ContractSlayers
         private void Update()
         {
             if (!IsExpedition || Progression == null) return;
+            UpdateOnlineSession();
             // Persistence runs outside simulation ticks, never from prediction/resimulation callbacks.
             if (tutorialPending && !tutorialSaveAttempted) SaveTutorial();
-            if (Boss != null && Boss.Object != null && Boss.Object.IsValid && Boss.HasStateAuthority &&
+            if (IsOnline && Room != null && Room.Object.IsValid && Room.AttemptId.ToString() != "" &&
+                (attemptReward == null || attemptReward.AttemptId != Room.AttemptId.ToString()))
+                CaptureAttemptReward(Room.AttemptId.ToString());
+            if (IsOnline && PendingVictory && settlementObserved != Room.AttemptId.ToString())
+            { settlementObserved = Room.AttemptId.ToString(); SettleVictory(); }
+            if (!IsOnline && Boss != null && Boss.Object != null && Boss.Object.IsValid && Boss.HasStateAuthority &&
                 Boss.Result == AttemptPhase.Victory && settlementObserved != Boss.AttemptId.ToString())
             {
                 settlementObserved = Boss.AttemptId.ToString();
@@ -37,6 +46,7 @@ namespace ContractSlayers
 
         private void CaptureAttemptReward(string attemptId)
         {
+            if (IsOnline) { AttemptNumber++; Status = "Contrato en combate"; }
             AppliedReward = null;
             settlementObserved = null;
             attemptReward = new RewardReceipt { AttemptId = attemptId, ContractId = contract.Id, RewardId = contract.Id + ":" + attemptId,
@@ -46,11 +56,13 @@ namespace ContractSlayers
         private bool SettleVictory()
         {
             if (!PendingVictory) return true;
-            if (Progression == null || !Boss.HasStateAuthority || attemptReward == null ||
-                attemptReward.AttemptId != Boss.AttemptId.ToString())
+            string verifiedAttempt = IsOnline ? Room.AttemptId.ToString() : Boss.AttemptId.ToString();
+            if (Progression == null || (!IsOnline && !Boss.HasStateAuthority) || attemptReward == null ||
+                attemptReward.AttemptId != verifiedAttempt)
             { Status = "No se pudo verificar la identidad de la victoria. No se liquidó."; return false; }
             if (!Progression.TryReward(attemptReward, out var applied)) { Status = Progression.Message; return false; }
             AppliedReward = applied;
+            if (IsOnline) Room.RPC_Saved(verifiedAttempt);
             Status = "Victoria y recompensa guardadas";
             return true;
         }
@@ -71,13 +83,15 @@ namespace ContractSlayers
         public void BuyFirstUpgrade(EquipmentSlot slot)
         {
             if (!IsRefuge || Busy || Progression == null) return;
-            if (Progression.TryUpgrade(slot)) Hunter.ApplyProfileLoadout(Progression.Profile);
+            if (Progression.TryUpgrade(slot))
+            { if (IsOnline) SendLocalProfile(); else Hunter.ApplyProfileLoadout(Progression.Profile); }
         }
 
         public void EquipImpulso(bool equip)
         {
             if (!IsRefuge || Busy || Progression == null) return;
-            if (Progression.TryEquipImpulso(equip)) Hunter.ApplyProfileLoadout(Progression.Profile);
+            if (Progression.TryEquipImpulso(equip))
+            { if (IsOnline) SendLocalProfile(); else Hunter.ApplyProfileLoadout(Progression.Profile); }
         }
     }
 }

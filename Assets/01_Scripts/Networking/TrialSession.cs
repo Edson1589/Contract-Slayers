@@ -29,7 +29,7 @@ namespace ContractSlayers
         public TrainingEmitter Emitter { get; private set; }
         public BossController Boss { get; private set; }
         public bool IsBossTrial => IsExpedition ? Boss != null : bossPrefab != null;
-        public bool Busy => busy;
+        public bool Busy => busy || sceneLoading || (Room != null && Room.Object.IsValid && Room.Travelling);
         public bool IsRunning => runner != null && runner.IsRunning;
         public string Status { get; private set; } = "Sin sesión";
         public int AttemptNumber { get; private set; }
@@ -105,6 +105,9 @@ namespace ContractSlayers
 
         private async Task CleanupRunner()
         {
+            Room = null; IsOnline = false; RoomCode = ""; sceneLoading = false; onlineLockTarget = null;
+            sentProfileRevision = -1; sentSceneGeneration = -1;
+            AppliedReward = null; attemptReward = null; settlementObserved = null;
             if (input != null) input.ClearPending();
             PracticeActive = false;
             practiceRequested = false;
@@ -132,7 +135,12 @@ namespace ContractSlayers
             catch (Exception error) { Debug.LogWarning("Solo teardown failed: " + error.Message); }
         }
 
-        public void OnInput(NetworkRunner source, NetworkInput networkInput) => networkInput.Set(input.Consume(hunterCamera.Yaw));
+        public void OnInput(NetworkRunner source, NetworkInput networkInput)
+        {
+            var intent = input.Consume(hunterCamera.Yaw);
+            if (IsOnline) localInteractPending |= intent.Presses.IsSet(HunterButton.Interact);
+            networkInput.Set(intent);
+        }
         public void EmitTestAttack(TrainingAttack attack) { if (Emitter != null && runner != null && runner.GameMode == GameMode.Single) Emitter.TryEmit(attack); }
         public void ResolveTrainingTick() { if (Emitter != null && runner != null && runner.GameMode == GameMode.Single) Emitter.ResolveTick(); }
         public void RestoreTraining()
@@ -170,25 +178,61 @@ namespace ContractSlayers
             input.ClearPending();
             input.SetMenuOpen(true);
             runner = null;
+            Room = null; IsOnline = false; RoomCode = ""; sceneLoading = false; onlineLockTarget = null;
+            attemptReward = null; settlementObserved = null;
+            // Confirmed profile commits survive; unconfirmed payments are canceled on host loss.
+            Status = "Sesión finalizada: " + ConnectionError(reason) + " Los pagos ya guardados se conservan.";
             Destroy(source.gameObject);
         }
         public void OnPlayerJoined(NetworkRunner source, PlayerRef player)
         {
+            if (source == runner && IsOnline && source.IsServer)
+            {
+                if (Room != null && (!Room.InRefuge || Room.Travelling)) { source.Disconnect(player); return; }
+                if (Room != null) Room.AddMember(player);
+                if (!busy) SpawnOnlineHunter(player);
+                if (player == source.LocalPlayer && Hunter != null) source.SetPlayerObject(player, Hunter.Object);
+                return;
+            }
             if (source != runner || player != source.LocalPlayer || Hunter == null) return;
             // Single mode can add its local player after StartGame returns, replacing the earlier player metadata.
             source.SetPlayerObject(player, Hunter.Object);
         }
-        public void OnPlayerLeft(NetworkRunner source, PlayerRef player) { }
+        public void OnPlayerLeft(NetworkRunner source, PlayerRef player)
+        {
+            if (source != runner || !IsOnline || !source.IsServer) return;
+            if (source.TryGetPlayerObject(player, out var obj) && obj.IsValid) source.Despawn(obj);
+            if (Room != null) Room.RemoveMember(player);
+        }
         public void OnConnectedToServer(NetworkRunner source) { }
         public void OnDisconnectedFromServer(NetworkRunner source, NetDisconnectReason reason) { }
-        public void OnConnectRequest(NetworkRunner source, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token) => request.Refuse();
+        public void OnConnectRequest(NetworkRunner source, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token)
+        {
+            if (source == runner && IsOnline && source.IsServer && Room != null && Room.InRefuge && !Room.Travelling &&
+                Room.Members.Count < PrivateRoomRules.Capacity && token != null &&
+                System.Text.Encoding.UTF8.GetString(token) == PrivateRoomRules.Protocol) request.Accept();
+            else request.Refuse();
+        }
         public void OnConnectFailed(NetworkRunner source, NetAddress address, NetConnectFailedReason reason) { }
         public void OnUserSimulationMessage(NetworkRunner source, SimulationMessagePtr message) { }
         public void OnSessionListUpdated(NetworkRunner source, List<SessionInfo> sessions) { }
         public void OnCustomAuthenticationResponse(NetworkRunner source, Dictionary<string, object> data) { }
         public void OnHostMigration(NetworkRunner source, HostMigrationToken token) { }
-        public void OnSceneLoadDone(NetworkRunner source) { }
-        public void OnSceneLoadStart(NetworkRunner source) { }
+        public void OnSceneLoadDone(NetworkRunner source)
+        {
+            if (source != runner || !IsOnline) return;
+            sceneLoading = false;
+            SceneContext = null; sentSceneGeneration = -1;
+        }
+        public void OnSceneLoadStart(NetworkRunner source)
+        {
+            if (source != runner || !IsOnline) return;
+            sceneLoading = true; SceneContext = null; Hunter = null; Boss = null; Dummy = null; Emitter = null;
+            onlineLockTarget = null; CurrentInteraction = null;
+            AppliedReward = null; attemptReward = null; settlementObserved = null;
+            hunterCamera.Bind(null); input.ClearPending(); input.SetUiCapture(true);
+            if (!source.IsServer) Status = "Viajando con el anfitrión...";
+        }
         public void OnObjectExitAOI(NetworkRunner source, NetworkObject obj, PlayerRef player) { }
         public void OnObjectEnterAOI(NetworkRunner source, NetworkObject obj, PlayerRef player) { }
         public void OnReliableDataReceived(NetworkRunner source, PlayerRef player, ReliableKey key, ReadOnlySpan<byte> data) { }

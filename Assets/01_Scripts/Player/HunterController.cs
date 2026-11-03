@@ -31,6 +31,7 @@ namespace ContractSlayers
         [Networked] public int ShieldRank { get; private set; }
         [Networked] public NetworkBool ImpulsoEquipped { get; private set; }
         [Networked] public ImpulsoState Impulso { get; private set; }
+        [Networked] private int LastInputSequence { get; set; }
         private TrialSession trial;
         private static readonly int SpeedId = Animator.StringToHash("Speed");
         private static readonly int PlaybackId = Animator.StringToHash("PlaybackSpeed");
@@ -68,12 +69,15 @@ namespace ContractSlayers
 
         public override void FixedUpdateNetwork()
         {
-            // Single-player is authoritative. Remote intent can use this same server simulation later.
-            if (!HasStateAuthority) return;
+            // The owner predicts rollback-backed actions; only State Authority resolves hitboxes and final damage.
+            if (!HasStateAuthority && !HasInputAuthority) return;
             if (!GetInput(out HunterNetworkInput input)) input = default;
+            if (!PrivateRoomRules.FreshInput(input.Sequence, LastInputSequence)) { input.Presses = default; input.TestAttack = TrainingAttack.None; }
+            else LastInputSequence = input.Sequence;
             if (input.Presses.IsSet(HunterButton.Reset))
             {
-                if (trial != null && !trial.CanResetAttempt) { kcc.Move(Vector3.zero); return; }
+                if (Runner.GameMode != GameMode.Single && (trial == null || !trial.IsRefuge)) { kcc.Move(Vector3.zero); return; }
+                if (trial != null && !trial.CanResetAttempt && !(Runner.GameMode != GameMode.Single && trial.IsRefuge)) { kcc.Move(Vector3.zero); return; }
                 ResetHunter();
                 if (Runner.GameMode == GameMode.Single && trial != null) trial.RestoreTraining();
                 kcc.Move(Vector3.zero);
@@ -268,9 +272,15 @@ namespace ContractSlayers
         internal void ApplyProfileLoadout(PlayerProfile profile)
         {
             if (!HasStateAuthority || profile == null) return;
-            SwordRank = profile.SwordRank;
-            ShieldRank = profile.ShieldRank;
-            ImpulsoEquipped = profile.EquippedAbility == PlayerProfile.ImpulsoId;
+            ApplyNetworkLoadout(profile.SwordRank, profile.ShieldRank, profile.EquippedAbility == PlayerProfile.ImpulsoId);
+        }
+
+        internal void ApplyNetworkLoadout(int sword, int shield, bool impulso)
+        {
+            if (!HasStateAuthority || !PrivateRoomRules.ValidLoadout(sword, shield)) return;
+            SwordRank = sword;
+            ShieldRank = shield;
+            ImpulsoEquipped = impulso;
             Impulso = default;
         }
 

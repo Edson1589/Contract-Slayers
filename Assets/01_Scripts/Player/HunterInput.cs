@@ -15,6 +15,7 @@ namespace ContractSlayers
         private bool waitForRelease;
         private bool resetRequested;
         private TrainingAttack testAttack;
+        private int sequence;
         public bool MenuOpen { get; private set; }
         public bool GameplayEnabled => Application.isFocused && !MenuOpen && !uiCapture && !waitForRelease && !TextInputSelected();
         public Vector2 Look => GameplayEnabled ? gameplay.FindAction("Look").ReadValue<Vector2>() : Vector2.zero;
@@ -83,7 +84,7 @@ namespace ContractSlayers
 
         public HunterNetworkInput Consume(float cameraYaw)
         {
-            var input = new HunterNetworkInput { CameraYaw = cameraYaw };
+            var input = new HunterNetworkInput { CameraYaw = cameraYaw, Sequence = unchecked(++sequence) };
             // The developer reset remains available from the menu; gameplay intent does not.
             if (GameplayEnabled)
             {

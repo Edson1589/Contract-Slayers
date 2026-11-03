@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result }
+    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room }
 
     public sealed class ExpeditionHud : MonoBehaviour
     {
@@ -26,6 +26,7 @@ namespace ContractSlayers
         [SerializeField] private TMP_Text interactionHint;
         [SerializeField] private TMP_Text practiceHint;
         [SerializeField] private GameObject[] gameplayHud;
+        [SerializeField] private TMP_InputField roomCodeInput;
         private ExpeditionScreen screen;
         private ExpeditionScreen optionsReturn;
         private bool changing;
@@ -33,6 +34,8 @@ namespace ContractSlayers
         private bool wasReady;
         private int profileRevision = -1;
         private RewardReceipt shownReward;
+        private int roomRevision = -1;
+        private string shownStatus;
         public ExpeditionScreen Screen => screen;
 
         private void Awake()
@@ -92,6 +95,9 @@ namespace ContractSlayers
         {
             panel.SetActive(screen != ExpeditionScreen.None || session.Busy);
             optionsPanel.SetActive(screen == ExpeditionScreen.Options && !session.Busy);
+            if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !session.Busy);
+            ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -210 : -110);
+            body.fontSize = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts && session.IsOnline ? 21 : 24;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
             foreach (var button in actions) { button.gameObject.SetActive(false); button.onClick.RemoveAllListeners(); }
             back.gameObject.SetActive(screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Result && screen != ExpeditionScreen.None && !session.Busy);
@@ -104,8 +110,26 @@ namespace ContractSlayers
                     body.text = "GREMIO DE LOS CAZADORES\n\nPrepárate en el refugio. Estudia al Guardián de Ceniza.\nEsquiva, administra tu resistencia y aprovecha sus recuperaciones.\n\n" + session.Status;
                     if (session.Progression != null) body.text += "\n\n" + session.Progression.Message;
                     Action(0, "Jugar solo", session.StartSession);
-                    Action(1, "Opciones", OpenOptions);
-                    Action(2, "Salir", session.QuitApplication);
+                    Action(1, "Crear sala privada", session.CreatePrivateRoom);
+                    Action(2, "Unirse mediante código", () => Show(ExpeditionScreen.Join));
+                    Action(3, "Opciones", OpenOptions);
+                    Action(4, "Salir", session.QuitApplication);
+                    break;
+                case ExpeditionScreen.Join:
+                    title.text = "UNIRSE A SALA PRIVADA";
+                    body.text = "Pide al anfitrión el código de seis caracteres.\nAmbos equipos deben usar la misma versión del juego y región.\n\n" + session.Status;
+                    Action(0, "Conectar", () => session.JoinPrivateRoom(roomCodeInput.text));
+                    Action(1, "Volver al menú", () => Show(ExpeditionScreen.Main));
+                    break;
+                case ExpeditionScreen.Room:
+                    title.text = "SALA PRIVADA";
+                    body.text = session.RoomDescription() + "\n\n" + contract.DisplayName + "\nPago individual: " + contract.ExpectedReward +
+                        "\n\n" + (session.PartyReady ? "TODOS LISTOS" : "El anfitrión propone y todos confirman.") + "\n\n" + session.Status;
+                    Action(0, "Proponer Guardián normal", session.ProposeContract, session.IsHost && session.IsRefuge);
+                    Action(1, "Confirmar preparación", session.ConfirmPreparation, session.IsRefuge && session.ContractProposed);
+                    Action(2, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.IsRefuge && session.PartyReady);
+                    Action(3, "Continuar", () => Show(ExpeditionScreen.None));
+                    Action(4, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
                     break;
                 case ExpeditionScreen.Pause:
                     title.text = "EXPEDICIÓN";
@@ -119,20 +143,22 @@ namespace ContractSlayers
                     }
                     else
                     {
-                        Action(2, "Abandonar y volver al refugio", session.ReturnToRefuge);
-                        Action(3, "Reintentar desde la zona segura", input.RequestReset, session.CanResetAttempt);
+                        Action(2, "Abandonar y volver al refugio", session.ReturnToRefuge, session.IsHost && session.PaymentsSaved);
+                        Action(3, "Reintentar desde la zona segura", session.RetryExpedition, session.CanResetAttempt);
                     }
+                    if (session.IsOnline) Action(4, "Sala / participantes / salir", () => Show(ExpeditionScreen.Room));
                     break;
                 case ExpeditionScreen.Contracts:
                     title.text = "TABLÓN DE CONTRATOS";
                     body.text = contract.DisplayName + "\nDificultad: " + contract.Difficulty + " · " + contract.PhaseCount + " fases\nArena: " + contract.ArenaDisplayName +
                         "\nCondición: " + contract.Conditions + "\nAcceso: " + contract.Requirements + "\n\nPAGO PREVISTO\n" + contract.ExpectedReward +
-                        "\nSe guarda una vez al vencer.\n\nEstado: " + (!contract.IsAvailable ? "No disponible" : session.Preparation.Ready ? "LISTO PARA PARTIR" :
-                        session.Preparation.Selected == contract ? "Seleccionado · falta confirmar" : "Disponible desde el inicio");
-                    body.text += "\n\n" + Wallet(session.Progression.Profile);
-                    Action(0, "Seleccionar Guardián normal", () => { session.ProposeContract(); RenderScreen(); }, contract.IsAvailable);
-                    Action(1, "Confirmar preparación", () => { session.ConfirmPreparation(); RenderScreen(); }, session.Preparation.Selected != null);
-                    Action(2, "Iniciar expedición", session.BeginExpedition, session.Preparation.Ready && session.Progression.CanSave);
+                        "\nSe guarda una vez al vencer.\n\nEstado: " + (!contract.IsAvailable ? "No disponible" : session.PartyReady ? "LISTO PARA PARTIR" :
+                        session.ContractProposed ? "Seleccionado · falta confirmar" : "Disponible desde el inicio");
+                    body.text += "\n\n" + (session.IsOnline ? session.RoomDescription() : Wallet(session.Progression.Profile));
+                    Action(0, "Seleccionar Guardián normal", () => { session.ProposeContract(); RenderScreen(); }, contract.IsAvailable && session.IsHost);
+                    Action(1, "Confirmar preparación", () => { session.ConfirmPreparation(); RenderScreen(); }, session.ContractProposed);
+                    Action(2, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.PartyReady && session.Progression.CanSave);
+                    if (session.IsOnline) Action(3, "Sala / participantes / salir", () => Show(ExpeditionScreen.Room));
                     break;
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
@@ -150,10 +176,11 @@ namespace ContractSlayers
                 case ExpeditionScreen.Training:
                     title.text = "PRÁCTICA DEL CAZADOR";
                     body.text = "Práctica breve y opcional:\n1. Muévete con WASD y gira la cámara.\n2. Fija y libera el muñeco con el botón central.\n3. Acércate y golpea con LMB.\n4. Esquiva con Espacio.\n5. Cura una herida de práctica con Q.\n\nPuedes repetirla o salir cuando quieras.\nLos recursos y el muñeco se restauran al comenzar.\n\nGolpes de defensa: practica desde el círculo ante el emisor.";
-                    Action(0, "Iniciar / repetir práctica", () => { Show(ExpeditionScreen.None); session.RequestPractice(); });
-                    Action(1, "Practicar golpe normal", () => Emit(TrainingAttack.Normal));
-                    Action(2, "Practicar estocada desviable", () => Emit(TrainingAttack.Parryable));
-                    Action(3, "Practicar imbloqueable", () => Emit(TrainingAttack.Unblockable));
+                    if (session.IsOnline) body.text = "La práctica guiada y el emisor se realizan en Jugar solo.\nPuedes probar movimiento y ataques contra el muñeco en esta sala.\n\n" + session.RoomDescription();
+                    Action(0, "Iniciar / repetir práctica", () => { Show(ExpeditionScreen.None); session.RequestPractice(); }, !session.IsOnline);
+                    Action(1, "Practicar golpe normal", () => Emit(TrainingAttack.Normal), !session.IsOnline);
+                    Action(2, "Practicar estocada desviable", () => Emit(TrainingAttack.Parryable), !session.IsOnline);
+                    Action(3, "Practicar imbloqueable", () => Emit(TrainingAttack.Unblockable), !session.IsOnline);
                     Action(4, session.PracticeActive ? "Terminar práctica" : "Continuar sin práctica", () => { session.StopPractice(); Show(ExpeditionScreen.None); });
                     break;
                 case ExpeditionScreen.Options:
@@ -172,9 +199,11 @@ namespace ContractSlayers
                         (victory ? RewardDescription(session.AppliedReward, session.Status) :
                         "No hay pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones.") +
                         "\n\n" + Wallet(session.Progression.Profile) + "\n\nReintentar restaura ambos combatientes.\nEl nuevo intento comienza al cruzar el umbral.";
-                    Action(0, "Reintentar contrato", input.RequestReset, session.CanResetAttempt);
-                    Action(1, "Volver al refugio", session.ReturnToRefuge, !session.PendingVictory);
+                    if (session.IsOnline) body.text += "\n" + (session.PaymentsSaved ? "Regreso coordinado por el anfitrión." : "Esperando guardado de pagos de los participantes.");
+                    Action(0, "Reintentar contrato", session.RetryExpedition, session.CanResetAttempt);
+                    Action(1, "Volver al refugio", session.ReturnToRefuge, session.IsHost && !session.PendingVictory && session.PaymentsSaved);
                     if (session.PendingVictory) Action(2, "Reintentar guardado del pago", session.RetryProfileSave);
+                    if (session.IsOnline) Action(3, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
                     break;
             }
         }
@@ -199,11 +228,14 @@ namespace ContractSlayers
                 shownReward = session.AppliedReward;
                 if (screen != ExpeditionScreen.None) RenderScreen();
             }
-            if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options) Show(ExpeditionScreen.Main);
-            else if (ready && screen == ExpeditionScreen.Main) Show(ExpeditionScreen.None);
+            int revision = session.Room != null && session.Room.Object.IsValid ? session.Room.Revision : -1;
+            if (roomRevision != revision || shownStatus != session.Status)
+            { roomRevision = revision; shownStatus = session.Status; if (screen != ExpeditionScreen.None) RenderScreen(); }
+            if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options && screen != ExpeditionScreen.Join) Show(ExpeditionScreen.Main);
+            else if (ready && (screen == ExpeditionScreen.Main || screen == ExpeditionScreen.Join)) Show(session.IsOnline ? ExpeditionScreen.Room : ExpeditionScreen.None);
             if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
             else if (!IsFinished() && screen == ExpeditionScreen.Result) Show(ExpeditionScreen.None);
-            if (ready && session.IsRefuge && !session.PracticeOffered)
+            if (ready && session.IsRefuge && !session.IsOnline && !session.PracticeOffered)
             { session.PracticeOffered = true; Show(ExpeditionScreen.Training); }
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
         }
