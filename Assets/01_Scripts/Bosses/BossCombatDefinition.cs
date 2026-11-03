@@ -3,12 +3,15 @@ using UnityEngine;
 namespace ContractSlayers
 {
     public enum BossState { Idle, Approach, Preparation, Attacking, Recovery, Staggered, PhaseTransition, Dead }
-    public enum BossPattern { Combo, Thrust, Overhead }
+    public enum BossPattern { Combo, Thrust, Overhead, Charge, Bite, Tail, Leap }
+    public enum BossFamily { Humanoid, Quadruped }
 
     [CreateAssetMenu(menuName = "Contract Slayers/Boss Combat Definition")]
     public sealed class BossCombatDefinition : ScriptableObject
     {
         public BossDefinition Boss;
+        public BossFamily Family;
+        [Range(0.5f, 1)] public float DifficultRecoveryMultiplier = 0.8f;
         [Min(1)] public float DetectionRange = 24;
         [Min(0.1f)] public float MoveSpeed = 2.6f;
         [Min(1)] public float TurnSpeed = 180;
@@ -34,10 +37,47 @@ namespace ContractSlayers
         public Vector2 AshSize = new Vector2(1.5f, 6);
         public AttackDefinition AshDamage = new AttackDefinition
         { Damage = 18, StaminaCost = 0, PostureContribution = 0, Parryable = false, Unblockable = true, IsArea = true };
+        [Header("Quadruped")]
+        public AttackDefinition Charge = Strike(30, 2.4f, 110, 1.2f, 0.75f, 1.8f, false, true);
+        public AttackDefinition[] Bites =
+        {
+            Strike(19, 3.5f, 90, 0.8f, 0.16f, 0.35f),
+            Strike(23, 3.6f, 100, 0.6f, 0.16f, 1.4f),
+            Strike(26, 3.7f, 110, 0.95f, 0.18f, 1.6f)
+        };
+        public AttackDefinition Tail = Strike(26, 4.2f, 160, 1f, 0.22f, 1.6f);
+        public AttackDefinition Leap = new AttackDefinition
+        {
+            Damage = 34, StaminaCost = 0, PostureContribution = 0, Range = 3.2f, Arc = 360,
+            Unblockable = true, Parryable = false, IsArea = true,
+            Timing = new ActionTiming { Windup = 1.6f, Active = 0.22f, Recovery = 2f, AllowDodgeCancel = false }
+        };
+        [Min(1)] public float ChargeDistance = 11;
+        [Min(0.5f)] public float ChargeWidth = 2.4f;
+        [Min(0.1f)] public float ChargeLinkRecovery = 0.8f;
+        [Min(1)] public float LeapDistance = 9;
+        [Min(0.1f)] public float LeapFlightSeconds = 0.8f;
+        [Min(0.1f)] public float LeapHeight = 3;
+        [Min(0.1f)] public float RearThreatSeconds = 2.2f;
+        [Min(0.1f)] public float BodyRadius = 0.8f;
+        [Min(0)] public float BodyHalfLength = 0.95f;
 
-        public AttackDefinition Attack(BossPattern pattern, int step) => pattern == BossPattern.Combo ? Combo[step] :
-            pattern == BossPattern.Thrust ? Thrust : Overhead;
+        public AttackDefinition Attack(BossPattern pattern, int step) => pattern switch
+        {
+            BossPattern.Charge => Charge, BossPattern.Bite => Bites[step], BossPattern.Tail => Tail, BossPattern.Leap => Leap,
+            BossPattern.Combo => Combo[step], BossPattern.Thrust => Thrust, _ => Overhead
+        };
         public static int StrikeCount(BossPattern pattern, int phase) => pattern == BossPattern.Combo ? (phase == 1 ? 2 : 3) : 1;
+        public int Strikes(BossPattern pattern, int phase, int difficulty) => pattern == BossPattern.Charge ? (phase == 2 ? 2 : 1) :
+            pattern == BossPattern.Bite ? (difficulty == 1 ? 3 : 2) :
+            pattern == BossPattern.Combo && difficulty == 1 ? 3 : StrikeCount(pattern, phase);
+        public float Recovery(BossPattern pattern, int step, int phase, int difficulty) =>
+            (pattern == BossPattern.Charge && step + 1 < Strikes(pattern, phase, difficulty) ? ChargeLinkRecovery : Attack(pattern, step).Timing.Recovery) *
+            (difficulty == 1 ? DifficultRecoveryMultiplier : 1);
+        public float PauseSeconds(int difficulty) => SequencePause * (difficulty == 1 ? DifficultRecoveryMultiplier : 1);
+        public BossPattern Sequence(int sequence, int phase, int difficulty) => Family == BossFamily.Quadruped ? BeastRules.Pattern(sequence, phase, difficulty) :
+            difficulty == 1 ? ((sequence % 4) switch { 0 => BossPattern.Thrust, 1 => BossPattern.Combo, 2 => BossPattern.Overhead, _ => BossPattern.Combo }) :
+            (BossPattern)(sequence % 3);
         private static AttackDefinition Strike(float damage, float range, float arc, float windup, float active,
             float recovery, bool parryable = false, bool unblockable = false) => new AttackDefinition
         {

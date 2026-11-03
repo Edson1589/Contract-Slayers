@@ -24,7 +24,7 @@ namespace ContractSlayers
         private int lastTick = -1;
         private int lastAttempt;
 
-        public static string Cue(BossState state, BossPattern pattern, int step, int phase)
+        public static string Cue(BossState state, BossPattern pattern, int step, int phase, int strikeCount = 0)
         {
             if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
             if (state == BossState.PhaseTransition) return "FASE II · DESPERTAR DE CENIZA";
@@ -34,7 +34,7 @@ namespace ContractSlayers
             if (state != BossState.Preparation) return "";
             return pattern == BossPattern.Thrust ? "[P] ESTOCADA · PARRY / ESQUIVA LATERAL" :
                 pattern == BossPattern.Overhead ? "[X] VERTICAL · IMBLOQUEABLE · ESQUIVA" :
-                $"TAJOS {step + 1}/{(phase == 1 ? 2 : 3)}" + (step == 2 ? " · ESPERA..." : " · BLOQUEA / ESQUIVA");
+                $"TAJOS {step + 1}/{(strikeCount > 0 ? strikeCount : phase == 1 ? 2 : 3)}" + (step == 2 ? " · ESPERA..." : " · BLOQUEA / ESQUIVA");
         }
 
         private void LateUpdate()
@@ -46,7 +46,7 @@ namespace ContractSlayers
             float preparation = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, timing.Windup));
             float impact = Mathf.Clamp01((elapsed - timing.Windup) / Mathf.Max(0.01f, timing.Active));
             ApplyPose(state, boss.Pattern, boss.Step, preparation, impact);
-            cue.text = Cue(state, boss.Pattern, boss.Step, boss.Phase);
+            cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             Color color = state == BossState.Staggered ? Color.white : state == BossState.Recovery ? new Color(0.45f, 0.9f, 0.5f) :
                 boss.Pattern == BossPattern.Thrust ? Color.cyan : boss.Pattern == BossPattern.Overhead ? new Color(1, 0.3f, 0.1f) : new Color(1, 0.8f, 0.3f);

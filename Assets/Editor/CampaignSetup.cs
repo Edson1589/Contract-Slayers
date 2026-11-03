@@ -71,10 +71,16 @@ namespace ContractSlayers.Editor
                     data.PhaseCount = 2;
                     // Later identities and legendary conditions need their actual encounters before travel is enabled.
                     bool playable = boss == 1 && difficulty < 2;
-                    data.Boss = boss == 1 ? initial.Boss : null;
-                    data.EncounterPrefab = playable ? initial.EncounterPrefab : null;
-                    data.ArenaScenePath = playable ? initial.ArenaScenePath : "";
-                    data.ArenaDisplayName = boss == 1 ? initial.ArenaDisplayName : "Encuentro pendiente";
+                    if (playable)
+                    {
+                        data.Boss = initial.Boss; data.EncounterPrefab = initial.EncounterPrefab;
+                        data.ArenaScenePath = initial.ArenaScenePath; data.ArenaDisplayName = initial.ArenaDisplayName;
+                    }
+                    else if (data.EncounterPrefab == null)
+                    {
+                        data.Boss = boss == 1 ? initial.Boss : null; data.ArenaScenePath = "";
+                        data.ArenaDisplayName = boss == 1 ? initial.ArenaDisplayName : "Encuentro pendiente";
+                    }
                     EditorUtility.SetDirty(data);
                     catalog[(boss - 1) * 3 + difficulty] = data;
                 }
@@ -89,7 +95,7 @@ namespace ContractSlayers.Editor
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
             AssetDatabase.SaveAssets();
-            Debug.Log("Phase 8 catalog configured: 15 definitions; only existing Guardian normal/difficult encounters can travel. No profile was opened.");
+            Debug.Log("Campaign catalog configured: 15 definitions; previously authored encounter references retained. No profile was opened.");
         }
     }
 }

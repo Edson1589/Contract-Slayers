@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ContractSlayers
 {
     [RequireComponent(typeof(NetworkObject), typeof(NetworkTransform), typeof(MeleeHitbox))]
-    public sealed class BossController : Combatant, IAfterTick
+    public sealed partial class BossController : Combatant, IAfterTick
     {
         [SerializeField] private BossCombatDefinition definition;
         [SerializeField] private MeleeHitbox hitbox;
@@ -42,6 +42,11 @@ namespace ContractSlayers
         public override float OutgoingDamageMultiplier => CampaignRules.BossDamageMultiplier(Difficulty);
         public float MaxPosture => definition.Boss.MaxPosture * ParticipantScale;
         public AttackDefinition Attack => definition.Attack(Pattern, Step);
+        public bool IsBeast => definition.Family == BossFamily.Quadruped;
+        public int StrikeCount => definition.Strikes(Pattern, Phase, Difficulty);
+        public float RecoverySeconds => definition.Recovery(Pattern, Step, Phase, Difficulty);
+        public string Cue => IsBeast ? BeastVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
+            BossVisuals.Cue(VisualState, Pattern, Step, Phase, StrikeCount);
         public int ElapsedTicks => Runner.Tick.Raw - StartedTick;
         public bool InSequence => State == BossState.Preparation || State == BossState.Attacking || State == BossState.Recovery;
         public float AshElapsed => (Runner.Tick.Raw - AshStartedTick) * Runner.DeltaTime;
@@ -72,7 +77,7 @@ namespace ContractSlayers
             Phase = 1;
             Posture = 0;
             SequenceNumber = 0;
-            Pattern = BossPattern.Combo;
+            Pattern = IsBeast ? BossPattern.Charge : BossPattern.Combo;
             Step = 0;
             Target = null;
             Result = AttemptPhase.Preparation;
@@ -89,6 +94,7 @@ namespace ContractSlayers
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority || !EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
+            if (IsBeast) UpdateRearThreat();
             if (State == BossState.Staggered || State == BossState.PhaseTransition)
             {
                 float duration = State == BossState.Staggered ? definition.PostureBreakDuration : definition.TransitionDuration;
@@ -97,27 +103,29 @@ namespace ContractSlayers
                     Posture = 0;
                     Target = null;
                     Enter(BossState.Idle);
-                    Pause = TickTimer.CreateFromSeconds(Runner, definition.SequencePause);
+                    Pause = TickTimer.CreateFromSeconds(Runner, definition.PauseSeconds(Difficulty));
                 }
                 return;
             }
             if (InSequence)
             {
                 if (!LivingTarget()) { CancelSequence(); return; }
-                if (ElapsedTicks >= CombatRules.TotalTicks(Attack.Timing, Runner.DeltaTime))
+                if (ElapsedTicks >= BeastRules.TotalTicks(Attack.Timing, RecoverySeconds, Runner.DeltaTime))
                 {
-                    if (Step + 1 < BossCombatDefinition.StrikeCount(Pattern, Phase)) { Step++; BeginStrike(); }
+                    if (Step + 1 < StrikeCount) { Step++; BeginStrike(); }
                     else CancelSequence();
                     return;
                 }
                 var window = CombatRules.Window(Attack.Timing, ElapsedTicks, Runner.DeltaTime);
                 State = window == ActionWindow.Windup ? BossState.Preparation : window == ActionWindow.Active ? BossState.Attacking : BossState.Recovery;
+                if (IsBeast) AdvanceBeastMotion();
                 return;
             }
             if (!Pause.ExpiredOrNotRunning(Runner)) return;
             ApplyChallengeAtBoundary();
             if (!LivingTarget()) SelectTarget();
             if (!LivingTarget()) { State = BossState.Idle; return; }
+            if (IsBeast) { ApproachBeastSequence(); return; }
             var offset = Target.transform.position - transform.position;
             offset.y = 0;
             float distance = offset.magnitude;
@@ -132,7 +140,13 @@ namespace ContractSlayers
                 return;
             }
             if (Vector3.Angle(transform.forward, offset) > 8) return;
-            Pattern = (BossPattern)(SequenceNumber++ % 3);
+            BeginSequence(definition.Sequence(SequenceNumber, Phase, Difficulty));
+        }
+
+        private void BeginSequence(BossPattern pattern)
+        {
+            Pattern = pattern;
+            SequenceNumber++;
             Step = 0;
             if (Challenge.Pending)
             {
@@ -140,7 +154,7 @@ namespace ContractSlayers
                 challenge.AtBoundary(Runner.Tick.Raw, Runner.DeltaTime, LivingTarget() && Target.InputAuthority == challenge.Player);
                 Challenge = challenge;
             }
-            // Facing and target remain committed for the entire sequence, including delayed follow-ups.
+            // Target stays committed; each new charge announces its own frozen direction.
             BeginStrike();
         }
 
@@ -151,8 +165,12 @@ namespace ContractSlayers
             if (!AnyLivingHunter()) { Finish(AttemptPhase.Defeat); return; }
             if (State == BossState.Attacking)
             {
-                if (Phase == 2 && Pattern == BossPattern.Overhead && !AshCreated) CreateAsh();
-                hitbox.Resolve(Attack);
+                if (IsBeast) ResolveBeastAttack();
+                else
+                {
+                    if (Phase == 2 && Pattern == BossPattern.Overhead && !AshCreated) CreateAsh();
+                    hitbox.Resolve(Attack);
+                }
             }
             if (AshPresent)
             {
@@ -228,14 +246,19 @@ namespace ContractSlayers
             transform.position += direction * distance;
         }
 
-        private void BeginStrike() { Enter(BossState.Preparation); AshCreated = false; hitbox.BeginStrike(); }
+        private void BeginStrike()
+        {
+            Enter(BossState.Preparation); AshCreated = false; hitbox.BeginStrike();
+            if (IsBeast) PrepareBeastStrike();
+        }
         private void Enter(BossState state) { State = state; StartedTick = Runner.Tick.Raw; }
         private void CancelSequence()
         {
             Target = null;
             hitbox.BeginStrike();
+            ClearBeastMotion(false);
             Enter(BossState.Idle);
-            Pause = TickTimer.CreateFromSeconds(Runner, definition.SequencePause);
+            Pause = TickTimer.CreateFromSeconds(Runner, definition.PauseSeconds(Difficulty));
         }
 
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack)
@@ -320,7 +343,11 @@ namespace ContractSlayers
             EncounterEnabled = true;
             return true;
         }
-        private void CancelHazard() { AshPresent = false; AshCreated = false; AshStartedTick = 0; ashHitbox.BeginStrike(); }
+        private void CancelHazard()
+        {
+            AshPresent = false; AshCreated = false; AshStartedTick = 0; ashHitbox.BeginStrike();
+            ClearBeastMotion();
+        }
         private void Finish(AttemptPhase result)
         {
             if (Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
