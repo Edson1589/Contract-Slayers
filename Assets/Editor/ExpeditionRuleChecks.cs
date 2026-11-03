@@ -34,7 +34,7 @@ namespace ContractSlayers.Editor
             var invalid = UnityEngine.Object.Instantiate(contract);
             try
             {
-                invalid.AvailableFromStart = false;
+                invalid.EncounterPrefab = null;
                 preparation.Propose(invalid);
                 Check(!preparation.Confirm() && !preparation.TryStart(), "An unavailable contract must be rejected.");
             }

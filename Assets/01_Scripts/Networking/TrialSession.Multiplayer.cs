@@ -37,7 +37,7 @@ namespace ContractSlayers
             {
                 await CleanupRunner();
                 if (destroying) return;
-                if (privateRoomPrefab == null || hunterPrefab == null || contract == null || !contract.IsAvailable)
+                if (privateRoomPrefab == null || hunterPrefab == null || contract == null || !Contract.IsAvailable)
                     throw new InvalidOperationException("Private room references are incomplete.");
                 IsOnline = true; RoomCode = code;
                 roomDisconnected = false;
@@ -48,7 +48,7 @@ namespace ContractSlayers
                 var result = await runner.StartGame(new StartGameArgs
                 {
                     GameMode = host ? GameMode.Host : GameMode.Client,
-                    SessionName = "CS7-" + code, PlayerCount = PrivateRoomRules.Capacity,
+                    SessionName = "CS8-" + code, PlayerCount = PrivateRoomRules.Capacity,
                     IsOpen = true, IsVisible = false, EnableClientSessionCreation = false,
                     ConnectionToken = Encoding.UTF8.GetBytes(PrivateRoomRules.Protocol),
                     SceneManager = runner.gameObject.AddComponent<TrialSceneManager>(),
@@ -98,7 +98,7 @@ namespace ContractSlayers
             var obj = runner.Spawn(hunterPrefab, position, point.rotation, player);
             runner.SetPlayerObject(player, obj);
             if (Room != null && Room.Members.TryGet(player, out var member) && member.ProfileReceived)
-                obj.GetComponent<HunterController>().ApplyNetworkLoadout(member.SwordRank, member.ShieldRank, member.Impulso);
+                obj.GetComponent<HunterController>().ApplyNetworkLoadout(member);
         }
 
         private void UpdateOnlineSession()
@@ -154,11 +154,10 @@ namespace ContractSlayers
         {
             var profile = Progression.Profile;
             sentProfileRevision = Progression.Revision;
-            Room.RPC_Profile(profile.SwordRank, profile.ShieldRank, profile.EquippedAbility == PlayerProfile.ImpulsoId,
-                Progression.CanSave && profile.IsValid() && profile.UnlockedContracts.Contains(contract.Id), sentProfileRevision);
+            Room.RPC_Profile(PrivateRoomRules.Loadout(profile), Progression.CanSave && profile.IsValid(), sentProfileRevision);
         }
 
-        public string RoomDescription()
+        public string RoomDescription(bool loadout = true)
         {
             if (!IsOnline) return "";
             string region = Fusion.Photon.Realtime.PhotonAppSettings.Global.AppSettings.FixedRegion;
@@ -167,7 +166,10 @@ namespace ContractSlayers
             foreach (var pair in Room.Members)
                 text += "Cazador " + pair.Key.PlayerId + (pair.Key == runner.LocalPlayer ? " (tú)" : "") + ": " +
                     (!pair.Value.ProfileReceived ? "sincronizando perfil" : !pair.Value.CanSave ? "perfil no disponible" :
-                    pair.Value.Saved ? "pago guardado" : pair.Value.Ready ? "LISTO" : "conectado · sin confirmar") + "\n";
+                    !PrivateRoomRules.Eligible(pair.Value, Contract.BossNumber, Contract.DifficultyIndex) ? CampaignRules.MissingRequirements(Contract.BossNumber, Contract.DifficultyIndex,
+                        pair.Value.NormalVictories, pair.Value.DifficultVictories, pair.Value.Seals) :
+                    pair.Value.Saved ? "pago guardado" : pair.Value.Ready ? "LISTO" : "conectado · sin confirmar") +
+                    (loadout ? $"\nEspada {pair.Value.SwordRank}/Escudo {pair.Value.ShieldRank} · V/R/M {pair.Value.HealthPoints}/{pair.Value.StaminaPoints}/{pair.Value.SpeedPoints} · {CampaignRules.AbilityName(pair.Value.Ability)}" : "") + "\n";
             return text.TrimEnd();
         }
 
@@ -176,7 +178,7 @@ namespace ContractSlayers
             if (!IsOnline) { input.RequestReset(); return; }
             if (!IsHost || Busy || IsRefuge || Boss == null || !CanResetAttempt) return;
             if (!SettleVictory() || !PaymentsSaved || !Room.StartTravel(false)) return;
-            await Travel(contract.ArenaScenePath);
+            await Travel(Contract.ArenaScenePath);
         }
     }
 }

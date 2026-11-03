@@ -13,6 +13,7 @@ namespace ContractSlayers
             Room.Members.TryGet(runner.LocalPlayer, out var member) && PrivateRoomRules.CanPay(member, Room.VictoryConfirmed) && AppliedReward == null :
             IsExpedition && Boss != null && Boss.Result == AttemptPhase.Victory && AppliedReward == null;
         public bool TutorialSavePending => tutorialPending;
+        public bool UsingTestProfile { get; private set; }
         private RewardReceipt attemptReward;
         private string settlementObserved;
         private bool tutorialPending;
@@ -21,7 +22,13 @@ namespace ContractSlayers
         private void InitializeProgression()
         {
             if (!IsExpedition || !Application.isPlaying) return;
-            Progression = new PlayerProgression(new ProfileStore(Path.Combine(Application.persistentDataPath, "Profiles", "hunter.json")));
+            string path = Path.Combine(Application.persistentDataPath, "Profiles", "hunter.json");
+#if UNITY_EDITOR
+            string fixture = UnityEditor.SessionState.GetString("ContractSlayers.Phase8FixturePath", "");
+            UsingTestProfile = !string.IsNullOrEmpty(fixture);
+            if (UsingTestProfile) path = fixture;
+#endif
+            Progression = new PlayerProgression(new ProfileStore(path));
             PracticeOffered = Progression.Profile.TutorialCompleted;
         }
 
@@ -49,8 +56,8 @@ namespace ContractSlayers
             if (IsOnline) { AttemptNumber++; Status = "Contrato en combate"; }
             AppliedReward = null;
             settlementObserved = null;
-            attemptReward = new RewardReceipt { AttemptId = attemptId, ContractId = contract.Id, RewardId = contract.Id + ":" + attemptId,
-                Coins = contract.ExpectedCoins, Iron = contract.ExpectedIron, Experience = contract.ExpectedExperience };
+            attemptReward = new RewardReceipt { AttemptId = attemptId, ContractId = Contract.Id, RewardId = Contract.Id + ":" + attemptId,
+                Coins = Contract.ExpectedCoins, Iron = Contract.ExpectedIron, Fangs = Contract.ExpectedFangs, Cores = Contract.ExpectedCores, Experience = Contract.ExpectedExperience };
         }
 
         private bool SettleVictory()
@@ -83,15 +90,26 @@ namespace ContractSlayers
         public void BuyFirstUpgrade(EquipmentSlot slot)
         {
             if (!IsRefuge || Busy || Progression == null) return;
-            if (Progression.TryUpgrade(slot))
-            { if (IsOnline) SendLocalProfile(); else Hunter.ApplyProfileLoadout(Progression.Profile); }
+            if (Progression.TryUpgrade(slot)) RefreshLoadout();
         }
 
-        public void EquipImpulso(bool equip)
+        public void EquipAbility(ActiveAbility ability)
         {
             if (!IsRefuge || Busy || Progression == null) return;
-            if (Progression.TryEquipImpulso(equip))
-            { if (IsOnline) SendLocalProfile(); else Hunter.ApplyProfileLoadout(Progression.Profile); }
+            if (Progression.TryEquipAbility(ability)) RefreshLoadout();
+        }
+
+        public void AssignPoints(int health, int stamina, int speed)
+        {
+            if (!IsRefuge || Busy || Progression == null) return;
+            if (Progression.TryAssignPoints(health, stamina, speed)) RefreshLoadout();
+        }
+
+        private void RefreshLoadout()
+        {
+            Preparation.ResetReady();
+            if (IsOnline) SendLocalProfile();
+            else if (Hunter != null) Hunter.ApplyProfileLoadout(Progression.Profile);
         }
     }
 }

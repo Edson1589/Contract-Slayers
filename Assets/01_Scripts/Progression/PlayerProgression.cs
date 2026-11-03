@@ -52,6 +52,11 @@ namespace ContractSlayers
             candidate.Rewards.Add(new RewardReceipt { AttemptId = reward.AttemptId, ContractId = reward.ContractId, RewardId = reward.RewardId,
                 Coins = reward.Coins, Iron = reward.Iron, Fangs = reward.Fangs, Cores = reward.Cores, Experience = reward.Experience });
             if (!candidate.Victories.Contains(reward.ContractId)) candidate.Victories.Add(reward.ContractId);
+            if (!CampaignRules.TryContract(reward.ContractId, out int boss, out int difficulty))
+            { Message = "Contrato desconocido; no se aplicó el pago."; return false; }
+            if (difficulty == 2 && !candidate.LegendarySeals.Contains(CampaignRules.BossIds[boss - 1]))
+                candidate.LegendarySeals.Add(CampaignRules.BossIds[boss - 1]);
+            CampaignRules.Synchronize(candidate);
             if (!Commit(candidate, "Recompensa guardada.")) return false;
             applied = FindReward(reward.AttemptId);
             return true;
@@ -61,24 +66,37 @@ namespace ContractSlayers
         {
             if (slot != EquipmentSlot.Sword && slot != EquipmentSlot.Shield) { Message = "Objeto inválido."; return false; }
             int rank = slot == EquipmentSlot.Sword ? Profile.SwordRank : Profile.ShieldRank;
-            if (rank != 0) { Message = "Rango 1 ya adquirido. Rangos posteriores aún no disponibles."; return false; }
-            if (Profile.Coins < EquipmentRules.FirstRankCoins || Profile.Iron < EquipmentRules.FirstRankIron)
-            { Message = "Recursos insuficientes. Necesitas 150 monedas y 2 fragmentos de hierro."; return false; }
+            if (rank >= 3) { Message = "Rango máximo adquirido."; return false; }
+            if (!EquipmentRules.CanBuy(Profile, slot))
+            { Message = "Recursos insuficientes para el siguiente rango."; return false; }
             var candidate = Profile.Copy();
-            candidate.Coins -= EquipmentRules.FirstRankCoins;
-            candidate.Iron -= EquipmentRules.FirstRankIron;
-            if (slot == EquipmentSlot.Sword) candidate.SwordRank = 1;
-            else candidate.ShieldRank = 1;
+            int next = rank + 1;
+            candidate.Coins -= EquipmentRules.Coins(next);
+            if (next == 1) candidate.Iron -= 2;
+            else if (next == 2) candidate.Fangs -= 3;
+            else candidate.Cores -= 4;
+            if (slot == EquipmentSlot.Sword) candidate.SwordRank = next;
+            else candidate.ShieldRank = next;
             return Commit(candidate, "Mejora comprada y guardada.");
         }
 
-        public bool TryEquipImpulso(bool equip)
+        public bool TryEquipAbility(ActiveAbility ability)
         {
-            string id = equip ? PlayerProfile.ImpulsoId : "";
+            string id = CampaignRules.AbilityId(ability);
+            if (!Profile.UnlockedAbilities.Contains(id)) { Message = "Habilidad bloqueada."; return false; }
             if (Profile.EquippedAbility == id) return true;
             var candidate = Profile.Copy();
             candidate.EquippedAbility = id;
-            return Commit(candidate, equip ? "Impulso equipado y guardado." : "Habilidad retirada y guardada.");
+            return Commit(candidate, "Habilidad equipada y guardada.");
+        }
+
+        public bool TryAssignPoints(int health, int stamina, int speed)
+        {
+            if (!CampaignRules.ValidPoints(Profile.Experience, health, stamina, speed))
+            { Message = "Asignación inválida: máximo tres por atributo y un punto por nivel ganado."; return false; }
+            var candidate = Profile.Copy();
+            candidate.HealthPoints = health; candidate.StaminaPoints = stamina; candidate.SpeedPoints = speed;
+            return Commit(candidate, "Atributos guardados. Reasignación gratuita.");
         }
 
         public bool TryCompleteTutorial()

@@ -21,8 +21,12 @@ MonoBehaviour:
   EncounterPrefab: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
   PhaseCount: 2
   AvailableFromStart: 1
-  Requirements: Sin requisitos; disponible desde el inicio.
+  Requirements: Sin requisitos.
   Conditions: Ninguna
   ExpectedCoins: 100
   ExpectedIron: 2
+  ExpectedFangs: 0
+  ExpectedCores: 0
   ExpectedExperience: 100
+  BossNumber: 1
+  DifficultyIndex: 0

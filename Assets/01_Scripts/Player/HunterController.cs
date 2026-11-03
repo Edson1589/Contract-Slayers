@@ -31,6 +31,11 @@ namespace ContractSlayers
         [Networked] public int ShieldRank { get; private set; }
         [Networked] public NetworkBool ImpulsoEquipped { get; private set; }
         [Networked] public ImpulsoState Impulso { get; private set; }
+        [Networked] public ActiveAbility EquippedAbility { get; private set; }
+        [Networked] public ActiveAbilityState AbilityState { get; private set; }
+        [Networked] public int HealthPoints { get; private set; }
+        [Networked] public int StaminaPoints { get; private set; }
+        [Networked] public int SpeedPoints { get; private set; }
         [Networked] private int LastInputSequence { get; set; }
         private TrialSession trial;
         private static readonly int SpeedId = Animator.StringToHash("Speed");
@@ -40,7 +45,20 @@ namespace ContractSlayers
         public CombatDefinition Combat => combat;
         public MeleeHitbox Hitbox => hitbox;
         public override CombatTeam Team => CombatTeam.Hunters;
-        public override float MaxHealth => definition.MaxHealth;
+        public override float MaxHealth => definition.MaxHealth * CampaignRules.HealthMultiplier(HealthPoints);
+        public float MaxStamina => definition.MaxStamina * CampaignRules.StaminaMultiplier(StaminaPoints);
+        public float MoveSpeedMultiplier => CampaignRules.SpeedMultiplier(SpeedPoints);
+        public float AbilityCooldownSeconds => EquippedAbility == ActiveAbility.Impulso ? ImpulsoCooldownSeconds :
+            Mathf.Max(0, AbilityState.ReadyTick - Runner.Tick.Raw) * Runner.DeltaTime;
+        public bool ChallengePending => EquippedAbility == ActiveAbility.Desafio && trial != null && trial.Boss != null &&
+            trial.Boss.Challenge.Player == Object.InputAuthority && trial.Boss.Challenge.Pending;
+        public float AbilityActiveSeconds => EquippedAbility == ActiveAbility.Impulso ? ImpulsoSeconds :
+            EquippedAbility == ActiveAbility.Desafio && trial != null && trial.Boss != null && trial.Boss.ParticipantCount > 1 ?
+                (trial.Boss.Challenge.Player == Object.InputAuthority && !ChallengePending ? Mathf.Max(0, trial.Boss.Challenge.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime : 0) :
+                Mathf.Max(0, AbilityState.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime;
+        public float BlockCostMultiplier => EquipmentRules.BlockCostMultiplier(ShieldRank) *
+            (EquippedAbility == ActiveAbility.Desafio && AbilityState.IsActive(Runner.Tick.Raw) &&
+                (trial == null || trial.Boss == null || trial.Boss.ParticipantCount == 1) ? 0.8f : 1f);
         public override float OutgoingDamageMultiplier => EquipmentRules.DamageMultiplier(SwordRank) *
             (Action == HunterAction.Heavy && Impulso.BoostedStrike ? 1.25f : 1f);
         public bool ImpulsoActive => Impulso.IsActive(Runner.Tick.Raw);
@@ -122,13 +140,13 @@ namespace ContractSlayers
                 else SprintExhausted = true;
             }
             if (!IsSprinting && RegenerationTimer.ExpiredOrNotRunning(Runner))
-                Stamina = HunterResourceRules.Regenerate(Stamina, definition.MaxStamina,
+                Stamina = HunterResourceRules.Regenerate(Stamina, MaxStamina,
                     definition.StaminaRegeneration * (Action == HunterAction.Block ? 0.5f : 1f), Runner.DeltaTime);
             var velocity = Vector3.zero;
             if (Action == HunterAction.Dodge && Window == ActionWindow.Active) velocity = DodgeDirection * combat.DodgeSpeed;
             else if (Action == HunterAction.Ready || Action == HunterAction.Block)
             {
-                velocity = direction * (IsSprinting ? definition.SprintSpeed : definition.WalkSpeed) * (Action == HunterAction.Block ? combat.BlockMoveMultiplier : 1f);
+                velocity = direction * (IsSprinting ? definition.SprintSpeed : definition.WalkSpeed) * MoveSpeedMultiplier * (Action == HunterAction.Block ? combat.BlockMoveMultiplier : 1f);
                 if (Action == HunterAction.Block) Face(Quaternion.Euler(0, input.CameraYaw, 0) * Vector3.forward, false);
                 else if (direction.sqrMagnitude > 0.001f) Face(direction, false);
             }
@@ -143,8 +161,22 @@ namespace ContractSlayers
             if (Action == HunterAction.Dead) return;
             if (input.Presses.IsSet(HunterButton.Ability))
             {
-                var ability = Impulso;
-                if (ability.TryActivate(ImpulsoEquipped, Action, Runner.Tick.Raw, Runner.DeltaTime)) Impulso = ability;
+                if (EquippedAbility == ActiveAbility.Impulso)
+                {
+                    var ability = Impulso;
+                    if (ability.TryActivate(ImpulsoEquipped, Action, Runner.Tick.Raw, Runner.DeltaTime)) Impulso = ability;
+                }
+                else
+                {
+                    var ability = AbilityState;
+                    if (ability.TryActivate(EquippedAbility, Action, Runner.Tick.Raw, Runner.DeltaTime))
+                    {
+                        AbilityState = ability;
+                        if (EquippedAbility == ActiveAbility.Aliento) Stamina = Mathf.Min(MaxStamina, Stamina + 30);
+                        else if (HasStateAuthority && trial != null && trial.Boss != null && trial.Boss.ParticipantCount > 1)
+                            trial.Boss.RequestChallenge(this);
+                    }
+                }
             }
             if (Action == HunterAction.Staggered || Action == HunterAction.BlockRecovery)
             {
@@ -239,7 +271,7 @@ namespace ContractSlayers
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) =>
             !IsStanding || Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat ? new HitResolution(DamageOutcome.Rejected) : CombatRules.ResolveDefense(attack,
             IsInvulnerable, Action == HunterAction.Block, CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
-            IsParrying, Stamina, combat.BlockDamageMultiplier, combat.ParryPostureContribution, EquipmentRules.BlockCostMultiplier(ShieldRank));
+            IsParrying, Stamina, combat.BlockDamageMultiplier, combat.ParryPostureContribution, BlockCostMultiplier);
 
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
@@ -273,7 +305,7 @@ namespace ContractSlayers
             Cooperation = default; RescueHeld = false; RescueReleaseRequired = false;
             Phase = AttemptPhase.Preparation;
             Health = MaxHealth;
-            Stamina = definition.MaxStamina;
+            Stamina = MaxStamina;
             HealingCharges = combat.HealingCharges;
             Enter(HunterAction.Ready);
             HealApplied = false;
@@ -284,6 +316,7 @@ namespace ContractSlayers
             SprintExhausted = false;
             RegenerationTimer = TickTimer.None;
             Impulso = default;
+            AbilityState = default;
         }
 
         public void FinishAttempt(AttemptPhase result)
@@ -301,16 +334,20 @@ namespace ContractSlayers
         internal void ApplyProfileLoadout(PlayerProfile profile)
         {
             if (!HasStateAuthority || profile == null) return;
-            ApplyNetworkLoadout(profile.SwordRank, profile.ShieldRank, profile.EquippedAbility == PlayerProfile.ImpulsoId);
+            ApplyNetworkLoadout(PrivateRoomRules.Loadout(profile));
         }
 
-        internal void ApplyNetworkLoadout(int sword, int shield, bool impulso)
+        internal void ApplyNetworkLoadout(RoomMember member)
         {
-            if (!HasStateAuthority || !PrivateRoomRules.ValidLoadout(sword, shield)) return;
-            SwordRank = sword;
-            ShieldRank = shield;
-            ImpulsoEquipped = impulso;
+            if (!HasStateAuthority || !PrivateRoomRules.ValidLoadout(member) || Phase == AttemptPhase.Combat) return;
+            SwordRank = member.SwordRank;
+            ShieldRank = member.ShieldRank;
+            HealthPoints = member.HealthPoints; StaminaPoints = member.StaminaPoints; SpeedPoints = member.SpeedPoints;
+            EquippedAbility = member.Ability;
+            ImpulsoEquipped = member.Ability == ActiveAbility.Impulso;
             Impulso = default;
+            AbilityState = default;
+            Health = Mathf.Min(Health, MaxHealth); Stamina = Mathf.Min(Stamina, MaxStamina);
         }
 
         public void PlaceForPractice(Transform point)

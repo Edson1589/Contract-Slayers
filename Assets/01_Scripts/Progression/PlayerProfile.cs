@@ -21,7 +21,7 @@ namespace ContractSlayers
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 2;
         public const string ImpulsoId = "impulso";
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
@@ -30,7 +30,6 @@ namespace ContractSlayers
         public int Fangs;
         public int Cores;
         public int Experience;
-        // shortcut: level/attributes are persisted but advancement starts with checklist T057-T058.
         public int Level = 1;
         public int HealthPoints;
         public int StaminaPoints;
@@ -44,18 +43,23 @@ namespace ContractSlayers
         public List<string> UnlockedContracts = new List<string> { InitialContractId };
         public List<string> LegendarySeals = new List<string>();
         public List<RewardReceipt> Rewards = new List<RewardReceipt>();
+        public int AvailablePoints => Level - 1 - HealthPoints - StaminaPoints - SpeedPoints;
 
         public PlayerProfile Copy() => JsonUtility.FromJson<PlayerProfile>(JsonUtility.ToJson(this));
 
         public bool IsValid()
         {
             if (Version != CurrentVersion || Coins < 0 || Iron < 0 || Fangs < 0 || Cores < 0 || Experience < 0 ||
-                Level < 1 || Level > 10 || HealthPoints < 0 || HealthPoints > 3 || StaminaPoints < 0 || StaminaPoints > 3 ||
-                SpeedPoints < 0 || SpeedPoints > 3 || HealthPoints + StaminaPoints + SpeedPoints > Level - 1 ||
+                Level != CampaignRules.LevelForExperience(Experience) || !CampaignRules.ValidPoints(Experience, HealthPoints, StaminaPoints, SpeedPoints) ||
                 SwordRank < 0 || SwordRank > 3 || ShieldRank < 0 || ShieldRank > 3 || Rewards == null ||
                 !ValidIds(UnlockedAbilities) || !ValidIds(Victories) || !ValidIds(UnlockedContracts) || !ValidIds(LegendarySeals) ||
                 !UnlockedAbilities.Contains(ImpulsoId) || !UnlockedContracts.Contains(InitialContractId) ||
-                EquippedAbility == null || (EquippedAbility != "" && !UnlockedAbilities.Contains(EquippedAbility))) return false;
+                !UnlockedAbilities.Contains(EquippedAbility) || !UnlockedAbilities.All(id => id == "impulso" || id == "aliento" || id == "desafio") ||
+                !CampaignRules.AbilityUnlocked(CampaignRules.Ability(EquippedAbility), CampaignRules.VictoryMask(this, 0)) ||
+                !Victories.All(id => CampaignRules.TryContract(id, out _, out _)) ||
+                !UnlockedContracts.All(id => CampaignRules.Eligible(this, id)) ||
+                !LegendarySeals.All(id => CampaignRules.BossIds.Contains(id) && Victories.Contains(id + "-legendary")) ||
+                !CampaignRules.ValidProgress(CampaignRules.VictoryMask(this, 0), CampaignRules.VictoryMask(this, 1), CampaignRules.SealMask(this))) return false;
             var attempts = new HashSet<string>(StringComparer.Ordinal);
             var rewardIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var receipt in Rewards)
@@ -65,7 +69,7 @@ namespace ContractSlayers
             return true;
         }
 
-        private static bool ValidIds(List<string> values) => values != null &&
+        internal static bool ValidIds(List<string> values) => values != null &&
             values.All(id => !string.IsNullOrWhiteSpace(id)) && values.Distinct(StringComparer.Ordinal).Count() == values.Count;
     }
 
@@ -77,5 +81,12 @@ namespace ContractSlayers
         public const int FirstRankIron = 2;
         public static float DamageMultiplier(int rank) => 1f + 0.08f * Mathf.Clamp(rank, 0, 3);
         public static float BlockCostMultiplier(int rank) => 1f - 0.05f * Mathf.Clamp(rank, 0, 3);
+        public static int Coins(int nextRank) => nextRank == 1 ? 150 : nextRank == 2 ? 300 : nextRank == 3 ? 500 : 0;
+        public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot)
+        {
+            if (slot != EquipmentSlot.Sword && slot != EquipmentSlot.Shield) return false;
+            int next = (slot == EquipmentSlot.Sword ? profile.SwordRank : profile.ShieldRank) + 1;
+            return next <= 3 && profile.Coins >= Coins(next) && (next == 1 ? profile.Iron >= 2 : next == 2 ? profile.Fangs >= 3 : profile.Cores >= 4);
+        }
     }
 }

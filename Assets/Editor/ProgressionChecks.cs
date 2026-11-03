@@ -57,13 +57,13 @@ namespace ContractSlayers.Editor
             Check(!reloaded.TryUpgrade(EquipmentSlot.Sword) && !reloaded.TryUpgrade(EquipmentSlot.Shield) &&
                 JsonUtility.ToJson(reloaded.Profile) == snapshot, "Repeat or unaffordable purchases must leave all values unchanged.");
             Check(reloaded.TryReward(Reward("attempt-3"), out _) && reloaded.TryUpgrade(EquipmentSlot.Shield), "A third win must afford the separate shield rank.");
-            Check(reloaded.Profile.Coins == 0 && reloaded.Profile.Iron == 2 && reloaded.Profile.Experience == 300 && reloaded.Profile.Level == 1,
-                "Payment values must be exact; full level progression is outside phase 5.");
-            Check(reloaded.TryCompleteTutorial() && reloaded.TryEquipImpulso(false), "Tutorial completion and equipment changes must save.");
+            Check(reloaded.Profile.Coins == 0 && reloaded.Profile.Iron == 2 && reloaded.Profile.Experience == 300 && reloaded.Profile.Level == 3,
+                "Payment values and banked XP advancement must be exact.");
+            Check(reloaded.TryCompleteTutorial() && !reloaded.TryEquipAbility(ActiveAbility.Aliento), "Tutorial saves; locked abilities remain unavailable.");
             var final = new PlayerProgression(new ProfileStore(path));
-            Check(final.Profile.TutorialCompleted && final.Profile.SwordRank == 1 && final.Profile.ShieldRank == 1 && final.Profile.EquippedAbility == "",
+            Check(final.Profile.TutorialCompleted && final.Profile.SwordRank == 1 && final.Profile.ShieldRank == 1 && final.Profile.EquippedAbility == PlayerProfile.ImpulsoId,
                 "Tutorial, equipment and ability choice must survive reload.");
-            Check(final.TryEquipImpulso(true) && new PlayerProgression(new ProfileStore(path)).Profile.EquippedAbility == PlayerProfile.ImpulsoId,
+            Check(final.TryEquipAbility(ActiveAbility.Impulso) && new PlayerProgression(new ProfileStore(path)).Profile.EquippedAbility == PlayerProfile.ImpulsoId,
                 "Impulso selection must survive reload.");
             Check(final.Profile.Rewards.Count == 3 && final.Profile.Victories.Count == 1, "Distinct attempts pay independently; repeat contracts are one distinct victory.");
             var invalid = Reward("invalid"); invalid.Coins = -1;
@@ -113,10 +113,10 @@ namespace ContractSlayers.Editor
             File.WriteAllText(stagedPath + ".tmp", valid);
             var staged = new ProfileStore(stagedPath); staged.Load();
             Check(!staged.CanWrite && !File.Exists(stagedPath), "A temporary-only candidate is unconfirmed; preserve it without granting its progress.");
-            File.WriteAllText(path, valid.Replace("\"Version\":1", "\"Version\":2"));
+            File.WriteAllText(path, valid.Replace("\"Version\":2", "\"Version\":3"));
             var future = new ProfileStore(path);
             future.Load();
-            Check(!future.CanWrite && !future.TrySave(new PlayerProfile(), out _) && File.ReadAllText(path).Contains("\"Version\":2"),
+            Check(!future.CanWrite && !future.TrySave(new PlayerProfile(), out _) && File.ReadAllText(path).Contains("\"Version\":3"),
                 "Future saves must block writes even when an older backup exists.");
             File.WriteAllText(path, "{}"); File.WriteAllText(path + ".bak", "{}");
             var corrupt = new ProfileStore(path); corrupt.Load();

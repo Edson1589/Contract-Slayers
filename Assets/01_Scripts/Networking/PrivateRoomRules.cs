@@ -14,7 +14,14 @@ namespace ContractSlayers
         public NetworkBool Saved;
         public int SwordRank;
         public int ShieldRank;
-        public NetworkBool Impulso;
+        public int Experience;
+        public int HealthPoints;
+        public int StaminaPoints;
+        public int SpeedPoints;
+        public ActiveAbility Ability;
+        public int NormalVictories;
+        public int DifficultVictories;
+        public int Seals;
         public int ProfileRevision;
         public int SceneGeneration;
     }
@@ -23,7 +30,7 @@ namespace ContractSlayers
     {
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        public const string Protocol = "CS7:1";
+        public const string Protocol = "CS8:1";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {
@@ -39,13 +46,26 @@ namespace ContractSlayers
             return new string(code);
         }
         public static bool ValidLoadout(int sword, int shield) => sword >= 0 && sword <= 3 && shield >= 0 && shield <= 3;
-        public static bool CanDepart(IEnumerable<RoomMember> members, bool proposed)
+        public static bool ValidLoadout(RoomMember member) => ValidLoadout(member.SwordRank, member.ShieldRank) &&
+            CampaignRules.ValidPoints(member.Experience, member.HealthPoints, member.StaminaPoints, member.SpeedPoints) &&
+            CampaignRules.ValidProgress(member.NormalVictories, member.DifficultVictories, member.Seals) &&
+            CampaignRules.AbilityUnlocked(member.Ability, member.NormalVictories);
+        public static bool Eligible(RoomMember member, int boss, int difficulty) => ValidLoadout(member) &&
+            CampaignRules.Eligible(boss, difficulty, member.NormalVictories, member.DifficultVictories, member.Seals);
+        public static RoomMember Loadout(PlayerProfile profile) => new RoomMember
+        {
+            SwordRank = profile.SwordRank, ShieldRank = profile.ShieldRank, Experience = profile.Experience,
+            HealthPoints = profile.HealthPoints, StaminaPoints = profile.StaminaPoints, SpeedPoints = profile.SpeedPoints,
+            Ability = CampaignRules.Ability(profile.EquippedAbility), NormalVictories = CampaignRules.VictoryMask(profile, 0),
+            DifficultVictories = CampaignRules.VictoryMask(profile, 1), Seals = CampaignRules.SealMask(profile)
+        };
+        public static bool CanDepart(IEnumerable<RoomMember> members, bool proposed, int boss = 1, int difficulty = 0)
         {
             int count = 0;
             foreach (var member in members)
             {
                 count++;
-                if (!member.ProfileReceived || !member.CanSave || !member.Ready || !ValidLoadout(member.SwordRank, member.ShieldRank)) return false;
+                if (!member.ProfileReceived || !member.CanSave || !member.Ready || !Eligible(member, boss, difficulty)) return false;
             }
             return proposed && count > 0 && count <= Capacity;
         }

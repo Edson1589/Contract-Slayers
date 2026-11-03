@@ -4263,6 +4263,22 @@ MonoBehaviour:
   hunterPrefab: {fileID: 2190094461145352264, guid: 00111c9d8719c65409bf2800ff6c0d98, type: 3}
   spawnPoint: {fileID: 7915694354166522301}
   contract: {fileID: 11400000, guid: 7f94dea4da9fcbb40904e5285f1a7960, type: 2}
+  contracts:
+  - {fileID: 11400000, guid: 7f94dea4da9fcbb40904e5285f1a7960, type: 2}
+  - {fileID: 11400000, guid: 8bffb74d341821441bc18286fc3e4d38, type: 2}
+  - {fileID: 11400000, guid: 394a189ac49f02c49bff7a5fcd59b0e9, type: 2}
+  - {fileID: 11400000, guid: 21716a975cffd3344975678cf34dd416, type: 2}
+  - {fileID: 11400000, guid: b25f6903072c84e47a541dc47507bb1c, type: 2}
+  - {fileID: 11400000, guid: 69796488eaeb34445ae9f3a6b17c38a8, type: 2}
+  - {fileID: 11400000, guid: bc44e6fda634bcb45a23760a75a343c4, type: 2}
+  - {fileID: 11400000, guid: 006c7539a4235c04bbdfee177eef9451, type: 2}
+  - {fileID: 11400000, guid: 6fdef5ca32a991b4e89b8e305dc5519e, type: 2}
+  - {fileID: 11400000, guid: a92a9b33c90d14f4ba40b98c3d989aa0, type: 2}
+  - {fileID: 11400000, guid: cce6362c4a413f248ba86affc99b415b, type: 2}
+  - {fileID: 11400000, guid: 1ddc2b7ae6d58f64e9fccbcfb5f3f0b0, type: 2}
+  - {fileID: 11400000, guid: 23cc5601735596841809928faddd7a3f, type: 2}
+  - {fileID: 11400000, guid: cbc811073f487c1488d85dfaf5755526, type: 2}
+  - {fileID: 11400000, guid: 5be1a548a5b049245b36093423ec9999, type: 2}
   input: {fileID: 1783362454146668368}
   hunterCamera: {fileID: 4206933163858281383}
   dummyPrefab: {fileID: 4307031232465055831, guid: 775c91800fcd90d4db2b5db7e6f0ea2d, type: 3}

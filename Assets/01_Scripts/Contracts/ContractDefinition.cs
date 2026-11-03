@@ -19,9 +19,15 @@ namespace ContractSlayers
         public string Conditions = "Ninguna";
         [Min(0)] public int ExpectedCoins = 100;
         [Min(0)] public int ExpectedIron = 2;
+        [Min(0)] public int ExpectedFangs;
+        [Min(0)] public int ExpectedCores;
         [Min(0)] public int ExpectedExperience = 100;
+        public int BossNumber = 1;
+        public int DifficultyIndex;
         public bool IsAvailable => !string.IsNullOrWhiteSpace(Id) && Boss != null && EncounterPrefab != null &&
-            !string.IsNullOrWhiteSpace(ArenaScenePath) && Difficulty == "Normal" && PhaseCount == 2 && AvailableFromStart;
-        public string ExpectedReward => $"{ExpectedCoins} monedas · {ExpectedIron} fragmentos de hierro · {ExpectedExperience} XP";
+            !string.IsNullOrWhiteSpace(ArenaScenePath) && PhaseCount == 2 && DifficultyIndex >= 0 && DifficultyIndex <= 2 &&
+            CampaignRules.TryContract(Id, out int boss, out int difficulty) && boss == BossNumber && difficulty == DifficultyIndex;
+        public string ExpectedReward => $"{ExpectedCoins} monedas · " + (ExpectedIron > 0 ? $"{ExpectedIron} fragmentos de hierro" :
+            ExpectedFangs > 0 ? $"{ExpectedFangs} colmillos endurecidos" : $"{ExpectedCores} núcleos de piedra") + $" · {ExpectedExperience} XP";
     }
 }

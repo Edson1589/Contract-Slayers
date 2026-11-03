@@ -31,12 +31,15 @@ namespace ContractSlayers
         [Networked] public Quaternion AshRotation { get; private set; }
         [Networked] private NetworkBool AshCreated { get; set; }
         [Networked] public int ParticipantCount { get; private set; }
+        [Networked] public int Difficulty { get; private set; }
+        [Networked] public ChallengeState Challenge { get; private set; }
         [Networked, Capacity(4)] private NetworkDictionary<PlayerRef, RecentBossDamage> RecentDamage => default;
         public BossCombatDefinition Definition => definition;
         public Transform LockPoint => lockPoint;
         public override CombatTeam Team => CombatTeam.Enemies;
         public float ParticipantScale => CooperationRules.ParticipantScale(ParticipantCount);
-        public override float MaxHealth => definition.Boss.MaxHealth * ParticipantScale;
+        public override float MaxHealth => definition.Boss.MaxHealth * CampaignRules.BossHealthMultiplier(Difficulty) * ParticipantScale;
+        public override float OutgoingDamageMultiplier => CampaignRules.BossDamageMultiplier(Difficulty);
         public float MaxPosture => definition.Boss.MaxPosture * ParticipantScale;
         public AttackDefinition Attack => definition.Attack(Pattern, Step);
         public int ElapsedTicks => Runner.Tick.Raw - StartedTick;
@@ -64,6 +67,7 @@ namespace ContractSlayers
             transform.SetPositionAndRotation(SpawnPosition, SpawnRotation);
             ParticipantCount = 1;
             RecentDamage.Clear();
+            Challenge = default;
             Health = MaxHealth;
             Phase = 1;
             Posture = 0;
@@ -111,6 +115,7 @@ namespace ContractSlayers
                 return;
             }
             if (!Pause.ExpiredOrNotRunning(Runner)) return;
+            ApplyChallengeAtBoundary();
             if (!LivingTarget()) SelectTarget();
             if (!LivingTarget()) { State = BossState.Idle; return; }
             var offset = Target.transform.position - transform.position;
@@ -129,6 +134,12 @@ namespace ContractSlayers
             if (Vector3.Angle(transform.forward, offset) > 8) return;
             Pattern = (BossPattern)(SequenceNumber++ % 3);
             Step = 0;
+            if (Challenge.Pending)
+            {
+                var challenge = Challenge;
+                challenge.AtBoundary(Runner.Tick.Raw, Runner.DeltaTime, LivingTarget() && Target.InputAuthority == challenge.Player);
+                Challenge = challenge;
+            }
             // Facing and target remain committed for the entire sequence, including delayed follow-ups.
             BeginStrike();
         }
@@ -165,6 +176,32 @@ namespace ContractSlayers
         }
 
         private bool LivingTarget() => Target != null && Target.IsValid && Target.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding;
+        public void ConfigureDifficulty(int difficulty)
+        {
+            if (!HasStateAuthority || Result != AttemptPhase.Preparation || difficulty < 0 || difficulty > 2) return;
+            Difficulty = difficulty; Health = MaxHealth;
+        }
+        public void RequestChallenge(HunterController hunter)
+        {
+            if (!HasStateAuthority || !EncounterEnabled || ParticipantCount <= 1 || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || hunter == null ||
+                hunter.Runner != Runner || !hunter.IsStanding || hunter.EquippedAbility != ActiveAbility.Desafio ||
+                Vector3.Distance(hunter.transform.position, transform.position) > definition.DetectionRange ||
+                !Runner.TryGetPlayerObject(hunter.Object.InputAuthority, out var registered) || registered != hunter.Object) return;
+            var challenge = Challenge; challenge.Request(hunter.Object.InputAuthority); Challenge = challenge;
+        }
+        private void ApplyChallengeAtBoundary()
+        {
+            if (Challenge.Player == PlayerRef.None) return;
+            bool valid = Runner.TryGetPlayerObject(Challenge.Player, out var obj) && obj.IsValid &&
+                obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding &&
+                Vector3.Distance(obj.transform.position, transform.position) <= definition.DetectionRange;
+            var challenge = Challenge;
+            // Approach may choose the queued hunter; its five seconds start only when the new sequence begins.
+            bool active = valid && (challenge.Pending || challenge.AtBoundary(Runner.Tick.Raw, Runner.DeltaTime, true));
+            if (!valid) challenge = default;
+            Challenge = challenge;
+            if (active) Target = obj;
+        }
         private void SelectTarget()
         {
             float highestScore = float.NegativeInfinity;
@@ -293,6 +330,7 @@ namespace ContractSlayers
             CancelHazard();
             hitbox.BeginStrike();
             Pause = TickTimer.None;
+            Challenge = default;
             Enter(result == AttemptPhase.Victory ? BossState.Dead : BossState.Idle);
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.FinishAttempt(result);

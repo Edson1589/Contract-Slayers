@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room }
+    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room, Attributes }
 
     public sealed class ExpeditionHud : MonoBehaviour
     {
@@ -36,6 +36,7 @@ namespace ContractSlayers
         private RewardReceipt shownReward;
         private int roomRevision = -1;
         private string shownStatus;
+        private int contractIndex;
         public ExpeditionScreen Screen => screen;
 
         private void Awake()
@@ -97,7 +98,7 @@ namespace ContractSlayers
             optionsPanel.SetActive(screen == ExpeditionScreen.Options && !session.Busy);
             if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !session.Busy);
             ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -210 : -110);
-            body.fontSize = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts && session.IsOnline ? 21 : 24;
+            body.fontSize = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts ? 19 : 24;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
             foreach (var button in actions) { button.gameObject.SetActive(false); button.onClick.RemoveAllListeners(); }
             back.gameObject.SetActive(screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Result && screen != ExpeditionScreen.None && !session.Busy);
@@ -125,7 +126,7 @@ namespace ContractSlayers
                     title.text = "SALA PRIVADA";
                     body.text = session.RoomDescription() + "\n\n" + contract.DisplayName + "\nPago individual: " + contract.ExpectedReward +
                         "\n\n" + (session.PartyReady ? "TODOS LISTOS" : "El anfitrión propone y todos confirman.") + "\n\n" + session.Status;
-                    Action(0, "Proponer Guardián normal", session.ProposeContract, session.IsHost && session.IsRefuge);
+                    Action(0, "Tablón de contratos", () => Show(ExpeditionScreen.Contracts), session.IsRefuge);
                     Action(1, "Confirmar preparación", session.ConfirmPreparation, session.IsRefuge && session.ContractProposed);
                     Action(2, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.IsRefuge && session.PartyReady);
                     Action(3, "Continuar", () => Show(ExpeditionScreen.None));
@@ -133,7 +134,7 @@ namespace ContractSlayers
                     break;
                 case ExpeditionScreen.Pause:
                     title.text = "EXPEDICIÓN";
-                    body.text = "La simulación continúa con el menú abierto.\n\nWASD: mover · Ratón: cámara · Central: fijar\nLMB: ligero · Shift+LMB: pesado\nEspacio: esquiva · RMB: bloqueo/parry\nQ: curación · E: Impulso\nF: interactuar · Esc: cerrar\n\n" + session.Status;
+                    body.text = "La simulación continúa con el menú abierto.\n\nWASD: mover · Ratón: cámara · Central: fijar\nLMB: ligero · Shift+LMB: pesado\nEspacio: esquiva · RMB: bloqueo/parry\nQ: curación · E: habilidad equipada\nF: interactuar · Esc: cerrar\n\n" + session.Status;
                     Action(0, "Continuar", () => Show(ExpeditionScreen.None));
                     Action(1, "Opciones", OpenOptions);
                     if (session.IsRefuge)
@@ -149,29 +150,47 @@ namespace ContractSlayers
                     if (session.IsOnline) Action(4, "Sala / participantes / salir", () => Show(ExpeditionScreen.Room));
                     break;
                 case ExpeditionScreen.Contracts:
+                    var viewed = session.Contracts.Length > 0 ? session.Contracts[contractIndex % session.Contracts.Length] : contract;
                     title.text = "TABLÓN DE CONTRATOS";
-                    body.text = contract.DisplayName + "\nDificultad: " + contract.Difficulty + " · " + contract.PhaseCount + " fases\nArena: " + contract.ArenaDisplayName +
-                        "\nCondición: " + contract.Conditions + "\nAcceso: " + contract.Requirements + "\n\nPAGO PREVISTO\n" + contract.ExpectedReward +
-                        "\nSe guarda una vez al vencer.\n\nEstado: " + (!contract.IsAvailable ? "No disponible" : session.PartyReady ? "LISTO PARA PARTIR" :
-                        session.ContractProposed ? "Seleccionado · falta confirmar" : "Disponible desde el inicio");
-                    body.text += "\n\n" + (session.IsOnline ? session.RoomDescription() : Wallet(session.Progression.Profile));
-                    Action(0, "Seleccionar Guardián normal", () => { session.ProposeContract(); RenderScreen(); }, contract.IsAvailable && session.IsHost);
-                    Action(1, "Confirmar preparación", () => { session.ConfirmPreparation(); RenderScreen(); }, session.ContractProposed);
-                    Action(2, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.PartyReady && session.Progression.CanSave);
-                    if (session.IsOnline) Action(3, "Sala / participantes / salir", () => Show(ExpeditionScreen.Room));
+                    body.text = $"FICHA {contractIndex + 1}/{session.Contracts.Length} · {viewed.DisplayName}\nCondición: {viewed.Conditions}\nAcceso: {viewed.Requirements}\n" +
+                        (CampaignRules.Eligible(session.Progression.Profile, viewed.Id) ? "Requisitos personales cumplidos." : "BLOQUEADO: faltan requisitos personales.") +
+                        (viewed.IsAvailable ? "\nEncuentro disponible." : "\nEncuentro pendiente de implementación.") +
+                        $"\nVida ×{CampaignRules.BossHealthMultiplier(viewed.DifficultyIndex):0.00} · Daño ×{CampaignRules.BossDamageMultiplier(viewed.DifficultyIndex):0.00}\nPAGO: {viewed.ExpectedReward}\n\nPROPUESTA: {contract.DisplayName}\n" +
+                        (session.PartyReady ? "LISTOS PARA PARTIR" : "Falta confirmar preparación.") + "\n" +
+                        (session.IsOnline ? session.RoomDescription(false) : Wallet(session.Progression.Profile));
+                    Action(0, "Ficha anterior", () => contractIndex = (contractIndex + session.Contracts.Length - 1) % session.Contracts.Length, session.Contracts.Length > 0);
+                    Action(1, "Ficha siguiente", () => contractIndex = (contractIndex + 1) % session.Contracts.Length, session.Contracts.Length > 0);
+                    Action(2, "Proponer esta ficha", () => session.SelectContract(viewed.Id), session.IsHost && session.IsRefuge);
+                    Action(3, "Confirmar propuesta", session.ConfirmPreparation, session.ContractProposed && contract.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, contract.Id));
+                    Action(4, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.PartyReady && contract.IsAvailable && session.Progression.CanSave);
                     break;
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
                     body.text = SmithDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
-                    Action(0, "Mejorar espada al rango 1", () => session.BuyFirstUpgrade(EquipmentSlot.Sword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave);
-                    Action(1, "Mejorar escudo al rango 1", () => session.BuyFirstUpgrade(EquipmentSlot.Shield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave);
+                    Action(0, "Mejorar espada · siguiente rango", () => session.BuyFirstUpgrade(EquipmentSlot.Sword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave);
+                    Action(1, "Mejorar escudo · siguiente rango", () => session.BuyFirstUpgrade(EquipmentSlot.Shield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave);
                     break;
                 case ExpeditionScreen.Record:
                     title.text = "REGISTRO DEL CAZADOR";
                     body.text = RecordDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
-                    Action(0, "Equipar Impulso", () => session.EquipImpulso(true), session.Progression.CanSave && session.Progression.Profile.EquippedAbility != PlayerProfile.ImpulsoId);
-                    Action(1, "Retirar habilidad", () => session.EquipImpulso(false), session.Progression.CanSave && session.Progression.Profile.EquippedAbility != "");
-                    if (session.TutorialSavePending) Action(2, "Reintentar guardado de práctica", session.RetryProfileSave);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var ability = (ActiveAbility)i;
+                        Action(i, "Equipar " + CampaignRules.AbilityName(ability), () => session.EquipAbility(ability), session.Progression.CanSave &&
+                            session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(ability)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(ability));
+                    }
+                    Action(3, "Asignar / reasignar atributos", () => Show(ExpeditionScreen.Attributes));
+                    if (session.TutorialSavePending) Action(4, "Reintentar guardado de práctica", session.RetryProfileSave);
+                    break;
+                case ExpeditionScreen.Attributes:
+                    var profile = session.Progression.Profile;
+                    title.text = "ATRIBUTOS";
+                    body.text = AttributeDescription(profile) + "\n\n" + session.Progression.Message;
+                    Action(0, "+1 Vida", () => session.AssignPoints(profile.HealthPoints + 1, profile.StaminaPoints, profile.SpeedPoints), profile.AvailablePoints > 0 && profile.HealthPoints < 3 && session.Progression.CanSave);
+                    Action(1, "+1 Resistencia", () => session.AssignPoints(profile.HealthPoints, profile.StaminaPoints + 1, profile.SpeedPoints), profile.AvailablePoints > 0 && profile.StaminaPoints < 3 && session.Progression.CanSave);
+                    Action(2, "+1 Velocidad", () => session.AssignPoints(profile.HealthPoints, profile.StaminaPoints, profile.SpeedPoints + 1), profile.AvailablePoints > 0 && profile.SpeedPoints < 3 && session.Progression.CanSave);
+                    Action(3, "Recuperar todos los puntos · gratis", () => session.AssignPoints(0, 0, 0), session.Progression.CanSave);
+                    Action(4, "Volver al registro", () => Show(ExpeditionScreen.Record));
                     break;
                 case ExpeditionScreen.Training:
                     title.text = "PRÁCTICA DEL CAZADOR";
@@ -206,6 +225,7 @@ namespace ContractSlayers
                     if (session.IsOnline) Action(3, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
                     break;
             }
+            if (session.UsingTestProfile) body.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + body.text;
         }
 
         private void Emit(TrainingAttack attack) { Show(ExpeditionScreen.None); session.StopPractice(); input.RequestTestAttack(attack); }
@@ -242,17 +262,19 @@ namespace ContractSlayers
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
         }
 
-        public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · XP: {profile.Experience}\nHierro: {profile.Iron} · Colmillos: {profile.Fangs} · Núcleos: {profile.Cores}";
-        public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot) =>
-            (slot == EquipmentSlot.Sword ? profile.SwordRank : profile.ShieldRank) == 0 &&
-            profile.Coins >= EquipmentRules.FirstRankCoins && profile.Iron >= EquipmentRules.FirstRankIron;
+        public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · Nivel: {profile.Level} · XP: {profile.Experience}" +
+            (profile.Level < 10 ? $"/{CampaignRules.ExperienceForLevel(profile.Level + 1)}" : " · MÁXIMO") +
+            $"\nHierro: {profile.Iron} · Colmillos: {profile.Fangs} · Núcleos: {profile.Cores}";
+        public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot) => EquipmentRules.CanBuy(profile, slot);
         public static string SmithDescription(PlayerProfile profile) => Wallet(profile) +
-            $"\n\nEspada: rango {profile.SwordRank} · +{profile.SwordRank * 8}% daño base\nEscudo: rango {profile.ShieldRank} · −{profile.ShieldRank * 5}% coste de bloqueo\n\nCada mejora a rango 1 cuesta:\n150 monedas + 2 fragmentos de hierro.\n\nCompra y guardado en una sola operación.\nLos rangos 2 y 3 aún no están disponibles.";
+            $"\n\nEspada: rango {profile.SwordRank}/3 · +{profile.SwordRank * 8}% daño base\nEscudo: rango {profile.ShieldRank}/3 · −{profile.ShieldRank * 5}% coste de bloqueo\n\nRECETAS POR OBJETO\nRango 1: 150 monedas + 2 hierros\nRango 2: 300 monedas + 3 colmillos\nRango 3: 500 monedas + 4 núcleos\n\nCompras secuenciales y guardadas.";
         public static string RecordDescription(PlayerProfile profile) => Wallet(profile) +
-            $"\n\nNivel: {profile.Level} · Avance aún no disponible\nVictorias distintas: {profile.Victories.Count} · Sellos: {profile.LegendarySeals.Count}\nPráctica: {(profile.TutorialCompleted ? "completada y guardada" : "disponible")}\n\nHabilidad: {(profile.EquippedAbility == PlayerProfile.ImpulsoId ? "Impulso" : "ninguna")}\nE: próximo pesado en 5 s causa +25% daño.\nSe consume al iniciar el pesado, aunque falle.\nEnfriamiento: 25 s. Sin coste de resistencia.\n\nAtributos y otras habilidades: no disponibles.";
+            $"\n\nPuntos libres: {profile.AvailablePoints} · Sellos: {profile.LegendarySeals.Count}\nNormales distintos: {CampaignRules.CountBits(CampaignRules.VictoryMask(profile, 0))}/5\nPráctica: {(profile.TutorialCompleted ? "completada" : "disponible")}\nHabilidad: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))}\nE: activar · Solo una equipada\n\nImpulso: pesado +25% en 5 s · CD 25 s\nAliento: +30 resistencia · CD 30 s\nDesbloqueo: II Normal\nDesafío: atención / bloqueo −20%, 5 s\nCD 35 s · Desbloqueo: III Normal";
+        public static string AttributeDescription(PlayerProfile profile) => Wallet(profile) +
+            $"\n\nPuntos libres: {profile.AvailablePoints}\nVida: {profile.HealthPoints}/3 · +{profile.HealthPoints * 10}%\nResistencia: {profile.StaminaPoints}/3 · +{profile.StaminaPoints * 8}%\nVelocidad: {profile.SpeedPoints}/3 · +{profile.SpeedPoints * 3}%\n\nReasignación gratuita en el refugio.\nVelocidad no cambia ataques ni esquivas.";
         public static string RewardDescription(RewardReceipt receipt, string message) => receipt == null ?
             "PAGO SIN CONFIRMAR\n" + message + "\nReintenta guardar antes de salir." :
-            $"PAGO APLICADO Y GUARDADO\n+{receipt.Coins} monedas · +{receipt.Iron} hierro\n+{receipt.Experience} XP\nVictoria registrada.";
+            $"PAGO APLICADO Y GUARDADO\n+{receipt.Coins} monedas\n+{receipt.Iron} hierro · +{receipt.Fangs} colmillos · +{receipt.Cores} núcleos\n+{receipt.Experience} XP\nVictoria registrada.";
         public static string PracticeInstruction(PracticeStep step) => step switch
         {
             PracticeStep.Movement => "1/5 · WASD: muévete al menos 1,5 m. Ratón: gira la cámara.",

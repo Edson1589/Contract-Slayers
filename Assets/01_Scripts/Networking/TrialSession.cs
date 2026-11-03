@@ -13,6 +13,7 @@ namespace ContractSlayers
         [SerializeField] private NetworkObject hunterPrefab;
         [SerializeField] private Transform spawnPoint;
         [SerializeField] private ContractDefinition contract;
+        [SerializeField] private ContractDefinition[] contracts = Array.Empty<ContractDefinition>();
         [SerializeField] private HunterInput input;
         [SerializeField] private HunterCamera hunterCamera;
         [SerializeField] private NetworkObject dummyPrefab;
@@ -33,7 +34,9 @@ namespace ContractSlayers
         public bool IsRunning => runner != null && runner.IsRunning;
         public string Status { get; private set; } = "Sin sesión";
         public int AttemptNumber { get; private set; }
-        public ContractDefinition Contract => contract;
+        public ContractDefinition Contract => IsOnline && Room != null && Room.Object.IsValid ? FindContract(Room.ContractId.ToString()) ?? contract : contract;
+        public ContractDefinition[] Contracts => contracts;
+        public ContractDefinition FindContract(string id) => Array.Find(contracts, item => item != null && item.Id == id) ?? (contract != null && contract.Id == id ? contract : null);
 
         private void Start()
         {
@@ -107,6 +110,7 @@ namespace ContractSlayers
         {
             roomDisconnected = true;
             Room = null; IsOnline = false; RoomCode = ""; sceneLoading = false; onlineLockTarget = null;
+            contract = FindContract(PlayerProfile.InitialContractId) ?? contract;
             sentProfileRevision = -1; sentSceneGeneration = -1;
             AppliedReward = null; attemptReward = null; settlementObserved = null;
             if (input != null) input.ClearPending();

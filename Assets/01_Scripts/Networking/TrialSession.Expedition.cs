@@ -72,7 +72,7 @@ namespace ContractSlayers
                 await CleanupRunner();
                 if (destroying) return;
                 int index = SceneUtility.GetBuildIndexByScenePath(RefugeScenePath);
-                if (index < 0 || hunterPrefab == null || contract == null || !contract.IsAvailable)
+                if (index < 0 || hunterPrefab == null || contract == null || !Contract.IsAvailable)
                     throw new InvalidOperationException("The refuge, Hunter or normal contract is not configured.");
                 await StartRunner(index, LoadSceneMode.Single);
                 if (destroying) { await CleanupRunner(); return; }
@@ -87,24 +87,31 @@ namespace ContractSlayers
 
         public void ProposeContract()
         {
+            SelectContract(Contract.Id);
+        }
+        public void SelectContract(string id)
+        {
             if (!IsRefuge || Busy) return;
-            if (IsOnline) { if (IsHost) Room.Propose(); }
-            else Preparation.Propose(contract);
+            var selected = FindContract(id);
+            if (selected == null) return;
+            if (IsOnline) { if (IsHost) Room.Propose(id); }
+            else { contract = selected; Preparation.Propose(selected); }
         }
         public void ConfirmPreparation()
         {
             if (!IsRefuge || Busy) return;
-            if (IsOnline) { SendLocalProfile(); Room.RPC_Ready(Progression.Revision); }
-            else Preparation.Confirm();
+            if (IsOnline) { SendLocalProfile(); Room.RPC_Ready(Progression.Revision, Room.ProposalRevision, Contract.Id); }
+            else if (Progression.CanSave && CampaignRules.Eligible(Progression.Profile, Contract.Id)) Preparation.Confirm();
         }
 
         public async void BeginExpedition()
         {
             if (Progression == null || !Progression.CanSave) { Status = "Perfil no disponible para guardar. Revisa el registro del cazador."; return; }
             if (!IsRefuge || Busy || !IsHost) return;
+            if (!Contract.IsAvailable || !CampaignRules.Eligible(Progression.Profile, Contract.Id)) return;
             if (IsOnline) { if (Room == null || !Room.StartTravel(false)) return; }
             else { if (!Preparation.TryStart()) return; contract = Preparation.Selected; }
-            await Travel(contract.ArenaScenePath);
+            await Travel(Contract.ArenaScenePath);
         }
         public async void ReturnToRefuge()
         {
@@ -199,7 +206,8 @@ namespace ContractSlayers
             }
             else
             {
-                Boss = runner.Spawn(contract.EncounterPrefab, SceneContext.BossSpawn.position, SceneContext.BossSpawn.rotation).GetComponent<BossController>();
+                Boss = runner.Spawn(Contract.EncounterPrefab, SceneContext.BossSpawn.position, SceneContext.BossSpawn.rotation).GetComponent<BossController>();
+                Boss.ConfigureDifficulty(Contract.DifficultyIndex);
                 Boss.PrepareEncounter();
                 SceneContext.ArenaGate.enabled = false;
                 hunterCamera.SetLockTarget(Boss.LockPoint);

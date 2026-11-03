@@ -113,7 +113,21 @@ namespace ContractSlayers
                 var envelope = JsonUtility.FromJson<SaveEnvelope>(File.ReadAllText(path, Encoding.UTF8));
                 if (envelope == null || string.IsNullOrEmpty(envelope.Payload) || envelope.Checksum != Digest(envelope.Payload)) return null;
                 var profile = JsonUtility.FromJson<PlayerProfile>(envelope.Payload);
-                unsupported = envelope.Version != PlayerProfile.CurrentVersion || (profile != null && profile.Version != PlayerProfile.CurrentVersion);
+                unsupported = envelope.Version < 1 || envelope.Version > PlayerProfile.CurrentVersion ||
+                    profile != null && (profile.Version != envelope.Version);
+                if (!unsupported && profile != null && profile.Version == 1)
+                {
+                    // Validate the legacy budget before deriving levels from previously banked XP.
+                    if (profile.Level < 1 || profile.Level > 10 || profile.HealthPoints < 0 || profile.StaminaPoints < 0 || profile.SpeedPoints < 0 ||
+                        profile.HealthPoints + profile.StaminaPoints + profile.SpeedPoints > profile.Level - 1 ||
+                        !PlayerProfile.ValidIds(profile.Victories) || !PlayerProfile.ValidIds(profile.LegendarySeals) ||
+                        !PlayerProfile.ValidIds(profile.UnlockedContracts) || !PlayerProfile.ValidIds(profile.UnlockedAbilities) ||
+                        !profile.UnlockedContracts.Contains(PlayerProfile.InitialContractId) || !profile.UnlockedAbilities.Contains(PlayerProfile.ImpulsoId) ||
+                        profile.EquippedAbility == null || profile.EquippedAbility != "" && !profile.UnlockedAbilities.Contains(profile.EquippedAbility)) return null;
+                    profile.Version = PlayerProfile.CurrentVersion;
+                    if (profile.EquippedAbility == "") profile.EquippedAbility = PlayerProfile.ImpulsoId;
+                    CampaignRules.Synchronize(profile);
+                }
                 return !unsupported && profile != null && profile.IsValid() ? profile : null;
             }
             catch (ArgumentException) { return null; }

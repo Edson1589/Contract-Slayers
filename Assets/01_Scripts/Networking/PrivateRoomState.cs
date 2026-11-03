@@ -15,6 +15,8 @@ namespace ContractSlayers
         [Networked] public NetworkString<_64> AttemptId { get; private set; }
         [Networked] public int SceneGeneration { get; private set; }
         [Networked] public int Revision { get; private set; }
+        [Networked] public NetworkString<_64> ContractId { get; private set; }
+        [Networked] public int ProposalRevision { get; private set; }
         private TrialSession session;
 
         public override void Spawned()
@@ -25,6 +27,7 @@ namespace ContractSlayers
             if (HasStateAuthority)
             {
                 InRefuge = true;
+                ContractId = PlayerProfile.InitialContractId;
                 foreach (var player in Runner.ActivePlayers) AddMember(player);
             }
         }
@@ -53,32 +56,38 @@ namespace ContractSlayers
             foreach (var player in Players()) Members.Set(player, PrivateRoomRules.ClearReady(Members[player]));
             Revision++;
         }
-        public void Propose()
+        public void Propose(string id)
         {
-            if (!HasStateAuthority || !InRefuge || Travelling || session == null || !session.Contract.IsAvailable) return;
+            if (!HasStateAuthority || !InRefuge || Travelling || session == null || session.FindContract(id) == null) return;
+            ContractId = id;
+            ProposalRevision++;
             Proposed = true;
             ClearReady();
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
-        public void RPC_Profile(int sword, int shield, bool impulso, bool canSave, int revision, RpcInfo info = default)
+        public void RPC_Profile(RoomMember loadout, bool canSave, int revision, RpcInfo info = default)
         {
             if (!InRefuge || Travelling || !Members.TryGet(info.Source, out var member) ||
-                !PrivateRoomRules.ValidLoadout(sword, shield) || revision < member.ProfileRevision) return;
-            member.SwordRank = sword; member.ShieldRank = shield; member.Impulso = impulso;
-            member.ProfileReceived = true; member.CanSave = canSave; member.ProfileRevision = revision;
-            member.Ready = false;
+                !PrivateRoomRules.ValidLoadout(loadout) || revision < member.ProfileRevision) return;
+            // Only copy progression values; RPC payloads cannot grant readiness, payment or participation.
+            loadout.ProfileReceived = true; loadout.CanSave = canSave; loadout.ProfileRevision = revision;
+            loadout.SceneGeneration = member.SceneGeneration;
+            member = loadout;
+            member.Ready = false; member.Participant = false; member.RewardEligible = false; member.Saved = false;
             Members.Set(info.Source, member);
             if (Runner.TryGetPlayerObject(info.Source, out var obj) && obj.TryGetComponent<HunterController>(out var hunter))
-                hunter.ApplyNetworkLoadout(sword, shield, impulso);
+                hunter.ApplyNetworkLoadout(member);
             Revision++;
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
-        public void RPC_Ready(int revision, RpcInfo info = default)
+        public void RPC_Ready(int revision, int proposalRevision, string contractId, RpcInfo info = default)
         {
             if (!InRefuge || Travelling || !Proposed || !Members.TryGet(info.Source, out var member) ||
-                !member.ProfileReceived || !member.CanSave || revision != member.ProfileRevision) return;
+                !member.ProfileReceived || !member.CanSave || revision != member.ProfileRevision || proposalRevision != ProposalRevision ||
+                contractId != ContractId.ToString() || session == null ||
+                !PrivateRoomRules.Eligible(member, session.Contract.BossNumber, session.Contract.DifficultyIndex) || !session.Contract.IsAvailable) return;
             member.Ready = true; Members.Set(info.Source, member); Revision++;
         }
 
@@ -107,7 +116,8 @@ namespace ContractSlayers
                     if (pair.Value.SceneGeneration != SceneGeneration || !Runner.TryGetPlayerObject(pair.Key, out var obj) || !obj.IsValid) return false;
                     values.Add(pair.Value);
                 }
-                return PrivateRoomRules.CanDepart(values, Proposed);
+                return session != null && session.Contract.IsAvailable &&
+                    PrivateRoomRules.CanDepart(values, Proposed, session.Contract.BossNumber, session.Contract.DifficultyIndex);
             }
         }
         public bool AllPaymentsSaved

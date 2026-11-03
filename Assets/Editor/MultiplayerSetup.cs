@@ -133,7 +133,7 @@ namespace ContractSlayers.Editor
                 Require(reloadedHost.Profile.Coins == 100 && reloadedClient.Profile.Coins == 100 &&
                     reloadedHost.Profile.Rewards.Count == 1 && reloadedClient.Profile.Rewards.Count == 1,
                     "Shared attempt must pay in full once per independent profile across reload.");
-                Require(reloadedClient.TryEquipImpulso(false) && reloadedHost.Profile.EquippedAbility == PlayerProfile.ImpulsoId,
+                Require(reloadedClient.TryAssignPoints(1, 0, 0) && reloadedHost.Profile.HealthPoints == 0,
                     "Client loadout preparation must not change host progress.");
             }
             finally

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 539cae67af2df8c48b4f1702f635559e, type: 3}
+  m_Name: monolith-sentinel-legendary
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
+  DisplayName: "Centinela del Monolito \u2014 Legendario"
+  Boss: {fileID: 0}
+  ArenaScenePath:
+  Id: monolith-sentinel-legendary
+  Difficulty: Legendario
+  ArenaDisplayName: Encuentro pendiente
+  EncounterPrefab: {fileID: 0}
+  PhaseCount: 2
+  AvailableFromStart: 0
+  Requirements: "Vencer a este jefe en Dif\xEDcil y a tres jefes distintos en Normal."
+  Conditions: Furia prolongada
+  ExpectedCoins: 250
+  ExpectedIron: 0
+  ExpectedFangs: 0
+  ExpectedCores: 4
+  ExpectedExperience: 200
+  BossNumber: 3
+  DifficultyIndex: 2

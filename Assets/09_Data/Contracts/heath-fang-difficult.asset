@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 539cae67af2df8c48b4f1702f635559e, type: 3}
+  m_Name: heath-fang-difficult
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
+  DisplayName: "Colmillo del Brezal \u2014 Dif\xEDcil"
+  Boss: {fileID: 0}
+  ArenaScenePath:
+  Id: heath-fang-difficult
+  Difficulty: "Dif\xEDcil"
+  ArenaDisplayName: Encuentro pendiente
+  EncounterPrefab: {fileID: 0}
+  PhaseCount: 2
+  AvailableFromStart: 0
+  Requirements: Vencer a este jefe en Normal.
+  Conditions: Ninguna
+  ExpectedCoins: 170
+  ExpectedIron: 0
+  ExpectedFangs: 3
+  ExpectedCores: 0
+  ExpectedExperience: 150
+  BossNumber: 2
+  DifficultyIndex: 1

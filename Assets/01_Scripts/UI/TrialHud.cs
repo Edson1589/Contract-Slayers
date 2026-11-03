@@ -74,11 +74,11 @@ namespace ContractSlayers
                 input.SetUiCapture(finished);
                 menu.SetActive(input.MenuOpen && !finished);
             }
-            healthBar.value = ready ? hunter.Health / hunter.Definition.MaxHealth : 0f;
-            staminaBar.value = ready ? hunter.Stamina / hunter.Definition.MaxStamina : 0f;
-            healthText.text = ready ? $"VIDA  {hunter.Health:0} / {hunter.Definition.MaxHealth:0}" : "VIDA  —";
-            staminaText.text = ready ? $"RESISTENCIA  {hunter.Stamina:0} / {hunter.Definition.MaxStamina:0}" : "RESISTENCIA  —";
-            statusText.text = $"{session.Status} · Intento {session.AttemptNumber}";
+            healthBar.value = ready ? hunter.Health / hunter.MaxHealth : 0f;
+            staminaBar.value = ready ? hunter.Stamina / hunter.MaxStamina : 0f;
+            healthText.text = ready ? $"VIDA  {hunter.Health:0} / {hunter.MaxHealth:0}" : "VIDA  —";
+            staminaText.text = ready ? $"RESISTENCIA  {hunter.Stamina:0} / {hunter.MaxStamina:0}" : "RESISTENCIA  —";
+            statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") + $"{session.Status} · Intento {session.AttemptNumber}";
             lockText.text = hunterCamera.IsLocked ? "OBJETIVO FIJADO" : "Botón central: fijar objetivo";
             if (ready && hunter.IsSpectating)
                 lockText.text = hunterCamera.SpectatedHunter != null ? "ESPECTADOR · Cazador " + hunterCamera.SpectatedHunter.Object.InputAuthority.PlayerId : "ESPECTADOR";
@@ -142,9 +142,10 @@ namespace ContractSlayers
             float rescueProgress, int charges, string ability) => $"Cazador {player} · VIDA {health:0}/{maximum:0}\n" +
             (life == HunterLifeState.Downed ? $"DERRIBADO {downedSeconds:0.0}s · RESCATE {rescueProgress * 100:0}%" :
             life == HunterLifeState.Spectating ? "ESPECTADOR" : "EN PIE") + $" · CURAS {charges}\n" + ability;
-        private static string AbilityStatus(HunterController hunter) => !hunter.ImpulsoEquipped ? "HABILIDAD: sin equipar" :
-            hunter.ImpulsoActive ? $"IMPULSO ACTIVO {hunter.ImpulsoSeconds:0.0}s · CD {hunter.ImpulsoCooldownSeconds:0.0}s" :
-            hunter.ImpulsoCooldownSeconds > 0 ? $"IMPULSO · CD {hunter.ImpulsoCooldownSeconds:0.0}s" : "E · IMPULSO LISTO";
+        private static string AbilityStatus(HunterController hunter) => CampaignRules.AbilityName(hunter.EquippedAbility) +
+            (hunter.ChallengePending ? " · PRÓXIMA SECUENCIA" : "") +
+            (hunter.AbilityActiveSeconds > 0 ? $" · ACTIVO {hunter.AbilityActiveSeconds:0.0}s" : "") +
+            (hunter.AbilityCooldownSeconds > 0 ? $" · CD {hunter.AbilityCooldownSeconds:0.0}s" : " · E: LISTO");
         private static string WindowName(ActionWindow window) => window switch
         { ActionWindow.Windup => "Preparación", ActionWindow.Active => "ACTIVA", ActionWindow.Recovery => "Recuperación", _ => "" };
         private static string OutcomeName(DamageOutcome outcome) => outcome switch
