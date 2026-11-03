@@ -294,7 +294,7 @@ namespace ContractSlayers.Editor
             while (property.NextVisible(true))
             {
                 // Fusion serializes a null backing field for this runtime-acquired network target.
-                if (component is BossController && property.propertyPath == "_Target") continue;
+                if (TrialSetup.IsOptionalReference(component, property.propertyPath)) continue;
                 if (property.propertyType == SerializedPropertyType.ObjectReference)
                     Require(property.objectReferenceValue != null, "Missing reference: " + component.GetType().Name + "." + property.propertyPath);
             }

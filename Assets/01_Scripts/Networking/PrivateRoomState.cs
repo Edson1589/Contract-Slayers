@@ -148,16 +148,16 @@ namespace ContractSlayers
             if (boss == null || !boss.Object.IsValid) return;
             if (!boss.EncounterEnabled)
             {
+                var positions = new List<Vector3>();
                 foreach (var pair in Members)
-                    if (pair.Value.Participant && pair.Value.SceneGeneration != SceneGeneration) return;
-                foreach (var pair in Members)
-                    if (pair.Value.Participant && Runner.TryGetPlayerObject(pair.Key, out var obj) &&
-                        session.SceneContext.IsAtThreshold(obj.transform.position))
-                    {
-                        string id = System.Guid.NewGuid().ToString("N");
-                        if (boss.BeginEncounter(id)) { AttemptId = id; Revision++; }
-                        break;
-                    }
+                {
+                    if (!pair.Value.Participant) continue;
+                    if (pair.Value.SceneGeneration != SceneGeneration || !Runner.TryGetPlayerObject(pair.Key, out var obj) || !obj.IsValid) return;
+                    positions.Add(obj.transform.position);
+                }
+                if (!session.SceneContext.AreHuntersInsideArena(positions)) return;
+                string id = System.Guid.NewGuid().ToString("N");
+                if (boss.BeginEncounter(id, positions.Count)) { AttemptId = id; Revision++; }
             }
         }
 

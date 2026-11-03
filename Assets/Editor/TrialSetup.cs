@@ -647,9 +647,23 @@ namespace ContractSlayers.Editor
             var field = serialized.GetIterator();
             while (field.NextVisible(true))
             {
+                if (IsOptionalReference(component, field.propertyPath)) continue;
                 if (field.propertyType == SerializedPropertyType.ObjectReference)
                     Require(field.objectReferenceValue != null, $"Missing reference: {component.GetType().Name}.{field.propertyPath}");
             }
+        }
+
+        internal static bool IsOptionalReference(MonoBehaviour component, string path)
+        {
+            if (component is BossController && path == "_Target") return true;
+            if (component is HunterController && (path == "_Rescuer" || path == "_RescueTarget")) return true;
+            if (component is TrialSession session && path == "privateRoomPrefab") return !session.IsExpedition;
+            if (component is TrialHud && (path == "cooperativeText" || path == "cooperativePanel"))
+            {
+                var owner = new SerializedObject(component).FindProperty("session").objectReferenceValue as TrialSession;
+                return owner != null && !owner.IsExpedition;
+            }
+            return false;
         }
 
         private static void CheckResourceRules()

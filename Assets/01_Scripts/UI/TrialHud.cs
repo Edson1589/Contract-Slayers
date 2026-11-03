@@ -33,6 +33,8 @@ namespace ContractSlayers
         [SerializeField] private GameObject resultPanel;
         [SerializeField] private TMP_Text resultText;
         [SerializeField] private UnityEngine.UI.Button retryButton;
+        [SerializeField] private TMP_Text cooperativeText;
+        [SerializeField] private GameObject cooperativePanel;
 
         private void Awake()
         {
@@ -78,6 +80,8 @@ namespace ContractSlayers
             staminaText.text = ready ? $"RESISTENCIA  {hunter.Stamina:0} / {hunter.Definition.MaxStamina:0}" : "RESISTENCIA  —";
             statusText.text = $"{session.Status} · Intento {session.AttemptNumber}";
             lockText.text = hunterCamera.IsLocked ? "OBJETIVO FIJADO" : "Botón central: fijar objetivo";
+            if (ready && hunter.IsSpectating)
+                lockText.text = hunterCamera.SpectatedHunter != null ? "ESPECTADOR · Cazador " + hunterCamera.SpectatedHunter.Object.InputAuthority.PlayerId : "ESPECTADOR";
             resumeButton.interactable = ready;
             resetButton.interactable = ready && !session.Busy;
             startButton.interactable = !session.IsRunning && !session.Busy;
@@ -88,6 +92,24 @@ namespace ContractSlayers
                 (hunter.ComboWindowOpen ? " · ENCADENAR" : "") + (hunter.IsInvulnerable ? " · INVULNERABLE" : hunter.IsParrying ? " · PARRY" : "") +
                 $"\n{(hunter.HasFeedback ? OutcomeName(hunter.LastOutcome) : OutcomeName(hunter.Hitbox.LastOutcome))}" +
                 (session.IsExpedition ? "\n" + AbilityStatus(hunter) : "") : "CURAS  —";
+            if (ready && !hunter.IsStanding) combatText.text = $"CURAS  {hunter.HealingCharges}/{hunter.Combat.HealingCharges}\n" +
+                (hunter.IsDowned ? $"DERRIBADO · {hunter.DownedSeconds:0.0} s" : "ESPECTADOR · Sin acciones de combate") + "\n" + AbilityStatus(hunter);
+            if (cooperativeText != null && cooperativePanel != null)
+            {
+                cooperativePanel.SetActive(ready && session.IsOnline && !session.IsRefuge && bossReady && boss.ParticipantCount > 1);
+                if (cooperativePanel.activeSelf)
+                {
+                    string allies = "COMPAÑEROS\n";
+                    foreach (var player in hunter.Runner.ActivePlayers)
+                        if (hunter.Runner.TryGetPlayerObject(player, out var obj) && obj != hunter.Object && obj.TryGetComponent<HunterController>(out var ally))
+                        {
+                            float progress = ally.Rescuer != null && ally.Rescuer.IsValid ? ally.Rescuer.GetComponent<HunterController>().RescueProgress : 0;
+                            allies += AllyDescription(player.PlayerId, ally.Health, ally.MaxHealth, ally.Cooperation.Life, ally.DownedSeconds,
+                                progress, ally.HealingCharges, AbilityStatus(ally)) + "\n\n";
+                        }
+                    cooperativeText.text = allies.TrimEnd();
+                }
+            }
             var dummy = session.Dummy;
             bool targetReady = dummy != null && dummy.Object != null && dummy.Object.IsValid;
             dummyHealthBar.value = targetReady ? dummy.Health / dummy.MaxHealth : 0;
@@ -100,11 +122,12 @@ namespace ContractSlayers
             if (session.IsBossTrial)
             {
                 dummyHealthBar.value = bossReady ? boss.Health / boss.MaxHealth : 0;
-                bossPostureBar.value = bossReady ? boss.Posture / boss.Definition.Boss.MaxPosture : 0;
-                trainingText.text = bossReady ? $"{boss.Definition.Boss.DisplayName}\nVIDA {boss.Health:0}/{boss.MaxHealth:0} · FASE {boss.Phase}\nPOSTURA {boss.Posture:0}/{boss.Definition.Boss.MaxPosture:0}" : "GUARDIÁN DE CENIZA";
-                bossCueText.text = bossReady ? BossVisuals.Cue(boss.State, boss.Pattern, boss.Step, boss.Phase) +
-                    (boss.AshPresent ? (boss.AshActive ? "\nCENIZA ACTIVA · SAL DE LA FRANJA" : "\n¡CENIZA! · ABANDONA LA FRANJA") : "") : "";
-                if (bossReady) statusText.text = $"Individual · Intento {session.AttemptNumber}";
+                bossPostureBar.value = bossReady ? boss.Posture / boss.MaxPosture : 0;
+                trainingText.text = bossReady ? $"{boss.Definition.Boss.DisplayName}\nVIDA {boss.Health:0}/{boss.MaxHealth:0} · FASE {boss.Phase}\nPOSTURA {boss.Posture:0}/{boss.MaxPosture:0} · GRUPO {boss.ParticipantCount}" : "GUARDIÁN DE CENIZA";
+                bossCueText.text = bossReady ? BossVisuals.Cue(boss.VisualState, boss.Pattern, boss.Step, boss.Phase) +
+                    (boss.AshPresent ? (boss.AshVisuallyActive ? "\nCENIZA ACTIVA · SAL DE LA FRANJA" : "\n¡CENIZA! · ABANDONA LA FRANJA") : "") +
+                    (boss.Target != null && boss.Target.IsValid ? "\nOBJETIVO: Cazador " + boss.Target.InputAuthority.PlayerId : "") : "";
+                if (bossReady) statusText.text = (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · Intento {session.AttemptNumber}";
             }
         }
 
@@ -115,6 +138,10 @@ namespace ContractSlayers
             HunterAction.Block => "Bloqueo", HunterAction.Heal => "Curación", HunterAction.Staggered => "Vulnerable",
             HunterAction.Dead => "Sin vida · Esc para restaurar", _ => "Soltando defensa"
         };
+        public static string AllyDescription(int player, float health, float maximum, HunterLifeState life, float downedSeconds,
+            float rescueProgress, int charges, string ability) => $"Cazador {player} · VIDA {health:0}/{maximum:0}\n" +
+            (life == HunterLifeState.Downed ? $"DERRIBADO {downedSeconds:0.0}s · RESCATE {rescueProgress * 100:0}%" :
+            life == HunterLifeState.Spectating ? "ESPECTADOR" : "EN PIE") + $" · CURAS {charges}\n" + ability;
         private static string AbilityStatus(HunterController hunter) => !hunter.ImpulsoEquipped ? "HABILIDAD: sin equipar" :
             hunter.ImpulsoActive ? $"IMPULSO ACTIVO {hunter.ImpulsoSeconds:0.0}s · CD {hunter.ImpulsoCooldownSeconds:0.0}s" :
             hunter.ImpulsoCooldownSeconds > 0 ? $"IMPULSO · CD {hunter.ImpulsoCooldownSeconds:0.0}s" : "E · IMPULSO LISTO";

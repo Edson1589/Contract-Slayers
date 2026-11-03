@@ -14,6 +14,8 @@ namespace ContractSlayers
         [Min(1)] public float TurnSpeed = 180;
         [Min(0.5f)] public float PreferredDistance = 2.3f;
         [Min(0)] public float SequencePause = 0.75f;
+        [Min(0.1f)] public float RecentDamageMemory = 8f;
+        [Min(0)] public float RecentDamageWeight = 4f;
         [Min(0.1f)] public float TransitionDuration = 2.5f;
         [Min(0.1f)] public float PostureBreakDuration = 3;
         [Min(0)] public float HeavyPostureMultiplier = 1;

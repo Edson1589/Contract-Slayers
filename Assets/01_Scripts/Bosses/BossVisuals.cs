@@ -40,8 +40,8 @@ namespace ContractSlayers
         private void LateUpdate()
         {
             if (boss.Object == null || !boss.Object.IsValid) return;
-            var state = boss.State;
-            float elapsed = boss.ElapsedTicks * boss.Runner.DeltaTime;
+            var state = boss.VisualState;
+            float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
             var timing = boss.Attack.Timing;
             float preparation = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, timing.Windup));
             float impact = Mathf.Clamp01((elapsed - timing.Windup) / Mathf.Max(0.01f, timing.Active));
@@ -114,7 +114,7 @@ namespace ContractSlayers
         private void DrawAsh()
         {
             ashLine.enabled = boss.AshPresent;
-            ashSurface.gameObject.SetActive(boss.AshActive);
+            ashSurface.gameObject.SetActive(boss.AshVisuallyActive);
             if (!boss.AshPresent) return;
             var size = boss.Definition.AshSize;
             var center = boss.AshCenter + Vector3.up * 0.04f;
@@ -125,7 +125,7 @@ namespace ContractSlayers
             var corners = new[] { new Vector3(-size.x, 0, -size.y), new Vector3(-size.x, 0, size.y),
                 new Vector3(size.x, 0, size.y), new Vector3(size.x, 0, -size.y), new Vector3(-size.x, 0, -size.y) };
             for (int i = 0; i < corners.Length; i++) ashLine.SetPosition(i, center + rotation * (corners[i] * 0.5f));
-            properties.SetColor("_BaseColor", boss.AshActive ? new Color(1, 0.25f, 0.08f) : new Color(1, 0.8f, 0.3f));
+            properties.SetColor("_BaseColor", boss.AshVisuallyActive ? new Color(1, 0.25f, 0.08f) : new Color(1, 0.8f, 0.3f));
             ashLine.SetPropertyBlock(properties);
         }
     }

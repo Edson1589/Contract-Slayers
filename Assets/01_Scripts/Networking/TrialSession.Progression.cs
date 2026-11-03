@@ -9,7 +9,7 @@ namespace ContractSlayers
         public RewardReceipt AppliedReward { get; private set; }
         public bool CanResetAttempt => IsOnline ? IsHost && Room != null && !Room.Travelling && PaymentsSaved && !PendingVictory :
             !IsExpedition || Boss == null || Boss.Result != AttemptPhase.Victory || AppliedReward != null;
-        public bool PendingVictory => IsOnline ? IsRunning && Room != null && Room.Object.IsValid &&
+        public bool PendingVictory => IsOnline ? !roomDisconnected && IsRunning && Room != null && Room.Object.IsValid &&
             Room.Members.TryGet(runner.LocalPlayer, out var member) && PrivateRoomRules.CanPay(member, Room.VictoryConfirmed) && AppliedReward == null :
             IsExpedition && Boss != null && Boss.Result == AttemptPhase.Victory && AppliedReward == null;
         public bool TutorialSavePending => tutorialPending;

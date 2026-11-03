@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -31,5 +32,17 @@ namespace ContractSlayers
         }
 
         public bool IsAtThreshold(Vector3 position) => !IsRefuge && Threshold.bounds.Contains(position + Vector3.up);
+
+        public bool AreHuntersInsideArena(IReadOnlyList<Vector3> positions)
+        {
+            if (IsRefuge || positions.Count == 0) return false;
+            Vector3 entrance = Threshold.bounds.center;
+            Vector3 inward = Vector3.ProjectOnPlane(entrance - HunterSpawn.position, Vector3.up);
+            if (inward.sqrMagnitude <= Mathf.Epsilon) return false;
+            // A hunter may already be beyond the thin trigger while waiting for the others.
+            foreach (var position in positions)
+                if (Vector3.Dot(position - entrance, inward) < 0) return false;
+            return true;
+        }
     }
 }

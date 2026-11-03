@@ -105,6 +105,7 @@ namespace ContractSlayers
 
         private async Task CleanupRunner()
         {
+            roomDisconnected = true;
             Room = null; IsOnline = false; RoomCode = ""; sceneLoading = false; onlineLockTarget = null;
             sentProfileRevision = -1; sentSceneGeneration = -1;
             AppliedReward = null; attemptReward = null; settlementObserved = null;
@@ -164,6 +165,7 @@ namespace ContractSlayers
         public void OnShutdown(NetworkRunner source, ShutdownReason reason)
         {
             if (source != runner || destroying) return;
+            roomDisconnected = true;
             PracticeActive = false;
             practiceRequested = false;
             CurrentInteraction = null;
@@ -205,7 +207,12 @@ namespace ContractSlayers
             if (Room != null) Room.RemoveMember(player);
         }
         public void OnConnectedToServer(NetworkRunner source) { }
-        public void OnDisconnectedFromServer(NetworkRunner source, NetDisconnectReason reason) { }
+        public void OnDisconnectedFromServer(NetworkRunner source, NetDisconnectReason reason)
+        {
+            if (source != runner || !IsOnline) return;
+            roomDisconnected = true;
+            Status = "Conexión finalizada: " + reason + ". Los pagos ya guardados se conservan.";
+        }
         public void OnConnectRequest(NetworkRunner source, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token)
         {
             if (source == runner && IsOnline && source.IsServer && Room != null && Room.InRefuge && !Room.Travelling &&

@@ -106,12 +106,33 @@ namespace ContractSlayers.Editor
                         "The Hunter must spawn outside the threshold with an open gate.");
                     Check(context.HunterSpawn.position.z < context.ArenaGate.transform.position.z && context.ArenaGate.transform.position.z < context.Threshold.transform.position.z,
                         "The gate must close behind the Hunter after crossing the threshold.");
+                    CheckArenaEntry(context);
                 }
             }
             finally
             {
                 if (!alreadyLoaded) EditorSceneManager.CloseScene(scene, true);
                 if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
+            }
+        }
+        private static void CheckArenaEntry(ExpeditionScene context)
+        {
+            Vector3 inside = context.BossSpawn.position;
+            Vector3 outside = context.HunterSpawn.position;
+            Check(!context.IsAtThreshold(inside), "The leading hunter fixture must be past the thin threshold trigger.");
+            Check(!context.AreHuntersInsideArena(Array.Empty<Vector3>()), "An empty party cannot start an encounter.");
+            Check(context.AreHuntersInsideArena(new[] { context.Threshold.bounds.center }), "A solo online hunter must cross the entry plane.");
+            for (int count = 1; count <= 4; count++)
+            {
+                var positions = Enumerable.Repeat(inside, count).ToArray();
+                Check(context.AreHuntersInsideArena(positions), "Hunters beyond the trigger must count as inside for every group size.");
+                for (int waiting = 0; waiting < count; waiting++)
+                {
+                    positions[waiting] = outside;
+                    Check(!context.AreHuntersInsideArena(positions), "Any hunter outside must keep the gate open, regardless of player order.");
+                    positions[waiting] = inside;
+                }
+                Check(context.AreHuntersInsideArena(positions), "The final hunter entering must allow combat to start.");
             }
         }
         private static void CheckSceneContextIsolation()
@@ -145,7 +166,7 @@ namespace ContractSlayers.Editor
             var field = new SerializedObject(component).GetIterator();
             while (field.NextVisible(true))
             {
-                if (component is BossController && field.propertyPath == "_Target") continue;
+                if (TrialSetup.IsOptionalReference(component, field.propertyPath)) continue;
                 if (field.propertyType == SerializedPropertyType.ObjectReference)
                     Check(field.objectReferenceValue != null, "Missing reference: " + component.GetType().Name + "." + field.propertyPath);
             }

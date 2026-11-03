@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ContractSlayers
 {
     [RequireComponent(typeof(NetworkObject), typeof(SimpleKCC), typeof(MeleeHitbox))]
-    public sealed class HunterController : Combatant
+    public sealed partial class HunterController : Combatant
     {
         [SerializeField] private HunterDefinition definition;
         [SerializeField] private CombatDefinition combat;
@@ -47,6 +47,10 @@ namespace ContractSlayers
         public float ImpulsoSeconds => Mathf.Max(0, Impulso.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime;
         public float ImpulsoCooldownSeconds => Mathf.Max(0, Impulso.ReadyTick - Runner.Tick.Raw) * Runner.DeltaTime;
         public int ActionElapsedTicks => Runner.Tick.Raw - ActionStartedTick;
+        public int VisualElapsedTicks => CombatRules.RenderElapsedTicks(ActionStartedTick,
+            HasStateAuthority || HasInputAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime, Runner.DeltaTime);
+        public ActionWindow VisualWindow => Timing != null ? CombatRules.Window(Timing, VisualElapsedTicks, Runner.DeltaTime) : Window;
+        public bool IsVisuallyParrying => Action == HunterAction.Block && ParryEligible && VisualElapsedTicks < CombatRules.Ticks(combat.ParryWindow, Runner.DeltaTime);
         public ActionTiming Timing => combat.GetAttack(Action)?.Timing ?? (Action == HunterAction.Dodge ? combat.Dodge : Action == HunterAction.Heal ? combat.Heal : null);
         public ActionWindow Window => Timing != null ? CombatRules.Window(Timing, ActionElapsedTicks, Runner.DeltaTime) :
             Action == HunterAction.Block ? ActionWindow.Active : Action == HunterAction.Staggered || Action == HunterAction.BlockRecovery ? ActionWindow.Recovery : ActionWindow.None;
@@ -88,12 +92,19 @@ namespace ContractSlayers
                 kcc.Move(Vector3.zero);
                 return;
             }
+            if (!IsStanding) { kcc.Move(Vector3.zero); return; }
             if (input.TestAttack != TrainingAttack.None && Runner.GameMode == GameMode.Single && trial != null)
                 trial.EmitTestAttack(input.TestAttack);
             if (!HunterResourceRules.IsFinite(input.CameraYaw) ||
                 !HunterResourceRules.IsFinite(input.Move.x) || !HunterResourceRules.IsFinite(input.Move.y)) input = default;
             var move = Vector2.ClampMagnitude(input.Move, 1f);
             var direction = Quaternion.Euler(0f, input.CameraYaw, 0f) * new Vector3(move.x, 0f, move.y);
+            RescueHeld = input.Buttons.IsSet(HunterButton.Interact) && move.sqrMagnitude < 0.01f && Action == HunterAction.Ready &&
+                !input.Presses.IsSet(HunterButton.LightAttack) && !input.Presses.IsSet(HunterButton.HeavyAttack) &&
+                !input.Presses.IsSet(HunterButton.Dodge) && !input.Presses.IsSet(HunterButton.Heal) &&
+                !input.Presses.IsSet(HunterButton.Ability) && !input.Buttons.IsSet(HunterButton.Block);
+            if (!input.Buttons.IsSet(HunterButton.Interact)) RescueReleaseRequired = false;
+            if (IsRescuing && RescueHeld) { kcc.Move(Vector3.zero); return; }
             UpdateAction(input, direction);
             if (CombatRules.IsAttack(Action) && Window == ActionWindow.Active) hitbox.Resolve(combat.GetAttack(Action));
             if (Action == HunterAction.Heal && Window == ActionWindow.Active && !HealApplied)
@@ -226,21 +237,40 @@ namespace ContractSlayers
         }
 
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) =>
-            Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat ? new HitResolution(DamageOutcome.Rejected) : CombatRules.ResolveDefense(attack,
+            !IsStanding || Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat ? new HitResolution(DamageOutcome.Rejected) : CombatRules.ResolveDefense(attack,
             IsInvulnerable, Action == HunterAction.Block, CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
             IsParrying, Stamina, combat.BlockDamageMultiplier, combat.ParryPostureContribution, EquipmentRules.BlockCostMultiplier(ShieldRank));
 
-        protected override void OnHitResolved(HitResolution result)
+        protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
+            if (result.Damage > 0) { RescueReleaseRequired = true; CancelRescue(); }
             if (result.StaminaCost > 0) TrySpendStamina(result.StaminaCost);
             if (result.Outcome == DamageOutcome.Parried) ParryEligible = false;
-            if (Health <= 0) Enter(HunterAction.Dead);
+            if (Health <= 0)
+            {
+                var state = Cooperation;
+                state.Fall(trial != null && trial.Boss != null ? trial.Boss.ParticipantCount : 1, Runner.Tick.Raw, Runner.DeltaTime);
+                Cooperation = state;
+                ReleaseRescuer();
+                Enter(HunterAction.Dead);
+                kcc.ResetVelocity();
+            }
             else if (result.Outcome == DamageOutcome.GuardBroken) Recover(HunterAction.Staggered, combat.GuardBreakDuration);
             else if (result.Damage > 0 && Action == HunterAction.Heal) Recover(HunterAction.Staggered, combat.HealInterruptRecovery);
         }
 
         private void ResetHunter()
         {
+            ResetResources();
+            kcc.SetPosition(SpawnPosition);
+            kcc.SetLookRotation(0f, SpawnYaw);
+            kcc.ResetVelocity();
+        }
+
+        private void ResetResources()
+        {
+            CancelRescue(); ReleaseRescuer();
+            Cooperation = default; RescueHeld = false; RescueReleaseRequired = false;
             Phase = AttemptPhase.Preparation;
             Health = MaxHealth;
             Stamina = definition.MaxStamina;
@@ -254,14 +284,13 @@ namespace ContractSlayers
             SprintExhausted = false;
             RegenerationTimer = TickTimer.None;
             Impulso = default;
-            kcc.SetPosition(SpawnPosition);
-            kcc.SetLookRotation(0f, SpawnYaw);
-            kcc.ResetVelocity();
         }
 
         public void FinishAttempt(AttemptPhase result)
         {
             if (!HasStateAuthority) return;
+            CancelRescue(); ReleaseRescuer();
+            var state = Cooperation; state.EndAttempt(); Cooperation = state;
             Phase = result;
             Enter(Health <= 0 ? HunterAction.Dead : HunterAction.Ready);
             HealApplied = false;

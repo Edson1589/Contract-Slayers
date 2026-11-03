@@ -17,6 +17,8 @@ namespace ContractSlayers
         [SerializeField, Min(1)] private float lockRange = 25f;
         [SerializeField, Min(0.1f)] private float rotationSmoothing = 10f;
         private HunterController hunter;
+        private HunterController viewedHunter;
+        public HunterController SpectatedHunter => hunter != null && hunter.IsSpectating ? viewedHunter : null;
         private float yaw;
         private float pitch = 15f;
         public bool IsLocked { get; private set; }
@@ -30,6 +32,8 @@ namespace ContractSlayers
         {
             if (localHunter != null && !localHunter.HasInputAuthority) return;
             hunter = localHunter;
+            viewedHunter = localHunter;
+            input.CombatBlocked = false;
             IsLocked = false;
             if (hunter == null) return;
             yaw = hunter.transform.eulerAngles.y;
@@ -40,8 +44,8 @@ namespace ContractSlayers
 
         private bool CanLock()
         {
-            if (hunter == null || lockTarget == null) return false;
-            var origin = hunter.transform.position + Vector3.up * 1.4f;
+            if (viewedHunter == null || lockTarget == null) return false;
+            var origin = viewedHunter.transform.position + Vector3.up * 1.4f;
             var offset = lockTarget.position - origin;
             return offset.sqrMagnitude <= lockRange * lockRange &&
                 (!Physics.Raycast(origin, offset.normalized, out var hit, offset.magnitude, obstructionMask, QueryTriggerInteraction.Ignore) ||
@@ -52,9 +56,19 @@ namespace ContractSlayers
         {
             if (hunter != null)
             {
-                if (input.LockPressed) IsLocked = !IsLocked && CanLock();
+                input.CombatBlocked = !hunter.IsStanding;
+                var desired = hunter;
+                if (hunter.IsSpectating)
+                {
+                    if (viewedHunter != null && viewedHunter != hunter && viewedHunter.Object.IsValid && viewedHunter.IsStanding) desired = viewedHunter;
+                    else foreach (var player in hunter.Runner.ActivePlayers)
+                        if (hunter.Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var ally) && ally.IsStanding)
+                        { desired = ally; break; }
+                }
+                if (viewedHunter != desired) { viewedHunter = desired; IsLocked = false; virtualCamera.PreviousStateIsValid = false; }
+                if (!hunter.IsSpectating && input.LockPressed) IsLocked = !IsLocked && CanLock();
                 if (IsLocked && !CanLock()) IsLocked = false;
-                pivot.position = hunter.transform.position + Vector3.up * 1.4f;
+                pivot.position = viewedHunter.transform.position + Vector3.up * 1.4f;
                 if (IsLocked)
                 {
                     var direction = lockTarget.position - pivot.position;

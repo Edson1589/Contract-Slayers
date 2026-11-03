@@ -17,6 +17,7 @@ namespace ContractSlayers
         private TrainingAttack testAttack;
         private int sequence;
         public bool MenuOpen { get; private set; }
+        public bool CombatBlocked { get; set; }
         public bool GameplayEnabled => Application.isFocused && !MenuOpen && !uiCapture && !waitForRelease && !TextInputSelected();
         public Vector2 Look => GameplayEnabled ? gameplay.FindAction("Look").ReadValue<Vector2>() : Vector2.zero;
         public bool LockPressed => GameplayEnabled && gameplay.FindAction("LockTarget").WasPressedThisFrame();
@@ -36,7 +37,7 @@ namespace ContractSlayers
                 waitForRelease = false;
             if (instance.FindAction("UI/Menu").WasPressedThisFrame())
                 SetMenuOpen(!MenuOpen);
-            if (GameplayEnabled)
+            if (GameplayEnabled && !CombatBlocked)
             {
                 if (!gameplay.enabled) gameplay.Enable();
                 Capture("Dodge", HunterButton.Dodge);
@@ -86,11 +87,12 @@ namespace ContractSlayers
         {
             var input = new HunterNetworkInput { CameraYaw = cameraYaw, Sequence = unchecked(++sequence) };
             // The developer reset remains available from the menu; gameplay intent does not.
-            if (GameplayEnabled)
+            if (GameplayEnabled && !CombatBlocked)
             {
                 input.Move = Vector2.ClampMagnitude(gameplay.FindAction("Move").ReadValue<Vector2>(), 1f);
                 input.Buttons.Set(HunterButton.Sprint, gameplay.FindAction("Sprint").IsPressed());
                 input.Buttons.Set(HunterButton.Block, gameplay.FindAction("Block").IsPressed());
+                input.Buttons.Set(HunterButton.Interact, gameplay.FindAction("Interact").IsPressed());
                 input.Buttons.Set(HunterButton.LightAttack, gameplay.FindAction("LightAttack").IsPressed() && !input.Buttons.IsSet(HunterButton.Sprint));
                 input.Buttons.Set(HunterButton.HeavyAttack, gameplay.FindAction("HeavyAttack").IsPressed());
                 input.Presses = presses;

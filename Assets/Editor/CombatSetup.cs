@@ -236,7 +236,7 @@ namespace ContractSlayers.Editor
                     if (component.GetType().Namespace != "ContractSlayers") continue;
                     var property = new SerializedObject(component).GetIterator();
                     while (property.NextVisible(true))
-                        if (property.propertyType == SerializedPropertyType.ObjectReference)
+                        if (property.propertyType == SerializedPropertyType.ObjectReference && !TrialSetup.IsOptionalReference(component, property.propertyPath))
                             Require(property.objectReferenceValue != null, "Missing prefab reference: " + component.GetType().Name + "." + property.propertyPath);
                 }
                 Require(root.GetComponentsInChildren<Collider>(true).All(c => c.transform == root.transform), "Visual equipment must not add damage or physics colliders.");

@@ -26,11 +26,11 @@ namespace ContractSlayers
             float swing = 0;
             if (CombatRules.IsAttack(action))
             {
-                float elapsed = hunter.ActionElapsedTicks * hunter.Runner.DeltaTime;
+                float elapsed = hunter.VisualElapsedTicks * hunter.Runner.DeltaTime;
                 var timing = hunter.Timing;
-                swing = hunter.Window == ActionWindow.Windup ? -Mathf.Clamp01(elapsed / Mathf.Max(0.01f, timing.Windup)) :
-                    hunter.Window == ActionWindow.Active ? Mathf.Lerp(-1, 1, Mathf.Clamp01((elapsed - timing.Windup) / timing.Active)) :
-                    1 - CombatRules.RecoveryProgress(timing, hunter.ActionElapsedTicks, hunter.Runner.DeltaTime);
+                swing = hunter.VisualWindow == ActionWindow.Windup ? -Mathf.Clamp01(elapsed / Mathf.Max(0.01f, timing.Windup)) :
+                    hunter.VisualWindow == ActionWindow.Active ? Mathf.Lerp(-1, 1, Mathf.Clamp01((elapsed - timing.Windup) / timing.Active)) :
+                    1 - CombatRules.RecoveryProgress(timing, hunter.VisualElapsedTicks, hunter.Runner.DeltaTime);
             }
             // Presentation reads simulation state; these pivots never move the KCC root or authorize hits.
             bool overhead = action == HunterAction.Light3 || action == HunterAction.Heavy;
@@ -39,7 +39,7 @@ namespace ContractSlayers
             shieldPivot.localRotation = shieldRest * Quaternion.Euler(action == HunterAction.Block ? -25 : 0, 0, 0);
             bool feedback = hunter.HasFeedback;
             actionRing.enabled = action != HunterAction.Ready || feedback;
-            Color color = hunter.IsInvulnerable ? Color.cyan : hunter.IsParrying ? Color.white : action == HunterAction.Heal ? Color.green :
+            Color color = action == HunterAction.Dodge && hunter.VisualWindow == ActionWindow.Active ? Color.cyan : hunter.IsVisuallyParrying ? Color.white : action == HunterAction.Heal ? Color.green :
                 action == HunterAction.Heavy ? new Color(1, 0.35f, 0.1f) : action == HunterAction.Block ? Color.blue : Color.yellow;
             if (feedback && hunter.LastOutcome == DamageOutcome.Parried) color = Color.white;
             else if (feedback && (hunter.LastOutcome == DamageOutcome.Hit || hunter.LastOutcome == DamageOutcome.GuardBroken)) color = Color.red;

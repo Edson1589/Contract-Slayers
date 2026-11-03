@@ -219,6 +219,8 @@ namespace ContractSlayers
                 ready && session.PracticeActive ? PracticeInstruction(session.PracticeStep) :
                 ready && session.IsRefuge && session.PracticeCompleted ? "Práctica completada · F junto al muñeco permite repetirla." :
                 ready && !session.IsRefuge && session.Boss != null && !session.Boss.EncounterEnabled ? "ZONA SEGURA · Cruza el arco para iniciar el contrato." : "";
+            if (ready && session.IsOnline && !session.IsRefuge && session.Boss != null && session.Boss.EncounterEnabled && !IsFinished())
+                practiceHint.text = session.Hunter.CooperationHint();
             if (wasBusy != session.Busy) { wasBusy = session.Busy; RenderScreen(); }
             input.SetUiCapture(screen != ExpeditionScreen.None || session.Busy);
             if (session.Busy) return;

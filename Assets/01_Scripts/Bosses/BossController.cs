@@ -30,15 +30,25 @@ namespace ContractSlayers
         [Networked] public Vector3 AshCenter { get; private set; }
         [Networked] public Quaternion AshRotation { get; private set; }
         [Networked] private NetworkBool AshCreated { get; set; }
+        [Networked] public int ParticipantCount { get; private set; }
+        [Networked, Capacity(4)] private NetworkDictionary<PlayerRef, RecentBossDamage> RecentDamage => default;
         public BossCombatDefinition Definition => definition;
         public Transform LockPoint => lockPoint;
         public override CombatTeam Team => CombatTeam.Enemies;
-        public override float MaxHealth => definition.Boss.MaxHealth;
+        public float ParticipantScale => CooperationRules.ParticipantScale(ParticipantCount);
+        public override float MaxHealth => definition.Boss.MaxHealth * ParticipantScale;
+        public float MaxPosture => definition.Boss.MaxPosture * ParticipantScale;
         public AttackDefinition Attack => definition.Attack(Pattern, Step);
         public int ElapsedTicks => Runner.Tick.Raw - StartedTick;
         public bool InSequence => State == BossState.Preparation || State == BossState.Attacking || State == BossState.Recovery;
         public float AshElapsed => (Runner.Tick.Raw - AshStartedTick) * Runner.DeltaTime;
         public bool AshActive => AshPresent && AshElapsed >= definition.AshWarning;
+        public int VisualElapsedTicks => CombatRules.RenderElapsedTicks(StartedTick,
+            HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime, Runner.DeltaTime);
+        public bool AshVisuallyActive => AshPresent && CombatRules.RenderElapsedTicks(AshStartedTick,
+            HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime, Runner.DeltaTime) >= CombatRules.Ticks(definition.AshWarning, Runner.DeltaTime);
+        public BossState VisualState => !InSequence ? State : CombatRules.Window(Attack.Timing, VisualElapsedTicks, Runner.DeltaTime) switch
+        { ActionWindow.Windup => BossState.Preparation, ActionWindow.Active => BossState.Attacking, _ => BossState.Recovery };
 
         public override void Spawned()
         {
@@ -52,6 +62,8 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority) return;
             transform.SetPositionAndRotation(SpawnPosition, SpawnRotation);
+            ParticipantCount = 1;
+            RecentDamage.Clear();
             Health = MaxHealth;
             Phase = 1;
             Posture = 0;
@@ -79,6 +91,7 @@ namespace ContractSlayers
                 if (ElapsedTicks >= CombatRules.Ticks(duration, Runner.DeltaTime))
                 {
                     Posture = 0;
+                    Target = null;
                     Enter(BossState.Idle);
                     Pause = TickTimer.CreateFromSeconds(Runner, definition.SequencePause);
                 }
@@ -98,7 +111,7 @@ namespace ContractSlayers
                 return;
             }
             if (!Pause.ExpiredOrNotRunning(Runner)) return;
-            SelectTarget();
+            if (!LivingTarget()) SelectTarget();
             if (!LivingTarget()) { State = BossState.Idle; return; }
             var offset = Target.transform.position - transform.position;
             offset.y = 0;
@@ -136,27 +149,36 @@ namespace ContractSlayers
                 if (AshElapsed >= definition.AshWarning + definition.AshDuration) CancelHazard();
                 else if (AshActive) ashHitbox.ResolveBox(definition.AshDamage, definition.AshSize);
             }
+            foreach (var player in Runner.ActivePlayers)
+                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.ExpireDowned();
+            // Damage and downed expiry win over a rescue completing on the same tick.
+            foreach (var player in Runner.ActivePlayers)
+                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.ResolveRescue();
             if (!AnyLivingHunter()) Finish(AttemptPhase.Defeat);
         }
 
         private bool AnyLivingHunter()
         {
             foreach (var player in Runner.ActivePlayers)
-                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.Health > 0) return true;
+                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding) return true;
             return false;
         }
 
-        private bool LivingTarget() => Target != null && Target.IsValid && Target.TryGetComponent<HunterController>(out var hunter) && hunter.Health > 0;
+        private bool LivingTarget() => Target != null && Target.IsValid && Target.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding;
         private void SelectTarget()
         {
-            float closest = definition.DetectionRange * definition.DetectionRange;
+            float highestScore = float.NegativeInfinity;
             Target = null;
-            // shortcut: nearest living hunter at sequence boundaries; recent-damage targeting belongs to T049.
             foreach (var player in Runner.ActivePlayers)
-                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.Health > 0)
+                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding)
                 {
-                    float distance = (obj.transform.position - transform.position).sqrMagnitude;
-                    if (distance <= closest) { closest = distance; Target = obj; }
+                    float distance = Vector3.Distance(obj.transform.position, transform.position);
+                    if (distance > definition.DetectionRange) continue;
+                    float damage = RecentDamage.TryGet(player, out var recent) ? CooperationRules.RecentDamage(recent.Amount, recent.Tick,
+                        Runner.Tick.Raw, CombatRules.Ticks(definition.RecentDamageMemory, Runner.DeltaTime)) : 0;
+                    float score = CooperationRules.TargetScore(distance, definition.DetectionRange, damage, definition.Boss.MaxHealth, definition.RecentDamageWeight);
+                    if (score > highestScore || score == highestScore && (Target == null || player.RawEncoded < Target.InputAuthority.RawEncoded))
+                    { highestScore = score; Target = obj; }
                 }
         }
 
@@ -173,6 +195,7 @@ namespace ContractSlayers
         private void Enter(BossState state) { State = state; StartedTick = Runner.Tick.Raw; }
         private void CancelSequence()
         {
+            Target = null;
             hitbox.BeginStrike();
             Enter(BossState.Idle);
             Pause = TickTimer.CreateFromSeconds(Runner, definition.SequencePause);
@@ -186,8 +209,20 @@ namespace ContractSlayers
                 postureContribution: attack.PostureContribution * definition.HeavyPostureMultiplier);
         }
 
-        protected override void OnHitResolved(HitResolution result)
+        protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
+            var attacker = source.GetComponentInParent<HunterController>();
+            if (result.Damage > 0 && attacker != null && attacker.Runner == Runner)
+            {
+                var player = attacker.Object.InputAuthority;
+                if (Runner.TryGetPlayerObject(player, out var registered) && registered == attacker.Object)
+                {
+                    RecentDamage.TryGet(player, out var previous);
+                    RecentDamage.Set(player, new RecentBossDamage { Tick = Runner.Tick.Raw, Amount = Mathf.Min(MaxHealth,
+                        result.Damage + CooperationRules.RecentDamage(previous.Amount, previous.Tick, Runner.Tick.Raw,
+                        CombatRules.Ticks(definition.RecentDamageMemory, Runner.DeltaTime))) });
+                }
+            }
             if (Health <= 0) { Finish(AttemptPhase.Victory); return; }
             if (BossRules.ShouldTransition(Health, MaxHealth, Phase))
             {
@@ -210,8 +245,8 @@ namespace ContractSlayers
         private void AddPosture(float contribution)
         {
             if (State == BossState.Staggered || State == BossState.PhaseTransition || State == BossState.Dead || Result == AttemptPhase.Defeat) return;
-            Posture = BossRules.AddPosture(Posture, contribution, definition.Boss.MaxPosture);
-            if (Posture < definition.Boss.MaxPosture) return;
+            Posture = BossRules.AddPosture(Posture, contribution, MaxPosture);
+            if (Posture < MaxPosture) return;
             hitbox.BeginStrike();
             CancelHazard();
             Enter(BossState.Staggered);
@@ -237,9 +272,13 @@ namespace ContractSlayers
             Enter(BossState.Idle);
         }
 
-        public bool BeginEncounter(string attemptId)
+        public bool BeginEncounter(string attemptId, int participants = 1)
         {
-            if (!HasStateAuthority || EncounterEnabled || Result != AttemptPhase.Preparation || string.IsNullOrWhiteSpace(attemptId)) return false;
+            if (!HasStateAuthority || EncounterEnabled || Result != AttemptPhase.Preparation || string.IsNullOrWhiteSpace(attemptId) || participants < 1 || participants > 4) return false;
+            ParticipantCount = participants;
+            Health = MaxHealth; Posture = 0; RecentDamage.Clear();
+            foreach (var player in Runner.ActivePlayers)
+                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.BeginCooperativeAttempt();
             AttemptId = attemptId;
             EncounterEnabled = true;
             return true;

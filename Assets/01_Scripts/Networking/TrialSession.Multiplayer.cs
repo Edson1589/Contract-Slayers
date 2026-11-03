@@ -21,6 +21,7 @@ namespace ContractSlayers
         private int sentProfileRevision = -1;
         private int sentSceneGeneration = -1;
         private bool sceneLoading;
+        private bool roomDisconnected;
 
         public async void CreatePrivateRoom() => await StartPrivateRoom(true, PrivateRoomRules.CreateCode());
         public async void JoinPrivateRoom(string code) => await StartPrivateRoom(false, PrivateRoomRules.NormalizeCode(code));
@@ -39,6 +40,7 @@ namespace ContractSlayers
                 if (privateRoomPrefab == null || hunterPrefab == null || contract == null || !contract.IsAvailable)
                     throw new InvalidOperationException("Private room references are incomplete.");
                 IsOnline = true; RoomCode = code;
+                roomDisconnected = false;
                 sentProfileRevision = -1; sentSceneGeneration = -1;
                 runner = new GameObject("PrivateRoomRunner").AddComponent<NetworkRunner>();
                 DontDestroyOnLoad(runner.gameObject);
@@ -46,7 +48,7 @@ namespace ContractSlayers
                 var result = await runner.StartGame(new StartGameArgs
                 {
                     GameMode = host ? GameMode.Host : GameMode.Client,
-                    SessionName = "CS6-" + code, PlayerCount = PrivateRoomRules.Capacity,
+                    SessionName = "CS7-" + code, PlayerCount = PrivateRoomRules.Capacity,
                     IsOpen = true, IsVisible = false, EnableClientSessionCreation = false,
                     ConnectionToken = Encoding.UTF8.GetBytes(PrivateRoomRules.Protocol),
                     SceneManager = runner.gameObject.AddComponent<TrialSceneManager>(),

@@ -27,13 +27,13 @@ namespace ContractSlayers
             Health = Mathf.Clamp(Health - result.Damage, 0, MaxHealth);
             LastOutcome = result.Outcome;
             FeedbackTimer = TickTimer.CreateFromSeconds(Runner, 0.65f);
-            OnHitResolved(result);
+            OnHitResolved(result, source);
             return result;
         }
 
         protected virtual HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) =>
             new HitResolution(DamageOutcome.Hit, attack.Damage, postureContribution: attack.PostureContribution);
-        protected virtual void OnHitResolved(HitResolution result) { }
+        protected virtual void OnHitResolved(HitResolution result, MeleeHitbox source) { }
         public virtual void OnAttackResolved(HitResolution result) { }
         protected void ClearFeedback() { LastOutcome = DamageOutcome.Rejected; FeedbackTimer = TickTimer.None; }
     }

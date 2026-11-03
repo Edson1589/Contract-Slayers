@@ -16,6 +16,8 @@ namespace ContractSlayers
     {
         public static bool IsLight(HunterAction action) => action >= HunterAction.Light1 && action <= HunterAction.Light3;
         public static bool IsAttack(HunterAction action) => IsLight(action) || action == HunterAction.Heavy;
+        public static int RenderElapsedTicks(int startedTick, float renderTime, float delta) =>
+            Mathf.Max(0, Mathf.FloorToInt(renderTime / delta + 0.00001f) - startedTick);
         public static int Ticks(float seconds, float delta) => Mathf.Max(0, Mathf.CeilToInt(seconds / delta - 0.00001f));
         public static int TotalTicks(ActionTiming timing, float delta) => Ticks(timing.Windup, delta) + Ticks(timing.Active, delta) + Ticks(timing.Recovery, delta);
         public static ActionWindow Window(ActionTiming timing, int elapsed, float delta) => elapsed < Ticks(timing.Windup, delta) ?
