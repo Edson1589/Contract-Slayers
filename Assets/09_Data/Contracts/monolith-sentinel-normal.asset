@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: monolith-sentinel-normal
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
   DisplayName: "Centinela del Monolito \u2014 Normal"
-  Boss: {fileID: 0}
-  ArenaScenePath:
+  Boss: {fileID: 11400000, guid: 2d647901bb6d3604294ea1db4025eba4, type: 2}
+  ArenaScenePath: Assets/00_Scenes/Arenas/Ruins.unity
   Id: monolith-sentinel-normal
   Difficulty: Normal
-  ArenaDisplayName: Encuentro pendiente
-  EncounterPrefab: {fileID: 0}
+  ArenaDisplayName: Ruinas del Monolito
+  EncounterPrefab: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
   Requirements: Vencer al jefe 2 en Normal.

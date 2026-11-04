@@ -45,7 +45,8 @@ namespace ContractSlayers
         public bool IsBeast => definition.Family == BossFamily.Quadruped;
         public int StrikeCount => definition.Strikes(Pattern, Phase, Difficulty);
         public float RecoverySeconds => definition.Recovery(Pattern, Step, Phase, Difficulty);
-        public string Cue => IsBeast ? BeastVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
+        public string Cue => IsGuardian ? GuardianVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
+            IsBeast ? BeastVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
             BossVisuals.Cue(VisualState, Pattern, Step, Phase, StrikeCount);
         public int ElapsedTicks => Runner.Tick.Raw - StartedTick;
         public bool InSequence => State == BossState.Preparation || State == BossState.Attacking || State == BossState.Recovery;
@@ -77,7 +78,7 @@ namespace ContractSlayers
             Phase = 1;
             Posture = 0;
             SequenceNumber = 0;
-            Pattern = IsBeast ? BossPattern.Charge : BossPattern.Combo;
+            Pattern = IsGuardian ? BossPattern.Punch : IsBeast ? BossPattern.Charge : BossPattern.Combo;
             Step = 0;
             Target = null;
             Result = AttemptPhase.Preparation;
@@ -136,7 +137,9 @@ namespace ContractSlayers
             if (BossRules.NeedsApproach(distance, definition.PreferredDistance))
             {
                 State = BossState.Approach;
-                Move(offset.normalized, Mathf.Min(definition.MoveSpeed * Runner.DeltaTime, distance - definition.PreferredDistance));
+                float movement = Mathf.Min(definition.MoveSpeed * Runner.DeltaTime, distance - definition.PreferredDistance);
+                if (IsGuardian) transform.position = ClipBossDestination(transform.position + offset.normalized * movement);
+                else Move(offset.normalized, movement);
                 return;
             }
             if (Vector3.Angle(transform.forward, offset) > 8) return;
@@ -165,7 +168,8 @@ namespace ContractSlayers
             if (!AnyLivingHunter()) { Finish(AttemptPhase.Defeat); return; }
             if (State == BossState.Attacking)
             {
-                if (IsBeast) ResolveBeastAttack();
+                if (IsGuardian) ResolveGuardianAttack();
+                else if (IsBeast) ResolveBeastAttack();
                 else
                 {
                     if (Phase == 2 && Pattern == BossPattern.Overhead && !AshCreated) CreateAsh();
@@ -250,6 +254,7 @@ namespace ContractSlayers
         {
             Enter(BossState.Preparation); AshCreated = false; hitbox.BeginStrike();
             if (IsBeast) PrepareBeastStrike();
+            if (IsGuardian) PrepareGuardianStrike();
         }
         private void Enter(BossState state) { State = state; StartedTick = Runner.Tick.Raw; }
         private void CancelSequence()
@@ -265,7 +270,10 @@ namespace ContractSlayers
         {
             if (!EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || State == BossState.PhaseTransition)
                 return new HitResolution(DamageOutcome.Rejected);
-            return new HitResolution(DamageOutcome.Hit, attack.Damage * (State == BossState.Staggered ? definition.VulnerableDamageMultiplier : 1),
+            float multiplier = State == BossState.Staggered ? definition.VulnerableDamageMultiplier :
+                CoreExposed && GuardianRules.AtCore(source.transform.position, transform.position, transform.forward, definition.CoreArc, definition.CoreReach) ?
+                definition.CoreDamageMultiplier : 1;
+            return new HitResolution(DamageOutcome.Hit, attack.Damage * multiplier,
                 postureContribution: attack.PostureContribution * definition.HeavyPostureMultiplier);
         }
 

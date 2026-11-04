@@ -44,7 +44,7 @@ namespace ContractSlayers
             if (BossRules.NeedsApproach(offset.magnitude, range))
             {
                 State = BossState.Approach;
-                transform.position = ClipBeastDestination(transform.position + offset.normalized * Mathf.Min(definition.MoveSpeed * Runner.DeltaTime, offset.magnitude - range));
+                transform.position = ClipBossDestination(transform.position + offset.normalized * Mathf.Min(definition.MoveSpeed * Runner.DeltaTime, offset.magnitude - range));
                 return;
             }
             if (Vector3.Angle(transform.forward, offset) <= 8) BeginSequence(pattern);
@@ -61,13 +61,13 @@ namespace ContractSlayers
                 transform.rotation = Quaternion.LookRotation(direction);
                 Vector3 requested = Pattern == BossPattern.Charge ? MotionOrigin + direction * definition.ChargeDistance :
                     BeastRules.Destination(MotionOrigin, Target.transform.position, definition.LeapDistance);
-                MotionDestination = ClipBeastDestination(requested);
+                MotionDestination = ClipBossDestination(requested);
             }
             MotionRotation = transform.rotation;
             if (Pattern == BossPattern.Tail) RearHunter = null;
         }
 
-        private Vector3 ClipBeastDestination(Vector3 destination)
+        private Vector3 ClipBossDestination(Vector3 destination)
         {
             Vector3 offset = destination - transform.position;
             if (offset.sqrMagnitude < 0.00001f) return transform.position;

@@ -3,8 +3,8 @@ using UnityEngine;
 namespace ContractSlayers
 {
     public enum BossState { Idle, Approach, Preparation, Attacking, Recovery, Staggered, PhaseTransition, Dead }
-    public enum BossPattern { Combo, Thrust, Overhead, Charge, Bite, Tail, Leap }
-    public enum BossFamily { Humanoid, Quadruped }
+    public enum BossPattern { Combo, Thrust, Overhead, Charge, Bite, Tail, Leap, Punch, Sweep, Stomp, DoubleSlam }
+    public enum BossFamily { Humanoid, Quadruped, Guardian }
 
     [CreateAssetMenu(menuName = "Contract Slayers/Boss Combat Definition")]
     public sealed class BossCombatDefinition : ScriptableObject
@@ -62,20 +62,49 @@ namespace ContractSlayers
         [Min(0.1f)] public float BodyRadius = 0.8f;
         [Min(0)] public float BodyHalfLength = 0.95f;
 
+        [Header("Heavy guardian")]
+        public AttackDefinition Punch = Strike(32, 4.6f, 65, 1.5f, .2f, 1.8f);
+        public AttackDefinition Sweep = Strike(27, 5.8f, 220, 1.3f, .25f, 1.8f);
+        public AttackDefinition Stomp = new AttackDefinition
+        {
+            Damage = 28, StaminaCost = 0, BlockCost = 60, PostureContribution = 0, Range = 15, Arc = 360,
+            Parryable = false, IsArea = true,
+            Timing = new ActionTiming { Windup = 1.5f, Active = 1.6f, Recovery = 1.8f, AllowDodgeCancel = false }
+        };
+        public AttackDefinition DoubleSlam = new AttackDefinition
+        {
+            Damage = 38, StaminaCost = 0, BlockCost = 50, PostureContribution = 0, Range = 2.5f, Arc = 360,
+            Parryable = false, Unblockable = true, IsArea = true,
+            Timing = new ActionTiming { Windup = 1.3f, Active = .22f, Recovery = 3, AllowDodgeCancel = false }
+        };
+        [Min(.1f)] public float WaveStartRadius = 1.2f;
+        [Min(.1f)] public float WaveThickness = .65f;
+        [Min(.1f)] public float PulseLinkRecovery = .6f;
+        public Vector2 SlamOffset = new Vector2(2.6f, 3);
+        [Min(.1f)] public float SlamLinkRecovery = .6f;
+        [Min(1)] public float CoreDamageMultiplier = 1.5f;
+        [Range(1, 180)] public float CoreArc = 120;
+        [Min(.1f)] public float CoreReach = 4.8f;
+
         public AttackDefinition Attack(BossPattern pattern, int step) => pattern switch
         {
+            BossPattern.Punch => Punch, BossPattern.Sweep => Sweep, BossPattern.Stomp => Stomp, BossPattern.DoubleSlam => DoubleSlam,
             BossPattern.Charge => Charge, BossPattern.Bite => Bites[step], BossPattern.Tail => Tail, BossPattern.Leap => Leap,
             BossPattern.Combo => Combo[step], BossPattern.Thrust => Thrust, _ => Overhead
         };
         public static int StrikeCount(BossPattern pattern, int phase) => pattern == BossPattern.Combo ? (phase == 1 ? 2 : 3) : 1;
-        public int Strikes(BossPattern pattern, int phase, int difficulty) => pattern == BossPattern.Charge ? (phase == 2 ? 2 : 1) :
+        public int Strikes(BossPattern pattern, int phase, int difficulty) => pattern == BossPattern.DoubleSlam ? 2 :
+            pattern == BossPattern.Stomp || pattern == BossPattern.Charge ? (phase == 2 ? 2 : 1) :
             pattern == BossPattern.Bite ? (difficulty == 1 ? 3 : 2) :
             pattern == BossPattern.Combo && difficulty == 1 ? 3 : StrikeCount(pattern, phase);
         public float Recovery(BossPattern pattern, int step, int phase, int difficulty) =>
-            (pattern == BossPattern.Charge && step + 1 < Strikes(pattern, phase, difficulty) ? ChargeLinkRecovery : Attack(pattern, step).Timing.Recovery) *
+            (pattern == BossPattern.Stomp && step + 1 < Strikes(pattern, phase, difficulty) ? PulseLinkRecovery :
+                pattern == BossPattern.DoubleSlam && step == 0 ? SlamLinkRecovery :
+                pattern == BossPattern.Charge && step + 1 < Strikes(pattern, phase, difficulty) ? ChargeLinkRecovery : Attack(pattern, step).Timing.Recovery) *
             (difficulty == 1 ? DifficultRecoveryMultiplier : 1);
         public float PauseSeconds(int difficulty) => SequencePause * (difficulty == 1 ? DifficultRecoveryMultiplier : 1);
-        public BossPattern Sequence(int sequence, int phase, int difficulty) => Family == BossFamily.Quadruped ? BeastRules.Pattern(sequence, phase, difficulty) :
+        public BossPattern Sequence(int sequence, int phase, int difficulty) => Family == BossFamily.Guardian ? GuardianRules.Pattern(sequence, phase, difficulty) :
+            Family == BossFamily.Quadruped ? BeastRules.Pattern(sequence, phase, difficulty) :
             difficulty == 1 ? ((sequence % 4) switch { 0 => BossPattern.Thrust, 1 => BossPattern.Combo, 2 => BossPattern.Overhead, _ => BossPattern.Combo }) :
             (BossPattern)(sequence % 3);
         private static AttackDefinition Strike(float damage, float range, float arc, float windup, float active,

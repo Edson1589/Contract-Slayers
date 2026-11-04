@@ -12,8 +12,9 @@ namespace ContractSlayers
         [Networked, Capacity(16)] private NetworkArray<NetworkId> HitTargets => default;
         [Networked] public DamageOutcome LastOutcome { get; private set; }
         [Networked] public float LastPostureContribution { get; private set; }
-        // shortcut: fixed buffers cover the trial, increase them for encounters exceeding 64 colliders or 16 targets per strike.
+        // shortcut: fixed buffers cover the trial; increase them beyond 64 overlap colliders, 32 sight hits or 16 targets per strike.
         private readonly Collider[] overlaps = new Collider[64];
+        private readonly RaycastHit[] areaSightHits = new RaycastHit[32];
         public CombatTeam Team => team;
         public Vector3 Origin => transform.position + Vector3.up;
 
@@ -36,14 +37,34 @@ namespace ContractSlayers
             ResolveTargets(attack, true, size);
         }
 
-        private void ResolveTargets(AttackDefinition attack, bool box, Vector2 size)
+        public void ResolveRing(AttackDefinition attack, float previous, float current, float thickness)
+        {
+            if (!HunterResourceRules.IsFinite(previous) || !HunterResourceRules.IsFinite(current) ||
+                !HunterResourceRules.IsFinite(thickness) || previous < 0 || current < 0 || thickness <= 0) return;
+            ResolveTargets(attack, false, Vector2.zero, true, previous, current, thickness);
+        }
+
+        public bool AreaHasCover(PhysicsScene physics, Vector3 destination)
+        {
+            var sight = destination - Origin;
+            int count = physics.Raycast(Origin, sight.normalized, areaSightHits, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore);
+            if (count == areaSightHits.Length) return true;
+            // Hunters and the boss cannot shield other hunters from a ground area.
+            for (int i = 0; i < count; i++)
+                if (areaSightHits[i].collider.GetComponentInParent<Combatant>() == null) return true;
+            return false;
+        }
+
+        private void ResolveTargets(AttackDefinition attack, bool box, Vector2 size, bool ring = false,
+            float previous = 0, float current = 0, float thickness = 0)
         {
             if (!HasStateAuthority || attack == null) return;
             var physics = Runner.GetPhysicsScene();
             int strike = StrikeId;
             int count = box ? physics.OverlapBox(Origin, new Vector3(size.x * 0.5f, 1.8f, size.y * 0.5f), overlaps,
                 transform.rotation, collisionMask, QueryTriggerInteraction.Ignore) :
-                physics.OverlapSphere(Origin, attack.Range, overlaps, collisionMask, QueryTriggerInteraction.Ignore);
+                physics.OverlapSphere(Origin, ring ? Mathf.Max(previous, current) + thickness * .5f + 2 : attack.Range,
+                    overlaps, collisionMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
                 var target = overlaps[i].GetComponentInParent<Combatant>();
@@ -52,11 +73,13 @@ namespace ContractSlayers
                 for (int j = 0; j < HitCount; j++) if (HitTargets[j] == target.Object.Id) alreadyHit = true;
                 if (alreadyHit || HitCount >= HitTargets.Length) continue;
                 Vector3 point = overlaps[i].ClosestPoint(Origin);
-                if (box ? !BossRules.InsideAsh(target.transform.position, transform.position, transform.rotation, size) :
+                if (ring ? !GuardianRules.InWave(target.transform.position, transform.position, previous, current, thickness) :
+                    box ? !BossRules.InsideAsh(target.transform.position, transform.position, transform.rotation, size) :
                     (point - Origin).sqrMagnitude > attack.Range * attack.Range ||
                     !CombatRules.InArc(transform.forward, target.AimPoint - Origin, attack.IsArea ? 360 : attack.Arc)) continue;
                 Vector3 sight = target.AimPoint - Origin;
-                if (physics.Raycast(Origin, sight.normalized, out var obstacle, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore) &&
+                if (ring || attack.IsArea ? AreaHasCover(physics, target.AimPoint) :
+                    physics.Raycast(Origin, sight.normalized, out var obstacle, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore) &&
                     obstacle.collider.GetComponentInParent<Combatant>() != target) continue;
                 // Mark evades and parries too: staying inside one active swing cannot hit again later.
                 HitTargets.Set(HitCount++, target.Object.Id);

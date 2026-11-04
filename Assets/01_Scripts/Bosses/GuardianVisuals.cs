@@ -1,0 +1,134 @@
+using TMPro;
+using UnityEngine;
+
+namespace ContractSlayers
+{
+    public sealed class GuardianVisuals : MonoBehaviour
+    {
+        [SerializeField] private BossController boss;
+        [SerializeField] private Transform body;
+        [SerializeField] private Transform leftArm;
+        [SerializeField] private Transform rightArm;
+        [SerializeField] private Transform leftLeg;
+        [SerializeField] private Transform rightLeg;
+        [SerializeField] private Transform coreCover;
+        [SerializeField] private Renderer core;
+        [SerializeField] private LineRenderer warning;
+        [SerializeField] private LineRenderer innerFront;
+        [SerializeField] private TMP_Text cue;
+        [SerializeField] private AudioSource audioSource;
+        [SerializeField] private AudioClip windupCue;
+        [SerializeField] private AudioClip waveCue;
+        [SerializeField] private AudioClip impactCue;
+        [SerializeField] private AudioClip breakCue;
+        private MaterialPropertyBlock properties;
+        private BossState lastState;
+        private int lastTick = -1;
+        private int lastAttempt;
+
+        public static string Cue(BossState state, BossPattern pattern, int step, int count)
+        {
+            if (state == BossState.PhaseTransition) return "FASE II · DOS ONDAS · NÚCLEO";
+            if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
+            if (state == BossState.Dead) return "CENTINELA DERROTADO";
+            if (GuardianRules.CoreOpen(state, pattern, step, count)) return "[<>] NÚCLEO ABIERTO · ATACA DE FRENTE";
+            if (state == BossState.Recovery) return step + 1 < count ? "PAUSA · PREPARA EL SIGUIENTE IMPACTO" : "RECUPERACIÓN · CONTRAATACA";
+            if (state == BossState.Attacking) return pattern == BossPattern.Stomp ? $"[O] ONDA {step + 1}/{count} · ATRAVIESA EL FRENTE" : "¡IMPACTO!";
+            if (state != BossState.Preparation) return "";
+            return pattern switch
+            {
+                BossPattern.Punch => "[V] PUÑETAZO LENTO · SAL DEL FRENTE",
+                BossPattern.Sweep => "[—] BARRIDO AMPLIO · REPOSICIÓNATE",
+                BossPattern.Stomp => $"[O] PISOTÓN {step + 1}/{count} · ESQUIVA LA ONDA",
+                BossPattern.DoubleSlam => $"[OO] DOBLE BRAZO {step + 1}/{count} · SAL DEL CÍRCULO",
+                _ => ""
+            };
+        }
+
+        private void LateUpdate()
+        {
+            if (boss.Object == null || !boss.Object.IsValid) return;
+            var state = boss.VisualState;
+            int elapsed = boss.VisualElapsedTicks;
+            var timing = boss.Attack.Timing;
+            float seconds = elapsed * boss.Runner.DeltaTime;
+            ApplyPose(state, boss.Pattern, boss.Step, Mathf.Clamp01(seconds / timing.Windup),
+                Mathf.Clamp01((seconds - timing.Windup) / timing.Active), boss.CoreVisuallyExposed, seconds);
+            DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, elapsed, boss.Runner.DeltaTime);
+            cue.text = boss.Cue;
+            if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
+            if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
+            if (lastState != state || lastTick != boss.StartedTick)
+            {
+                var sound = state == BossState.Preparation ? (boss.Pattern == BossPattern.Stomp ? waveCue : windupCue) :
+                    state == BossState.Attacking ? impactCue : state == BossState.Staggered || state == BossState.PhaseTransition ||
+                    state == BossState.Dead || boss.CoreVisuallyExposed ? breakCue : null;
+                if (sound != null) audioSource.PlayOneShot(sound);
+                lastState = state; lastTick = boss.StartedTick;
+            }
+        }
+
+        // Presentation samples replicated ticks; the root, defense and damage remain simulation-owned.
+        public void ApplyPose(BossState state, BossPattern pattern, int step, float preparation, float impact, bool exposed, float seconds)
+        {
+            bool preparing = state == BossState.Preparation, attacking = state == BossState.Attacking;
+            body.localPosition = new Vector3(0, attacking && pattern == BossPattern.DoubleSlam ? -.4f * impact : 0, 0);
+            body.localRotation = state == BossState.Dead ? Quaternion.Euler(65, 0, 0) :
+                exposed || state == BossState.Staggered ? Quaternion.Euler(18, 0, 0) :
+                attacking && pattern == BossPattern.DoubleSlam ? Quaternion.Euler(50 * impact, (step == 0 ? -35 : 35) * impact, 0) : Quaternion.identity;
+            float swing = preparing ? preparation : attacking ? 1 - impact : 0;
+            leftArm.localRotation = rightArm.localRotation = Quaternion.identity;
+            if (pattern == BossPattern.Punch) rightArm.localRotation = Quaternion.Euler(preparing ? 85 * preparation : attacking ? Mathf.Lerp(85, -80, impact) : 0, 0, 0);
+            if (pattern == BossPattern.Sweep) rightArm.localRotation = Quaternion.Euler(0, preparing ? -110 * preparation : attacking ? Mathf.Lerp(-110, 110, impact) : 0, -70 * swing);
+            if (pattern == BossPattern.DoubleSlam)
+            {
+                var pose = Quaternion.Euler(preparing ? 150 * preparation : attacking ? Mathf.Lerp(150, 0, impact) : exposed ? -15 : 0,
+                    (step == 0 ? -25 : 25) * swing, 0);
+                leftArm.localRotation = rightArm.localRotation = pose;
+            }
+            float walk = state == BossState.Approach ? Mathf.Sin(seconds * 7) * 18 : 0;
+            leftLeg.localRotation = Quaternion.Euler(walk, 0, 0);
+            rightLeg.localRotation = Quaternion.Euler(pattern == BossPattern.Stomp && preparing ? -65 * preparation : -walk, 0, 0);
+            coreCover.localScale = new Vector3(exposed ? .2f : 1, 1, 1);
+            properties ??= new MaterialPropertyBlock();
+            properties.SetColor("_BaseColor", exposed ? new Color(.3f, 1, 1) : new Color(.75f, .3f, .08f));
+            core.SetPropertyBlock(properties);
+        }
+
+        public void DrawWarning(BossState state, BossPattern pattern, Vector3 origin, Vector3 impact, Quaternion rotation, int elapsed, float delta)
+        {
+            bool visible = state == BossState.Preparation || state == BossState.Attacking;
+            warning.enabled = visible; innerFront.enabled = visible && pattern == BossPattern.Stomp && state == BossState.Attacking;
+            if (!visible) return;
+            var attack = boss.Definition.Attack(pattern, 0);
+            bool wave = pattern == BossPattern.Stomp, slam = pattern == BossPattern.DoubleSlam;
+            Color color = state == BossState.Attacking ? new Color(1, .3f, .08f) : new Color(1, .85f, .25f);
+            SetColor(warning, color); SetColor(innerFront, color);
+            Vector3 center = slam ? impact : origin;
+            if (wave || slam)
+            {
+                float radius = wave && state == BossState.Attacking ? GuardianRules.WaveRadius(boss.Definition, elapsed, delta) : attack.Range;
+                Circle(warning, center, radius + (wave && state == BossState.Attacking ? boss.Definition.WaveThickness * .5f : 0));
+                if (innerFront.enabled) Circle(innerFront, center, Mathf.Max(0, radius - boss.Definition.WaveThickness * .5f));
+            }
+            else
+            {
+                warning.positionCount = 35; warning.SetPosition(0, center + Vector3.up * .08f);
+                for (int i = 0; i <= 32; i++) warning.SetPosition(i + 1, center + rotation * Quaternion.Euler(0, -attack.Arc * .5f + attack.Arc * i / 32, 0) *
+                    Vector3.forward * attack.Range + Vector3.up * .08f);
+                warning.SetPosition(34, center + Vector3.up * .08f);
+            }
+        }
+
+        private void SetColor(LineRenderer line, Color color)
+        {
+            line.startColor = line.endColor = color;
+            properties ??= new MaterialPropertyBlock(); properties.SetColor("_BaseColor", color); line.SetPropertyBlock(properties);
+        }
+        private static void Circle(LineRenderer line, Vector3 center, float radius)
+        {
+            line.positionCount = 65;
+            for (int i = 0; i <= 64; i++) line.SetPosition(i, center + Quaternion.Euler(0, i * 360f / 64, 0) * Vector3.forward * radius + Vector3.up * .08f);
+        }
+    }
+}
