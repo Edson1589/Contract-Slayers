@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: ruin-sovereign-difficult
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
   DisplayName: "Soberano de la Ruina \u2014 Dif\xEDcil"
-  Boss: {fileID: 0}
-  ArenaScenePath:
+  Boss: {fileID: 11400000, guid: 14e9950d2ead52a46a0abbb7f16bff2a, type: 2}
+  ArenaScenePath: Assets/00_Scenes/Arenas/RuinThrone.unity
   Id: ruin-sovereign-difficult
   Difficulty: "Dif\xEDcil"
-  ArenaDisplayName: Encuentro pendiente
-  EncounterPrefab: {fileID: 0}
+  ArenaDisplayName: Trono de la Ruina
+  EncounterPrefab: {fileID: 4580205826434412830, guid: 42024cd898fca3e4eba4da1e2b391024, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
   Requirements: Vencer a este jefe en Normal.

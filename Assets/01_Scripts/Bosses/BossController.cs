@@ -42,10 +42,15 @@ namespace ContractSlayers
         public override float OutgoingDamageMultiplier => CampaignRules.BossDamageMultiplier(Difficulty);
         public float MaxPosture => definition.Boss.MaxPosture * ParticipantScale;
         public AttackDefinition Attack => definition.Attack(Pattern, Step);
+        public BossPattern ActionPattern => definition.ActionPattern(Pattern, Step);
+        public bool IsExecutioner => definition.Variant == BossVariant.Executioner;
+        public bool IsSovereign => definition.Variant == BossVariant.Sovereign;
         public bool IsBeast => definition.Family == BossFamily.Quadruped;
         public int StrikeCount => definition.Strikes(Pattern, Phase, Difficulty);
         public float RecoverySeconds => definition.Recovery(Pattern, Step, Phase, Difficulty);
-        public string Cue => IsGuardian ? GuardianVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
+        public string Cue => IsExecutioner ? BossVisuals.ExecutionerCue(VisualState, Pattern, Step, StrikeCount) :
+            IsSovereign ? GuardianVisuals.SovereignCue(VisualState, Pattern, Step) :
+            IsGuardian ? GuardianVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
             IsBeast ? BeastVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
             BossVisuals.Cue(VisualState, Pattern, Step, Phase, StrikeCount);
         public int ElapsedTicks => Runner.Tick.Raw - StartedTick;
@@ -172,7 +177,7 @@ namespace ContractSlayers
                 else if (IsBeast) ResolveBeastAttack();
                 else
                 {
-                    if (Phase == 2 && Pattern == BossPattern.Overhead && !AshCreated) CreateAsh();
+                    if (Phase == 2 && (Pattern == BossPattern.Overhead || Pattern == BossPattern.Execution && Step == 0) && !AshCreated) CreateAsh();
                     hitbox.Resolve(Attack);
                 }
             }

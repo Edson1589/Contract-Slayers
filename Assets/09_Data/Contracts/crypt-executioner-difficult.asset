@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: crypt-executioner-difficult
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
   DisplayName: "Verdugo de la Cripta \u2014 Dif\xEDcil"
-  Boss: {fileID: 0}
-  ArenaScenePath:
+  Boss: {fileID: 11400000, guid: ea8d06c0514349b4aa84e3a0c629ada8, type: 2}
+  ArenaScenePath: Assets/00_Scenes/Arenas/Crypt.unity
   Id: crypt-executioner-difficult
   Difficulty: "Dif\xEDcil"
-  ArenaDisplayName: Encuentro pendiente
-  EncounterPrefab: {fileID: 0}
+  ArenaDisplayName: Cripta del Verdugo
+  EncounterPrefab: {fileID: 3483100014838852973, guid: ed3d1f40be64bfd4686c8111eabbf4c3, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
   Requirements: Vencer a este jefe en Normal.

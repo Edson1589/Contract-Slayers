@@ -37,6 +37,18 @@ namespace ContractSlayers
                 $"TAJOS {step + 1}/{(strikeCount > 0 ? strikeCount : phase == 1 ? 2 : 3)}" + (step == 2 ? " · ESPERA..." : " · BLOQUEA / ESQUIVA");
         }
 
+        public static string ExecutionerCue(BossState state, BossPattern pattern, int step, int count)
+        {
+            if (state == BossState.PhaseTransition) return "FASE II · DESCENDENTE, BARRIDO Y FRANJAS";
+            if (state == BossState.Dead) return "VERDUGO DERROTADO";
+            if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
+            if (state == BossState.Recovery) return step + 1 < count ? "NO TERMINÓ · PREPARA EL SIGUIENTE GOLPE" : "COMBO TERMINADO · CONTRAATACA";
+            if (state == BossState.Attacking) return "¡IMPACTO!";
+            if (state != BossState.Preparation) return "";
+            return pattern == BossPattern.Execution ? (step == 0 ? "[X] DESCENDENTE DEMORADO · ESPERA..." : "[—] BARRIDO TRAS DESCENDENTE · REPOSICIÓNATE") :
+                pattern == BossPattern.Thrust ? "[P] ESTOCADA · PARRY / PASO LATERAL" : $"TAJO {step + 1}/{count} · ESQUIVA / BLOQUEA";
+        }
+
         private void LateUpdate()
         {
             if (boss.Object == null || !boss.Object.IsValid) return;
@@ -44,23 +56,25 @@ namespace ContractSlayers
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
             var timing = boss.Attack.Timing;
             float preparation = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, timing.Windup));
+            // Reach the raised pose early, then hold it until the delayed impact.
+            if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Overhead) preparation = Mathf.Clamp01(elapsed / .55f);
             float impact = Mathf.Clamp01((elapsed - timing.Windup) / Mathf.Max(0.01f, timing.Active));
-            ApplyPose(state, boss.Pattern, boss.Step, preparation, impact);
+            ApplyPose(state, boss.ActionPattern, boss.Step, preparation, impact);
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             Color color = state == BossState.Staggered ? Color.white : state == BossState.Recovery ? new Color(0.45f, 0.9f, 0.5f) :
-                boss.Pattern == BossPattern.Thrust ? Color.cyan : boss.Pattern == BossPattern.Overhead ? new Color(1, 0.3f, 0.1f) : new Color(1, 0.8f, 0.3f);
+                boss.ActionPattern == BossPattern.Thrust ? Color.cyan : boss.ActionPattern == BossPattern.Overhead ? new Color(1, 0.3f, 0.1f) : new Color(1, 0.8f, 0.3f);
             properties ??= new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", boss.Phase == 2 ? new Color(1, 0.3f, 0.08f) : new Color(0.9f, 0.65f, 0.2f));
             crest.SetPropertyBlock(properties);
             attackLine.enabled = boss.InSequence && state != BossState.Recovery;
-            if (attackLine.enabled) DrawAttack(color);
-            DrawAsh();
+            if (attackLine.enabled) DrawAttack(boss.Attack, boss.ActionPattern, color);
+            DrawAsh(boss.AshPresent, boss.AshVisuallyActive, boss.AshCenter, boss.AshRotation);
             if (lastAttempt != boss.Attempt) { audioSource.Stop(); lastTick = -1; lastAttempt = boss.Attempt; }
             if (lastState != state || lastTick != boss.StartedTick)
             {
-                AudioClip sound = state == BossState.Preparation ? (boss.Pattern == BossPattern.Thrust ? thrustCue :
-                    boss.Pattern == BossPattern.Overhead ? heavyCue : normalCue) : state == BossState.Attacking ? impactCue :
+                AudioClip sound = state == BossState.Preparation ? (boss.ActionPattern == BossPattern.Thrust ? thrustCue :
+                    boss.ActionPattern == BossPattern.Overhead ? heavyCue : normalCue) : state == BossState.Attacking ? impactCue :
                     state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
                 lastState = state;
@@ -88,44 +102,44 @@ namespace ContractSlayers
             weaponPivot.localRotation = Quaternion.Euler(rest);
         }
 
-        private void DrawAttack(Color color)
+        public void DrawAttack(AttackDefinition attack, BossPattern action, Color color)
         {
-            float range = boss.Attack.Range;
-            if (boss.Pattern == BossPattern.Combo)
+            attackLine.enabled = true;
+            float range = attack.Range;
+            if (action == BossPattern.Combo || action == BossPattern.Sweep)
             {
                 attackLine.positionCount = 19;
                 attackLine.SetPosition(0, Vector3.up * 0.06f);
                 for (int i = 0; i <= 16; i++)
-                    attackLine.SetPosition(i + 1, Quaternion.Euler(0, -boss.Attack.Arc * 0.5f + boss.Attack.Arc * i / 16, 0) * Vector3.forward * range + Vector3.up * 0.06f);
+                    attackLine.SetPosition(i + 1, Quaternion.Euler(0, -attack.Arc * 0.5f + attack.Arc * i / 16, 0) * Vector3.forward * range + Vector3.up * 0.06f);
                 attackLine.SetPosition(18, Vector3.up * 0.06f);
             }
             else
             {
-                float halfWidth = Mathf.Tan(boss.Attack.Arc * 0.5f * Mathf.Deg2Rad) * range;
+                float halfWidth = Mathf.Tan(attack.Arc * 0.5f * Mathf.Deg2Rad) * range;
                 attackLine.positionCount = 5;
                 attackLine.SetPositions(new[] { new Vector3(0, 0.06f, 0), new Vector3(-halfWidth, 0.06f, range),
                     new Vector3(0, 0.06f, range + 0.25f), new Vector3(halfWidth, 0.06f, range), new Vector3(0, 0.06f, 0) });
             }
             attackLine.startColor = attackLine.endColor = color;
-            properties.SetColor("_BaseColor", color);
+            properties ??= new MaterialPropertyBlock(); properties.SetColor("_BaseColor", color);
             attackLine.SetPropertyBlock(properties);
         }
 
-        private void DrawAsh()
+        public void DrawAsh(bool present, bool active, Vector3 position, Quaternion rotation)
         {
-            ashLine.enabled = boss.AshPresent;
-            ashSurface.gameObject.SetActive(boss.AshVisuallyActive);
-            if (!boss.AshPresent) return;
+            ashLine.enabled = present;
+            ashSurface.gameObject.SetActive(active);
+            if (!present) return;
             var size = boss.Definition.AshSize;
-            var center = boss.AshCenter + Vector3.up * 0.04f;
-            var rotation = boss.AshRotation;
+            var center = position + Vector3.up * 0.04f;
             ashSurface.SetPositionAndRotation(center, rotation);
             ashSurface.localScale = new Vector3(size.x, 0.015f, size.y);
             ashLine.positionCount = 5;
             var corners = new[] { new Vector3(-size.x, 0, -size.y), new Vector3(-size.x, 0, size.y),
                 new Vector3(size.x, 0, size.y), new Vector3(size.x, 0, -size.y), new Vector3(-size.x, 0, -size.y) };
             for (int i = 0; i < corners.Length; i++) ashLine.SetPosition(i, center + rotation * (corners[i] * 0.5f));
-            properties.SetColor("_BaseColor", boss.AshVisuallyActive ? new Color(1, 0.25f, 0.08f) : new Color(1, 0.8f, 0.3f));
+            properties ??= new MaterialPropertyBlock(); properties.SetColor("_BaseColor", active ? new Color(1, 0.25f, 0.08f) : new Color(1, 0.8f, 0.3f));
             ashLine.SetPropertyBlock(properties);
         }
     }

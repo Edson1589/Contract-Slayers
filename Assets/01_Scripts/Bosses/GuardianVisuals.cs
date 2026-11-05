@@ -45,6 +45,22 @@ namespace ContractSlayers
             };
         }
 
+        public static string SovereignCue(BossState state, BossPattern sequence, int step)
+        {
+            if (state == BossState.PhaseTransition) return "FASE II · TRES ACCIONES · RESERVA RESISTENCIA";
+            if (state == BossState.Dead) return "SOBERANO DERROTADO";
+            if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
+            bool chain = LaterBossRules.IsRoyalChain(sequence);
+            if (chain && state == BossState.Recovery && step == 2) return "[<>] NÚCLEO REAL ABIERTO · CONTRAATACA";
+            int count = chain ? 3 : sequence == BossPattern.FrontalPair ? 2 : 1;
+            if (state == BossState.Recovery) return step + 1 < count ? $"PAUSA {step + 1}/{count} · AÚN NO TERMINA" : "RECUPERACIÓN · CONTRAATACA";
+            if (state != BossState.Preparation && state != BossState.Attacking) return "";
+            var action = LaterBossRules.ActionPattern(sequence, step);
+            string name = action == BossPattern.Stomp ? "[O] ONDA" : action == BossPattern.DoubleSlam ? "[OO] ÁREA" :
+                action == BossPattern.Punch ? "[V] IMPACTO FRONTAL" : "[—] BARRIDO PESADO";
+            return $"{name} {step + 1}/{count}" + (state == BossState.Attacking ? " · ¡IMPACTO!" : chain ? " · RESERVA UNA ESQUIVA" : " · PREPÁRATE");
+        }
+
         private void LateUpdate()
         {
             if (boss.Object == null || !boss.Object.IsValid) return;
@@ -52,15 +68,15 @@ namespace ContractSlayers
             int elapsed = boss.VisualElapsedTicks;
             var timing = boss.Attack.Timing;
             float seconds = elapsed * boss.Runner.DeltaTime;
-            ApplyPose(state, boss.Pattern, boss.Step, Mathf.Clamp01(seconds / timing.Windup),
+            ApplyPose(state, boss.ActionPattern, boss.Step, Mathf.Clamp01(seconds / timing.Windup),
                 Mathf.Clamp01((seconds - timing.Windup) / timing.Active), boss.CoreVisuallyExposed, seconds);
-            DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, elapsed, boss.Runner.DeltaTime);
+            DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, elapsed, boss.Runner.DeltaTime, boss.Step);
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
             if (lastState != state || lastTick != boss.StartedTick)
             {
-                var sound = state == BossState.Preparation ? (boss.Pattern == BossPattern.Stomp ? waveCue : windupCue) :
+                var sound = state == BossState.Preparation ? (boss.ActionPattern == BossPattern.Stomp ? waveCue : windupCue) :
                     state == BossState.Attacking ? impactCue : state == BossState.Staggered || state == BossState.PhaseTransition ||
                     state == BossState.Dead || boss.CoreVisuallyExposed ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
@@ -95,12 +111,14 @@ namespace ContractSlayers
             core.SetPropertyBlock(properties);
         }
 
-        public void DrawWarning(BossState state, BossPattern pattern, Vector3 origin, Vector3 impact, Quaternion rotation, int elapsed, float delta)
+        public void DrawWarning(BossState state, BossPattern pattern, Vector3 origin, Vector3 impact, Quaternion rotation, int elapsed, float delta, int step = 0)
         {
             bool visible = state == BossState.Preparation || state == BossState.Attacking;
-            warning.enabled = visible; innerFront.enabled = visible && pattern == BossPattern.Stomp && state == BossState.Attacking;
+            warning.enabled = visible; innerFront.enabled = false;
             if (!visible) return;
-            var attack = boss.Definition.Attack(pattern, 0);
+            var attack = boss.Definition.Attack(pattern, step);
+            pattern = boss.Definition.ActionPattern(pattern, step);
+            innerFront.enabled = pattern == BossPattern.Stomp && state == BossState.Attacking;
             bool wave = pattern == BossPattern.Stomp, slam = pattern == BossPattern.DoubleSlam;
             Color color = state == BossState.Attacking ? new Color(1, .3f, .08f) : new Color(1, .85f, .25f);
             SetColor(warning, color); SetColor(innerFront, color);
