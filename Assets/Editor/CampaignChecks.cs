@@ -97,7 +97,7 @@ namespace ContractSlayers.Editor
                     c.ExpectedExperience == (c.DifficultyIndex == 0 ? 100 : c.DifficultyIndex == 1 ? 150 : 200) &&
                     c.ExpectedIron == (c.BossNumber == 1 || c.BossNumber == 4 ? materials : 0) &&
                     c.ExpectedFangs == (c.BossNumber == 2 ? materials : 0) && c.ExpectedCores == (c.BossNumber == 3 || c.BossNumber == 5 ? materials : 0), "Difficulty/material rewards.");
-                Check(c.IsAvailable == (c.DifficultyIndex < 2), "Legendary conditions cannot start before implementation.");
+                Check(c.IsAvailable, "All fifteen campaign encounters are configured.");
             }
             Check(Mathf.Approximately(100 * CampaignRules.BossHealthMultiplier(1) * CooperationRules.ParticipantScale(3), 324) &&
                 Mathf.Approximately(100 * CampaignRules.BossDamageMultiplier(2), 135), "Difficulty before group health scaling; damage independent.");
@@ -144,9 +144,9 @@ namespace ContractSlayers.Editor
             File.WriteAllText(path, JsonUtility.ToJson(new LegacyEnvelope { Version = 1, Payload = payload, Checksum = checksum }));
             string original = File.ReadAllText(path);
             var store = new ProfileStore(path); var profile = store.Load();
-            Check(store.CanWrite && profile.Version == 2 && profile.Level == 10 && profile.AvailablePoints == 9 && profile.Coins == 67 &&
+            Check(store.CanWrite && profile.Version == PlayerProfile.CurrentVersion && profile.Level == 10 && profile.AvailablePoints == 9 && profile.Coins == 67 &&
                 profile.EquippedAbility == "impulso" && File.ReadAllText(path) == original, "V1 migration preserves resources and does not eagerly overwrite.");
-            Check(store.TrySave(profile, out _) && new ProfileStore(path).Load().Version == 2 && File.ReadAllText(path + ".bak") == original, "Migration retains recoverable old snapshot.");
+            Check(store.TrySave(profile, out _) && new ProfileStore(path).Load().Version == PlayerProfile.CurrentVersion && File.ReadAllText(path + ".bak") == original, "Migration retains recoverable old snapshot.");
             var migrated = new PlayerProgression(new ProfileStore(path));
             Check(migrated.TryReward(legacy.Rewards[0], out _) && migrated.Profile.Coins == 67 && migrated.Profile.Rewards.Count == 1,
                 "Migration retains payment identities without repaying historical victories.");

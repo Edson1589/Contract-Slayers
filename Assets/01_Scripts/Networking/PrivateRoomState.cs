@@ -61,7 +61,8 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority || !InRefuge || Travelling || session == null || session.FindContract(id) == null) return;
             ContractId = id;
-            Condition = EncounterCondition.None;
+            var contract = session.FindContract(id);
+            Condition = contract.DifficultyIndex == 2 ? EncounterConditionRules.Legendary(contract.BossNumber) : EncounterCondition.None;
             ProposalRevision++;
             Proposed = true;
             ClearReady();

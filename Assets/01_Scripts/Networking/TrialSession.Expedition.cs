@@ -17,7 +17,9 @@ namespace ContractSlayers
         public ExpeditionOptions Options => options;
         public SoloPreparation Preparation { get; } = new SoloPreparation();
         public EncounterCondition Condition => IsOnline && Room != null && Room.Object.IsValid ? Room.Condition : Preparation.Condition;
-        public string ConditionDescription => EncounterConditionRules.Name(Condition) + " · " + EncounterConditionRules.Description(Condition);
+        public string ConditionDescription => Contract.DifficultyIndex == 2 && Contract.BossNumber == 5 ?
+            "Furia prolongada · 50% y 20%: 25 s de furia por umbral, daño recibido −80%, luego 4 s de agotamiento. Sin superposición." :
+            EncounterConditionRules.Name(Condition) + " · " + EncounterConditionRules.Description(Condition);
         public string ExpectedReward => Contract.RewardFor(Condition);
         public ExpeditionScene SceneContext { get; private set; }
         public bool IsRefuge => IsExpedition && IsRunning && SceneContext != null && SceneContext.IsRefuge &&

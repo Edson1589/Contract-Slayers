@@ -59,7 +59,7 @@ namespace ContractSlayers
             // Reach the raised pose early, then hold it until the delayed impact.
             if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Overhead) preparation = Mathf.Clamp01(elapsed / .55f);
             float impact = Mathf.Clamp01((elapsed - timing.Windup) / Mathf.Max(0.01f, timing.Active));
-            ApplyPose(state, boss.ActionPattern, boss.Step, preparation, impact);
+            ApplyPose(state, boss.ActionPattern, boss.Step, preparation, impact, boss.Difficulty == 2 ? boss.StrikeCount : 0);
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             Color color = state == BossState.Staggered ? Color.white : state == BossState.Recovery ? new Color(0.45f, 0.9f, 0.5f) :
@@ -83,7 +83,7 @@ namespace ContractSlayers
         }
 
         // Cosmetic pose preview is also used in edit mode; it never writes the network root or resolves damage.
-        public void ApplyPose(BossState state, BossPattern pattern, int step, float preparation, float impact)
+        public void ApplyPose(BossState state, BossPattern pattern, int step, float preparation, float impact, int strikeCount = 0)
         {
             body.localPosition = state == BossState.Dead ? new Vector3(0, -0.65f, 0) : Vector3.zero;
             body.localRotation = state == BossState.Dead ? Quaternion.Euler(65, 0, 0) :
@@ -93,6 +93,7 @@ namespace ContractSlayers
             if (state == BossState.Preparation || state == BossState.Attacking || state == BossState.Recovery)
             {
                 var windup = pattern == BossPattern.Overhead ? new Vector3(-25, 0, 15) :
+                    pattern == BossPattern.Combo && step == 0 && strikeCount == 3 ? new Vector3(-35, -100, -35) :
                     pattern == BossPattern.Thrust ? new Vector3(65, 0, -5) : new Vector3(0, step == 1 ? 100 : -100, -65);
                 var end = pattern == BossPattern.Overhead ? new Vector3(110, 0, 0) :
                     pattern == BossPattern.Thrust ? new Vector3(95, 0, 0) : new Vector3(0, step == 1 ? -100 : 100, -65);

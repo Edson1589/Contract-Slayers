@@ -49,14 +49,19 @@ namespace ContractSlayers
                 }
             }
             catch (OverflowException) { Message = "La recompensa supera el límite de recursos; no se aplicó."; return false; }
-            candidate.Rewards.Add(new RewardReceipt { AttemptId = reward.AttemptId, ContractId = reward.ContractId, RewardId = reward.RewardId,
-                Coins = reward.Coins, Iron = reward.Iron, Fangs = reward.Fangs, Cores = reward.Cores, Experience = reward.Experience });
+            var recorded = new RewardReceipt { AttemptId = reward.AttemptId, ContractId = reward.ContractId, RewardId = reward.RewardId,
+                Coins = reward.Coins, Iron = reward.Iron, Fangs = reward.Fangs, Cores = reward.Cores, Experience = reward.Experience };
+            candidate.Rewards.Add(recorded);
             if (!candidate.Victories.Contains(reward.ContractId)) candidate.Victories.Add(reward.ContractId);
             if (!CampaignRules.TryContract(reward.ContractId, out int boss, out int difficulty))
             { Message = "Contrato desconocido; no se aplicó el pago."; return false; }
             if (difficulty == 2 && !candidate.LegendarySeals.Contains(CampaignRules.BossIds[boss - 1]))
-                candidate.LegendarySeals.Add(CampaignRules.BossIds[boss - 1]);
+            {
+                recorded.GrantedSeal = CampaignRules.BossIds[boss - 1];
+                candidate.LegendarySeals.Add(recorded.GrantedSeal);
+            }
             CampaignRules.Synchronize(candidate);
+            recorded.GrantedSupremeGuild = !Profile.SupremeGuild && candidate.SupremeGuild;
             if (!Commit(candidate, "Recompensa guardada.")) return false;
             applied = FindReward(reward.AttemptId);
             return true;

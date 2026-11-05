@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
   DisplayName: "Guardi\xE1n de Ceniza \u2014 Legendario"
   Boss: {fileID: 11400000, guid: 11b0e8915df5e264f83027cbe65e7055, type: 2}
-  ArenaScenePath:
+  ArenaScenePath: Assets/00_Scenes/Arenas/AshGuardianArena.unity
   Id: ash-guardian-legendary
   Difficulty: Legendario
   ArenaDisplayName: Patio de las cenizas
-  EncounterPrefab: {fileID: 0}
+  EncounterPrefab: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
   Requirements: "Vencer a este jefe en Dif\xEDcil y a tres jefes distintos en Normal."

@@ -16,12 +16,14 @@ namespace ContractSlayers
         public int Fangs;
         public int Cores;
         public int Experience;
+        public string GrantedSeal;
+        public bool GrantedSupremeGuild;
     }
 
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
         public const string ImpulsoId = "impulso";
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
@@ -42,6 +44,7 @@ namespace ContractSlayers
         public List<string> Victories = new List<string>();
         public List<string> UnlockedContracts = new List<string> { InitialContractId };
         public List<string> LegendarySeals = new List<string>();
+        public bool SupremeGuild;
         public List<RewardReceipt> Rewards = new List<RewardReceipt>();
         public int AvailablePoints => Level - 1 - HealthPoints - StaminaPoints - SpeedPoints;
 
@@ -59,13 +62,16 @@ namespace ContractSlayers
                 !Victories.All(id => CampaignRules.TryContract(id, out _, out _)) ||
                 !UnlockedContracts.All(id => CampaignRules.Eligible(this, id)) ||
                 !LegendarySeals.All(id => CampaignRules.BossIds.Contains(id) && Victories.Contains(id + "-legendary")) ||
+                SupremeGuild != (CampaignRules.SealMask(this) == 31) ||
                 !CampaignRules.ValidProgress(CampaignRules.VictoryMask(this, 0), CampaignRules.VictoryMask(this, 1), CampaignRules.SealMask(this))) return false;
             var attempts = new HashSet<string>(StringComparer.Ordinal);
             var rewardIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var receipt in Rewards)
                 if (receipt == null || string.IsNullOrWhiteSpace(receipt.AttemptId) || string.IsNullOrWhiteSpace(receipt.ContractId) ||
                     string.IsNullOrWhiteSpace(receipt.RewardId) || receipt.Coins < 0 || receipt.Iron < 0 || receipt.Fangs < 0 ||
-                    receipt.Cores < 0 || receipt.Experience < 0 || !attempts.Add(receipt.AttemptId) || !rewardIds.Add(receipt.RewardId)) return false;
+                    receipt.Cores < 0 || receipt.Experience < 0 ||
+                    !string.IsNullOrEmpty(receipt.GrantedSeal) && (!LegendarySeals.Contains(receipt.GrantedSeal) || receipt.ContractId != receipt.GrantedSeal + "-legendary") ||
+                    receipt.GrantedSupremeGuild && !SupremeGuild || !attempts.Add(receipt.AttemptId) || !rewardIds.Add(receipt.RewardId)) return false;
             return true;
         }
 

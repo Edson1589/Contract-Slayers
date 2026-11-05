@@ -36,10 +36,11 @@ namespace ContractSlayers.Editor
             for (int boss = 1; boss <= 5; boss++) for (int difficulty = 0; difficulty < 3; difficulty++)
             {
                 for (int i = 0; i < 4; i++)
-                    Check(EncounterConditionRules.Compatible(boss, difficulty, (EncounterCondition)i) == (i == 0 || difficulty == 1), "Only Difficult accepts optional conditions.");
+                    Check(EncounterConditionRules.Compatible(boss, difficulty, (EncounterCondition)i) ==
+                        (difficulty == 2 ? (EncounterCondition)i == EncounterConditionRules.Legendary(boss) : i == 0 || difficulty == 1), "Legendary fixes its condition; only Difficult accepts optional conditions.");
                 Check(EncounterConditionRules.Compatible(boss, difficulty, EncounterCondition.ContinuousStalking) == (boss == 2 && difficulty == 2), "Stalking is exclusive to legendary II.");
                 Check(!EncounterConditionRules.Compatible(boss, difficulty, (EncounterCondition)99), "Unknown conditions are rejected.");
-                if (difficulty == 2) Check(!Contract(boss, difficulty).IsAvailable, "Phase 12 must not enable legendary encounters.");
+                if (difficulty == 2) Check(Contract(boss, difficulty).IsAvailable, "Phase 13 enables the fixed legendary encounters.");
             }
             Check(!EncounterConditionRules.Compatible(0, 1, EncounterCondition.NoAid) && !EncounterConditionRules.Compatible(1, -1, EncounterCondition.None), "Invalid contract coordinates are rejected.");
             var preparation = new SoloPreparation(); preparation.Propose(Contract(1, 1));

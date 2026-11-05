@@ -113,10 +113,11 @@ namespace ContractSlayers.Editor
             File.WriteAllText(stagedPath + ".tmp", valid);
             var staged = new ProfileStore(stagedPath); staged.Load();
             Check(!staged.CanWrite && !File.Exists(stagedPath), "A temporary-only candidate is unconfirmed; preserve it without granting its progress.");
-            File.WriteAllText(path, valid.Replace("\"Version\":2", "\"Version\":3"));
+            string futureVersion = "\"Version\":" + (PlayerProfile.CurrentVersion + 1);
+            File.WriteAllText(path, valid.Replace("\"Version\":" + PlayerProfile.CurrentVersion, futureVersion));
             var future = new ProfileStore(path);
             future.Load();
-            Check(!future.CanWrite && !future.TrySave(new PlayerProfile(), out _) && File.ReadAllText(path).Contains("\"Version\":3"),
+            Check(!future.CanWrite && !future.TrySave(new PlayerProfile(), out _) && File.ReadAllText(path).Contains(futureVersion),
                 "Future saves must block writes even when an older backup exists.");
             File.WriteAllText(path, "{}"); File.WriteAllText(path + ".bak", "{}");
             var corrupt = new ProfileStore(path); corrupt.Load();

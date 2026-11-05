@@ -98,7 +98,7 @@ namespace ContractSlayers
             optionsPanel.SetActive(screen == ExpeditionScreen.Options && !session.Busy);
             if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !session.Busy);
             ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -210 : -110);
-            body.enableAutoSizing = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions;
+            body.enableAutoSizing = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions || screen == ExpeditionScreen.Record;
             body.fontSizeMax = 19; body.fontSizeMin = 14;
             body.fontSize = body.enableAutoSizing ? 19 : 24;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
@@ -153,7 +153,8 @@ namespace ContractSlayers
                     break;
                 case ExpeditionScreen.Contracts:
                     var viewed = session.Contracts.Length > 0 ? session.Contracts[contractIndex % session.Contracts.Length] : contract;
-                    var viewedCondition = viewed.Id == contract.Id ? session.Condition : EncounterCondition.None;
+                    var viewedCondition = viewed.Id == contract.Id ? session.Condition :
+                        viewed.DifficultyIndex == 2 ? EncounterConditionRules.Legendary(viewed.BossNumber) : EncounterCondition.None;
                     title.text = "TABLÓN DE CONTRATOS";
                     body.text = $"FICHA {contractIndex + 1}/{session.Contracts.Length} · {viewed.DisplayName}\nCondición: " +
                         (viewed.DifficultyIndex == 2 ? viewed.Conditions : EncounterConditionRules.Name(viewedCondition)) +
@@ -291,12 +292,21 @@ namespace ContractSlayers
         public static string SmithDescription(PlayerProfile profile) => Wallet(profile) +
             $"\n\nEspada: rango {profile.SwordRank}/3 · +{profile.SwordRank * 8}% daño base\nEscudo: rango {profile.ShieldRank}/3 · −{profile.ShieldRank * 5}% coste de bloqueo\n\nRECETAS POR OBJETO\nRango 1: 150 monedas + 2 hierros\nRango 2: 300 monedas + 3 colmillos\nRango 3: 500 monedas + 4 núcleos\n\nCompras secuenciales y guardadas.";
         public static string RecordDescription(PlayerProfile profile) => Wallet(profile) +
-            $"\n\nPuntos libres: {profile.AvailablePoints} · Sellos: {profile.LegendarySeals.Count}\nNormales distintos: {CampaignRules.CountBits(CampaignRules.VictoryMask(profile, 0))}/5\nPráctica: {(profile.TutorialCompleted ? "completada" : "disponible")}\nHabilidad: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))}\nE: activar · Solo una equipada\n\nImpulso: pesado +25% en 5 s · CD 25 s\nAliento: +30 resistencia · CD 30 s\nDesbloqueo: II Normal\nDesafío: atención / bloqueo −20%, 5 s\nCD 35 s · Desbloqueo: III Normal";
+            $"\n\nPuntos libres: {profile.AvailablePoints} · Normales: {CampaignRules.CountBits(CampaignRules.VictoryMask(profile, 0))}/5\nHabilidad: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))} · E: activar\nPráctica: {(profile.TutorialCompleted ? "completada" : "disponible")}\n\n" + TrophyDescription(profile) +
+            "\n\nImpulso: pesado +25%, 5 s · CD 25 s\nAliento: +30 resistencia · CD 30 s · II Normal\nDesafío: atención / bloqueo −20%, 5 s\nCD 35 s · III Normal · Solo una habilidad equipada";
+        public static string TrophyDescription(PlayerProfile profile)
+        {
+            string text = $"SELLOS {profile.LegendarySeals.Count}/5";
+            for (int i = 0; i < 5; i++) text += "\n" + (profile.LegendarySeals.Contains(CampaignRules.BossIds[i]) ? "[X] " : "[ ] ") + CampaignRules.SealNames[i];
+            return text + "\n" + (profile.SupremeGuild ? "TÍTULO: Gremio Supremo" : "Gremio Supremo: reúne los cinco sellos.");
+        }
         public static string AttributeDescription(PlayerProfile profile) => Wallet(profile) +
             $"\n\nPuntos libres: {profile.AvailablePoints}\nVida: {profile.HealthPoints}/3 · +{profile.HealthPoints * 10}%\nResistencia: {profile.StaminaPoints}/3 · +{profile.StaminaPoints * 8}%\nVelocidad: {profile.SpeedPoints}/3 · +{profile.SpeedPoints * 3}%\n\nReasignación gratuita en el refugio.\nVelocidad no cambia ataques ni esquivas.";
         public static string RewardDescription(RewardReceipt receipt, string message) => receipt == null ?
             "PAGO SIN CONFIRMAR\n" + message + "\nReintenta guardar antes de salir." :
-            $"PAGO APLICADO Y GUARDADO\n+{receipt.Coins} monedas\n+{receipt.Iron} hierro · +{receipt.Fangs} colmillos · +{receipt.Cores} núcleos\n+{receipt.Experience} XP\nVictoria registrada.";
+            $"PAGO APLICADO Y GUARDADO\n+{receipt.Coins} monedas\n+{receipt.Iron} hierro · +{receipt.Fangs} colmillos · +{receipt.Cores} núcleos\n+{receipt.Experience} XP\nVictoria registrada." +
+            (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nPrimera victoria: " + CampaignRules.SealNames[Array.IndexOf(CampaignRules.BossIds, receipt.GrantedSeal)]) +
+            (receipt.GrantedSupremeGuild ? "\nTítulo obtenido: Gremio Supremo" : "");
         public static string PracticeInstruction(PracticeStep step) => step switch
         {
             PracticeStep.Movement => "1/5 · WASD: muévete al menos 1,5 m. Ratón: gira la cámara.",

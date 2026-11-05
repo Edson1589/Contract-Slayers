@@ -10,6 +10,7 @@ namespace ContractSlayers
         public static readonly string[] BossIds = { "ash-guardian", "heath-fang", "monolith-sentinel", "crypt-executioner", "ruin-sovereign" };
         public static readonly string[] BossNames = { "Guardián de Ceniza", "Colmillo del Brezal", "Centinela del Monolito", "Verdugo de la Cripta", "Soberano de la Ruina" };
         public static readonly string[] Difficulties = { "Normal", "Difícil", "Legendario" };
+        public static readonly string[] SealNames = { "Sello de la Ceniza", "Sello del Brezal", "Sello del Monolito", "Sello de la Cripta", "Sello de la Ruina" };
         public static string ContractId(int boss, int difficulty) => BossIds[boss - 1] + new[] { "-normal", "-difficult", "-legendary" }[difficulty];
         public static bool TryContract(string id, out int boss, out int difficulty)
         {
@@ -80,6 +81,7 @@ namespace ContractSlayers
         public static float BossDamageMultiplier(int difficulty) => difficulty == 1 ? 1.20f : difficulty == 2 ? 1.35f : 1;
         public static void Synchronize(PlayerProfile profile)
         {
+            profile.SupremeGuild = SealMask(profile) == 31;
             profile.Level = LevelForExperience(profile.Experience);
             profile.UnlockedAbilities = Enum.GetValues(typeof(ActiveAbility)).Cast<ActiveAbility>()
                 .Where(a => AbilityUnlocked(a, VictoryMask(profile, 0))).Select(AbilityId).ToList();

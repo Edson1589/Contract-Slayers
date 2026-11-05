@@ -86,7 +86,7 @@ namespace ContractSlayers.Editor
             CheckPrototypeReferences(hunterPrefab);
             var definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             Check(definition.RecentDamageMemory > 0 && definition.RecentDamageWeight > 0, "Targeting must consider both distance and recent damage.");
-            Check(PrivateRoomRules.Protocol == "CS12:1", "Earlier executables must not join the phase 12 condition protocol.");
+            Check(PrivateRoomRules.Protocol == "CS13:1", "Earlier executables must not join the phase 13 legendary protocol.");
             var conditions = NetworkProjectConfig.Global.NetworkConditions;
             Check(!conditions.Enabled, "Do not leave simulated network degradation enabled after authoring.");
             foreach (double delay in new[] { 0.080, 0.115, 0.150 })

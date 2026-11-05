@@ -56,15 +56,25 @@ namespace ContractSlayers
                 CancelHazard(); hitbox.BeginStrike(); Target = null; Posture = 0;
                 Enter(BossState.Idle); Pause = TickTimer.None;
             }
+            if (ActiveCondition == EncounterCondition.ProlongedFury && Phase == 2 && !InSequence &&
+                State != BossState.PhaseTransition && State != BossState.Staggered)
+            {
+                fury = Fury;
+                fury.TryStartPending(Runner.Tick.Raw, Runner.DeltaTime);
+                Fury = fury;
+            }
             if (ActiveCondition == EncounterCondition.UnstableTerrain &&
                 EncounterConditionRules.TerrainWindow(Runner.Tick.Raw, TerrainStartedTick, Runner.DeltaTime, definition.TerrainWarning, definition.TerrainDuration) == ActionWindow.Recovery)
             { TerrainStep++; BeginTerrainSector(); }
             return IsExhausted;
         }
-        private void StartPhaseFury()
+        private void QueueFuryThresholds()
         {
             if (ActiveCondition != EncounterCondition.ProlongedFury) return;
-            var fury = Fury; fury.TryStart(Runner.Tick.Raw, Runner.DeltaTime); Fury = fury;
+            var fury = Fury;
+            // Lethal damage wins; a queued second fury waits through the first exhaustion window.
+            fury.ObserveHealth(Health, MaxHealth, IsSovereign && Difficulty == 2);
+            Fury = fury;
         }
         private void ResolveTerrain()
         {

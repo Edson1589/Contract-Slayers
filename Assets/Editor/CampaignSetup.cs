@@ -14,6 +14,20 @@ namespace ContractSlayers.Editor
         [MenuItem("Contract Slayers/Phase 8/Use Fresh Test Profile")]
         public static void UseFreshTestProfile() => SelectTestProfile(false);
 
+        [MenuItem("Contract Slayers/Phase 8/Use Existing Test Profile")]
+        public static void UseExistingTestProfile()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Select the fixture before manually entering Play Mode.");
+            string path = EditorUtility.OpenFilePanel("Select a previously created disposable fixture.json", Path.GetTempPath(), "json");
+            if (string.IsNullOrEmpty(path)) return;
+            if (!Path.GetFileName(Path.GetDirectoryName(path)).StartsWith("ContractSlayersPhase8Manual-", StringComparison.Ordinal))
+                throw new InvalidOperationException("Select an existing Phase 8 disposable fixture, not a personal profile.");
+            var store = new ProfileStore(path); store.Load();
+            if (!store.CanWrite) throw new InvalidOperationException(store.Notice);
+            SessionState.SetString("ContractSlayers.Phase8FixturePath", path);
+            Debug.Log("Existing disposable fixture selected without resetting it: " + path);
+        }
+
         private static void SelectTestProfile(bool advanced)
         {
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Select the fixture before manually entering Play Mode.");
@@ -31,7 +45,7 @@ namespace ContractSlayers.Editor
             CampaignRules.Synchronize(profile);
             if (!store.TrySave(profile, out string error)) throw new InvalidOperationException(error);
             SessionState.SetString("ContractSlayers.Phase8FixturePath", path);
-            Debug.Log("Disposable phase 8 profile selected for this Editor session. Personal saves are untouched. Enter Play Mode manually; use Phase 8 > Use Personal Profile afterward.");
+            Debug.Log("Disposable profile selected: " + path + ". Personal saves are untouched. After restarting the Editor, use Phase 8 > Use Existing Test Profile to resume this file; Use Personal Profile restores the personal selection.");
         }
         [MenuItem("Contract Slayers/Phase 8/Use Personal Profile")]
         public static void UsePersonalProfile()

@@ -40,6 +40,7 @@ namespace ContractSlayers
             Strike(24, 3.5f, 130, 1.05f, 0.2f, 1.5f)
         };
         public AttackDefinition Thrust = Strike(26, 4.2f, 30, 0.9f, 0.18f, 1.35f, true);
+        public AttackDefinition LegendaryTripleOpener = Strike(18, 3.3f, 120, 1.1f, .18f, .35f);
         public AttackDefinition Overhead = Strike(36, 4.5f, 38, 1.5f, 0.22f, 2.4f, false, true);
         [Min(0.1f)] public float AshWarning = 0.85f;
         [Min(0.1f)] public float AshDuration = 3;
@@ -142,6 +143,7 @@ namespace ContractSlayers
 
     public static class BossRules
     {
+        public static int LegendaryComboStrikes(int sequence) => 2 + Mathf.Max(0, sequence) / 3 % 2;
         // Allow one centimeter at arrival instead of requesting movements smaller than float position precision.
         public static bool NeedsApproach(float distance, float stoppingDistance) => distance > stoppingDistance + 0.01f;
         // Lethal damage wins over phase change; phase change wins over a simultaneous posture break.

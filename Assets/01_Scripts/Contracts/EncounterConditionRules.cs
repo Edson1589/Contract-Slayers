@@ -10,6 +10,23 @@ namespace ContractSlayers
     {
         public FuryStage Stage;
         public int UntilTick;
+        public int PendingThresholds;
+        public int StartedThresholds;
+        public void ObserveHealth(float health, float maximum, bool secondThreshold)
+        {
+            if (health <= 0 || maximum <= 0) return;
+            int reached = (health <= maximum * .5f ? 1 : 0) | (secondThreshold && health <= maximum * .2f ? 2 : 0);
+            PendingThresholds |= reached & ~StartedThresholds;
+        }
+        public bool TryStartPending(int tick, float delta)
+        {
+            if (PendingThresholds == 0 || Stage == FuryStage.Active || Stage == FuryStage.Exhausted) return false;
+            int next = (PendingThresholds & 1) != 0 ? 1 : 2;
+            Stage = FuryStage.None;
+            if (!TryStart(tick, delta)) return false;
+            StartedThresholds |= next; PendingThresholds &= ~next;
+            return true;
+        }
         public bool TryStart(int tick, float delta)
         {
             if (Stage != FuryStage.None) return false;
@@ -27,9 +44,12 @@ namespace ContractSlayers
 
     public static class EncounterConditionRules
     {
+        public static EncounterCondition Legendary(int boss) => boss switch
+        { 1 => EncounterCondition.NoAid, 2 => EncounterCondition.ContinuousStalking, 3 or 5 => EncounterCondition.ProlongedFury,
+            4 => EncounterCondition.UnstableTerrain, _ => EncounterCondition.None };
         public static bool Compatible(int boss, int difficulty, EncounterCondition condition) => boss >= 1 && boss <= 5 && difficulty >= 0 && difficulty <= 2 &&
-            (condition == EncounterCondition.None || difficulty == 1 && condition >= EncounterCondition.NoAid && condition <= EncounterCondition.UnstableTerrain ||
-             difficulty == 2 && boss == 2 && condition == EncounterCondition.ContinuousStalking);
+            (difficulty == 2 ? condition == Legendary(boss) :
+                condition == EncounterCondition.None || difficulty == 1 && condition >= EncounterCondition.NoAid && condition <= EncounterCondition.UnstableTerrain);
         public static int Coins(int coins, int difficulty, EncounterCondition condition) =>
             difficulty == 1 && condition >= EncounterCondition.NoAid && condition <= EncounterCondition.UnstableTerrain ? coins * 5 / 4 : coins;
         public static float IncomingDamageMultiplier(FuryStage stage) => stage == FuryStage.Active ? .2f : 1;

@@ -41,12 +41,15 @@ namespace ContractSlayers
         public override float MaxHealth => definition.Boss.MaxHealth * CampaignRules.BossHealthMultiplier(Difficulty) * ParticipantScale;
         public override float OutgoingDamageMultiplier => CampaignRules.BossDamageMultiplier(Difficulty);
         public float MaxPosture => definition.Boss.MaxPosture * ParticipantScale;
-        public AttackDefinition Attack => definition.Attack(Pattern, Step);
+        public AttackDefinition Attack => Difficulty == 2 && !IsBeast && !IsGuardian && !IsExecutioner &&
+            Pattern == BossPattern.Combo && StrikeCount == 3 && Step == 0 ? definition.LegendaryTripleOpener : definition.Attack(Pattern, Step);
         public BossPattern ActionPattern => definition.ActionPattern(Pattern, Step);
         public bool IsExecutioner => definition.Variant == BossVariant.Executioner;
         public bool IsSovereign => definition.Variant == BossVariant.Sovereign;
         public bool IsBeast => definition.Family == BossFamily.Quadruped;
-        public int StrikeCount => ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge ? 2 : definition.Strikes(Pattern, Phase, Difficulty);
+        public int StrikeCount => ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge ? 2 :
+            Difficulty == 2 && !IsBeast && !IsGuardian && !IsExecutioner && Pattern == BossPattern.Combo ?
+                BossRules.LegendaryComboStrikes(SequenceNumber - 1) : definition.Strikes(Pattern, Phase, Difficulty);
         public float RecoverySeconds => EncounterConditionRules.ChargeRecovery(ActiveCondition, Pattern, Step, StrikeCount,
             ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge && Step == 0 ? definition.ChargeLinkRecovery :
             definition.Recovery(Pattern, Step, Phase, Difficulty));
@@ -114,7 +117,6 @@ namespace ContractSlayers
                     Target = null;
                     Enter(BossState.Idle);
                     Pause = TickTimer.CreateFromSeconds(Runner, definition.PauseSeconds(Difficulty));
-                    if (Phase == 2) StartPhaseFury();
                 }
                 return;
             }
@@ -303,6 +305,7 @@ namespace ContractSlayers
                 }
             }
             if (Health <= 0) { Finish(AttemptPhase.Victory); return; }
+            QueueFuryThresholds();
             if (BossRules.ShouldTransition(Health, MaxHealth, Phase))
             {
                 Phase = 2;
@@ -355,6 +358,7 @@ namespace ContractSlayers
         public bool BeginEncounter(string attemptId, int participants = 1)
         {
             if (!HasStateAuthority || EncounterEnabled || Result != AttemptPhase.Preparation || string.IsNullOrWhiteSpace(attemptId) || participants < 1 || participants > 4) return false;
+            if (!EncounterConditionRules.Compatible(IsBeast ? 2 : IsExecutioner ? 4 : IsSovereign ? 5 : IsGuardian ? 3 : 1, Difficulty, SelectedCondition)) return false;
             ParticipantCount = participants;
             Health = MaxHealth; Posture = 0; RecentDamage.Clear();
             foreach (var player in Runner.ActivePlayers)

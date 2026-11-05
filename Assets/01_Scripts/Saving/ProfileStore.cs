@@ -128,6 +128,12 @@ namespace ContractSlayers
                     if (profile.EquippedAbility == "") profile.EquippedAbility = PlayerProfile.ImpulsoId;
                     CampaignRules.Synchronize(profile);
                 }
+                if (!unsupported && profile != null && profile.Version == 2)
+                {
+                    if (!PlayerProfile.ValidIds(profile.LegendarySeals)) return null;
+                    profile.Version = PlayerProfile.CurrentVersion;
+                    profile.SupremeGuild = CampaignRules.SealMask(profile) == 31;
+                }
                 return !unsupported && profile != null && profile.IsValid() ? profile : null;
             }
             catch (ArgumentException) { return null; }

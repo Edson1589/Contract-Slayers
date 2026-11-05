@@ -209,7 +209,7 @@ namespace ContractSlayers.Editor
                 var c = Contract(boss, 1); Check(c.IsAvailable && CampaignRules.Eligible(hunter.Profile, c.Id), "All five Difficult contracts are available after the Normal route.");
                 var receipt = Reward(c, "difficult-" + boss);
                 Check(hunter.TryReward(receipt, out _) && hunter.TryReward(receipt, out _), "Each Difficult payout is unique.");
-                Check(!Contract(boss, 2).IsAvailable, "Legendary encounters/conditions remain unavailable.");
+                Check(Contract(boss, 2).IsAvailable, "Phase 13 configures the Legendary encounters without granting their victories.");
             }
             hunter = new PlayerProgression(new ProfileStore(path));
             Check(hunter.Profile.Coins == 1350 && hunter.Profile.Iron == 10 && hunter.Profile.Fangs == 5 && hunter.Profile.Cores == 10 && hunter.Profile.Experience == 1250 &&

@@ -13,12 +13,12 @@ MonoBehaviour:
   m_Name: heath-fang-legendary
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
   DisplayName: "Colmillo del Brezal \u2014 Legendario"
-  Boss: {fileID: 0}
-  ArenaScenePath:
+  Boss: {fileID: 11400000, guid: a0b4a6f80fdb43a4094fbe81de668044, type: 2}
+  ArenaScenePath: Assets/00_Scenes/Arenas/Heath.unity
   Id: heath-fang-legendary
   Difficulty: Legendario
-  ArenaDisplayName: Encuentro pendiente
-  EncounterPrefab: {fileID: 0}
+  ArenaDisplayName: Claro del Brezal
+  EncounterPrefab: {fileID: 4187659254481104790, guid: f8ac38694207c8441ad53ff6aeaa633e, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
   Requirements: "Vencer a este jefe en Dif\xEDcil y a tres jefes distintos en Normal."

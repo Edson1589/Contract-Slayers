@@ -6,7 +6,12 @@ namespace ContractSlayers
         public bool Ready { get; private set; }
         public bool Starting { get; private set; }
         public EncounterCondition Condition { get; private set; }
-        public void Propose(ContractDefinition contract) { Selected = contract; Condition = EncounterCondition.None; ResetReady(); }
+        public void Propose(ContractDefinition contract)
+        {
+            Selected = contract;
+            Condition = contract != null && contract.DifficultyIndex == 2 ? EncounterConditionRules.Legendary(contract.BossNumber) : EncounterCondition.None;
+            ResetReady();
+        }
         public bool SelectCondition(EncounterCondition condition)
         {
             if (Starting || Selected == null || !Selected.IsAvailable ||
