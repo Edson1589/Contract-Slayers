@@ -13,6 +13,13 @@ namespace ContractSlayers
         public BossDefinition Boss;
         public BossFamily Family;
         public BossVariant Variant;
+        [Header("Encounter conditions")]
+        [Min(.1f)] public float FuryExhaustion = 4;
+        [Min(.1f)] public float TerrainWarning = 4;
+        [Min(.1f)] public float TerrainDuration = 3;
+        public int[] TerrainMasks = { 9, 6, 3, 12 };
+        public AttackDefinition TerrainDamage = new AttackDefinition
+        { Damage = 20, StaminaCost = 0, PostureContribution = 0, Unblockable = true, IsArea = true };
         [Range(0.5f, 1)] public float DifficultRecoveryMultiplier = 0.8f;
         [Min(1)] public float DetectionRange = 24;
         [Min(0.1f)] public float MoveSpeed = 2.6f;

@@ -91,7 +91,7 @@ namespace ContractSlayers.Editor
                 "One shared boss controller with separate quadruped presentation and network pose.");
             var network = prefab.GetComponent<NetworkObject>();
             Check(prefab.GetComponentsInChildren<NetworkBehaviour>(true).All(b => network.NetworkedBehaviours.Contains(b)), "Network behaviours remain baked.");
-            Check(prefab.GetComponentsInChildren<MeleeHitbox>().Length == 2 && prefab.GetComponent<Rigidbody>().isKinematic &&
+            Check(prefab.GetComponentsInChildren<MeleeHitbox>().Length == 3 && prefab.GetComponent<Rigidbody>().isKinematic &&
                 !prefab.GetComponent<Rigidbody>().useGravity && prefab.GetComponentsInChildren<Animator>().All(a => !a.applyRootMotion), "Authority owns movement; hitboxes never add contact damage.");
             var visuals = new SerializedObject(prefab.GetComponent<BeastVisuals>());
             Check(visuals.FindProperty("legs").arraySize == 4, "Quadruped must have four poseable legs.");

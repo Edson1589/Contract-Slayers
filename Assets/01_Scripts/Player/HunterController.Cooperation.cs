@@ -12,6 +12,8 @@ namespace ContractSlayers
         [Networked] private NetworkBool RescueHeld { get; set; }
         [Networked] private NetworkBool RescueReleaseRequired { get; set; }
         public bool IsStanding => Health > 0 && Cooperation.Life == HunterLifeState.Standing;
+        public bool HealthRestorationBlocked => trial != null && trial.Boss != null && trial.Boss.Object != null && trial.Boss.Object.IsValid &&
+            trial.Boss.ActiveCondition == EncounterCondition.NoAid;
         public bool IsDowned => Cooperation.Life == HunterLifeState.Downed;
         public bool IsSpectating => Cooperation.Life == HunterLifeState.Spectating;
         public bool IsRescuing => RescueTarget != null && RescueTarget.IsValid;
@@ -60,9 +62,9 @@ namespace ContractSlayers
             if (!HasStateAuthority) return;
             bool active = Phase == AttemptPhase.Combat && trial != null && trial.Boss != null && trial.Boss.EncounterEnabled &&
                 trial.Boss.Result != AttemptPhase.Victory && trial.Boss.Result != AttemptPhase.Defeat;
-            if (!active || !IsStanding || !RescueHeld || RescueReleaseRequired) { CancelRescue(); return; }
+            if (!active || HealthRestorationBlocked || !IsStanding || !RescueHeld || RescueReleaseRequired) { CancelRescue(); return; }
             var target = IsRescuing ? RescueTarget.GetComponent<HunterController>() : RescueCandidate();
-            bool available = target != null && target.Runner == Runner && target.Object != Object &&
+            bool available = target != null && !target.HealthRestorationBlocked && target.Runner == Runner && target.Object != Object &&
                 (target.Rescuer == null || !target.Rescuer.IsValid || target.Rescuer == Object);
             if (!available || !CooperationRules.CanChannel(IsStanding, target.IsDowned, RescueHeld, Action == HunterAction.Ready,
                 ClearRescuePath(target), Vector3.Distance(transform.position, target.transform.position), definition.RescueRange))
@@ -104,6 +106,7 @@ namespace ContractSlayers
 
         public string CooperationHint()
         {
+            if (HealthRestorationBlocked && IsStanding) return "CAZA SIN AUXILIO · Sin curaciones ni rescates. Cero vida: espectador.";
             if (IsDowned) return $"DERRIBADO · {DownedSeconds:0.0}s · Un aliado puede mantener F para rescatarte.";
             if (IsSpectating) return "ESPECTADOR · Observando un aliado. No puedes combatir. Esc: menú.";
             if (IsRescuing) return $"RESCATANDO · {RescueProgress * 100:0}% · Mantén F sin moverte. El daño interrumpe.";

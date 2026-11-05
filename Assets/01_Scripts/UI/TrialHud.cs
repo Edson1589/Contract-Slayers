@@ -38,6 +38,7 @@ namespace ContractSlayers
 
         private void Awake()
         {
+            if (bossCueText != null) { bossCueText.enableAutoSizing = true; bossCueText.fontSizeMin = 16; bossCueText.fontSizeMax = 21; }
             if (session.IsExpedition) return;
             input.MenuChanged += ShowMenu;
             resumeButton.onClick.AddListener(() => input.SetMenuOpen(false));
@@ -124,11 +125,12 @@ namespace ContractSlayers
                 dummyHealthBar.value = bossReady ? boss.Health / boss.MaxHealth : 0;
                 bossPostureBar.value = bossReady ? boss.Posture / boss.MaxPosture : 0;
                 trainingText.text = bossReady ? $"{boss.Definition.Boss.DisplayName}\nVIDA {boss.Health:0}/{boss.MaxHealth:0} · FASE {boss.Phase}\nPOSTURA {boss.Posture:0}/{boss.MaxPosture:0} · GRUPO {boss.ParticipantCount}" : "GUARDIÁN DE CENIZA";
-                bossCueText.text = bossReady ? boss.Cue +
+                bossCueText.text = bossReady ? boss.Cue + (boss.ConditionCue != "" ? "\n" + boss.ConditionCue : "") +
                     (boss.AshPresent ? (boss.AshVisuallyActive ? "\nCENIZA ACTIVA · SAL DE LA FRANJA" : "\n¡CENIZA! · ABANDONA LA FRANJA") : "") +
                     (boss.Target != null && boss.Target.IsValid ? "\nOBJETIVO: Cazador " + boss.Target.InputAuthority.PlayerId : "") : "";
                 if (bossReady) statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") +
-                    (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · {session.Contract.Difficulty} · Intento {session.AttemptNumber}";
+                    (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · {session.Contract.Difficulty} · Intento {session.AttemptNumber}\n" +
+                    "Condición: " + EncounterConditionRules.Name(session.Condition);
             }
         }
 

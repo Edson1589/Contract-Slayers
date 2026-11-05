@@ -107,7 +107,7 @@ namespace ContractSlayers.Editor
             var obj = prefab.GetComponent<NetworkObject>();
             Check(prefab.GetComponentsInChildren<NetworkBehaviour>(true).All(b => obj.NetworkedBehaviours.Contains(b)) &&
                 Fusion.Editor.NetworkProjectConfigUtilities.TryGetPrefabId(path, out var id) && id.IsValid &&
-                prefab.GetComponentsInChildren<MeleeHitbox>().Length == 2, "Variant is baked and registered with both deduplicated hitboxes.");
+                prefab.GetComponentsInChildren<MeleeHitbox>().Length == 3, "Variant is baked and registered with independent attack, area and terrain hitboxes.");
             Check(prefab.GetComponentsInChildren<MeshFilter>(true).All(f => f.sharedMesh != null) && prefab.GetComponent<SessionAudioVolume>() != null &&
                 prefab.GetComponentsInChildren<Animator>().All(a => !a.applyRootMotion), "Persistent placeholder geometry/audio; no root-motion owner.");
             Check(royal ? prefab.GetComponent<GuardianVisuals>() != null && prefab.GetComponent<BossVisuals>() == null :

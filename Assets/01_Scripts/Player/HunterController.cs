@@ -125,7 +125,7 @@ namespace ContractSlayers
             if (IsRescuing && RescueHeld) { kcc.Move(Vector3.zero); return; }
             UpdateAction(input, direction);
             if (CombatRules.IsAttack(Action) && Window == ActionWindow.Active) hitbox.Resolve(combat.GetAttack(Action));
-            if (Action == HunterAction.Heal && Window == ActionWindow.Active && !HealApplied)
+            if (Action == HunterAction.Heal && Window == ActionWindow.Active && !HealApplied && !HealthRestorationBlocked)
             {
                 Health = Mathf.Min(MaxHealth, Health + MaxHealth * combat.HealingFraction);
                 HealApplied = true;
@@ -211,7 +211,7 @@ namespace ContractSlayers
             }
             if (Action != HunterAction.Ready) return;
             if (input.Presses.IsSet(HunterButton.HeavyAttack)) BeginAttack(HunterAction.Heavy, direction, input.CameraYaw);
-            else if (input.Presses.IsSet(HunterButton.Heal) && HealingCharges > 0 && Health < MaxHealth)
+            else if (input.Presses.IsSet(HunterButton.Heal) && HealingCharges > 0 && Health < MaxHealth && !HealthRestorationBlocked)
             {
                 HealingCharges--;
                 HealApplied = false;
@@ -281,7 +281,7 @@ namespace ContractSlayers
             if (Health <= 0)
             {
                 var state = Cooperation;
-                state.Fall(trial != null && trial.Boss != null ? trial.Boss.ParticipantCount : 1, Runner.Tick.Raw, Runner.DeltaTime);
+                state.Fall(trial != null && trial.Boss != null ? trial.Boss.ParticipantCount : 1, Runner.Tick.Raw, Runner.DeltaTime, HealthRestorationBlocked);
                 Cooperation = state;
                 ReleaseRescuer();
                 Enter(HunterAction.Dead);

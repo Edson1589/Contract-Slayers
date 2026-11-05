@@ -97,7 +97,7 @@ namespace ContractSlayers.Editor
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(GuardianSetup.PrefabPath); var obj = prefab.GetComponent<NetworkObject>();
             Check(prefab.GetComponents<BossController>().Length == 1 && prefab.GetComponent<GuardianVisuals>() != null &&
-                prefab.GetComponent<NetworkTransform>() != null && prefab.GetComponentsInChildren<MeleeHitbox>().Length == 2 &&
+                prefab.GetComponent<NetworkTransform>() != null && prefab.GetComponentsInChildren<MeleeHitbox>().Length == 3 &&
                 prefab.GetComponent<Rigidbody>().isKinematic && prefab.GetComponent<SessionAudioVolume>() != null,
                 "One existing authoritative controller, two deduplicated hitboxes and separate guardian visuals.");
             Check(prefab.GetComponentsInChildren<NetworkBehaviour>(true).All(b => obj.NetworkedBehaviours.Contains(b)) &&

@@ -46,8 +46,10 @@ namespace ContractSlayers
         public bool IsExecutioner => definition.Variant == BossVariant.Executioner;
         public bool IsSovereign => definition.Variant == BossVariant.Sovereign;
         public bool IsBeast => definition.Family == BossFamily.Quadruped;
-        public int StrikeCount => definition.Strikes(Pattern, Phase, Difficulty);
-        public float RecoverySeconds => definition.Recovery(Pattern, Step, Phase, Difficulty);
+        public int StrikeCount => ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge ? 2 : definition.Strikes(Pattern, Phase, Difficulty);
+        public float RecoverySeconds => EncounterConditionRules.ChargeRecovery(ActiveCondition, Pattern, Step, StrikeCount,
+            ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge && Step == 0 ? definition.ChargeLinkRecovery :
+            definition.Recovery(Pattern, Step, Phase, Difficulty));
         public string Cue => IsExecutioner ? BossVisuals.ExecutionerCue(VisualState, Pattern, Step, StrikeCount) :
             IsSovereign ? GuardianVisuals.SovereignCue(VisualState, Pattern, Step) :
             IsGuardian ? GuardianVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
@@ -92,6 +94,7 @@ namespace ContractSlayers
             Pause = TickTimer.None;
             Attempt++;
             CancelHazard();
+            ClearCondition();
             ClearFeedback();
             hitbox.BeginStrike();
             Enter(BossState.Idle);
@@ -100,6 +103,7 @@ namespace ContractSlayers
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority || !EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
+            if (UpdateCondition()) return;
             if (IsBeast) UpdateRearThreat();
             if (State == BossState.Staggered || State == BossState.PhaseTransition)
             {
@@ -110,6 +114,7 @@ namespace ContractSlayers
                     Target = null;
                     Enter(BossState.Idle);
                     Pause = TickTimer.CreateFromSeconds(Runner, definition.PauseSeconds(Difficulty));
+                    if (Phase == 2) StartPhaseFury();
                 }
                 return;
             }
@@ -171,6 +176,7 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority || !EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
             if (!AnyLivingHunter()) { Finish(AttemptPhase.Defeat); return; }
+            ResolveTerrain();
             if (State == BossState.Attacking)
             {
                 if (IsGuardian) ResolveGuardianAttack();
@@ -278,7 +284,7 @@ namespace ContractSlayers
             float multiplier = State == BossState.Staggered ? definition.VulnerableDamageMultiplier :
                 CoreExposed && GuardianRules.AtCore(source.transform.position, transform.position, transform.forward, definition.CoreArc, definition.CoreReach) ?
                 definition.CoreDamageMultiplier : 1;
-            return new HitResolution(DamageOutcome.Hit, attack.Damage * multiplier,
+            return new HitResolution(DamageOutcome.Hit, attack.Damage * multiplier * EncounterConditionRules.IncomingDamageMultiplier(Fury.Stage),
                 postureContribution: attack.PostureContribution * definition.HeavyPostureMultiplier);
         }
 
@@ -317,7 +323,7 @@ namespace ContractSlayers
 
         private void AddPosture(float contribution)
         {
-            if (State == BossState.Staggered || State == BossState.PhaseTransition || State == BossState.Dead || Result == AttemptPhase.Defeat) return;
+            if (IsExhausted || State == BossState.Staggered || State == BossState.PhaseTransition || State == BossState.Dead || Result == AttemptPhase.Defeat) return;
             Posture = BossRules.AddPosture(Posture, contribution, MaxPosture);
             if (Posture < MaxPosture) return;
             hitbox.BeginStrike();
@@ -342,6 +348,7 @@ namespace ContractSlayers
             EncounterEnabled = false;
             Target = null;
             CancelHazard();
+            ClearCondition();
             Enter(BossState.Idle);
         }
 
@@ -354,6 +361,7 @@ namespace ContractSlayers
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.BeginCooperativeAttempt();
             AttemptId = attemptId;
             EncounterEnabled = true;
+            BeginCondition();
             return true;
         }
         private void CancelHazard()
@@ -370,6 +378,7 @@ namespace ContractSlayers
             CancelHazard();
             hitbox.BeginStrike();
             Pause = TickTimer.None;
+            ClearCondition();
             Challenge = default;
             Enter(result == AttemptPhase.Victory ? BossState.Dead : BossState.Idle);
             foreach (var player in Runner.ActivePlayers)

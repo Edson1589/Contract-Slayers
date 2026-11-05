@@ -16,6 +16,9 @@ namespace ContractSlayers
         public bool IsExpedition => expeditionFlow;
         public ExpeditionOptions Options => options;
         public SoloPreparation Preparation { get; } = new SoloPreparation();
+        public EncounterCondition Condition => IsOnline && Room != null && Room.Object.IsValid ? Room.Condition : Preparation.Condition;
+        public string ConditionDescription => EncounterConditionRules.Name(Condition) + " · " + EncounterConditionRules.Description(Condition);
+        public string ExpectedReward => Contract.RewardFor(Condition);
         public ExpeditionScene SceneContext { get; private set; }
         public bool IsRefuge => IsExpedition && IsRunning && SceneContext != null && SceneContext.IsRefuge &&
             (!IsOnline || Room != null && Room.InRefuge && !Room.Travelling);
@@ -104,11 +107,19 @@ namespace ContractSlayers
             else if (Progression.CanSave && CampaignRules.Eligible(Progression.Profile, Contract.Id)) Preparation.Confirm();
         }
 
+        public void SelectCondition(EncounterCondition condition)
+        {
+            if (!IsRefuge || Busy || !IsHost || !ContractProposed) return;
+            bool changed = IsOnline ? Room.SelectCondition(condition) : Preparation.SelectCondition(condition);
+            if (changed) Status = "Condición propuesta: " + EncounterConditionRules.Name(Condition) + ". Todos deben confirmar.";
+        }
+
         public async void BeginExpedition()
         {
             if (Progression == null || !Progression.CanSave) { Status = "Perfil no disponible para guardar. Revisa el registro del cazador."; return; }
             if (!IsRefuge || Busy || !IsHost) return;
-            if (!Contract.IsAvailable || !CampaignRules.Eligible(Progression.Profile, Contract.Id)) return;
+            if (!Contract.IsAvailable || !CampaignRules.Eligible(Progression.Profile, Contract.Id) ||
+                !EncounterConditionRules.Compatible(Contract.BossNumber, Contract.DifficultyIndex, Condition)) return;
             if (IsOnline) { if (Room == null || !Room.StartTravel(false)) return; }
             else { if (!Preparation.TryStart()) return; contract = Preparation.Selected; }
             await Travel(Contract.ArenaScenePath);
@@ -209,6 +220,7 @@ namespace ContractSlayers
                 Boss = runner.Spawn(Contract.EncounterPrefab, SceneContext.BossSpawn.position, SceneContext.BossSpawn.rotation).GetComponent<BossController>();
                 Boss.ConfigureDifficulty(Contract.DifficultyIndex);
                 Boss.PrepareEncounter();
+                if (!Boss.ConfigureCondition(Condition)) throw new InvalidOperationException("The selected encounter condition is not configured.");
                 SceneContext.ArenaGate.enabled = false;
                 hunterCamera.SetLockTarget(Boss.LockPoint);
                 interactions = Array.Empty<RefugeInteraction>();

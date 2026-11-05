@@ -57,7 +57,8 @@ namespace ContractSlayers
             AppliedReward = null;
             settlementObserved = null;
             attemptReward = new RewardReceipt { AttemptId = attemptId, ContractId = Contract.Id, RewardId = Contract.Id + ":" + attemptId,
-                Coins = Contract.ExpectedCoins, Iron = Contract.ExpectedIron, Fangs = Contract.ExpectedFangs, Cores = Contract.ExpectedCores, Experience = Contract.ExpectedExperience };
+                Coins = EncounterConditionRules.Coins(Contract.ExpectedCoins, Contract.DifficultyIndex, Condition),
+                Iron = Contract.ExpectedIron, Fangs = Contract.ExpectedFangs, Cores = Contract.ExpectedCores, Experience = Contract.ExpectedExperience };
         }
 
         private bool SettleVictory()

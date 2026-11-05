@@ -11,10 +11,10 @@ namespace ContractSlayers
         public NetworkBool RescueUsed;
         public int DownedUntilTick;
 
-        public void Fall(int participants, int tick, float delta)
+        public void Fall(int participants, int tick, float delta, bool noAid = false)
         {
             if (Life != HunterLifeState.Standing) return;
-            Life = participants > 1 && !RescueUsed ? HunterLifeState.Downed : HunterLifeState.Spectating;
+            Life = participants > 1 && !RescueUsed && !noAid ? HunterLifeState.Downed : HunterLifeState.Spectating;
             DownedUntilTick = Life == HunterLifeState.Downed ? tick + CombatRules.Ticks(CooperationRules.DownedSeconds, delta) : 0;
         }
         public void Expire(int tick)

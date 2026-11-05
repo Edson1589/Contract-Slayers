@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room, Attributes }
+    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room, Attributes, Conditions }
 
     public sealed class ExpeditionHud : MonoBehaviour
     {
@@ -98,7 +98,9 @@ namespace ContractSlayers
             optionsPanel.SetActive(screen == ExpeditionScreen.Options && !session.Busy);
             if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !session.Busy);
             ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -210 : -110);
-            body.fontSize = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts ? 19 : 24;
+            body.enableAutoSizing = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions;
+            body.fontSizeMax = 19; body.fontSizeMin = 14;
+            body.fontSize = body.enableAutoSizing ? 19 : 24;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
             foreach (var button in actions) { button.gameObject.SetActive(false); button.onClick.RemoveAllListeners(); }
             back.gameObject.SetActive(screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Result && screen != ExpeditionScreen.None && !session.Busy);
@@ -124,7 +126,7 @@ namespace ContractSlayers
                     break;
                 case ExpeditionScreen.Room:
                     title.text = "SALA PRIVADA";
-                    body.text = session.RoomDescription() + "\n\n" + contract.DisplayName + "\nPago individual: " + contract.ExpectedReward +
+                    body.text = session.RoomDescription() + "\n\n" + contract.DisplayName + "\n" + session.ConditionDescription + "\nPago individual: " + session.ExpectedReward +
                         "\n\n" + (session.PartyReady ? "TODOS LISTOS" : "El anfitrión propone y todos confirman.") + "\n\n" + session.Status;
                     Action(0, "Tablón de contratos", () => Show(ExpeditionScreen.Contracts), session.IsRefuge);
                     Action(1, "Confirmar preparación", session.ConfirmPreparation, session.IsRefuge && session.ContractProposed);
@@ -151,18 +153,38 @@ namespace ContractSlayers
                     break;
                 case ExpeditionScreen.Contracts:
                     var viewed = session.Contracts.Length > 0 ? session.Contracts[contractIndex % session.Contracts.Length] : contract;
+                    var viewedCondition = viewed.Id == contract.Id ? session.Condition : EncounterCondition.None;
                     title.text = "TABLÓN DE CONTRATOS";
-                    body.text = $"FICHA {contractIndex + 1}/{session.Contracts.Length} · {viewed.DisplayName}\nCondición: {viewed.Conditions}\nAcceso: {viewed.Requirements}\n" +
+                    body.text = $"FICHA {contractIndex + 1}/{session.Contracts.Length} · {viewed.DisplayName}\nCondición: " +
+                        (viewed.DifficultyIndex == 2 ? viewed.Conditions : EncounterConditionRules.Name(viewedCondition)) +
+                        (viewed.DifficultyIndex == 2 ? "" : "\n" + EncounterConditionRules.Description(viewedCondition)) + $"\nAcceso: {viewed.Requirements}\n" +
                         (CampaignRules.Eligible(session.Progression.Profile, viewed.Id) ? "Requisitos personales cumplidos." : "BLOQUEADO: faltan requisitos personales.") +
                         (viewed.IsAvailable ? "\nEncuentro disponible." : "\nEncuentro pendiente de implementación.") +
-                        $"\nVida ×{CampaignRules.BossHealthMultiplier(viewed.DifficultyIndex):0.00} · Daño ×{CampaignRules.BossDamageMultiplier(viewed.DifficultyIndex):0.00}\nPAGO: {viewed.ExpectedReward}\n\nPROPUESTA: {contract.DisplayName}\n" +
+                        $"\nVida ×{CampaignRules.BossHealthMultiplier(viewed.DifficultyIndex):0.00} · Daño ×{CampaignRules.BossDamageMultiplier(viewed.DifficultyIndex):0.00}\nPAGO: {viewed.RewardFor(viewedCondition)}\n\nPROPUESTA: {contract.DisplayName}\n" +
+                        session.ConditionDescription + "\nPago individual: " + session.ExpectedReward + "\n" +
                         (session.PartyReady ? "LISTOS PARA PARTIR" : "Falta confirmar preparación.") + "\n" +
                         (session.IsOnline ? session.RoomDescription(false) : Wallet(session.Progression.Profile));
                     Action(0, "Ficha anterior", () => contractIndex = (contractIndex + session.Contracts.Length - 1) % session.Contracts.Length, session.Contracts.Length > 0);
                     Action(1, "Ficha siguiente", () => contractIndex = (contractIndex + 1) % session.Contracts.Length, session.Contracts.Length > 0);
-                    Action(2, "Proponer esta ficha", () => session.SelectContract(viewed.Id), session.IsHost && session.IsRefuge);
+                    Action(2, viewed.DifficultyIndex == 1 ? "Proponer / elegir condición" : "Proponer esta ficha", () =>
+                    { session.SelectContract(viewed.Id); Show(viewed.DifficultyIndex == 1 ? ExpeditionScreen.Conditions : ExpeditionScreen.Contracts); }, session.IsHost && session.IsRefuge);
                     Action(3, "Confirmar propuesta", session.ConfirmPreparation, session.ContractProposed && contract.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, contract.Id));
                     Action(4, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.PartyReady && contract.IsAvailable && session.Progression.CanSave);
+                    break;
+                case ExpeditionScreen.Conditions:
+                    title.text = "CONDICIÓN DEL CONTRATO DIFÍCIL";
+                    body.text = contract.DisplayName + "\n" + session.ConditionDescription + "\nPago individual: " + session.ExpectedReward +
+                        "\n\nSolo una condición. Cambiarla borra todas las confirmaciones.\n\n" +
+                        "Caza sin auxilio: sin curaciones ni rescates; cero vida: espectador.\n" +
+                        "Furia prolongada: 25 s con daño recibido −80%; después agotamiento.\n" +
+                        "Terreno inestable: sectores avisados; cruz central segura.";
+                    for (int i = 0; i <= 3; i++)
+                    {
+                        var condition = (EncounterCondition)i;
+                        Action(i, EncounterConditionRules.Name(condition), () => session.SelectCondition(condition),
+                            session.IsHost && session.IsRefuge && contract.DifficultyIndex == 1);
+                    }
+                    Action(4, "Volver al tablón", () => Show(ExpeditionScreen.Contracts));
                     break;
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";

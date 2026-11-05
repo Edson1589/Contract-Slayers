@@ -17,6 +17,7 @@ namespace ContractSlayers
         [Networked] public int Revision { get; private set; }
         [Networked] public NetworkString<_64> ContractId { get; private set; }
         [Networked] public int ProposalRevision { get; private set; }
+        [Networked] public EncounterCondition Condition { get; private set; }
         private TrialSession session;
 
         public override void Spawned()
@@ -60,9 +61,18 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority || !InRefuge || Travelling || session == null || session.FindContract(id) == null) return;
             ContractId = id;
+            Condition = EncounterCondition.None;
             ProposalRevision++;
             Proposed = true;
             ClearReady();
+        }
+
+        public bool SelectCondition(EncounterCondition condition)
+        {
+            if (!HasStateAuthority || !InRefuge || Travelling || !Proposed || session == null || !session.Contract.IsAvailable ||
+                !EncounterConditionRules.Compatible(session.Contract.BossNumber, session.Contract.DifficultyIndex, condition)) return false;
+            if (Condition != condition) { Condition = condition; ProposalRevision++; ClearReady(); }
+            return true;
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
@@ -86,7 +96,7 @@ namespace ContractSlayers
         {
             if (!InRefuge || Travelling || !Proposed || !Members.TryGet(info.Source, out var member) ||
                 !member.ProfileReceived || !member.CanSave || revision != member.ProfileRevision || proposalRevision != ProposalRevision ||
-                contractId != ContractId.ToString() || session == null ||
+                contractId != ContractId.ToString() || session == null || !EncounterConditionRules.Compatible(session.Contract.BossNumber, session.Contract.DifficultyIndex, Condition) ||
                 !PrivateRoomRules.Eligible(member, session.Contract.BossNumber, session.Contract.DifficultyIndex) || !session.Contract.IsAvailable) return;
             member.Ready = true; Members.Set(info.Source, member); Revision++;
         }
@@ -116,7 +126,7 @@ namespace ContractSlayers
                     if (pair.Value.SceneGeneration != SceneGeneration || !Runner.TryGetPlayerObject(pair.Key, out var obj) || !obj.IsValid) return false;
                     values.Add(pair.Value);
                 }
-                return session != null && session.Contract.IsAvailable &&
+                return session != null && session.Contract.IsAvailable && EncounterConditionRules.Compatible(session.Contract.BossNumber, session.Contract.DifficultyIndex, Condition) &&
                     PrivateRoomRules.CanDepart(values, Proposed, session.Contract.BossNumber, session.Contract.DifficultyIndex);
             }
         }
