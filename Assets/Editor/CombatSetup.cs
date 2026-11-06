@@ -194,7 +194,7 @@ namespace ContractSlayers.Editor
             TrialSetup.Set(hud, "trainingText", TrialSetup.Text("TrainingStatus", "MUÑECO  300/300\nEsc: solicitar golpe de prueba", canvas,
                 new Vector2(1, 1), new Vector2(-40, -40), new Vector2(460, 90), 22));
             TrialSetup.Set(hud, "dummyHealthBar", TrialSetup.Bar("DummyHealth", canvas, new Vector2(1, 1), new Vector2(-40, -145), new Vector2(460, 24), new Color(0.65f, 0.43f, 0.15f)));
-            var controls = canvas.Find("Controls").GetComponent<TextMeshProUGUI>();
+            var controls = canvas.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "Controls");
             controls.text = "WASD Mover · Ratón Cámara · Central Fijar · Shift Correr\nLMB Ligero · Shift+LMB Pesado · Espacio Esquiva · RMB Bloqueo/Parry · Q Curar · Esc Pruebas";
             controls.rectTransform.sizeDelta = new Vector2(1800, 65);
             controls.fontSize = 21;

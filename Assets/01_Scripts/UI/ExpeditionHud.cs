@@ -22,6 +22,7 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Slider master;
         [SerializeField] private UnityEngine.UI.Slider music;
         [SerializeField] private UnityEngine.UI.Slider effects;
+        [SerializeField] private UnityEngine.UI.Slider interfaceVolume;
         [SerializeField] private UnityEngine.UI.Toggle invert;
         [SerializeField] private TMP_Text interactionHint;
         [SerializeField] private TMP_Text practiceHint;
@@ -37,10 +38,14 @@ namespace ContractSlayers
         private int roomRevision = -1;
         private string shownStatus;
         private int contractIndex;
+        private UiFeedback feedback;
+        private UiUpgradeView presentation;
         public ExpeditionScreen Screen => screen;
 
         private void Awake()
         {
+            feedback = GetComponent<UiFeedback>();
+            presentation = GetComponent<UiUpgradeView>();
             input.MenuChanged += OnMenuChanged;
             session.InteractionRequested += ShowService;
             horizontal.onValueChanged.AddListener(value => { session.Options.HorizontalSensitivity = value; ApplyOptions(); });
@@ -48,6 +53,8 @@ namespace ContractSlayers
             master.onValueChanged.AddListener(value => { session.Options.MasterVolume = value; ApplyOptions(); });
             music.onValueChanged.AddListener(value => { session.Options.MusicVolume = value; ApplyOptions(); });
             effects.onValueChanged.AddListener(value => { session.Options.EffectsVolume = value; ApplyOptions(); });
+            if (interfaceVolume != null) interfaceVolume.onValueChanged.AddListener(value =>
+            { session.Options.InterfaceVolume = value; feedback?.Play(UiSound.Click); });
             invert.onValueChanged.AddListener(value => { session.Options.InvertY = value; ApplyOptions(); });
             back.onClick.AddListener(() => Show(screen == ExpeditionScreen.Options ? optionsReturn : ExpeditionScreen.None));
             Show(ExpeditionScreen.Main);
@@ -82,29 +89,60 @@ namespace ContractSlayers
         }
 
         private void OpenOptions() { optionsReturn = screen; Show(ExpeditionScreen.Options); }
-        private void Action(int index, string label, Action callback, bool enabled = true)
+        public void BrowseContract(int index)
+        {
+            if (screen != ExpeditionScreen.Contracts || session.Busy || index < 0 || index >= session.Contracts.Length) return;
+            contractIndex = index;
+            feedback?.Play(UiSound.Contract);
+            RenderScreen();
+        }
+        private void Action(int index, string label, Action callback, bool enabled = true, UiSound cue = UiSound.Click)
         {
             var button = actions[index];
             button.gameObject.SetActive(true);
             button.GetComponentInChildren<TMP_Text>().text = label;
             button.interactable = enabled && !session.Busy;
+            bool profileAction = cue == UiSound.Purchase || cue == UiSound.Confirm &&
+                (screen == ExpeditionScreen.Record || screen == ExpeditionScreen.Attributes);
+            var presentation = button.GetComponent<UiControlFeedback>();
+            if (presentation != null)
+            {
+                presentation.Cue = profileAction ? UiSound.Click : cue;
+                presentation.BlockedMessage = screen == ExpeditionScreen.Smith ?
+                    ((index == 0 ? session.Progression.Profile.SwordRank : session.Progression.Profile.ShieldRank) >= 3 ? "RANGO MÁXIMO ADQUIRIDO" :
+                    !enabled && session.Progression.CanSave ? "RECURSOS INSUFICIENTES · Revisa la receta del siguiente rango." : "GUARDADO NO DISPONIBLE · Revisa el estado del perfil.") :
+                    "ACCIÓN BLOQUEADA · Revisa requisitos, preparación y estado de la sala.";
+            }
             button.onClick.RemoveAllListeners();
-            button.onClick.AddListener(() => { callback(); if (!session.Busy) RenderScreen(); });
+            button.onClick.AddListener(() =>
+            {
+                var previousProfile = session.Progression?.Profile;
+                callback();
+                if (!session.Busy) RenderScreen();
+                if (profileAction && session.Progression != null)
+                {
+                    bool saved = previousProfile != session.Progression.Profile;
+                    feedback?.Notify(saved ? cue : UiSound.Error, session.Progression.Message);
+                    presentation?.Pulse(!saved);
+                }
+            });
         }
 
         private void RenderScreen()
         {
-            panel.SetActive(screen != ExpeditionScreen.None || session.Busy);
+            if (panel.TryGetComponent<UiPanelMotion>(out var motion))
+                motion.SetVisible(screen != ExpeditionScreen.None || session.Busy, (int)screen);
+            else panel.SetActive(screen != ExpeditionScreen.None || session.Busy);
             optionsPanel.SetActive(screen == ExpeditionScreen.Options && !session.Busy);
             if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !session.Busy);
-            ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -210 : -110);
-            body.enableAutoSizing = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions || screen == ExpeditionScreen.Record;
-            body.fontSizeMax = 19; body.fontSizeMin = 14;
-            body.fontSize = body.enableAutoSizing ? 19 : 24;
+            ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -260 : -160);
+            body.enableAutoSizing = true;
+            body.fontSizeMax = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions || screen == ExpeditionScreen.Record ? 22 : 24;
+            body.fontSizeMin = 18;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
             foreach (var button in actions) { button.gameObject.SetActive(false); button.onClick.RemoveAllListeners(); }
             back.gameObject.SetActive(screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Result && screen != ExpeditionScreen.None && !session.Busy);
-            if (session.Busy) { title.text = "PREPARANDO EXPEDICIÓN"; body.text = session.Status; return; }
+            if (session.Busy) { title.text = "PREPARANDO EXPEDICIÓN"; body.text = session.Status; presentation?.RenderMenu(screen, session, contractIndex); return; }
             var contract = session.Contract;
             switch (screen)
             {
@@ -112,8 +150,8 @@ namespace ContractSlayers
                     title.text = "CONTRACT SLAYERS";
                     body.text = "GREMIO DE LOS CAZADORES\n\nPrepárate en el refugio. Estudia al Guardián de Ceniza.\nEsquiva, administra tu resistencia y aprovecha sus recuperaciones.\n\n" + session.Status;
                     if (session.Progression != null) body.text += "\n\n" + session.Progression.Message;
-                    Action(0, "Jugar solo", session.StartSession);
-                    Action(1, "Crear sala privada", session.CreatePrivateRoom);
+                    Action(0, "Jugar solo", () => { session.StartSession(); feedback?.WatchConnection(); });
+                    Action(1, "Crear sala privada", () => { session.CreatePrivateRoom(); feedback?.WatchConnection(); });
                     Action(2, "Unirse mediante código", () => Show(ExpeditionScreen.Join));
                     Action(3, "Opciones", OpenOptions);
                     Action(4, "Salir", session.QuitApplication);
@@ -121,7 +159,7 @@ namespace ContractSlayers
                 case ExpeditionScreen.Join:
                     title.text = "UNIRSE A SALA PRIVADA";
                     body.text = "Pide al anfitrión el código de seis caracteres.\nAmbos equipos deben usar la misma versión del juego y región.\n\n" + session.Status;
-                    Action(0, "Conectar", () => session.JoinPrivateRoom(roomCodeInput.text));
+                    Action(0, "Conectar", () => { session.JoinPrivateRoom(roomCodeInput.text); feedback?.WatchConnection(); });
                     Action(1, "Volver al menú", () => Show(ExpeditionScreen.Main));
                     break;
                 case ExpeditionScreen.Room:
@@ -129,7 +167,7 @@ namespace ContractSlayers
                     body.text = session.RoomDescription() + "\n\n" + contract.DisplayName + "\n" + session.ConditionDescription + "\nPago individual: " + session.ExpectedReward +
                         "\n\n" + (session.PartyReady ? "TODOS LISTOS" : "El anfitrión propone y todos confirman.") + "\n\n" + session.Status;
                     Action(0, "Tablón de contratos", () => Show(ExpeditionScreen.Contracts), session.IsRefuge);
-                    Action(1, "Confirmar preparación", session.ConfirmPreparation, session.IsRefuge && session.ContractProposed);
+                    Action(1, "Confirmar preparación", session.ConfirmPreparation, session.IsRefuge && session.ContractProposed, UiSound.Confirm);
                     Action(2, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.IsRefuge && session.PartyReady);
                     Action(3, "Continuar", () => Show(ExpeditionScreen.None));
                     Action(4, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
@@ -165,11 +203,11 @@ namespace ContractSlayers
                         session.ConditionDescription + "\nPago individual: " + session.ExpectedReward + "\n" +
                         (session.PartyReady ? "LISTOS PARA PARTIR" : "Falta confirmar preparación.") + "\n" +
                         (session.IsOnline ? session.RoomDescription(false) : Wallet(session.Progression.Profile));
-                    Action(0, "Ficha anterior", () => contractIndex = (contractIndex + session.Contracts.Length - 1) % session.Contracts.Length, session.Contracts.Length > 0);
-                    Action(1, "Ficha siguiente", () => contractIndex = (contractIndex + 1) % session.Contracts.Length, session.Contracts.Length > 0);
+                    Action(0, "Ficha anterior", () => contractIndex = (contractIndex + session.Contracts.Length - 1) % session.Contracts.Length, session.Contracts.Length > 0, UiSound.Contract);
+                    Action(1, "Ficha siguiente", () => contractIndex = (contractIndex + 1) % session.Contracts.Length, session.Contracts.Length > 0, UiSound.Contract);
                     Action(2, viewed.DifficultyIndex == 1 ? "Proponer / elegir condición" : "Proponer esta ficha", () =>
-                    { session.SelectContract(viewed.Id); Show(viewed.DifficultyIndex == 1 ? ExpeditionScreen.Conditions : ExpeditionScreen.Contracts); }, session.IsHost && session.IsRefuge);
-                    Action(3, "Confirmar propuesta", session.ConfirmPreparation, session.ContractProposed && contract.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, contract.Id));
+                    { session.SelectContract(viewed.Id); Show(viewed.DifficultyIndex == 1 ? ExpeditionScreen.Conditions : ExpeditionScreen.Contracts); }, session.IsHost && session.IsRefuge, UiSound.Contract);
+                    Action(3, "Confirmar propuesta", session.ConfirmPreparation, session.ContractProposed && contract.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, contract.Id), UiSound.Confirm);
                     Action(4, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.PartyReady && contract.IsAvailable && session.Progression.CanSave);
                     break;
                 case ExpeditionScreen.Conditions:
@@ -183,15 +221,15 @@ namespace ContractSlayers
                     {
                         var condition = (EncounterCondition)i;
                         Action(i, EncounterConditionRules.Name(condition), () => session.SelectCondition(condition),
-                            session.IsHost && session.IsRefuge && contract.DifficultyIndex == 1);
+                            session.IsHost && session.IsRefuge && contract.DifficultyIndex == 1, UiSound.Contract);
                     }
                     Action(4, "Volver al tablón", () => Show(ExpeditionScreen.Contracts));
                     break;
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
                     body.text = SmithDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
-                    Action(0, "Mejorar espada · siguiente rango", () => session.BuyFirstUpgrade(EquipmentSlot.Sword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave);
-                    Action(1, "Mejorar escudo · siguiente rango", () => session.BuyFirstUpgrade(EquipmentSlot.Shield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave);
+                    Action(0, "Mejorar espada · siguiente rango", () => session.BuyFirstUpgrade(EquipmentSlot.Sword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave, UiSound.Purchase);
+                    Action(1, "Mejorar escudo · siguiente rango", () => session.BuyFirstUpgrade(EquipmentSlot.Shield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave, UiSound.Purchase);
                     break;
                 case ExpeditionScreen.Record:
                     title.text = "REGISTRO DEL CAZADOR";
@@ -200,7 +238,7 @@ namespace ContractSlayers
                     {
                         var ability = (ActiveAbility)i;
                         Action(i, "Equipar " + CampaignRules.AbilityName(ability), () => session.EquipAbility(ability), session.Progression.CanSave &&
-                            session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(ability)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(ability));
+                            session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(ability)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(ability), UiSound.Confirm);
                     }
                     Action(3, "Asignar / reasignar atributos", () => Show(ExpeditionScreen.Attributes));
                     if (session.TutorialSavePending) Action(4, "Reintentar guardado de práctica", session.RetryProfileSave);
@@ -209,10 +247,10 @@ namespace ContractSlayers
                     var profile = session.Progression.Profile;
                     title.text = "ATRIBUTOS";
                     body.text = AttributeDescription(profile) + "\n\n" + session.Progression.Message;
-                    Action(0, "+1 Vida", () => session.AssignPoints(profile.HealthPoints + 1, profile.StaminaPoints, profile.SpeedPoints), profile.AvailablePoints > 0 && profile.HealthPoints < 3 && session.Progression.CanSave);
-                    Action(1, "+1 Resistencia", () => session.AssignPoints(profile.HealthPoints, profile.StaminaPoints + 1, profile.SpeedPoints), profile.AvailablePoints > 0 && profile.StaminaPoints < 3 && session.Progression.CanSave);
-                    Action(2, "+1 Velocidad", () => session.AssignPoints(profile.HealthPoints, profile.StaminaPoints, profile.SpeedPoints + 1), profile.AvailablePoints > 0 && profile.SpeedPoints < 3 && session.Progression.CanSave);
-                    Action(3, "Recuperar todos los puntos · gratis", () => session.AssignPoints(0, 0, 0), session.Progression.CanSave);
+                    Action(0, "+1 Vida", () => session.AssignPoints(profile.HealthPoints + 1, profile.StaminaPoints, profile.SpeedPoints), profile.AvailablePoints > 0 && profile.HealthPoints < 3 && session.Progression.CanSave, UiSound.Confirm);
+                    Action(1, "+1 Resistencia", () => session.AssignPoints(profile.HealthPoints, profile.StaminaPoints + 1, profile.SpeedPoints), profile.AvailablePoints > 0 && profile.StaminaPoints < 3 && session.Progression.CanSave, UiSound.Confirm);
+                    Action(2, "+1 Velocidad", () => session.AssignPoints(profile.HealthPoints, profile.StaminaPoints, profile.SpeedPoints + 1), profile.AvailablePoints > 0 && profile.SpeedPoints < 3 && session.Progression.CanSave, UiSound.Confirm);
+                    Action(3, "Recuperar todos los puntos · gratis", () => session.AssignPoints(0, 0, 0), session.Progression.CanSave, UiSound.Confirm);
                     Action(4, "Volver al registro", () => Show(ExpeditionScreen.Record));
                     break;
                 case ExpeditionScreen.Training:
@@ -232,6 +270,7 @@ namespace ContractSlayers
                     master.SetValueWithoutNotify(session.Options.MasterVolume);
                     music.SetValueWithoutNotify(session.Options.MusicVolume);
                     effects.SetValueWithoutNotify(session.Options.EffectsVolume);
+                    if (interfaceVolume != null) interfaceVolume.SetValueWithoutNotify(session.Options.InterfaceVolume);
                     invert.SetIsOnWithoutNotify(session.Options.InvertY);
                     break;
                 case ExpeditionScreen.Result:
@@ -249,6 +288,7 @@ namespace ContractSlayers
                     break;
             }
             if (session.UsingTestProfile) body.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + body.text;
+            presentation?.RenderMenu(screen, session, contractIndex);
         }
 
         private void Emit(TrainingAttack attack) { Show(ExpeditionScreen.None); session.StopPractice(); input.RequestTestAttack(attack); }
@@ -260,7 +300,6 @@ namespace ContractSlayers
                 "F · " + session.CurrentInteraction.DisplayName : "";
             practiceHint.text = ready && session.TutorialSavePending ? "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador." :
                 ready && session.PracticeActive ? PracticeInstruction(session.PracticeStep) :
-                ready && session.IsRefuge && session.PracticeCompleted ? "Práctica completada · F junto al muñeco permite repetirla." :
                 ready && !session.IsRefuge && session.Boss != null && !session.Boss.EncounterEnabled ? "ZONA SEGURA · Cruza el arco para iniciar el contrato." : "";
             if (ready && session.IsOnline && !session.IsRefuge && session.Boss != null && session.Boss.EncounterEnabled && !IsFinished())
                 practiceHint.text = session.Hunter.CooperationHint();
@@ -271,6 +310,7 @@ namespace ContractSlayers
             {
                 profileRevision = session.Progression.Revision;
                 shownReward = session.AppliedReward;
+                if (shownReward != null) feedback?.ShowReward(shownReward);
                 if (screen != ExpeditionScreen.None) RenderScreen();
             }
             int revision = session.Room != null && session.Room.Object.IsValid ? session.Room.Revision : -1;

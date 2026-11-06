@@ -12,6 +12,7 @@ namespace ContractSlayers
         [Range(0, 1)] public float MasterVolume = 1;
         [Range(0, 1)] public float MusicVolume = 0.5f;
         [Range(0, 1)] public float EffectsVolume = 1;
+        [Range(0, 1)] public float InterfaceVolume = .75f;
         public void Apply(HunterCamera camera)
         {
             camera.Sensitivity = HorizontalSensitivity;

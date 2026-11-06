@@ -35,9 +35,11 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Button retryButton;
         [SerializeField] private TMP_Text cooperativeText;
         [SerializeField] private GameObject cooperativePanel;
+        private UiUpgradeView presentation;
 
         private void Awake()
         {
+            presentation = GetComponent<UiUpgradeView>();
             if (bossCueText != null) { bossCueText.enableAutoSizing = true; bossCueText.fontSizeMin = 16; bossCueText.fontSizeMax = 21; }
             if (session.IsExpedition) return;
             input.MenuChanged += ShowMenu;
@@ -57,7 +59,13 @@ namespace ContractSlayers
             ShowMenu(input.MenuOpen);
         }
 
-        private void ShowMenu(bool open) => menu.SetActive(open);
+        private void ShowMenu(bool open) => SetPanel(menu, open);
+
+        private static void SetPanel(GameObject panel, bool open)
+        {
+            if (panel.TryGetComponent<UiPanelMotion>(out var motion)) motion.SetVisible(open, open ? 1 : 0);
+            else panel.SetActive(open);
+        }
 
         private void Update()
         {
@@ -66,14 +74,14 @@ namespace ContractSlayers
             var boss = session.Boss;
             bool bossReady = boss != null && boss.Object != null && boss.Object.IsValid;
             bool finished = bossReady && (boss.Result == AttemptPhase.Victory || boss.Result == AttemptPhase.Defeat);
-            resultPanel.SetActive(finished && !session.IsExpedition);
+            SetPanel(resultPanel, finished && !session.IsExpedition);
             resultText.text = finished && boss.Result == AttemptPhase.Victory ? "VICTORIA\nGuardián de Ceniza derrotado" :
                 "DERROTA\nObserva la preparación. Castiga la recuperación.";
             retryButton.interactable = ready && !session.Busy;
             if (!session.IsExpedition)
             {
                 input.SetUiCapture(finished);
-                menu.SetActive(input.MenuOpen && !finished);
+                SetPanel(menu, input.MenuOpen && !finished);
             }
             healthBar.value = ready ? hunter.Health / hunter.MaxHealth : 0f;
             staminaBar.value = ready ? hunter.Stamina / hunter.MaxStamina : 0f;
@@ -133,6 +141,8 @@ namespace ContractSlayers
                     "Condición: " + EncounterConditionRules.Name(session.Condition);
             }
         }
+
+        private void LateUpdate() => presentation?.RenderCombat(session);
 
         private static string ActionName(HunterAction action) => action switch
         {

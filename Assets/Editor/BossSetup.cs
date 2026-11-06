@@ -226,15 +226,15 @@ namespace ContractSlayers.Editor
             var canvas = GameObject.Find("TrialHUD").transform;
             var hud = canvas.GetComponent<TrialHud>();
             var topRight = new Vector2(1, 1);
-            var training = canvas.Find("TrainingStatus").GetComponent<TextMeshProUGUI>();
+            var training = canvas.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "TrainingStatus");
             training.text = "Guardián de Ceniza\nVIDA 900/900 · FASE 1\nPOSTURA 0/100";
             training.rectTransform.sizeDelta = new Vector2(500, 100);
             training.rectTransform.anchoredPosition = new Vector2(-40, -35);
-            var posture = canvas.Find("BossPosture")?.GetComponent<UnityEngine.UI.Slider>() ??
+            var posture = canvas.GetComponentsInChildren<UnityEngine.UI.Slider>(true).SingleOrDefault(t => t.name == "BossPosture") ??
                 TrialSetup.Bar("BossPosture", canvas, topRight, new Vector2(-40, -180), new Vector2(460, 18), new Color(0.8f, 0.65f, 0.3f));
             posture.value = 0;
             TrialSetup.Set(hud, "bossPostureBar", posture);
-            var cue = canvas.Find("BossCue")?.GetComponent<TextMeshProUGUI>() ??
+            var cue = canvas.GetComponentsInChildren<TextMeshProUGUI>(true).SingleOrDefault(t => t.name == "BossCue") ??
                 TrialSetup.Text("BossCue", "", canvas, topRight, new Vector2(-40, -215), new Vector2(460, 150), 21);
             cue.textWrappingMode = TextWrappingModes.Normal;
             TrialSetup.Set(hud, "bossCueText", cue);
@@ -245,7 +245,7 @@ namespace ContractSlayers.Editor
             menu.Find("Title").GetComponent<TextMeshProUGUI>().text = "GUARDIÁN DE CENIZA";
             menu.Find("ResetHunter/Label").GetComponent<TextMeshProUGUI>().text = "Reintentar encuentro";
             menu.Find("Note").GetComponent<TextMeshProUGUI>().text = "La simulación sigue activa en el menú.\nReintentar restaura ambos combatientes.\nSin recompensas ni guardado.";
-            canvas.Find("Controls").GetComponent<TextMeshProUGUI>().text =
+            canvas.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "Controls").text =
                 "WASD Mover · Ratón Cámara · Central Fijar · Shift Correr\nLMB Ligero · Shift+LMB Pesado · Espacio Esquiva · RMB Bloqueo/Parry · Q Curar · Esc Menú";
             if (canvas.Find("EncounterResult") == null)
             {

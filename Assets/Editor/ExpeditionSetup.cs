@@ -323,8 +323,8 @@ namespace ContractSlayers.Editor
             var resourceArray = settings.FindProperty("gameplayHud"); resourceArray.arraySize = resources.Length;
             for (int i = 0; i < resources.Length; i++) { resourceArray.GetArrayElementAtIndex(i).objectReferenceValue = resources[i]; resources[i].SetActive(false); }
             settings.ApplyModifiedPropertiesWithoutUndo();
-            canvas.Find("BossPosture").gameObject.SetActive(false);
-            canvas.Find("BossCue").gameObject.SetActive(false);
+            canvas.GetComponentsInChildren<UnityEngine.UI.Slider>(true).Single(t => t.name == "BossPosture").gameObject.SetActive(false);
+            canvas.GetComponentsInChildren<TextMeshProUGUI>(true).Single(t => t.name == "BossCue").gameObject.SetActive(false);
         }
 
         private static AudioClip CreateMusic()
