@@ -20,10 +20,19 @@ namespace ContractSlayers
         [SerializeField] private AudioClip tailCue;
         [SerializeField] private AudioClip impactCue;
         [SerializeField] private AudioClip breakCue;
+        [SerializeField] private Animator animator;
         private MaterialPropertyBlock properties;
         private BossState lastState;
         private int lastTick = -1;
         private int lastAttempt;
+        private float previousHealth;
+        private float hitTime = -10;
+        private int animationState;
+        private int animationTick;
+        private int blendFrom;
+        private float animationTime;
+        private float blendFromTime;
+        private float blendStarted;
 
         public static string Cue(BossState state, BossPattern pattern, int step, int strikes)
         {
@@ -50,7 +59,8 @@ namespace ContractSlayers
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
             float windup = Mathf.Clamp01(elapsed / boss.Attack.Timing.Windup);
             float impact = Mathf.Clamp01((elapsed - boss.Attack.Timing.Windup) / boss.Attack.Timing.Active);
-            ApplyPose(state, boss.Pattern, windup, impact, elapsed);
+            if (animator != null) Animate(state);
+            else ApplyPose(state, boss.Pattern, windup, impact, elapsed);
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, boss.Step);
@@ -66,6 +76,65 @@ namespace ContractSlayers
                 if (sound != null) audioSource.PlayOneShot(sound);
                 lastState = state; lastTick = boss.StartedTick;
             }
+        }
+
+        // These authored clip sections are retimed to the actual tick windows, including linked recoveries.
+        public static float AttackAnimationTime(ActionTiming timing, float recovery, int ticks, float delta)
+        {
+            int windup = CombatRules.Ticks(timing.Windup, delta), active = CombatRules.Ticks(timing.Active, delta);
+            if (ticks < windup) return .4f * Mathf.Clamp01((float)ticks / windup);
+            if (ticks < windup + active) return .4f + .2f * (ticks - windup) / active;
+            return .6f + .4f * Mathf.Clamp01((float)(ticks - windup - active) / Mathf.Max(1, CombatRules.Ticks(recovery, delta)));
+        }
+
+        public static string AnimationName(BossState state, BossPattern pattern, int step)
+        {
+            if (state == BossState.Dead) return "Death";
+            if (state == BossState.Staggered) return "Stagger";
+            if (state == BossState.PhaseTransition) return "Phase";
+            if (state == BossState.Approach) return "Walk";
+            if (state == BossState.Preparation || state == BossState.Attacking || state == BossState.Recovery)
+                return pattern == BossPattern.Bite ? "Bite" + (step + 1) : pattern.ToString();
+            return "Idle";
+        }
+
+        private void Animate(BossState state)
+        {
+            float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
+            bool reset = lastAttempt != boss.Attempt;
+            if (reset) { previousHealth = boss.Health; hitTime = -10; animationState = 0; }
+            if (boss.Health < previousHealth) hitTime = clock;
+            previousHealth = boss.Health;
+            string name = AnimationName(state, boss.Pattern, boss.Step);
+            float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
+            float time = boss.InSequence ? AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
+                boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 3) :
+                state == BossState.Staggered ? Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration) :
+                state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
+                Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed / 1.7f : 1 / 3f), 1);
+            // A flinch may not hide a committed attack's warning or active pose.
+            if ((state == BossState.Idle || state == BossState.Approach || state == BossState.Recovery) && clock - hitTime < .6f)
+            { name = "Hit"; time = Mathf.Clamp01((clock - hitTime) / .6f); }
+            int hash = Animator.StringToHash("Base Layer." + name);
+            int tick = boss.InSequence ? boss.StartedTick : 0;
+            if (hash != animationState || tick != animationTick)
+            {
+                blendFrom = animationState; blendFromTime = animationTime; blendStarted = clock;
+                animationState = hash; animationTick = tick;
+            }
+            animator.speed = 0;
+            animator.applyRootMotion = false;
+            float blend = Mathf.Clamp01((clock - blendStarted) / .08f);
+            // Explicit render-time sampling keeps peers aligned and survives late observation or skipped frames.
+            if (blendFrom != 0 && blend < 1)
+            {
+                animator.Play(blendFrom, 0, blendFromTime);
+                animator.Update(0);
+                animator.CrossFade(animationState, .08f, 0, time, blend);
+            }
+            else animator.Play(animationState, 0, time);
+            animator.Update(0);
+            animationTime = time;
         }
 
         // Cosmetic poses and preview methods never move the authoritative root or confirm damage.
