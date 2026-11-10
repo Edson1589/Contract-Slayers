@@ -7,11 +7,20 @@ namespace ContractSlayers
         public int ReadyTick;
         public int ExpiresTick;
         public bool IsActive(int tick) => tick < ExpiresTick;
-        public bool TryActivate(ActiveAbility ability, HunterAction action, int tick, float deltaTime)
+        public bool TryConsumeReplica(int tick)
         {
-            if (action != HunterAction.Ready || tick < ReadyTick || ability < ActiveAbility.Aliento || ability > ActiveAbility.Desafio) return false;
-            ReadyTick = tick + CombatRules.Ticks(ability == ActiveAbility.Aliento ? 30 : 35, deltaTime);
-            ExpiresTick = ability == ActiveAbility.Desafio ? tick + CombatRules.Ticks(5, deltaTime) : 0;
+            if (!IsActive(tick)) return false;
+            ExpiresTick = 0;
+            return true;
+        }
+        public bool TryActivate(ActiveAbility ability, HunterAction action, int tick, float deltaTime,
+            TreeAllocation tree = default, bool recentParry = false, bool missingStamina = true)
+        {
+            if (action != HunterAction.Ready || tick < ReadyTick || ability < ActiveAbility.Aliento || ability > ActiveAbility.Replica ||
+                ability == ActiveAbility.Replica && !recentParry || ability == ActiveAbility.Aliento && !missingStamina) return false;
+            ReadyTick = tick + CombatRules.Ticks((ability == ActiveAbility.Replica ? 26 : ability == ActiveAbility.Aliento ? 30 : 35) * UpgradeTreeRules.Cooldown(tree), deltaTime);
+            ExpiresTick = ability == ActiveAbility.Replica ? tick + CombatRules.Ticks(4 + UpgradeTreeRules.UsageExtension(tree), deltaTime) :
+                ability == ActiveAbility.Desafio ? tick + CombatRules.Ticks(5, deltaTime) : 0;
             return true;
         }
     }
@@ -21,11 +30,12 @@ namespace ContractSlayers
         public PlayerRef Player;
         public NetworkBool Pending;
         public int ExpiresTick;
-        public void Request(PlayerRef player) { Player = player; Pending = true; }
+        public float UsageExtension;
+        public void Request(PlayerRef player, float usageExtension = 0) { Player = player; Pending = true; UsageExtension = usageExtension; }
         public bool AtBoundary(int tick, float deltaTime, bool valid)
         {
             if (!valid) { this = default; return false; }
-            if (Pending) { Pending = false; ExpiresTick = tick + CombatRules.Ticks(5, deltaTime); }
+            if (Pending) { Pending = false; ExpiresTick = tick + CombatRules.Ticks(5 + UsageExtension, deltaTime); }
             return tick < ExpiresTick;
         }
     }

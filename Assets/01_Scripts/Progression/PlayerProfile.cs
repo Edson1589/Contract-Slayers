@@ -15,6 +15,8 @@ namespace ContractSlayers
         public int InitialGroupSize;
         public float Seconds;
         public bool Eligible;
+        public bool FeatEligible;
+        public string GrantedAchievements;
         public long ConfirmedAt;
         public int GuildFragments, CryptSteel, RuinShards, GrantedPm;
         public string AttemptId;
@@ -32,7 +34,7 @@ namespace ContractSlayers
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
         public const string ImpulsoId = "impulso";
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
@@ -46,6 +48,8 @@ namespace ContractSlayers
         public List<string> Techniques = new List<string> { ImpulsoId };
         public List<string> Achievements = new List<string>();
         public List<HuntRecord> Hunts = new List<HuntRecord>();
+        public TreeAllocation Tree;
+        public bool AshSwordOwned, AshSwordEquipped;
         // Legacy fields remain serialized for migration; XP and allocations no longer drive gameplay.
         public int Coins;
         public int Iron;
@@ -66,36 +70,47 @@ namespace ContractSlayers
         public List<string> LegendarySeals = new List<string>();
         public bool SupremeGuild;
         public List<RewardReceipt> Rewards = new List<RewardReceipt>();
-        public int AvailablePoints => 0;
+        public int AvailablePoints => CreditedPm - UpgradeTreeRules.Spent(Tree);
 
         public PlayerProfile Copy() => JsonUtility.FromJson<PlayerProfile>(JsonUtility.ToJson(this));
 
         public bool IsValid()
         {
             if (Version != CurrentVersion || !Guid.TryParseExact(ProfileId, "N", out _) || Coins < 0 || Iron < 0 || Fangs < 0 || Cores < 0 ||
-                GuildFragments < 0 || CryptSteel < 0 || RuinShards < 0 || ArchivedIron < 0 || ArchivedCores < 0 || CreditedPm < 0 || CreditedPm > 30 ||
+                GuildFragments < 0 || CryptSteel < 0 || RuinShards < 0 || ArchivedIron < 0 || ArchivedCores < 0 || CreditedPm < 0 ||
+                !UpgradeTreeRules.Valid(Tree, CreditedPm) || AshSwordEquipped && !AshSwordOwned ||
+                AshSwordOwned && (Recipes == null || !Recipes.Contains(CampaignRules.BossIds[0])) ||
                 SwordRank < 0 || SwordRank > 3 || ShieldRank < 0 || ShieldRank > 3 || Rewards == null ||
                 !ValidIds(UnlockedAbilities) || !ValidIds(Victories) || !ValidIds(UnlockedContracts) || !ValidIds(LegendarySeals) ||
                 !ValidIds(Seals) || !ValidIds(Recipes) || !ValidIds(Techniques) || !ValidIds(Achievements) || Hunts == null ||
                 !Seals.All(id => CampaignRules.BossIds.Contains(id)) || !UnlockedAbilities.Contains(ImpulsoId) ||
-                !UnlockedAbilities.Contains(EquippedAbility) || !UnlockedAbilities.All(id => id == "impulso" || id == "aliento" || id == "desafio") ||
+                !UnlockedAbilities.Contains(EquippedAbility) || !UnlockedAbilities.All(id => id == "impulso" || id == "aliento" || id == "desafio" || id == "replica-de-ceniza") ||
                 !CampaignRules.AbilityUnlocked(CampaignRules.Ability(EquippedAbility), CampaignRules.VictoryMask(this, 0)) ||
                 !Victories.All(id => CampaignRules.TryContract(id, out _, out int difficulty) && difficulty == 0) ||
                 !UnlockedContracts.All(id => CampaignRules.Eligible(this, id)) ||
                 SupremeGuild != (CampaignRules.SealMask(this) == 31)) return false;
             if (Hunts.Any(h => h == null || !CampaignRules.BossIds.Contains(h.BossId) || h.Victories < 0 || h.Defeats < 0 ||
+                h.NoDamageWins < 0 || h.NoHealingWins < 0 || h.NoDamageWins > h.Victories || h.NoHealingWins > h.Victories ||
                 h.BestSeconds == null || h.BestSeconds.Length != 4 || h.BestSeconds.Any(t => !HunterResourceRules.IsFinite(t) || t < 0)) ||
                 Hunts.Select(h => h.BossId).Distinct().Count() != Hunts.Count) return false;
             var attempts = new HashSet<string>(StringComparer.Ordinal);
             foreach (var receipt in Rewards)
                 if (!HuntResultRules.Valid(receipt, ProfileId) || !attempts.Add(receipt.AttemptId) ||
-                    receipt.GrantedPm < 0 || receipt.GrantedPm > 2 || receipt.GrantedSupremeGuild && !SupremeGuild ||
+                    receipt.GrantedPm < 0 || receipt.GrantedPm > 6 || receipt.GrantedSupremeGuild && !SupremeGuild ||
                     !string.IsNullOrEmpty(receipt.GrantedSeal) && !Seals.Contains(receipt.GrantedSeal)) return false;
             return true;
         }
 
         internal static PlayerProfile Migrate(PlayerProfile legacy)
         {
+            if (legacy.Version == 4)
+            {
+                legacy.Version = CurrentVersion;
+                if (!legacy.IsValid()) return null;
+                legacy.MigrationVersion = CurrentVersion;
+                CampaignRules.Synchronize(legacy);
+                return legacy.IsValid() ? legacy : null;
+            }
             if (legacy.Version < 1 || legacy.Version > 3 || legacy.Coins < 0 || legacy.Iron < 0 || legacy.Fangs < 0 || legacy.Cores < 0 ||
                 legacy.Experience < 0 || legacy.Level < 1 || legacy.Level > 10 || legacy.SwordRank < 0 || legacy.SwordRank > 3 ||
                 legacy.ShieldRank < 0 || legacy.ShieldRank > 3 || !ValidIds(legacy.Victories) ||
@@ -135,16 +150,27 @@ namespace ContractSlayers
 
     public static class EquipmentRules
     {
-        public const int FirstRankCoins = 150;
-        public const int FirstRankIron = 2;
-        public static float DamageMultiplier(int rank) => 1f + 0.08f * Mathf.Clamp(rank, 0, 3);
+        public const int FirstRankCoins = 100;
+        public const int FirstRankIron = 0;
+        public static float DamageMultiplier(int rank) => 1f + 0.04f * Mathf.Clamp(rank, 0, 3);
         public static float BlockCostMultiplier(int rank) => 1f - 0.05f * Mathf.Clamp(rank, 0, 3);
-        public static int Coins(int nextRank) => nextRank == 1 ? 150 : nextRank == 2 ? 300 : nextRank == 3 ? 500 : 0;
+        public static int Coins(int nextRank) => nextRank == 1 ? 100 : nextRank == 2 ? 220 : nextRank == 3 ? 360 : 0;
+        public static int Rank(PlayerProfile p, EquipmentSlot slot) => slot switch
+        { EquipmentSlot.Sword => p.SwordRank, EquipmentSlot.Shield => p.ShieldRank, _ => 0 };
+        public static int MaxRank(EquipmentSlot slot) => slot == EquipmentSlot.Sword || slot == EquipmentSlot.Shield ? 3 : 0;
+        public static void SetRank(PlayerProfile p, EquipmentSlot slot, int rank)
+        {
+            switch (slot)
+            {
+                case EquipmentSlot.Sword: p.SwordRank = rank; break;
+                case EquipmentSlot.Shield: p.ShieldRank = rank; break;
+            }
+        }
         public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot)
         {
-            if (slot != EquipmentSlot.Sword && slot != EquipmentSlot.Shield) return false;
-            int next = (slot == EquipmentSlot.Sword ? profile.SwordRank : profile.ShieldRank) + 1;
-            return next <= 3 && profile.Coins >= Coins(next) && (next == 1 ? profile.Iron >= 2 : next == 2 ? profile.Fangs >= 3 : profile.Cores >= 4);
+            if (!Enum.IsDefined(typeof(EquipmentSlot), slot)) return false;
+            int next = Rank(profile, slot) + 1;
+            return next <= MaxRank(slot) && profile.Coins >= Coins(next) && profile.GuildFragments >= next;
         }
     }
 }

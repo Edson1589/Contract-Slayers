@@ -94,7 +94,8 @@ namespace ContractSlayers.Editor
             Require(PrivateRoomRules.ValidCode(PrivateRoomRules.NormalizeCode(" ab2xyz ")) &&
                 !PrivateRoomRules.ValidCode("AB0I12") && !PrivateRoomRules.ValidCode("ABCDE") && !PrivateRoomRules.ValidCode(null), "Invalid room codes must fail locally.");
             Require(PrivateRoomRules.ValidCode(PrivateRoomRules.CreateCode()), "Generated code must be joinable.");
-            var member = new RoomMember { ProfileReceived = true, CanSave = true, Ready = true, SwordRank = 1, ShieldRank = 0 };
+            var member = PrivateRoomRules.Loadout(new PlayerProfile { SwordRank = 1, TutorialSkipped = true });
+            member.ProfileReceived = true; member.CanSave = true; member.Ready = true;
             Require(PrivateRoomRules.CanDepart(new[] { member }, true) && PrivateRoomRules.CanDepart(Enumerable.Repeat(member, 4), true), "One through four ready players must depart.");
             Require(!PrivateRoomRules.CanDepart(Array.Empty<RoomMember>(), true) && !PrivateRoomRules.CanDepart(Enumerable.Repeat(member, 5), true) &&
                 !PrivateRoomRules.CanDepart(new[] { member }, false), "Empty, over-capacity and unproposed rooms must not depart.");
@@ -124,16 +125,17 @@ namespace ContractSlayers.Editor
                 string hostPath = Path.Combine(directory, "host.json"), clientPath = Path.Combine(directory, "client.json");
                 var host = new PlayerProgression(new ProfileStore(hostPath));
                 var client = new PlayerProgression(new ProfileStore(clientPath));
-                var reward = new RewardReceipt { AttemptId = "shared-attempt", ContractId = PlayerProfile.InitialContractId,
-                    RewardId = PlayerProfile.InitialContractId + ":shared-attempt", Coins = 100, Iron = 2, Experience = 100 };
+                string attempt = Guid.NewGuid().ToString("N");
+                var reward = HuntResultRules.Create(host.Profile.ProfileId, attempt, 1, AttemptPhase.Victory, default, 1, 90, true);
                 Require(host.TryReward(reward, out _) && client.Profile.Coins == 0, "Host payment must never write the client profile.");
-                Require(client.TryReward(reward, out _) && client.TryReward(reward, out _) && host.TryReward(reward, out _), "Each player must accept one full personal reward.");
+                var clientReward = HuntResultRules.Create(client.Profile.ProfileId, attempt, 1, AttemptPhase.Victory, default, 1, 90, true);
+                Require(client.TryReward(clientReward, out _) && client.TryReward(clientReward, out _) && host.TryReward(reward, out _), "Each player must accept one full personal reward.");
                 var reloadedHost = new PlayerProgression(new ProfileStore(hostPath));
                 var reloadedClient = new PlayerProgression(new ProfileStore(clientPath));
-                Require(reloadedHost.Profile.Coins == 100 && reloadedClient.Profile.Coins == 100 &&
+                Require(reloadedHost.Profile.Coins == 120 && reloadedClient.Profile.Coins == 120 &&
                     reloadedHost.Profile.Rewards.Count == 1 && reloadedClient.Profile.Rewards.Count == 1,
                     "Shared attempt must pay in full once per independent profile across reload.");
-                Require(reloadedClient.TryAssignPoints(1, 0, 0) && reloadedHost.Profile.HealthPoints == 0,
+                Require(reloadedClient.TryBuyNode(5, 1) && reloadedHost.Profile.Tree.Rank(5) == 0,
                     "Client loadout preparation must not change host progress.");
             }
             finally

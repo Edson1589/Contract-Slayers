@@ -35,6 +35,7 @@ namespace ContractSlayers
     {
         public string BossId;
         public int Victories, Defeats;
+        public int NoDamageWins, NoHealingWins;
         public float[] BestSeconds = new float[4];
     }
 
@@ -46,19 +47,21 @@ namespace ContractSlayers
         public HuntMetrics Metrics;
         public float Seconds;
         public NetworkBool Eligible;
+        public NetworkBool FeatEligible;
         public long ConfirmedAt;
 
         public static HuntResultMessage From(RewardReceipt receipt) => new HuntResultMessage
         {
             Owner = receipt.OwnerId, Attempt = receipt.AttemptId, Boss = Array.IndexOf(CampaignRules.BossIds, receipt.BossId) + 1,
             GroupSize = receipt.InitialGroupSize, Result = receipt.Result, Metrics = receipt.Metrics, Seconds = receipt.Seconds,
-            Eligible = receipt.Eligible, ConfirmedAt = receipt.ConfirmedAt
+            Eligible = receipt.Eligible, FeatEligible = receipt.FeatEligible, ConfirmedAt = receipt.ConfirmedAt
         };
         public RewardReceipt Receipt()
         {
             if (Boss < 1 || Boss > 5) return null;
             var receipt = HuntResultRules.Create(Owner.ToString(), Attempt.ToString(), Boss, Result, Metrics, GroupSize, Seconds, Eligible);
             receipt.ConfirmedAt = ConfirmedAt;
+            receipt.FeatEligible = FeatEligible;
             return receipt;
         }
     }
@@ -70,6 +73,10 @@ namespace ContractSlayers
         public static bool Participated(HuntMetrics metrics, int size, float health, float posture, float delta) => size == 1 ||
             metrics.Contributions >= 2 && metrics.LastContributionTick - metrics.FirstContributionTick >= CombatRules.Ticks(2, delta) &&
             (metrics.Damage * 50 >= health || metrics.Posture * 20 >= posture || metrics.Rescues > 0);
+
+        public static bool QualifiedForFeats(HuntMetrics metrics, int size, float health, float posture, int phases, bool standing, bool present) =>
+            present && standing && metrics.Falls == 0 && metrics.Phases == phases && (size == 1 ||
+            (metrics.PhaseContributions & phases) == phases && (metrics.Damage * 50 >= health || metrics.Posture * 20 >= posture));
 
         public static RewardReceipt Create(string owner, string attempt, int boss, AttemptPhase result, HuntMetrics metrics,
             int size, float seconds, bool eligible)
@@ -90,6 +97,7 @@ namespace ContractSlayers
                 !CampaignRules.TryContract(receipt.ContractId, out int boss, out int difficulty) || difficulty != 0 ||
                 receipt.BossId != CampaignRules.BossIds[boss - 1] || receipt.InitialGroupSize < 1 || receipt.InitialGroupSize > 4 ||
                 !HunterResourceRules.IsFinite(receipt.Seconds) || receipt.Seconds < 0 || !receipt.Metrics.IsValid ||
+                receipt.FeatEligible && (!receipt.Eligible || receipt.Result != AttemptPhase.Victory || receipt.Metrics.Falls != 0) ||
                 receipt.ConfirmedAt <= 0 || receipt.Result != AttemptPhase.Victory && receipt.Result != AttemptPhase.Defeat &&
                 receipt.Result != AttemptPhase.Abandoned) return false;
             var expected = Create(owner, receipt.AttemptId, boss, receipt.Result, receipt.Metrics, receipt.InitialGroupSize, receipt.Seconds, receipt.Eligible);

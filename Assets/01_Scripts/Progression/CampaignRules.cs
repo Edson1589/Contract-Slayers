@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ContractSlayers
 {
-    public enum ActiveAbility { Impulso, Aliento, Desafio }
+    public enum ActiveAbility { Impulso, Aliento, Desafio, Replica }
 
     public static class CampaignRules
     {
@@ -19,25 +19,12 @@ namespace ContractSlayers
                     if (ContractId(boss, difficulty) == id) return true;
             boss = 0; difficulty = -1; return false;
         }
-        public static int LevelForExperience(int experience)
-        {
-            int level = 1;
-            for (int cost = 100; level < 10 && experience >= cost; cost += 25) { experience -= cost; level++; }
-            return level;
-        }
-        public static int ExperienceForLevel(int level) => (level - 1) * 100 + (level - 1) * (level - 2) * 25 / 2;
-        public static float HealthMultiplier(int points) => 1 + 0.10f * points;
-        public static float StaminaMultiplier(int points) => 1 + 0.08f * points;
-        public static float SpeedMultiplier(int points) => 1 + 0.03f * points;
-        public static bool ValidPoints(int experience, int health, int stamina, int speed) => experience >= 0 &&
-            health >= 0 && health <= 3 && stamina >= 0 && stamina <= 3 && speed >= 0 && speed <= 3 &&
-            health + stamina + speed <= LevelForExperience(experience) - 1;
         public static string AbilityId(ActiveAbility ability) => ability switch
-        { ActiveAbility.Impulso => "impulso", ActiveAbility.Aliento => "aliento", ActiveAbility.Desafio => "desafio", _ => "" };
-        public static string AbilityName(ActiveAbility ability) => ability == ActiveAbility.Desafio ? "Desafío" : ability.ToString();
-        public static ActiveAbility Ability(string id) => id == "aliento" ? ActiveAbility.Aliento : id == "desafio" ? ActiveAbility.Desafio : ActiveAbility.Impulso;
+        { ActiveAbility.Impulso => "impulso", ActiveAbility.Aliento => "aliento", ActiveAbility.Desafio => "desafio", ActiveAbility.Replica => "replica-de-ceniza", _ => "" };
+        public static string AbilityName(ActiveAbility ability) => ability == ActiveAbility.Replica ? "Réplica de Ceniza" : ability == ActiveAbility.Desafio ? "Desafío" : ability.ToString();
+        public static ActiveAbility Ability(string id) => id == "replica-de-ceniza" ? ActiveAbility.Replica : id == "aliento" ? ActiveAbility.Aliento : id == "desafio" ? ActiveAbility.Desafio : ActiveAbility.Impulso;
         public static bool AbilityUnlocked(ActiveAbility ability, int normals) => ability == ActiveAbility.Impulso ||
-            ability == ActiveAbility.Aliento && (normals & 2) != 0 || ability == ActiveAbility.Desafio && (normals & 4) != 0;
+            ability == ActiveAbility.Aliento && (normals & 2) != 0 || ability == ActiveAbility.Desafio && (normals & 4) != 0 || ability == ActiveAbility.Replica && (normals & 1) != 0;
         public static int VictoryMask(PlayerProfile profile, int difficulty)
         {
             if (difficulty != 0) return 0;

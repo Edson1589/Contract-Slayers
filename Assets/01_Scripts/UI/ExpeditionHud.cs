@@ -38,6 +38,9 @@ namespace ContractSlayers
         private int roomRevision = -1;
         private string shownStatus;
         private int contractIndex;
+        private int treeNode;
+        private int recordBoss = 1, selectedAbility;
+        private bool confirmTreeReset;
         private UiFeedback feedback;
         private UiUpgradeView presentation;
         public ExpeditionScreen Screen => screen;
@@ -79,7 +82,7 @@ namespace ContractSlayers
         public void Show(ExpeditionScreen value)
         {
             if (value == ExpeditionScreen.Conditions) value = ExpeditionScreen.Contracts;
-            if (value == ExpeditionScreen.Attributes) value = ExpeditionScreen.Record;
+            confirmTreeReset = false;
             screen = value;
             changing = true;
             input.ClearPending();
@@ -110,8 +113,7 @@ namespace ContractSlayers
             {
                 presentation.Cue = profileAction ? UiSound.Click : cue;
                 presentation.BlockedMessage = screen == ExpeditionScreen.Smith ?
-                    ((index == 0 ? session.Progression.Profile.SwordRank : session.Progression.Profile.ShieldRank) >= 3 ? "RANGO MÁXIMO ADQUIRIDO" :
-                    !enabled && session.Progression.CanSave ? "RECURSOS INSUFICIENTES · Revisa la receta del siguiente rango." : "GUARDADO NO DISPONIBLE · Revisa el estado del perfil.") :
+                    (session.Progression.CanSave ? "Revisa rango máximo, propiedad, receta y recursos." : "GUARDADO NO DISPONIBLE · Revisa el estado del perfil.") :
                     "ACCIÓN BLOQUEADA · Revisa requisitos, preparación y estado de la sala.";
             }
             button.onClick.RemoveAllListeners();
@@ -211,19 +213,39 @@ namespace ContractSlayers
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
                     body.text = SmithDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
-                    Action(0, "Mejorar espada · siguiente rango", () => session.BuyFirstUpgrade(EquipmentSlot.Sword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave, UiSound.Purchase);
-                    Action(1, "Mejorar escudo · siguiente rango", () => session.BuyFirstUpgrade(EquipmentSlot.Shield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave, UiSound.Purchase);
+                    int nextSword = session.Progression.Profile.SwordRank + 1, nextShield = session.Progression.Profile.ShieldRank + 1;
+                    Action(0, $"Confirmar espada R{nextSword}", () => session.BuyUpgrade(EquipmentSlot.Sword, nextSword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave, UiSound.Purchase);
+                    Action(1, $"Confirmar escudo R{nextShield}", () => session.BuyUpgrade(EquipmentSlot.Shield, nextShield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave, UiSound.Purchase);
+                    Action(2, "Fabricar Espada de ceniza", session.CraftAshSword, !session.Progression.Profile.AshSwordOwned && session.Progression.CanSave &&
+                        session.Progression.Profile.Recipes.Contains(CampaignRules.BossIds[0]) && session.Progression.Profile.Coins >= 140 && session.Progression.Profile.Iron >= 2, UiSound.Purchase);
+                    bool equipAsh = !session.Progression.Profile.AshSwordEquipped;
+                    Action(3, equipAsh ? "Equipar Espada de ceniza" : "Equipar Espada del gremio", () => session.EquipSword(equipAsh), session.Progression.CanSave && (!equipAsh || session.Progression.Profile.AshSwordOwned), UiSound.Confirm);
+                    Action(4, "Registro y árbol de PM", () => Show(ExpeditionScreen.Record));
                     break;
                 case ExpeditionScreen.Record:
                     title.text = "REGISTRO DEL CAZADOR";
-                    body.text = RecordDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
-                    for (int i = 0; i < 3; i++)
-                    {
-                        var ability = (ActiveAbility)i;
-                        Action(i, "Equipar " + CampaignRules.AbilityName(ability), () => session.EquipAbility(ability), session.Progression.CanSave &&
-                            session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(ability)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(ability), UiSound.Confirm);
-                    }
-                    if (session.TutorialSavePending) Action(4, "Reintentar guardado de práctica", session.RetryProfileSave);
+                    body.text = RecordDescription(session.Progression.Profile, recordBoss) + "\n\n" + session.Progression.Message;
+                    Action(0, "Jefe anterior", () => recordBoss = (recordBoss + 3) % 5 + 1);
+                    Action(1, "Jefe siguiente", () => recordBoss = recordBoss % 5 + 1);
+                    Action(2, "Ver técnica: " + CampaignRules.AbilityName((ActiveAbility)selectedAbility), () => selectedAbility = (selectedAbility + 1) % 4);
+                    var chosenAbility = (ActiveAbility)selectedAbility;
+                    Action(3, "Equipar " + CampaignRules.AbilityName(chosenAbility), () => session.EquipAbility(chosenAbility), session.Progression.CanSave &&
+                        session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(chosenAbility)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(chosenAbility), UiSound.Confirm);
+                    Action(4, "Árbol de Puntos de Mejora", () => Show(ExpeditionScreen.Attributes));
+                    break;
+                case ExpeditionScreen.Attributes:
+                    title.text = "ÁRBOL DE PUNTOS DE MEJORA";
+                    body.text = TreeDescription(session.Progression.Profile, treeNode) + "\n\n" + session.Progression.Message +
+                        (confirmTreeReset ? "\n¿Confirmar reinicio completo gratuito?" : "");
+                    Action(0, "Nodo anterior", () => { treeNode = (treeNode + 19) % 20; confirmTreeReset = false; });
+                    Action(1, "Nodo siguiente", () => { treeNode = (treeNode + 1) % 20; confirmTreeReset = false; });
+                    int selectedNode = treeNode, rankToBuy = session.Progression.Profile.Tree.Rank(treeNode) + 1;
+                    var proposedTree = session.Progression.Profile.Tree; proposedTree.Set(treeNode, rankToBuy);
+                    Action(2, $"Confirmar {UpgradeTreeRules.Ids[treeNode]} R{rankToBuy}", () => session.BuyNode(selectedNode, rankToBuy),
+                        session.Progression.CanSave && rankToBuy <= UpgradeTreeRules.MaxRank(treeNode) && UpgradeTreeRules.Valid(proposedTree, session.Progression.Profile.CreditedPm), UiSound.Purchase);
+                    Action(3, confirmTreeReset ? "Confirmar reinicio gratuito" : "Reasignar todos los PM", () =>
+                    { if (confirmTreeReset) { session.ResetTree(); confirmTreeReset = false; } else confirmTreeReset = true; }, session.Progression.CanSave, UiSound.Click);
+                    Action(4, "Volver al Registro", () => Show(ExpeditionScreen.Record));
                     break;
                 case ExpeditionScreen.Training:
                     title.text = "PRÁCTICA DEL CAZADOR";
@@ -297,22 +319,35 @@ namespace ContractSlayers
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
         }
 
-        public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · Fragmentos de gremio: {profile.GuildFragments} · PM: {profile.CreditedPm}" +
+        public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · Fragmentos de gremio: {profile.GuildFragments} · PM: {profile.AvailablePoints}/{profile.CreditedPm}" +
             $"\nHierros de ceniza: {profile.Iron} · Colmillos: {profile.Fangs} · Núcleos: {profile.Cores}\nAceros de cripta: {profile.CryptSteel} · Esquirlas de la ruina: {profile.RuinShards}";
         public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot) => EquipmentRules.CanBuy(profile, slot);
         public static string SmithDescription(PlayerProfile profile) => Wallet(profile) +
-            $"\n\nEspada: rango {profile.SwordRank}/3 · +{profile.SwordRank * 8}% daño base\nEscudo: rango {profile.ShieldRank}/3 · −{profile.ShieldRank * 5}% coste de bloqueo\n\nRECETAS POR OBJETO\nRango 1: 150 monedas + 2 hierros\nRango 2: 300 monedas + 3 colmillos\nRango 3: 500 monedas + 4 núcleos\n\nCompras secuenciales y guardadas.";
-        public static string RecordDescription(PlayerProfile profile) => Wallet(profile) +
-            $"\n\nHabilidad: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))} · E: activar\nIntroducción: {(profile.TutorialCompleted ? "completada" : profile.TutorialSkipped ? "omitida" : "disponible")}\n\n" + TrophyDescription(profile) + HuntDescription(profile) +
-            (profile.ArchivedIron + (long)profile.ArchivedCores > 0 ? $"\nMateriales antiguos conservados en archivo: {profile.ArchivedIron} hierros · {profile.ArchivedCores} núcleos. Origen sin confirmar." : "");
-        private static string HuntDescription(PlayerProfile profile)
+            $"\n\nEspada R{profile.SwordRank}/3: +{profile.SwordRank * 4}% daño · Escudo R{profile.ShieldRank}/3: −{profile.ShieldRank * 5}% bloqueo" +
+            "\n\nR1: 100 monedas + 1 fragmento\nR2: 220 monedas + 2 fragmentos\nR3: 360 monedas + 3 fragmentos" +
+            "\nEspada de ceniza: receta + 140 monedas + 2 Hierros. +6% primer golpe tras parry (2 s), −2% otros golpes. Conserva rango.";
+        public static string TreeDescription(PlayerProfile profile, int selected)
         {
-            string text = "";
-            foreach (var hunt in profile.Hunts)
-            {
-                text += "\n" + CampaignRules.BossNames[Array.IndexOf(CampaignRules.BossIds, hunt.BossId)] + $": {hunt.Victories} victorias · {hunt.Defeats} derrotas";
-                for (int size = 0; size < 4; size++) if (hunt.BestSeconds[size] > 0) text += $"\nRécord {size + 1} cazador(es): {hunt.BestSeconds[size]:0.0} s";
-            }
+            int branch = selected / 5;
+            string text = $"PM ganados: {profile.CreditedPm} · Disponibles: {profile.AvailablePoints}\nInversión activa: {UpgradeTreeRules.Spent(profile.Tree)}/30 · Reinicio gratuito\n\n" + UpgradeTreeRules.Branches[branch];
+            for (int i = branch * 5; i < branch * 5 + 5; i++)
+                text += $"\n{(i == selected ? ">" : " ")} {UpgradeTreeRules.Ids[i]} {UpgradeTreeRules.Names[i]} R{profile.Tree.Rank(i)}/{UpgradeTreeRules.MaxRank(i)} · {UpgradeTreeRules.Cost(i)} PM/rango";
+            return text + "\n\n" + UpgradeTreeRules.Effects[selected] + " por rango\nRequiere: " + UpgradeTreeRules.Requirement(selected);
+        }
+        public static string RecordDescription(PlayerProfile profile, int boss = 1) => Wallet(profile) +
+            $"\n\nEquipada: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))} · E\nSellos: {profile.Seals.Count}/5 · {(profile.SupremeGuild ? "Gremio Supremo" : "Campaña en curso")}" + HuntDescription(profile, boss) +
+            (profile.ArchivedIron + (long)profile.ArchivedCores > 0 ? $"\nMateriales antiguos conservados en archivo: {profile.ArchivedIron} hierros · {profile.ArchivedCores} núcleos. Origen sin confirmar." : "");
+        private static string HuntDescription(PlayerProfile profile, int boss)
+        {
+            var hunt = profile.Hunts.Find(h => h.BossId == CampaignRules.BossIds[boss - 1]) ?? new HuntRecord { BossId = CampaignRules.BossIds[boss - 1] };
+            string text = "\n\n" + CampaignRules.BossNames[boss - 1] + $": {hunt.Victories} victorias · {hunt.Defeats} derrotas";
+            text += $"\nSin daño: {hunt.NoDamageWins} · Sin curaciones: {hunt.NoHealingWins}";
+            string[] ids = { "first-victory", "three-victories", "ten-victories", "no-healing", "no-damage" };
+            string[] labels = { "Primera victoria (2 PM)", "Tres victorias (1 PM)", "Diez victorias (1 PM)", "Sin curaciones (1 PM)", "Sin recibir daño (1 PM)" };
+            for (int i = 0; i < ids.Length; i++) text += "\n" + (profile.Achievements.Contains(hunt.BossId + ":" + ids[i]) ? "[X] " : "[ ] ") + labels[i];
+            if (hunt.BossId == CampaignRules.BossIds[0]) text += "\n" + (profile.Achievements.Contains(hunt.BossId + ":perfect-guard") ? "[X] " : "[ ] ") + "Guardia perfecta: 2 estocadas desviadas, victoria apta. Emblema, 0 PM.";
+            text += "\nHazañas: victoria apta, sin derribos. Sin curaciones: ni frascos ni vida recibida; sin daño: cero vida perdida.";
+            for (int size = 0; size < 4; size++) if (hunt.BestSeconds[size] > 0) text += $"\nRécord {size + 1} cazador(es): {hunt.BestSeconds[size]:0.0} s";
             return text;
         }
         public static string TrophyDescription(PlayerProfile profile)
@@ -330,7 +365,10 @@ namespace ContractSlayers
             "ABANDONO · Sin pago, victoria ni derrota.") +
             (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nPrimera victoria: " + CampaignRules.SealNames[Array.IndexOf(CampaignRules.BossIds, receipt.GrantedSeal)]) +
             (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nReceta y técnica desbloqueadas.") +
+            (string.IsNullOrEmpty(receipt.GrantedAchievements) ? "" : "\nLogros: " + AchievementNames(receipt.GrantedAchievements)) +
             (receipt.GrantedSupremeGuild ? "\nTítulo obtenido: Gremio Supremo" : "");
+        public static string AchievementNames(string ids) => ids.Replace("first-victory", "Primera victoria").Replace("three-victories", "Tres victorias")
+            .Replace("ten-victories", "Diez victorias").Replace("no-healing", "Sin curaciones").Replace("no-damage", "Sin recibir daño").Replace("perfect-guard", "Guardia perfecta").Replace(",", ", ");
         public static string PracticeInstruction(PracticeStep step) => step switch
         {
             PracticeStep.Movement => "1/5 · WASD: muévete al menos 1,5 m. Ratón: gira la cámara.",

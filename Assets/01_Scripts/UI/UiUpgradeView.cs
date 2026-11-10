@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ContractSlayers
 {
     // Presentation only: existing HUD controllers retain all gameplay actions and ownership.
-    public sealed class UiUpgradeView : MonoBehaviour
+    public sealed partial class UiUpgradeView : MonoBehaviour
     {
         [Serializable] public sealed class Poster
         {
@@ -72,22 +72,29 @@ namespace ContractSlayers
             gallery.SetActive(illustrated);
             rewards.SetActive(illustrated && screen != ExpeditionScreen.Main);
             description.gameObject.SetActive(!contracts && !smithOpen && (screen != ExpeditionScreen.Options || session.Busy));
-            menu.sizeDelta = contracts ? new Vector2(1680, 1000) : new Vector2(1320, 840);
-            menu.Find("GuildFooter").gameObject.SetActive(!contracts);
+            menu.sizeDelta = contracts || smithOpen ? new Vector2(1680, 1000) : new Vector2(1320, 840);
+            menu.Find("GuildFooter").gameObject.SetActive(!contracts && !smithOpen);
+            actionList.anchorMin = actionList.anchorMax = actionList.pivot = smithOpen ? new Vector2(0, 1) : new Vector2(1, 1);
             actionList.anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -260 : contracts ? -650 : -160);
             actionList.sizeDelta = new Vector2(450, contracts ? 300 : 520);
             actionList.GetComponent<UnityEngine.UI.VerticalLayoutGroup>().spacing = contracts ? 8 : 14;
             for (int i = 0; i < actionIcons.Length; i++)
             {
                 var button = actionIcons[i].transform.parent.GetComponent<UnityEngine.UI.Button>();
+                button.GetComponentInChildren<TMP_Text>(true).font = smithOpen ? smithRanks[0].font : description.font;
                 var element = button.GetComponent<UnityEngine.UI.LayoutElement>();
                 element.preferredHeight = contracts ? 48 : 74;
-                element.ignoreLayout = contracts && i < 2;
+                element.ignoreLayout = smithOpen || contracts && i < 2;
                 if (element.ignoreLayout)
                 {
                     var rect = (RectTransform)button.transform;
                     rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0, 1);
                     rect.anchoredPosition = new Vector2(-1141 + i * 540, -30); rect.sizeDelta = new Vector2(510, 48);
+                }
+                else
+                {
+                    var rect = (RectTransform)button.transform;
+                    rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 1);
                 }
                 var colors = button.colors;
                 colors.normalColor = i == (contracts ? 2 : 0) ? new Color(.44f, .2f, .23f) : new Color(.16f, .19f, .22f);
@@ -102,7 +109,7 @@ namespace ContractSlayers
                 actionIcons[i].sprite = screen == ExpeditionScreen.Smith && i < 2 ? equipmentIcons[i] :
                     screen == ExpeditionScreen.Record && i < 3 ? abilityIcons[i] : equipmentIcons[3];
             if (contracts) RenderBoard(session, selected);
-            if (smithOpen) RenderSmith(session);
+            if (smithOpen) RenderSmithCards(session);
             if (!illustrated) return;
             galleryPortrait.sprite = portraits[screen == ExpeditionScreen.Result ? Mathf.Clamp(session.Contract.BossNumber, 1, 5) : 0];
             galleryCaption.text = screen == ExpeditionScreen.Result ? session.Contract.Boss.DisplayName : "CINCO SELLOS.\nUN JURAMENTO.";
@@ -131,19 +138,6 @@ namespace ContractSlayers
         private void SetRewards(string[] values)
         {
             for (int i = 0; i < rewardValues.Length; i++) rewardValues[i].text = values[i];
-        }
-
-        private void RenderSmith(TrialSession session)
-        {
-            var profile = session.Progression.Profile;
-            RenderWallet(smithWalletValues, profile);
-            smithRanks[0].text = $"ESPADA · {profile.SwordRank} / III";
-            smithRanks[1].text = $"ESCUDO · {profile.ShieldRank} / III";
-            smithBonuses[0].text = $"+{profile.SwordRank * 8}% de daño";
-            smithBonuses[1].text = $"−{profile.ShieldRank * 5}% coste de bloqueo";
-            smithCharges.text = $"{session.Hunter?.Combat.HealingCharges ?? 0} CURAS";
-            smithMessage.text = "Mejoras por rango · Compra y guardado individual.\n" + session.Progression.Message;
-            if (session.UsingTestProfile) smithMessage.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + smithMessage.text;
         }
 
         private static void RenderWallet(TMP_Text[] values, PlayerProfile profile)
@@ -239,8 +233,8 @@ namespace ContractSlayers
             staminaValue.text = $"{hunter.Stamina:0} / {hunter.MaxStamina:0}";
             combatStatus.text = hunter.IsDowned ? $"DERRIBADO · {hunter.DownedSeconds:0.0}s" : hunter.IsSpectating ? "ESPECTADOR" : "";
             for (int i = 0; i < flasks.Length; i++) flasks[i].color = i < hunter.HealingCharges ? Paper : new Color(.4f, .4f, .4f, .35f);
-            abilityIcon.sprite = abilityIcons[Mathf.Clamp((int)hunter.EquippedAbility, 0, abilityIcons.Length - 1)];
-            cooldown.fillAmount = CooldownFraction(hunter.EquippedAbility, hunter.AbilityCooldownSeconds);
+            abilityIcon.sprite = abilityIcons[hunter.EquippedAbility == ActiveAbility.Replica ? 0 : Mathf.Clamp((int)hunter.EquippedAbility, 0, abilityIcons.Length - 1)];
+            cooldown.fillAmount = Mathf.Clamp01(hunter.AbilityCooldownSeconds / hunter.TechniqueCooldown);
             abilityText.text = CampaignRules.AbilityName(hunter.EquippedAbility) + (hunter.ChallengePending ? " · PENDIENTE" :
                 hunter.AbilityActiveSeconds > 0 ? $" · ACTIVO {hunter.AbilityActiveSeconds:0}s" : hunter.AbilityCooldownSeconds > 0 ? $" · {hunter.AbilityCooldownSeconds:0}s" : " · E");
             if (!hunter.IsSpectating) lockStatus.text = session.IsRefuge ? "" : lockStatus.text == "OBJETIVO FIJADO" ? "OBJETIVO FIJADO" : "";

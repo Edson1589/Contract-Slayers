@@ -82,6 +82,8 @@ namespace ContractSlayers
                 bool eligible = HuntResultRules.Participated(hunter.Metrics, boss.ParticipantCount, boss.MaxHealth, boss.MaxPosture, boss.Runner.DeltaTime);
                 var receipt = HuntResultRules.Create(owner, boss.AttemptId.ToString(), Contract.BossNumber, boss.Result,
                     hunter.Metrics, boss.ParticipantCount, boss.AttemptSeconds, eligible);
+                receipt.FeatEligible = boss.Result == AttemptPhase.Victory && eligible && HuntResultRules.QualifiedForFeats(hunter.Metrics,
+                    boss.ParticipantCount, boss.MaxHealth, boss.MaxPosture, (1 << boss.Phase) - 1, hunter.IsStanding, true);
                 if (IsOnline) Room.RPC_Result(player, HuntResultMessage.From(receipt));
                 else ReceiveResult(receipt);
             }
@@ -149,21 +151,35 @@ namespace ContractSlayers
         }
 
         public void BuyFirstUpgrade(EquipmentSlot slot)
+            => BuyUpgrade(slot, Progression == null ? 0 : EquipmentRules.Rank(Progression.Profile, slot) + 1);
+
+        public void BuyUpgrade(EquipmentSlot slot, int requestedRank)
         {
             if (!IsRefuge || Busy || Progression == null || !Progression.CanSave) return;
-            if (Progression.TryUpgrade(slot)) RefreshLoadout();
+            if (Progression.TryUpgrade(slot, requestedRank)) RefreshLoadout();
+        }
+
+        public void BuyNode(int node, int requestedRank)
+        {
+            if (IsRefuge && !Busy && Progression != null && Progression.TryBuyNode(node, requestedRank)) RefreshLoadout();
+        }
+        public void ResetTree()
+        {
+            if (IsRefuge && !Busy && Progression != null && Progression.TryResetTree()) RefreshLoadout();
+        }
+        public void CraftAshSword()
+        {
+            if (IsRefuge && !Busy && Progression != null && Progression.TryCraftAshSword()) RefreshLoadout();
+        }
+        public void EquipSword(bool ash)
+        {
+            if (IsRefuge && !Busy && Progression != null && Progression.TryEquipSword(ash)) RefreshLoadout();
         }
 
         public void EquipAbility(ActiveAbility ability)
         {
             if (!IsRefuge || Busy || Progression == null) return;
             if (Progression.TryEquipAbility(ability)) RefreshLoadout();
-        }
-
-        public void AssignPoints(int health, int stamina, int speed)
-        {
-            if (!IsRefuge || Busy || Progression == null) return;
-            if (Progression.TryAssignPoints(health, stamina, speed)) RefreshLoadout();
         }
 
         private void RefreshLoadout()

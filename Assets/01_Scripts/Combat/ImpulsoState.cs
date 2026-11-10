@@ -8,11 +8,11 @@ namespace ContractSlayers
         public int ExpiresTick;
         public NetworkBool BoostedStrike;
         public bool IsActive(int tick) => ExpiresTick > tick;
-        public bool TryActivate(bool equipped, HunterAction action, int tick, float deltaTime)
+        public bool TryActivate(bool equipped, HunterAction action, int tick, float deltaTime, TreeAllocation tree = default)
         {
             if (!equipped || action != HunterAction.Ready || tick < ReadyTick) return false;
-            ExpiresTick = tick + CombatRules.Ticks(5f, deltaTime);
-            ReadyTick = tick + CombatRules.Ticks(25f, deltaTime);
+            ExpiresTick = tick + CombatRules.Ticks(5f + UpgradeTreeRules.UsageExtension(tree), deltaTime);
+            ReadyTick = tick + CombatRules.Ticks(25f * UpgradeTreeRules.Cooldown(tree), deltaTime);
             return true;
         }
 

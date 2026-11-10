@@ -248,7 +248,7 @@ namespace ContractSlayers
                 hunter.Runner != Runner || !hunter.IsStanding || hunter.EquippedAbility != ActiveAbility.Desafio ||
                 Vector3.Distance(hunter.transform.position, transform.position) > definition.DetectionRange ||
                 !Runner.TryGetPlayerObject(hunter.Object.InputAuthority, out var registered) || registered != hunter.Object) return;
-            var challenge = Challenge; challenge.Request(hunter.Object.InputAuthority); Challenge = challenge;
+            var challenge = Challenge; challenge.Request(hunter.Object.InputAuthority, UpgradeTreeRules.UsageExtension(hunter.Tree)); Challenge = challenge;
         }
         private void ApplyChallengeAtBoundary()
         {
@@ -316,7 +316,8 @@ namespace ContractSlayers
                 CoreExposed && GuardianRules.AtCore(source.transform.position, transform.position, transform.forward, definition.CoreArc, definition.CoreReach) ?
                 definition.CoreDamageMultiplier : 1;
             float damage = attack.Damage * multiplier * EncounterConditionRules.IncomingDamageMultiplier(Fury.Stage);
-            float posture = attack.PostureContribution * definition.HeavyPostureMultiplier;
+            var hunter = source.GetComponentInParent<HunterController>();
+            float posture = CombatRules.RoundApplied((hunter != null ? hunter.SwordPosture(attack.PostureContribution) : attack.PostureContribution) * definition.HeavyPostureMultiplier);
             if (IsAshGuardian)
             {
                 float remaining = Health - CombatRules.RoundApplied(damage * (source.GetComponentInParent<Combatant>()?.OutgoingDamageMultiplier ?? 1));

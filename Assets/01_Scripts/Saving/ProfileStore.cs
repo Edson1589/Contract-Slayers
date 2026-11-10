@@ -95,7 +95,9 @@ namespace ContractSlayers
                 string payload = JsonUtility.ToJson(receipt);
                 if (File.Exists(path))
                 {
-                    if (ReadPayload(path, out _) == payload) return true;
+                    string existing = ReadPayload(path, out int version);
+                    var previous = existing == null ? null : JsonUtility.FromJson<RewardReceipt>(existing);
+                    if (version >= 4 && version <= PlayerProfile.CurrentVersion && HuntResultRules.Valid(previous, owner) && JsonUtility.ToJson(previous) == payload) return true;
                     message = "El intento ya tiene otro comprobante. Diario conservado."; return false;
                 }
                 WriteEnvelope(path + ".tmp", payload);
@@ -117,10 +119,10 @@ namespace ContractSlayers
                 {
                     string payload = ReadPayload(path, out int version);
                     var receipt = payload == null ? null : JsonUtility.FromJson<RewardReceipt>(payload);
-                    if (version != PlayerProfile.CurrentVersion || !HuntResultRules.Valid(receipt, owner))
+                    if ((version < 4 || version > PlayerProfile.CurrentVersion) || !HuntResultRules.Valid(receipt, owner))
                     { CanWrite = false; Notice = "Diario inválido. Archivos conservados; guardado bloqueado."; return receipts; }
                     var previous = receipts.FirstOrDefault(r => r.AttemptId == receipt.AttemptId);
-                    if (previous != null && JsonUtility.ToJson(previous) != payload)
+                    if (previous != null && JsonUtility.ToJson(previous) != JsonUtility.ToJson(receipt))
                     { CanWrite = false; Notice = "Comprobantes en conflicto. Guardado bloqueado."; return receipts; }
                     if (previous == null) receipts.Add(receipt);
                 }

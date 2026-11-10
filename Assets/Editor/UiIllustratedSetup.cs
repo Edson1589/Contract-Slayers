@@ -26,6 +26,7 @@ namespace ContractSlayers.Editor
                 Require(!UnityEngine.SceneManagement.SceneManager.GetSceneAt(i).isDirty, "Save open scenes before upgrading UI.");
             CreateArt();
             CreateResourceArt();
+            CreateSmithArt();
             for (int i = 0; i < PortraitNames.Length; i++) RenderPortrait(i);
             var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
             try
@@ -60,6 +61,7 @@ namespace ContractSlayers.Editor
             BuildBoard(menu, view);
             BuildGallery(menu, view);
             BuildSmith(menu, view);
+            UiSmithSetup.Build(view);
             StyleHud(root, view);
             foreach (var label in root.GetComponentsInChildren<TMP_Text>(true)) label.raycastTarget = false;
         }
@@ -171,10 +173,10 @@ namespace ContractSlayers.Editor
                 bonuses.Add(Text(equipment, "Bonus", "", 74, -48, 232, 28, 17, Hex("E9E1D1")));
             }
             SetObjects(view, "smithRanks", ranks.ToArray()); SetObjects(view, "smithBonuses", bonuses.ToArray());
-            Text(smith, "RecipeHeading", "COSTE POR RANGO · ESPADA Y ESCUDO", 0, -286, 480, 28, 18, Gold, true);
+            Text(smith, "RecipeHeading", "COSTE POR RANGO · SEGÚN RANURA", 0, -286, 480, 28, 18, Gold, true);
             Image(smith, "Flask", "Flask", 528, -283, 24, 30, Gold);
             Set(view, "smithCharges", Text(smith, "Charges", "", 564, -288, 86, 26, 16, Paper, true));
-            string[] materials = { "HIERROS", "COLMILLOS", "NÚCLEOS" }, icons = { "Iron", "Fang", "Core" }, numerals = { "I", "II", "III" };
+            string[] numerals = { "I", "II", "III" };
             for (int i = 0; i < 3; i++)
             {
                 var recipe = Rect(smith, "Recipe" + i, 0, -326 - i * 64, 650, 56);
@@ -183,8 +185,8 @@ namespace ContractSlayers.Editor
                 Text(recipe, "Rank", "RANGO " + numerals[i], 56, -12, 122, 32, 20, Gold, true);
                 Image(recipe, "CoinIcon", "Coin", 200, -14, 28, 28, Gold);
                 Text(recipe, "Coins", EquipmentRules.Coins(i + 1) + " MONEDAS", 240, -14, 140, 28, 18, Paper, true);
-                Image(recipe, "MaterialIcon", icons[i], 398, -14, 28, 28, Gold);
-                Text(recipe, "Materials", (i + 2) + " " + materials[i], 438, -14, 198, 28, 18, Paper, true);
+                Image(recipe, "MaterialIcon", "Flask", 398, -14, 28, 28, Gold);
+                Text(recipe, "Materials", (i + 1) + (i == 0 ? " FRAGMENTO" : " FRAGMENTOS"), 438, -14, 198, 28, 18, Paper, true);
             }
             var message = Text(smith, "Message", "", 0, -534, 650, 76, 18, Hex("E9E1D1"));
             Set(view, "smithMessage", message);
@@ -349,10 +351,12 @@ namespace ContractSlayers.Editor
             }
         }
 
-        private static void CreateResourceArt()
+        public static void CreateSmithArt() => CreateResourceArt(new[] { "GuildFragment", "AshSword" });
+
+        private static void CreateResourceArt(IEnumerable<string> names = null)
         {
             const int size = 128;
-            foreach (string name in ResourceIconNames)
+            foreach (string name in names ?? ResourceIconNames)
             {
                 var paths = ResourcePaths(name);
                 var image = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -383,6 +387,10 @@ namespace ContractSlayers.Editor
         {
             switch (name)
             {
+                case "GuildFragment": return new[] { Trace(48, 90, 66, 69, 51, 44, 33, 66, 48, 90),
+                    Trace(22, 56, 39, 37, 29, 13, 12, 31, 22, 56), Trace(72, 57, 88, 37, 76, 13, 59, 32, 72, 57) };
+                case "AshSword": return ResourcePaths("Sword").Concat(new[] { Trace(24, 48, 14, 60, 22, 80, 28, 65, 24, 48),
+                    Trace(77, 50, 71, 65, 79, 85, 87, 67, 77, 50) }).ToArray();
                 case "Coin": return new[] { Ellipse(44, 48, 31, 34), Ellipse(44, 48, 21, 24),
                     Trace(72, 78, 82, 67, 87, 49, 82, 27, 71, 17), Trace(44, 62, 54, 48, 44, 34, 34, 48, 44, 62) };
                 case "Experience": return new[] { Trace(49, 21, 18, 28, 18, 69, 38, 65), Trace(51, 21, 82, 28, 82, 69, 62, 65),
@@ -439,7 +447,7 @@ namespace ContractSlayers.Editor
             var importer = (TextureImporter)AssetImporter.GetAtPath(path); importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single; importer.mipmapEnabled = false; importer.alphaIsTransparency = true;
             importer.wrapMode = TextureWrapMode.Clamp; importer.textureCompression = TextureImporterCompression.CompressedHQ;
-            if (ResourceIconNames.Contains(Path.GetFileNameWithoutExtension(path))) importer.textureCompression = TextureImporterCompression.Uncompressed;
+            if (ResourceIconNames.Contains(Path.GetFileNameWithoutExtension(path)) || path.EndsWith("GuildFragment.png") || path.EndsWith("AshSword.png")) importer.textureCompression = TextureImporterCompression.Uncompressed;
             if (sliced) importer.spriteBorder = new Vector4(20, 20, 20, 20);
             importer.SaveAndReimport();
         }
@@ -500,7 +508,7 @@ namespace ContractSlayers.Editor
         }
 
         public static void Preview(ExpeditionScreen screen, int contractIndex, Vector2 resolution, bool largeWallet = false, int equipmentRank = 0,
-            AttemptPhase result = AttemptPhase.Victory, bool pendingSave = false)
+            AttemptPhase result = AttemptPhase.Victory, bool pendingSave = false, bool progressionFixture = false)
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Edit-mode preview only.");
             var preview = new PreviewRenderUtility();
@@ -519,9 +527,27 @@ namespace ContractSlayers.Editor
                 progression.Profile.Iron = largeWallet ? int.MaxValue : 12;
                 progression.Profile.Fangs = 7; progression.Profile.Cores = 3;
                 progression.Profile.SwordRank = equipmentRank; progression.Profile.ShieldRank = equipmentRank;
+                if (progressionFixture && screen != ExpeditionScreen.Result)
+                {
+                    progression.Profile.CreditedPm = 30;
+                    foreach (string boss in CampaignRules.BossIds)
+                    {
+                        progression.Profile.Seals.Add(boss);
+                        progression.Profile.Hunts.Add(new HuntRecord { BossId = boss, Victories = 10, Defeats = 2, NoDamageWins = 2, NoHealingWins = 3,
+                            BestSeconds = new[] { 90f, 100f, 110f, 120f } });
+                    }
+                    progression.Profile.Achievements.Add("ash-guardian:perfect-guard");
+                    progression.Profile.EquippedAbility = "replica-de-ceniza";
+                    CampaignRules.Synchronize(progression.Profile);
+                }
                 if (screen == ExpeditionScreen.Result)
                 {
                     var receipt = HuntResultRules.Create(progression.Profile.ProfileId, Guid.NewGuid().ToString("N"), 1, result, default, 1, 90, true);
+                    if (progressionFixture && result == AttemptPhase.Victory)
+                    {
+                        receipt.Metrics = new HuntMetrics { Damage = 100, Phases = 3, PhaseContributions = 3, Parries = 2, ThrustParries = 2 };
+                        receipt.FeatEligible = true;
+                    }
                     typeof(TrialSession).GetProperty("ConfirmedResult").SetValue(session, receipt);
                     typeof(TrialSession).GetProperty("Status").SetValue(session, "Resultado confirmado · Guardado pendiente");
                     if (!pendingSave)
@@ -566,10 +592,10 @@ namespace ContractSlayers.Editor
                 if (screen == ExpeditionScreen.Smith)
                 {
                     Require(!menu.Find("Description").gameObject.activeSelf && !menu.Find("IllustratedGallery").gameObject.activeSelf, "Smith must use its dedicated resource and recipe panels.");
-                    CheckRegions((RectTransform)menu.Find("SmithPanel"), new[] { "Wallet", "Equipment0", "Equipment1", "Recipe0", "Recipe1", "Recipe2", "MessageScroll" });
+                    CheckRegions((RectTransform)menu.Find("SmithPanel"), new[] { "Wallet", "Equipment0", "Equipment1", "Variants", "StatusPlate" });
                     var data = new SerializedObject(view);
                     Require(((TMP_Text)data.FindProperty("smithWalletValues").GetArrayElementAtIndex(0).objectReferenceValue).text == progression.Profile.Coins.ToString(), "Smith wallet must show the live balance.");
-                    Require(((TMP_Text)data.FindProperty("smithRanks").GetArrayElementAtIndex(0).objectReferenceValue).text.Contains(equipmentRank + " / III"), "Smith must show the current equipment rank.");
+                    Require(((TMP_Text)data.FindProperty("smithRanks").GetArrayElementAtIndex(0).objectReferenceValue).text.Contains(equipmentRank + " / 3"), "Smith must show the current equipment rank.");
                     Require(profileBefore == JsonUtility.ToJson(progression.Profile), "Rendering smith must never purchase or mutate a profile.");
                 }
                 var corners = new Vector3[4]; ((RectTransform)menu).GetWorldCorners(corners);

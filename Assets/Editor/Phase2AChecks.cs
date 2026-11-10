@@ -201,7 +201,7 @@ namespace ContractSlayers.Editor
             string payload = JsonUtility.ToJson(new LegacyProfile { Version = version });
             WriteEnvelope(path, version, payload); string original = File.ReadAllText(path);
             var progression = new PlayerProgression(new ProfileStore(path)); var profile = progression.Profile;
-            Check(progression.CanSave && profile.Version == 4 && profile.MigrationVersion == 4 && profile.Coins == 67 && profile.Iron == 4 &&
+            Check(progression.CanSave && profile.Version == PlayerProfile.CurrentVersion && profile.MigrationVersion == PlayerProfile.CurrentVersion && profile.Coins == 67 && profile.Iron == 4 &&
                 profile.Fangs == 3 && profile.Cores == 0 && profile.ArchivedCores == 2 && profile.SwordRank == 2 && profile.ShieldRank == 1 && profile.GuildFragments == 0,
                 "Migration must preserve mapped resources and sword/shield ranks without retroactive payment.");
             Check(profile.Hunts.Count == 2 && profile.Hunts.All(h => h.Victories == 1) && profile.CreditedPm == 4 && profile.Seals.Count == 2 &&
