@@ -1,0 +1,41 @@
+---
+name: contract-slayers-ui
+description: Build or refine Contract Slayers illustrated contract board, refuge panels, PM tree, equipment, hunt record, HUD, results, and UI feedback with existing uGUI and TextMeshPro. Use for visual consistency, icon reuse, and missing UI art; world arenas and gameplay rules belong to their own skills.
+---
+
+# Contract Slayers interface and visual assets
+
+Source: [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 2, 6-10; checklist T019-T030, T041, T061-T066. Read [visual system and asset reuse](references/visual-system.md) before changing layout or art. It records the observed project baseline, not proof of finished v0.2 screens.
+
+## Inspect and extend the current interface
+
+- Inspect the affected scene/prefab, uGUI hierarchy, serialized bindings, event handlers, data consumers, and editor setup scripts. Read UI.md if it exists and applies; it is absent in the November 9 snapshot. Use the GDD and current art baseline without requiring a missing file.
+- Extend the existing Canvas/TextMeshPro interface. Pair this skill with the available official uGUI skill for RectTransform, layout, prefab, and Canvas work. Use the Unity MCP orchestration skill for editor operations after identifying the instance/state/scene. No alternate UI framework or parallel HUD controller for a small panel.
+- For presentation-only work, preserve buttons, events, references, navigation, and mechanics. For requested functional screen changes, update affected bindings and consumers together. Do not freeze obsolete difficulty/XP UI into the v0.2 flow merely because it already exists.
+- Read validated model state. Contract access, PM budgets, costs, caps, participation, achievements, and payment belong to progression/combat/network code. UI sends intent and shows the confirmed result, pending state, or rejection reason.
+
+## Required screen behavior
+
+- **Board:** one illustrated poster per boss, personal seal/completion/lock state, material and payment; side dossier with arena, access requirements, and proposal action. No active difficulty/condition selection or XP/level badges.
+- **Room preparation:** participants, readiness, equipped technique, and individual access blockers. Configuration, membership, or contract changes clear the group's confirmations.
+- **Tree and equipment:** four branches, 20 nodes, credited/available PM and active cap, current/next rank effect, cost, prerequisites, confirmed free full-tree reset, seven slots, variant comparison, and recipe access.
+- **Smithy:** resources, known/unlocked recipes, slot ranks and limits, cost, tradeoff, and purchase result. Show actionable rejection/pending states; duplicate confirmation cannot cause another purchase.
+- **Hunt record:** victories/defeats, times separated by initial size, earned/pending achievements with criteria, PM, seals, mastery, and trophy/emblem status.
+- **HUD:** compact hunter life/stamina, flask icons, one equipped technique with circular cooldown, compact ally/downed/rescue states. Boss life/posture and phase sit top center. Preserve floor and weapon visibility.
+- **Results:** personal outcome, time, payment, new PM, achievements, seals, techniques, and unlocks; explicit inelegibility reason or pending save when applicable. Offer retry/refuge and a brief hint after the first defeat against that boss.
+
+Read [progression references](../contract-slayers-progression/SKILL.md) when the requested screen depends on domain rules; do not copy formulas into view code. Keep player-facing Spanish names.
+
+## Reuse and create art
+
+Search Assets/07_UI/Icons and Assets/07_UI/Upgrade before adding art. Reuse portraits, parchment, frames, resource/technique symbols, and feedback components when their meaning and legibility fit. Preview them at actual display size and on the target background; a filename does not prove a usable image.
+
+For missing symbols, match existing weight, silhouette, palette, padding, and tint behavior. Extend the existing procedural/vector-style approach for simple glyphs. Use the available imagegen skill/tool for original raster illustrations or requested image edits, with relevant existing art as reference. Request transparency for isolated icons/cutouts. Generate only art needed for the requested feature; keep labels and live values in TextMeshPro.
+
+New art must have a distinct meaning: boss-exclusive materials cannot silently share identity because their bosses share a rig. Retain asset GUIDs on updates, import through supported Unity workflows, pair new assets with generated .meta files, preserve licenses/provenance, and verify importer settings plus all sprite consumers. This skill does not authorize unrelated regeneration or asset deletion.
+
+## Readability and verification
+
+Keep warnings readable through shape, contrast, sound, and motion, with reduced shake/effects. Retain Spanish glyphs, text scaling, visible focus/disabled states, useful icon labels/tooltips, readable counts, and separate audio controls. Decoration must not intercept input. Online menus leave combat running while suppressing gameplay input.
+
+Check scoped serialized references/events, missing sprites, selection/lock/pending/error states, overflow at supported aspect ratios/text scales, cooldown source, and input routing. Reuse applicable edit-mode checks after inspecting their scope. Inspect visual output when authorized; static references do not prove rendered quality. Do not enter or exit Play Mode. Report static/editor/visual evidence and pending user gameplay checks separately.

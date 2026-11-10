@@ -1,59 +1,34 @@
 # Content direction and project baseline
 
-## Design requirements
+Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 5 and 9-11. These are production targets, not proof that assets are finished.
 
-Source: GDD v0.1, sections 2, 9, 10, and 11.
+## World, arena, and family direction
 
-- Stylized dark fantasy, readable silhouettes, stone/iron/ash and subdued vegetation. Separate hunters from backgrounds by value and silhouette.
-- Compact guild refuge: contract board, smithy, hunter record, legendary trophies, and a training dummy area. No separate training map or elaborate NPC schedules.
-- Two arena bases: modular ruins for I/III/IV/V, and an open heath clearing for II. Keep paths wide and attacks visible; avoid persistent camera occlusion from pillars or narrow corridors.
-- Three animation families: armed humanoid, quadruped, heavy guardian. IV derives from I; V derives from III. Their sequences, cues, and punish windows must still change play.
-- Prioritize windup, impact, recovery, phase transition, posture break, and death animation. Reuse only where the resulting telegraphs remain distinct.
-- Essential effects: confirmed hit, dodge, healing, parry, posture break, area warning, fury. Blood/gore is unnecessary.
-- Separate music and effects volumes. Preserve attack sounds when phase-two music intensifies. Allow reduced camera motion and readable text.
+- Stylized dark fantasy with slightly caricatured proportions, readable silhouettes, stone, iron, ash, and subdued vegetation. Keep hunters distinct from the boss and floor.
+- Warm, walkable compact refuge: board, smithy, preparation table for tree/equipment, hunt record, trophy display, and stationary training target. Training repeats movement, lock-on, attacks, dodge, block, parry, flask, and techniques without spending profile resources or altering hunt records.
+- Two arena art bases: modular ruins for I/III/IV/V and open heath for II. Vary layout for axes, charge routes, sectors, and safe corridors. Keep vestibule/spawn safe; start the attempt only at group entry/confirmation.
+- Three animation families: armed humanoid (I/IV), quadruped (II), and heavy guardian (III/V). Reuse rig, locomotion, and AI states while preserving distinct anticipation, trajectories, sequences, and responses.
+- Each family needs locomotion, windup, impact, recovery, break reaction, transition, and death. Validate the silhouette gesture before particles. Boss V has three phases at 55%/20%; other bosses have two at 50%.
+- Cues for hit, dodge, block, parry, flask, break, downed, rescue, phase transition, and floor warning. Large effects belong mainly to transitions/victory. Reduced effects must preserve boundaries, direction, and rhythm; no color-only safety information.
+- Every attack needs an accessible exit from valid positions. Guardián strips have exits on both sides; Colmillo lanes remain visible; Monolito sectors fit four; Cripta has a continuous lateral corridor; Ruina collapse retains a visible escape corridor.
+- Refuge music stays quiet. Combat mixes prioritize signals, impacts, and defenses over phase music. Distinct key sounds: raised weapon, scrape, stone pulse, blade release, and Ruina core. Keep music/effects controls and existing licensed asset provenance.
 
-## UI data and flow
+## Interface and narrative boundaries
 
-The contract board shows boss, difficulty, condition, individual requirements, and payout. Room preparation shows participants, ready state, equipped ability, and warnings. A new proposal clears readiness.
+Use [contract-slayers-ui](../../contract-slayers-ui/SKILL.md) for the illustrated board, preparation, tree/equipment, smithy, hunt record, results, HUD, and UI feedback. Its visual reference records the current palette, typography, existing sprites/portraits, and reuse workflow. Do not introduce a second UI framework through an arena task.
 
-Hunter HUD: health, stamina, healing charges, equipped ability/cooldown, and ally status. Boss HUD: name, health, posture, and phase; target highlight only if useful and uncluttered. Show condition icon plus brief text, and a visible fury countdown. Results show success/failure, actual received payment, unlocks, retry, and refuge actions.
+Introduction, boss dossiers, and trophies explain the guild and five seals; title acquisition closes the story. Introduction can be completed or skipped. After the first defeat against a boss, offer a brief relevant hint in results. No branching dialogue or elaborate cinematics are required.
 
-Online menus do not pause gameplay. Camera supports free look and lock-on, sensitivity, vertical inversion, collision correction, and reduced motion. Alerts combine form, animation, and sound rather than color alone. After the first defeat, show a short relevant tip without interrupting every retry.
+Physical trophies and emblems reflect the local profile's saved seals/mastery/identity achievements. Read [hunt record rules](../../contract-slayers-progression/references/hunt-record.md) for unlocks; cosmetic production does not define eligibility.
 
-Sequential checklist T031 (October 29, 2026) refines the initial practice: teach movement, lock-on, attack, dodge, and healing; offer repetition from training without blocking access to the board. T033-T034 persist completion in the local profile. T111 adds a brief introduction and contract/trophy descriptions explaining the guild and five seals before the first expedition; no branching dialogue or elaborate cinematics.
+## Project paths and stack
 
-## Existing project paths
+Preserve the numbered paths in [AGENTS.md](../../../../AGENTS.md). World scenes are in Assets/00_Scenes, project scripts in Assets/01_Scripts, prefabs in Assets/02_Prefabs, materials in Assets/03_Materials, animations in Assets/04_Animations, art in Assets/05_Art, audio in Assets/06_Audio, UI in Assets/07_UI, VFX in Assets/08_VFX, authored data in Assets/09_Data, input/AI/settings in Assets/10_Input through Assets/12_Settings, and editor utilities in Assets/Editor. Assets/Photon is vendor code. Existing template folders are not permission to move/delete them.
 
-Use these categories and inspect current contents before editing:
+Observed November 9, 2026: Unity 6000.5.6f1; manifest URP 17.5.0, Input System 1.20.1, Cinemachine 3.1.7, Animation Rigging 1.4.1, AI Navigation 2.0.16, Multiplayer Play Mode 2.0.2, Behavior 1.0.16, ProBuilder 6.1.4, Addressables 2.9.1, Test Framework 1.7.0, uGUI 2.5.0. Recheck ProjectVersion.txt, manifest, and packages-lock.json before package-specific work. Verify Shader Graph in the lockfile and Fusion/Simple KCC in Assets/Photon rather than deriving their versions from UPM.
 
-| Path | Intended asset category |
-| --- | --- |
-| `Assets/00_Scenes` | Game scenes |
-| `Assets/01_Scripts` | Project C# scripts |
-| `Assets/02_Prefabs` | Prefabs |
-| `Assets/03_Materials` | Materials |
-| `Assets/04_Animations` | Animation assets |
-| `Assets/05_Art` | Art assets |
-| `Assets/06_Audio` | Audio assets |
-| `Assets/07_UI` | UI assets |
-| `Assets/08_VFX` | Effects |
-| `Assets/09_Data` | Authored game data |
-| `Assets/10_Input` | Input assets |
-| `Assets/11_AI` | AI assets |
-| `Assets/12_Settings` | Project-owned configuration |
-| `Assets/Editor` | Editor-only code |
-| `Assets/Photon` | Fusion SDK, addons, and vendor samples |
-
-Existing `Assets/Settings` and template folders are not permission to move or delete them. Folder names describe intended use; they do not prove every system exists.
-
-## Observed installed baseline
-
-Snapshot from October 28, 2026; recheck the project version, manifest, and lockfile before package-specific work. Unity **6000.5.6f1**. Manifest versions: URP **17.5.0**, Input System **1.20.1**, Cinemachine **3.1.7**, Animation Rigging **1.4.1**, AI Navigation **2.0.16**, Multiplayer Play Mode **2.0.2**, Behavior **1.0.16**, ProBuilder **6.1.4**, Addressables **2.9.1**, Test Framework **1.7.0**.
-
-Shader Graph is associated with the rendering stack; check its resolved version in `Packages/packages-lock.json`. Fusion 2 lives under `Assets/Photon/Fusion`; Simple KCC under `Assets/Photon/FusionAddons/SimpleKCC`. Check SDK assembly metadata/source before selecting a version-specific API. Do not substitute Advanced KCC, Unity Netcode, or legacy Cinemachine APIs.
-
-Available agent tooling includes Unity Plugin for Codex, MCP for Unity, and Caveman. Reuse available official skills for package operations, UI, NavMesh, and other supported tasks. Caveman controls conversational brevity; persisted code and skill documentation remain clear English. Tool availability can change; inspect rather than assuming an editor connection.
+Use official Unity skills for package-specific work. For editor operations, discover the current MCP instance/state and use unity-mcp-orchestrator; do not assume availability. Keep file inspection, editor changes, visual review, and runtime evidence separate.
 
 ## Deferred scope
 
-No open world, PvP, trade, rankings, seasons, market economy, persistent guild backend, extra weapons, armor-piece inventory, public matchmaking, cloud saves, or mandatory controller support in the initial release. Cacería doble is conditional additional content. Do not add these through an asset pipeline task.
+Extra families, weapons, and arenas, controller support, public matchmaking, cloud saves, host migration, combat reconnection, extensive cosmetic customization, open world, PvP, trading, seasons, public leaderboards, and persistent guilds are outside the base scope. The base scope includes seven equipment slots, five exclusive recipes, eight techniques with one equipped, and five unique encounters.

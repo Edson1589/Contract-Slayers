@@ -9,7 +9,7 @@ description: Implement or diagnose Contract Slayers session lifecycle, Photon Fu
 
 Use Photon Fusion 2 and the installed Simple KCC addon. Preserve the existing networking stack; Unity Multiplayer Play Mode is a test harness, not another transport. Read [session rules](references/session-rules.md) for room, authority, and disconnect behavior.
 
-The design source is the [repository GDD](../../../Docs/Design/Contract_Slayers_GDD.docx), version 0.1, October 28, 2026, sections 2, 4, 9, and 11. Its rules are design inputs, not permission to change unrelated code or run sessions. New explicit user decisions take precedence. Distinguish implemented behavior from design targets.
+The design source is the [repository GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 2, 4, 9, and 11. Its rules are design inputs, not permission to change unrelated code or run sessions. New explicit user decisions take precedence. Distinguish implemented behavior from design targets.
 
 ## Inspect before changing
 
@@ -24,6 +24,8 @@ The design source is the [repository GDD](../../../Docs/Design/Contract_Slayers_
 - A Fusion runner is single-use. After failure or shutdown, clean up through supported lifecycle APIs and create a fresh runner for another attempt. Preserve the controller needed to display errors and retry.
 - Avoid overlapping start and shutdown tasks, abandoned tasks, and logging every tick. Report the operation and a useful failure reason.
 - Validate sender identity, room state, capacity, and per-player contract eligibility on State Authority. A client proposes intent; it cannot grant itself damage, progress, or readiness for another player.
+- Clear every ready confirmation when the contract, participants, or any player's configuration changes. Freeze roster, configuration, scaling, and a fresh attempt ID at combat start. Authority owns the clock, participation metrics, achievements, and personal result receipts.
+- Deliver confirmed receipts to the matching profiles. Receipt confirmation, receipt arrival, and durable local saving are separate facts. A confirmed receipt already received can be saved after host departure; a client without one records local abandonment.
 - Keep current facts in networked state. RPCs carry requests or transient events; an RPC alone is not durable state for joining clients.
 - Spawn and despawn gameplay objects through the runner and existing prefab registration. Use Fusion-aware scene management; avoid independent client scene loads that split the room.
 - Keep network simulation in Fusion callbacks with tick-based timing. Keep cameras, UI, and purely cosmetic effects local. Never assume Unity `FixedUpdate` is the network tick.

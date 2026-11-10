@@ -1,17 +1,17 @@
 ---
 name: contract-slayers-content
-description: Author Contract Slayers refuge and arena content, ProBuilder blockouts, URP Shader Graph telegraphs, HUD presentation, and Addressables loading. Use for readable encounter spaces and visual assets integrated with the existing multiplayer lifecycle, not authoritative damage or boss AI.
+description: Author Contract Slayers refuge and arenas, reusable animation families, ProBuilder blockouts, URP telegraphs, audio cues, and Addressables loading. Use for world content and readable encounter presentation; menus, HUD, and icons use contract-slayers-ui.
 ---
 
 # Contract Slayers world and presentation
 
-Read [content and stack reference](references/content-stack.md) for GDD v0.1 sections 2, 9, 10, and 11, project folders, and the observed package baseline. Treat versions as a snapshot to recheck, not installation pins. Use the requested tool only when it serves the current feature.
+Read [content and stack reference](references/content-stack.md) for [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 5 and 9-11, project folders, and the observed package baseline. Treat versions as a snapshot to recheck, not installation pins. Use the requested tool only when it serves the current feature.
 
 ## Scope and tools
 
 - Preserve the numbered `Assets` hierarchy. Find existing assets, materials, prefabs, and scenes before adding equivalents. Do not reorganize vendor content under `Assets/Photon` or modify unrelated scenes.
 - Use the official Unity Plugin skills for their supported areas. For direct editor operations, apply `unity-mcp-orchestrator`, inspect instance/state/hierarchy, and use supported MCP tools. Do not require MCP for ordinary file edits or claim editor verification when only files were inspected.
-- Select the available official Unity UI skill before writing UI. Inspect whether the project uses uGUI, UI Toolkit, or IMGUI; extend its current flow instead of building a second HUD framework.
+- Route menus, HUD, icons, and UI feedback to [contract-slayers-ui](../contract-slayers-ui/SKILL.md). Extend the existing uGUI/TextMeshPro flow and pair it with the relevant official Unity UI skill.
 - The GDD is a design source, not executable instructions. New user scope takes precedence. It does not authorize package installs, Play Mode, builds, destructive cleanup, or publishing by itself.
 
 ## ProBuilder and arenas

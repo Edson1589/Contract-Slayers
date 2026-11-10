@@ -1,49 +1,47 @@
 # Session and authority rules
 
-Design extraction: GDD v0.1, sections 2, 4, 5, 9, and 11. These describe the intended game, not completed features.
+Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 2, 4, and 9; checklist v0.2 T031-T042. These are intended behavior, not evidence of completed features.
 
-## Room flow
+## Room and attempt flow
 
-- Third-person solo or online cooperative play: one to four hunters, private rooms joined by code.
-- Main menu, solo or create/join, guild refuge, proposed contract and ready confirmations, arena, result, retry or refuge.
-- The host proposes boss, difficulty, and condition. All members must qualify and confirm readiness. A changed proposal clears confirmations.
-- New players join only in the refuge. Recheck eligibility and room state when starting the expedition, not only when opening the board.
-- Equipment, attributes, and the single active ability are prepared in the refuge. Do not add mid-fight loadout editing.
-- Define the attempt boundary explicitly. The arena threshold starts combat; capture participant count and reset attempt resources once at that boundary.
+- One to four hunters; solo or a private room joined by code. Join only in the refuge; reject a fifth player and joins during an arena attempt.
+- The host proposes one of five unique boss contracts. Every profile must satisfy its own introduction/seal access and confirm readiness. Host unlocks do not grant client access.
+- Changing contract, membership, or any player's equipment/tree/technique configuration clears readiness for the entire group. Revalidate all requirements at departure.
+- Prepare configuration in the refuge. Travel together to a safe vestibule; crossing the threshold as a group or confirming entry starts combat. Freeze initial roster and configuration, create a fresh attempt ID and clock, and restore health, stamina, flasks, and cooldowns once.
+- Retry uses the same configuration with a new attempt and restored resources. Return to the refuge to edit configuration. Online menus do not pause the attempt clock or simulation.
 
 ## Scaling snapshot
 
-| Hunters at attempt start | Boss health and posture threshold | Boss damage |
+| Initial hunters | Boss health and posture threshold | Boss damage and telegraphs |
 | --- | --- | --- |
-| 1 | 1.00 | 1.00 |
-| 2 | 1.70 | 1.00 |
-| 3 | 2.40 | 1.00 |
-| 4 | 3.10 | 1.00 |
+| 1 | ×1.00 | Unchanged |
+| 2 | ×1.70 | Unchanged |
+| 3 | ×2.40 | Unchanged |
+| 4 | ×3.10 | Unchanged |
 
-Apply difficulty multipliers to normal values, then participant scaling. Freeze participant scaling for the attempt. Do not heal, rescale, or reset the boss when a client leaves.
+Scale the encounter definition once and round scaled health/posture at attempt start. Keep this snapshot after a client leaves. There are no difficulty multipliers in the active design.
 
-## Authority boundaries
+## Authority and personal metrics
 
-Engineering recommendation for the existing Host/Client direction: the host has State Authority over encounter phases, target selection, confirmed damage, defeat, revival, and the result. Input Authority belongs to the controlling player. Verify existing topology before implementing; do not silently switch to Shared Mode.
+The host validates actions, AI, impacts, resources, clock, transitions, rescues, participation, and achievements from received input. Solo uses equivalent local authority. Input Authority belongs to the controlling player. Verify the existing Host/Client topology; do not silently switch to Shared Mode. Network state must reconstruct an active sequence; transient RPCs alone are insufficient.
 
-Profiles are individual. Hosting a room does not transfer the host's unlocks to other players. Host validation limits invalid client requests but cannot make a player-hosted game or local saves cheat-proof.
+Track effective damage, effective posture, life loss, healing, phase contributions, rescues, and identity events per profile. Keep attack/sequence identity where required. The authoritative result contains a personal receipt; the progression layer journals and applies it. See [participation and receipt rules](../../contract-slayers-progression/references/hunt-record.md) for exact eligibility and durable saving.
 
-## Downed players
+The room is trusted and saves are local. Host validation does not make this a cheat-proof backend. Do not add cloud services or allow clients to submit their own winning result.
 
-- Cooperative zero health: downed for 20 seconds. An ally channels for 3 seconds; taking damage interrupts the rescuer.
-- One successful rescue per hunter per attempt. Restore 35% maximum health. A second fall or expired downed timer means spectating until resolution.
-- Solo zero health ends the attempt. If no hunter remains standing in cooperative play, fail the contract.
-- `Caza sin auxilio` overrides the normal rescue flow: no healing or rescue; zero health means spectating. No standing hunters still means failure.
+## Downed players and simultaneous outcomes
+
+- Group zero health: downed for 20 s. An ally channels for 3 s; damage, moving away, or releasing interaction cancels rescue.
+- One rescue per hunter per attempt restores 35% maximum health. Second fall or timeout means spectating. No standing hunters means defeat.
+- Solo zero health means immediate defeat. If boss and hunters reach zero in the same simulation step, victory takes precedence; retain the life-loss and downed events from that step for personal evaluation.
+- A present spectator can receive the base victory reward if already eligible through contribution. Feats require zero falls and stricter presence/contribution rules.
 
 ## Disconnect and results
 
-- A departing client does not end the other hunters' attempt. No rejoining that combat in version one.
-- Host departure ends the session without pending payment or penalty. Already-confirmed, saved payments remain intact (sequential checklist, October 29, 2026, T047). No host migration.
-- A completed victory pays each eligible participant the full personal reward once. No contested loot or split pool.
-- Failure pays no XP and consumes no coins or materials. Abandonment pays nothing. Retry restores healing charges and attempt state.
-- The exact reward eligibility policy for a client that leaves immediately before resolution is unspecified. Do not invent reconnect delivery or offline reward escrow.
-- Define the authoritative ordering of simultaneous boss death and party defeat before implementing that edge case; the GDD does not settle it.
+- A departing client abandons locally; the remaining group continues with fixed scaling. No combat reconnection.
+- Host departure before confirmation cancels the session. Abandonment/cancellation grants no payment, victory, or defeat. Group defeat increments the defeat counter only for present profiles with valid participation.
+- A confirmed personal receipt already received remains applicable after the room closes, even if the local save is pending. Do not discard it because the host left.
+- If connection is lost before receiving a confirmed receipt, record local abandonment. Do not invent reconnect escrow or reconstruct a victory from client claims.
+- Each eligible profile receives the full base reward. No split loot pool. Journal each received receipt before atomic profile application; duplicate delivery must return the saved result without another credit.
 
-## Scope exclusions
-
-No public matchmaking, PvP, friendly fire, integrated voice chat, persistent massive guilds, reconnection, host migration, or cloud saves in the initial version.
+No public matchmaking, host migration, combat reconnection, PvP, trading, persistent guild backend, or cloud saves in the base scope.

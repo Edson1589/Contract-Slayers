@@ -1,11 +1,11 @@
 ---
 name: contract-slayers-boss-ai
-description: Implement Contract Slayers boss attack sequences, target selection, phase changes, posture breaks, Unity Behavior graphs, and NavMesh movement under Fusion authority. Use for encounter AI and legendary modifiers, not player controls or general-purpose NPC systems.
+description: Implement Contract Slayers five unique boss encounters, attack sequences, targeting, phases, posture, Unity Behavior, and NavMesh movement under Fusion authority. Use for encounter AI and identity events, not hunter controls or profile rewards.
 ---
 
 # Contract Slayers boss AI
 
-Read [boss and modifier rules](references/boss-rules.md) for GDD v0.1 sections 3 through 7. Preserve the five identities and three reusable families. Balance timings are provisional; telegraph fairness and the encounter rules are design constraints.
+Read [boss encounter rules](references/boss-rules.md) for [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 3.2, 4, and 5. Preserve five unique encounters and three reusable families. Balance timings are provisional; telegraph fairness and the encounter rules are design constraints.
 
 ## Inspect and choose the smallest extension
 
@@ -28,10 +28,12 @@ Read [boss and modifier rules](references/boss-rules.md) for GDD v0.1 sections 3
 - Separate target selection, windup, active attack, recovery, posture exposure, phase transition, and death as needed by existing code. Keep decisions readable rather than building a generic AI framework.
 - Choose a target between sequences using proximity and recent damage. Lock target and direction once an attack starts unless that attack explicitly telegraphs tracking.
 - Resolve Desafío at a sequence boundary. If the committed target disappears, use a defined safe finish or cancel policy; never snap an active hit onto another hunter.
-- All five bosses change phase once at 50% health. Latch the transition so it cannot retrigger. Reset posture; announce the transition without unavoidable damage. Boss V's later fury at 20% is not a third phase.
-- Freeze player-count scaling at attempt start. Difficulty adjusts the normal baseline; it does not stack through previous difficulties.
+- Bosses I-IV change phase once at 50%; V has three phases with thresholds at 55% and 20%. Latch every threshold. Resolve death before transition before posture break. Nonlethal hits crossing multiple thresholds queue transitions in order before attacks resume.
+- Transitions interrupt the remaining sequence, clear old hazards, reset posture, ignore incoming impacts, and signal for 1.2 s without dealing damage. A threshold crossed during a posture break enters transition after the crossing impact action ends.
+- Freeze player-count scaling at attempt start. Use the boss's unique encounter definition; difficulty variants and mandatory conditions are outside the active design.
 - Keep hurtboxes, parry flags, warning shapes, audio cues, and actual active hit windows consistent. Do not add touch damage.
 - Run defeat and reward handoff once on authority. Encounter code reports the result; it must not also implement a second progression ledger.
+- Emit authoritative phase, effective contribution, evasion/parry, and recovery-hit events with enough identity to evaluate each boss's optional emblem. Read [hunt record rules](../contract-slayers-progression/references/hunt-record.md) when changing achievement events; identity rewards never gate campaign access.
 
 ## Verification
 

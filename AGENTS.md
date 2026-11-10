@@ -2,20 +2,22 @@
 
 ## Project and design
 
-Contract Slayers is a third-person boss-hunting action RPG for one to four players. Hunters prepare in a guild refuge, accept a contract, fight in an arena, receive personal rewards, and improve their equipment. The full campaign targets five legendary boss victories.
+Contract Slayers is a third-person boss-hunting action RPG for one to four players. Hunters prepare in a guild refuge, accept a contract, fight in an arena, and receive personal rewards. The campaign has five bosses with one encounter and one contract each. First victories award personal seals; all five seals grant Gremio Supremo. Optional achievements award Puntos de Mejora (PM), and mastery rewards recognition.
 
-The design baseline is [Contract Slayers GDD](Docs/Design/Contract_Slayers_GDD.docx), version 0.1, October 28, 2026. Its relevant rules are extracted into the project skills below; consult the repository document for the complete design. Treat design goals as intended behavior, not evidence of completed features. Balance numbers remain tunable. Follow explicit user decisions when they change the design, and flag ambiguities that affect implementation instead of inventing rules.
+The design baseline is [Contract Slayers GDD v0.2](Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026. Its relevant rules are extracted into the project skills below; consult the repository document for the complete design. Treat design goals as intended behavior, not evidence of completed features. Balance numbers remain tunable. Follow explicit user decisions when they change the design, and flag ambiguities that affect implementation instead of inventing rules.
 
-[Contract Slayers sequential checklist](Docs/Design/Contract_Slayers_Checklist_Secuencial.docx), October 29, 2026, turns that design into tasks T001 through T120 across 15 phases and four milestones. Use the GDD for game rules and the checklist for task order, dependencies, and completion criteria. Its explicit refinements include non-overlapping boss-V fury states (T101) and preservation of already-confirmed, saved payments after host departure (T047). Flag unresolved conflicts rather than silently choosing a rule. Both documents are reference material, not authorization to execute their tasks.
+[Contract Slayers development checklist v0.2](Docs/Design/Contract_Slayers_Checklist_Desarrollo_v0.2.docx), November 9, 2026, defines T001 through T072 in 12 work packages (0A through 5B), grouped under GDD phases 0 through 5. Use the GDD for game rules and the checklist's `Previas` and `Verificación` fields for dependencies and completion criteria. Both documents are reference material, not authorization to execute their tasks.
+
+All five bosses must be beatable solo with starting equipment, zero PM invested, and no techniques earned from bosses. Campaign access depends on introduction completion or skipping and personal seals. Achievements, mastery, purchases, and PM spending do not gate campaign access. The active design has no difficulty selector, mandatory encounter conditions, XP, or levels.
 
 The initial scope uses private rooms, individual local profiles, and no host migration or combat reconnection. Do not expand a feature into public matchmaking, PvP, cloud saves, trading, or a persistent guild backend.
 
 ## Sequential work
 
-- For phase-based work, read the [checklist phase map](.agents/skills/contract-slayers-validation/references/sequential-checklist.md), the relevant tasks in the repository checklist, and existing phase validation notes. Checklist phases 01 through 15 are distinct from the GDD's four milestones.
-- Follow T001 through T120 and their prerequisites. Report missing acceptance evidence before advancing; do not silently mark earlier tasks complete. An explicit user request may change work order, but does not make pending checks pass.
+- For phase-based work, read the [checklist phase map](.agents/skills/contract-slayers-validation/references/sequential-checklist.md), the relevant source tasks, and applicable validation notes. Record the document version with task IDs: IDs from the earlier checklist describe different work and are not interchangeable with v0.2 IDs.
+- Follow T001 through T072 and their prerequisites. Report missing acceptance evidence before advancing; do not silently mark earlier tasks complete. An explicit user request may change work order, but does not make pending checks pass.
 - Keep implementation status separate from acceptance status. A phase report, authored asset, or successful compilation does not satisfy gameplay, standalone, human, or multiplayer completion criteria by itself.
-- Implement only the requested phase's scope. Phase 04 displays the expected reward; phase 05 adds persistent payment and the first upgrade; phase 06 adds private multiplayer; phase 07 closes one-to-four-player acceptance. Later work remains part of the full campaign target.
+- Implement only the requested scope. 0A inventories the project; 1A/1B close hunter combat and the Guardian; 2A/2B add recoverable progress, PM, and local equipment; 3A/3B close cooperation; 4A/4B/4C complete the campaign; 5A/5B close mastery, presentation, and acceptance.
 
 ## Communication
 
@@ -52,20 +54,28 @@ Existing `Assets/Settings` and template folders are not permission to move or de
 
 ## Skills and editor tools
 
-Read the skill that matches the task, plus only its relevant references. Do not load all six for a small change.
+Read the skill that matches the task, plus only its relevant references. Do not load every project skill for a small change.
 
 | Task | Project skill |
 | --- | --- |
 | Sessions, authority, spawning, scene transitions, connection diagnosis | [contract-slayers-fusion](.agents/skills/contract-slayers-fusion/SKILL.md) |
 | Hunter movement, combat, input, camera, animation integration | [contract-slayers-combat](.agents/skills/contract-slayers-combat/SKILL.md) |
 | Boss patterns, phases, targeting, Behavior, NavMesh | [contract-slayers-boss-ai](.agents/skills/contract-slayers-boss-ai/SKILL.md) |
-| Contracts, rewards, upgrades, unlocks, local saves | [contract-slayers-progression](.agents/skills/contract-slayers-progression/SKILL.md) |
-| Arenas, ProBuilder, URP effects, UI, Addressables | [contract-slayers-content](.agents/skills/contract-slayers-content/SKILL.md) |
+| Contracts, PM tree, equipment, achievements, mastery, receipts, local saves | [contract-slayers-progression](.agents/skills/contract-slayers-progression/SKILL.md) |
+| Arenas, ProBuilder, URP effects, animation families, Addressables | [contract-slayers-content](.agents/skills/contract-slayers-content/SKILL.md) |
+| Refuge panels, illustrated board, HUD, UI feedback, icons and visual consistency | [contract-slayers-ui](.agents/skills/contract-slayers-ui/SKILL.md) |
 | Multiplayer reproduction, regression checks, GDD acceptance | [contract-slayers-validation](.agents/skills/contract-slayers-validation/SKILL.md) |
 
 Use available official Unity Plugin skills for package-specific work. Project skills supply game rules and integration constraints; they complement those official skills.
 
 For direct editor operations, use MCP for Unity with the `unity-mcp-orchestrator` skill when available. Identify the correct project instance, editor state, and target scene before mutation. Verify requested objects or component changes afterward. Do not modify other scenes or interrupt an unrelated running session. If MCP is unavailable, state that limitation and use an appropriate authorized alternative without claiming live editor verification.
+
+## Maintaining project skills
+
+- During requested development, update the directly affected project skill when an explicit user decision, revised design document, or verified reusable integration changes its guidance. Use `skill-creator` for skill authoring when available.
+- Keep shared workflow in this file and domain rules in the relevant skill/reference. Update source links, task ranges, formulas, and `agents/openai.yaml` descriptions together when affected. Add a skill only for a distinct recurring responsibility.
+- Record design intent separately from observed implementation and acceptance evidence. Keep transient logs and task progress in validation notes, not permanent skill rules. Do not turn a local workaround into a design requirement or infer gameplay success from compilation.
+- If an implementation differs from the design, report the discrepancy. Update the design-derived rule only when the user or a revised source confirms that change. Do not rewrite the GDD or checklist as a side effect of maintaining skills.
 
 ## Development approach (Ponytail)
 
@@ -80,7 +90,7 @@ For direct editor operations, use MCP for Unity with the `unity-mcp-orchestrator
 
 - Use Fusion simulation callbacks and tick-based timing for networked gameplay. State Authority confirms boss decisions, damage, resources, and encounter outcomes; clients supply validated intent. Keep local camera, UI, and cosmetic feedback separate from authoritative state.
 - Preserve Simple KCC as the hunter movement owner. Do not let root motion, Rigidbody movement, and KCC independently write the same root transform. Presentation must tolerate prediction and resimulation without duplicate effects or payments.
-- Use ScriptableObjects for authored definitions, not mutable player profiles or per-attempt state. Rewards must be applied once; save progress coherently and preserve recoverable data on failure. Keep each player's profile independent of the host's.
+- Use ScriptableObjects for authored definitions, not mutable player profiles or per-attempt state. Authority issues personal result receipts; journal received receipts and atomically apply payment, counters, unlocks, PM, and deduplication together. Preserve recoverable data and each player's independent profile. A confirmed receipt already received remains applicable after host departure.
 - Extend existing C# naming and serialization conventions. Preserve serialized field compatibility and asset references when changing components. Do not introduce assembly definitions or a second UI framework merely to organize a small feature.
 - Prefer supported Unity/MCP operations for serialized assets. Preserve `.meta` files and GUIDs during moves or renames, and keep each new asset with its generated `.meta`. Do not hand-edit generated `.csproj` or solution files.
 - Treat `Assets/Photon` as third-party code. Investigate vendor errors without speculative SDK patches. Use Package Manager workflows for dependency changes rather than manually forcing lockfile resolution.

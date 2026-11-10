@@ -1,42 +1,72 @@
-# Boss identities and encounter modifiers
+# Boss identities and unique encounters
 
-Source: GDD v0.1, sections 3 through 7, with the T101 refinement from the sequential checklist dated October 29, 2026. Names are content identifiers; preserve Spanish display names unless localization is requested.
+Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 3.2, 4, and 5. Balance values are provisional. Keep Spanish display names and stable content IDs.
 
-## Shared rules
+## Shared encounter rules
 
-Every boss has two phases, switching once at 50% health. Heavy attacks and parries build shared posture. A break opens three seconds of vulnerability; posture resets on phase change. No mandatory synchronized executions, elemental gear checks, or mechanic requiring two players.
+One definition and contract per boss, with explicit arena, family, attack sequences, phases, cues, recoveries, rewards, and achievement events. No difficulty tiers, fury modifiers, or mandatory conditions belong to the active catalog.
 
-Health/posture scaling for one through four hunters is 1.0, 1.7, 2.4, and 3.1. Player count does not scale damage. Difficult health/damage are 1.35/1.20 of normal; legendary are 1.65/1.35. Apply participant scaling afterward. Telegraph clarity must survive reduced recoveries.
-
-## Boss roster
-
-| Boss | Family and normal attacks | Phase two | Legendary identity |
+| Boss | Family | Base health / posture | Phase thresholds |
 | --- | --- | --- | --- |
-| I: Guardián de Ceniza | Armed humanoid; two slashes, parryable thrust, unblockable vertical heavy | Delayed third combo strike; vertical heavy leaves a marked temporary ash strip | Caza sin auxilio; distinct cues for two- and three-hit combos |
-| II: Colmillo del Brezal | Quadruped; straight committed charge, double bite, tail sweep | Second charge after a pause; leap with marked landing area | Acecho continuo; shorter charge pauses but recovery after every pair |
-| III: Centinela del Monolito | Heavy guardian; slow punch, wide sweep, radial stomp wave | Two wave pulses; alternating impact zones with escape routes | Furia prolongada at phase-two entry |
-| IV: Verdugo de la Cripta | Humanoid reused from I; horizontal slash, thrust, delayed overhead with a distinctive sound | Sweep after overhead; floor hazard strips | Terreno inestable throughout the encounter |
-| V: Soberano de la Ruina | Guardian reused from III; heavy sweep, double frontal hit, radial wave | Fixed three-action sequences of waves and impact zones | Furia prolongada at 50% and again at 20% health |
+| I Guardián de Ceniza | Armed humanoid | 2400 / 160 | 50% |
+| II Colmillo del Brezal | Quadruped | 2650 / 165 | 50% |
+| III Centinela del Monolito | Heavy guardian | 3000 / 200 | 50% |
+| IV Verdugo de la Cripta | Humanoid reused from I | 2850 / 175 | 50% |
+| V Soberano de la Ruina | Heavy family reused from III | 3600 / 230 | 55%, then 20%: three phases |
 
-Boss I exposes flanks/back after a missed vertical heavy. Boss II exposes a punish window after a sidestepped charge and warns before punishing prolonged rear positioning. Boss III exposes its core after a two-arm hit. Boss IV exposes recovery after the complete combo and permits parrying the thrust. Boss V exposes its core after a sequence for longer than III.
+Scale health and posture by initial hunters: ×1.00/1.70/2.40/3.10. Damage and telegraphs remain unchanged. Every encounter must be winnable solo with starting equipment, zero PM, and no boss-earned techniques. Do not require parry, specialized gear, or another player.
 
-Boss V's 20% trigger must latch independently of its phase transition. Checklist T101 requires one fury per threshold without overlapping fury states. Lethal-hit precedence, scheduling when one hit crosses both thresholds, and ordering with posture exposure remain unspecified; settle relevant ambiguities before coding them.
+Choose targets between sequences using proximity and recent damage; ties retain the previous target. Telegraph turns before commitment. Desafío can reserve the next sequence target; it never redirects a committed impact. Preserve the attack-specific retarget rules below.
 
-## Conditions
+Each volume hits a target once unless separate pulses are announced. B = blockable, D = parryable (also blockable if parry fails and guard is valid), U = unblockable. Touching the boss causes no damage. Mark D with a weapon flash and U with a distinct glyph and sound; use form, motion, and sound together.
 
-- **Caza sin auxilio:** disables every health restoration, including rescues. Zero health means spectating; an all-downed group fails. Optional difficult variant and mandatory legendary I.
-- **Furia prolongada:** 25-second fury with 80% damage reduction, followed by exhaustion. Optional difficult variant and mandatory legendary III/V. Exact exhaustion duration is unspecified.
-- **Terreno inestable:** marked hazards alternate among arena sectors; always retain a safe zone. Optional difficult variant and mandatory legendary IV.
-- **Acecho continuo:** exclusive legendary II condition. No numeric pause reduction is specified; tune without removing the punish window.
-- **Cacería doble:** two smaller beasts of the same family; both must die. Deferred until camera, attention management, and performance are validated.
+Resolve death before phase transition before posture break. Transitions interrupt remaining attacks, clear prior hazards, reset posture, ignore incoming impacts, and announce for 1.2 s without dealing damage. Latch every threshold. A nonlethal hit crossing multiple thresholds queues their transitions in order before attacking again. A threshold crossed during a break enters transition after the crossing impact action ends. Breaks last 3 s and ignore new posture contributions; posture has no decay within a phase and effective credit stops at the threshold.
 
-Difficult variants permit one selected condition. Legendary conditions are fixed by encounter. Do not freely combine modifiers. Reduced gravity appeared in an early pitch but is not a condition specified by this GDD.
+## Attack starting values
 
-## Construction gates
+Damage is before mitigation. Windup starts at the cue; recovery follows the closing impact. Read the source encounter section before altering sequence timing.
 
-1. Prototype hunter, sword, dodge, and boss I normal in a simple arena. Validate readability and satisfaction without progression.
-2. Vertical slice: refuge, contract, result, rewards, one upgrade, both phases, and one-to-four-player room stability.
-3. Base campaign: three families, five identities, 15 contracts, required conditions, attributes, three skills, and seals.
-4. Stabilize camera, balance, information, and saves before optional content.
+| Boss / attack | Windup and follow-up | Damage / defense | Closing recovery |
+| --- | --- | --- | --- |
+| I Tajo doble | 0.60 s; second at +0.45 s | 18 + 20, B | 0.90 s |
+| I Estocada | 0.72 s; forward tip and flash | 24, D | 1.05 s |
+| I Descendente | 0.95 s; raised sword and marked axis | 34, U | 1.65 s |
+| I Remate tardío | Phase 2 raised elbow after second slash; +0.82 s | 26, B | 1.35 s |
+| II Embestida | 0.78 s; scrape and fixed straight line | 30, U | 1.30 s single; 1.55 s after pair |
+| II Mordisco doble | 0.48 s; second at +0.40 s | 15 + 19, B | 0.95 s |
+| II Barrido de cola | 0.66 s; hip rotation | 23, B | 1.10 s |
+| II Salto de acecho | 0.90 s from marked landing circle | 33, U | 1.45 s |
+| III Puño de granito | 0.88 s; raised arm and frontal sector | 28, B | 1.00 s |
+| III Barrido amplio | 0.72 s; braced hand and torso turn | 25, B | 0.95 s |
+| III Pisotón radial | 0.95 s; center mark and ring | 23 per pulse, B; block base cost 50 | 1.25 s single; 1.45 s after pair |
+| III Doble martillo | 1.15 s; both hands and marked sector | 38, U | 2.05 s |
+| IV Tajo horizontal | 0.56 s; dragged blade and turn | 22, B | 0.85 s |
+| IV Estocada baja | 0.72 s; low blade and flash | 26, D | 1.05 s |
+| IV Descendente demorado | 1.35 s; held blade and audible release | 37, U | 1.45 s in phase 1 |
+| IV Barrido de salida | Phase 2 after overhead; pivot 0.70 s | 25, B | 1.75 s |
+| V Barrido de trono | 0.74 s; outer shoulder turn | 28, B | 0.95 s alone |
+| V Doble impacto frontal | 0.86 s; second at +0.62 s with own cue | 25 B + 33 U | 1.45 s when closing |
+| V Pulso de ruina | 1.05 s; lit core and ring | 27, U | 1.35 s when closing |
+| V Colapso sectorial | 1.10 s; bright sectors and open corridor | 40, U | 2.20 s when closing |
 
-A partial prototype is not completion of the five-legendary campaign.
+## Sequence identity and safe routes
+
+- **I:** phase 1 selects double slash, thrust, or overhead by distance. Phase 2 alternates the short double and delayed third strike, with lowered sword versus raised elbow cues. The overhead axis stays fixed. Its marked strip persists 2 s in phase 2 and deals 12 once per player per strip. Both sides stay escapable. Retarget only after returning to guard.
+- **II:** phase 1 selects charge at medium range, frontal bites, and rear tail. Phase 2 charges in pairs: stop 0.65 s, then a fresh 0.78 s scrape before the second pass. May select a different target before that scrape; never steer during a pass. Leap is independent and fixes its landing area at cue start.
+- **III:** phase 1 uses punch, sweep, single wave, and hammer. Phase 2 adds a separately signaled second pulse 0.95 s after the first and alternates hammer sectors with one sector active per impact. Core exposure signals recovery without requiring an angle or weapon to deal damage. Radial propagation is independent of target and consistent across room sizes. Safe zones fit four hunters; intensified phase does not add damage reduction.
+- **IV:** phase 2 always follows overhead with sweep, retaining the original target. Overhead fixes direction at the audible release. Floor strips are marked during windup, activate at impact, last 2.2 s, and deal 14 once per player per strip. Keep one continuous lateral corridor that the sweep does not close along its full length. Wait for floor cleanup before another pattern.
+- **V:** phase 1 alternates sweep, frontal impacts, and pulse. At 55%, add sweep → pulse → collapse. At 20%, also add frontal impacts → collapse → pulse, with 2.35 s final recovery; alternate the two chains. Keep each action's full windup plus 0.30 s between actions. Collapse is instantaneous and leaves no residual floor hazard during the pulse. Fix target per sequence, rotate after it, and keep the collapse corridor accessible from valid hunter positions.
+
+## Personal identity events
+
+All identity emblems require a feat-eligible victory; events do not accumulate across attempts. See [eligibility](../../contract-slayers-progression/references/hunt-record.md).
+
+| Boss / emblem | Personal requirement in that attempt |
+| --- | --- |
+| I Guardia perfecta | Parry two thrusts |
+| II Cazador de trayectorias | Connect two evasion counterattacks associated with different charges |
+| III Entre las ondas | Evade both pulses of the same sequence with two validated dodges |
+| IV Paso de cripta | Validly evade overhead, then hit during its sweep recovery in the same sequence |
+| V Fin del asedio | Hit during final recovery of each of the two last-phase chains |
+
+Emit attack/sequence IDs, phase, validated defense, and final-recovery state so progression can evaluate these without guessing from animation. Encounter code reports events and outcomes; the profile layer owns rewards.

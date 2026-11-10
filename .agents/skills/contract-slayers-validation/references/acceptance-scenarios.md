@@ -1,74 +1,92 @@
-# Acceptance scenarios
+# V0.2 acceptance scenarios
 
-Source: GDD v0.1, sections 3 through 12, plus the sequential checklist dated October 29, 2026. Select relevant cases; this is not an instruction to run every test for every change. Exact timings and balance are initial targets. Use the [phase map](sequential-checklist.md) for task ranges and additional phase/release gates.
+Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 2-13, and its [development checklist](../../../../Docs/Design/Contract_Slayers_Checklist_Desarrollo_v0.2.docx). Select only cases affected by the request. See the [phase map](sequential-checklist.md) for source task ranges. These cases are not instructions to run gameplay or builds.
 
-## Session and input
-
-| Setup and action | Observable expectation |
-| --- | --- |
-| Start solo, then separately test two and four hunters | Contracts can complete in every specified group size; no class/ability is mandatory |
-| Click connect repeatedly during a pending start | One startup attempt; useful pending status; no duplicate runners |
-| Join invalid or full room; then retry a valid room | Visible reason; fresh usable runner for the retry |
-| Join in refuge; attempt a new join during combat | Refuge join works; combat join is rejected without disturbing the fight |
-| Change proposed contract after players confirm | Readiness clears; all members see the same new requirements and reward |
-| One member lacks a required victory/seal | Expedition cannot start; missing individual requirement is visible |
-| Client leaves during combat | Remaining players continue; boss health/posture scaling does not change |
-| Host leaves during combat or after a saved payment | Session ends with an explanation; no pending payment or penalty; existing progress and already-confirmed, saved payments survive (T047) |
-| Open an online menu | Session continues; menu input does not trigger attacks |
-| Vary rendering FPS relative to tick rate | One-shot input is neither lost nor duplicated; held actions behave consistently |
-
-## Combat, AI, and fairness
+## Campaign and preparation
 
 | Setup and action | Observable expectation |
 | --- | --- |
-| Keep one sword strike overlapping for multiple ticks | Damage follows the specified per-attack hit policy, not frames of overlap |
-| Dodge through an attack near the invulnerability boundary | Authoritative resolution agrees with the documented window; no wall traversal |
-| Parry marked and unmarked attacks | Only marked attacks can be parried; areas and charges are not canceled by parry |
-| Exhaust stamina while blocking | Defined vulnerable opening; stamina never becomes an unintended credit |
-| Switch aggro or use Desafío during an active attack | Target changes at a permitted sequence boundary; no instant impact-turn |
-| Cross 50% health with a large hit | One announced phase transition; posture reset; no unavoidable transition damage |
-| Boss V crosses 20% in phase two | Its second fury triggers once without overlapping the first fury; no invented phase three (T101) |
-| Break posture; retry; defeat boss with hazards active | Exposure lasts the intended time; no stale timers/hitboxes/hazards survive cleanup |
-| Use Caza sin auxilio | Healing and rescue are unavailable; zero health means spectating; no standing hunters means failure |
-| Use Furia prolongada or Terreno inestable | Fury shows its 25-second timer and 80% reduction; hazard sectors retain a safe route |
-| Rescue after first fall; fall again; test rescue interruption | 20-second downed limit, three-second rescue, damage interruption, one rescue, 35% restored health |
-| Touch boss outside an active damaging attack | No generic contact damage |
-| Simulate 80 to 150 ms latency | Review remote dodge/hit fairness and telegraphs; record delay semantics and observed mismatch |
+| Fresh profile completes or skips introduction | Guardian opens; training remains repeatable without changing profile resources/records |
+| Defeat Guardian, then choose different intermediate orders | II/III/IV open in parallel; V requires all four prior seals; five seals give Gremio Supremo |
+| Join an advanced host with an ineligible profile | Departure is blocked with the personal missing requirement; host progress does not grant access |
+| Repeat an unlocked boss | Same unique encounter remains available; resources repeat, unique seals/PM do not |
+| Change contract, membership, or any player's configuration | All ready confirmations clear; departure revalidates access |
+| Start/retry at group threshold or confirmation | New attempt ID/clock, fixed roster/configuration/scaling, resources/cooldowns reset once |
+| Inspect all active menus/routes | Five contracts; no active difficulty/mandatory-condition selector, XP, or levels |
 
-The GDD does not specify a packet-loss percentage, FPS threshold, or maximum error tolerance. Choose and label any extra engineering test settings; do not present them as approved design requirements.
-
-## Economy and saves
+## Combat, boss identity, and fairness
 
 | Setup and action | Observable expectation |
 | --- | --- |
-| Resolve the same completed attempt twice; reopen results; reload | Exactly one personal payout; one first-win seal |
-| Win a difficult variant | 212 coins, three family materials, 150 XP at the initial balance |
-| Win legendary with its mandatory condition | 250 coins, four materials, 200 XP; no extra condition multiplier |
-| Try an unaffordable or capped upgrade | No partial deduction and no extra rank |
-| Pay for all sword/shield ranks | Total 1900 coins, four iron, six fangs, eight cores |
-| Reach level ten | 1800 cumulative XP; nine earned points; per-attribute cap three |
-| Save, close, reopen; exercise failed/interrupted writes | Profile survives; recoverable previous progress is not silently replaced |
-| Join a more advanced host | Personal unlocks and profile remain individual |
-| Repeat one normal boss three times | Does not satisfy three distinct normal victories |
-| Complete practice; close and reopen; repeat from training | Tutorial completion persists; repeat remains available without blocking board access (T031, T033-T034) |
+| Sword volume overlaps for several ticks; execute full light chain | One hit per volume/target and a separate cost for each executed strike; no generic boss contact damage |
+| Press guard with enough/insufficient parry stamina | Affordable press costs 12 and opens 0.15 s; insufficient stamina guards without parry |
+| Block with cost exactly equal to remaining stamina | Guard breaks for 1 s; that hit has no shield reduction |
+| Combine mitigation and valid guard | General mitigation applies first, then 80% shield absorption; residual life loss counts against no-damage |
+| Dodge at invulnerability boundary near walls/bodies | Validated 0.25 s window, allowed recovery cancels, collision retained; progression does not extend dodge/parry windows |
+| Interrupt flask before application; then apply at full health | Early interruption keeps charge; application consumes/records use even with zero restoration |
+| Cross health and posture thresholds on one impact | Death precedes transition, transition precedes break; effective posture credit excludes excess |
+| Cross a threshold during exposure or multiple thresholds nonlethally | Transition starts after crossing impact action ends; ordered threshold transitions occur once before attacks resume |
+| Retry/defeat during hazards or transition | No stale attack, phase trigger, strip, pulse, timer, or identity event survives |
+| Guardian short combo versus delayed third; overhead strip | Distinct cues before impact; 2 s strip, once per player, exits on both sides |
+| Colmillo second charge targets another hunter | New scrape/cue before second pass, no mid-pass turn, final punish window |
+| Monolito two waves and exposed core | Second pulse +0.95 s, valid exits for four, wave block base cost 50, no angle/gear damage gate |
+| Cripta delayed overhead and sweep | Same target, continuous corridor, strips last 2.2 s and hit once; next pattern waits for cleanup |
+| Soberano crosses 55% then 20% | Three phases and two recognizable last-phase chains; collapse has no residual hazard during pulse |
+| Activate reactive techniques and counterattack windows | Valid parry/evasion required where defined; connecting hit consumes appropriate window; miss does not satisfy it |
+| Use Desafío during a committed attack | Group reservation applies to next sequence; solo block multiplier follows summed modifiers and shared cap |
 
-## Human and content acceptance
+Every boss must be beatable solo with starting equipment, zero PM spent, and no boss-earned techniques. Dodging can be the main defense; at least one safe punish opening exists per boss. Testers must distinguish I/IV and III/V by combat responses.
 
-- After two attempts, a new player can explain the cues and responses for at least two boss-I attacks.
-- All five bosses are beatable using dodge without mandatory parry, specialist equipment, or a second player.
-- Testers distinguish IV from I and V from III through combat decisions, not only appearance.
-- Verify boss and nearby floor visibility, camera collision, readable text, non-color-only alerts, and reduced camera motion.
-- Run a fresh profile through the full unlock path to all five legendary seals; no progression dead end.
-- Record voluntary replay choices; forced farming is not evidence of replay interest.
-- Initial successful-fight targets: normal four to seven minutes, legendary six to ten. Campaign six to ten hours; exploration/mastery twelve to twenty. These are hypotheses, not verified completion times.
+## Cooperation and personal results
 
-## GDD milestone gates
+| Setup and action | Observable expectation |
+| --- | --- |
+| Complete with initial sizes 1, 2, 3, and 4 | Health/posture ×1.00/1.70/2.40/3.10; damage and telegraphs unchanged |
+| Client leaves; retry a bad/full room; repeatedly click connect | Remaining encounter keeps scaling; errors/retry are usable, no duplicate start or reused dead runner |
+| First fall, canceled rescue, successful rescue, second fall, timeout | 20 s downed, 3 s channel interrupted by damage/distance/release, one rescue at 35% health, then spectator |
+| Boss and party die in the same simulation step | Victory takes precedence; that step's life loss/falls still affect feats |
+| Compare contributor spectator and idle survivor | Eligible present spectator can receive base payment; idle survivor receives no payment/win/unlocks |
+| Group base contribution at boundary | Two contributions at least 2 s apart plus 2% scaled health damage, 5% scaled posture, or a completed rescue |
+| Rescue-only participant versus feat candidate | Rescue can meet base minimum; feats additionally require presence, zero falls, every-phase contribution, and damage/posture threshold |
+| Skip contribution in one phase | Base reward can remain eligible; feat and identity rewards are rejected |
+| Host exits before confirmation, after receipt arrival, or after save | Before confirmation cancels; received confirmed receipt remains applicable while save pending; saved progress survives |
+| Client disconnects before receipt arrival | Local abandonment; no reconstructed victory from client claims |
+| Open an online menu or vary render/tick rates | Simulation/clock continue, menu input causes no attacks, one-shot actions are not lost/duplicated |
+| Simulate 80 ms and separately 150 ms | Compare host/client cues, impacts, dodge, parry, downed states, transitions, and personal result; record actual peers and delay semantics |
 
-These four milestones are distinct from the checklist's 15 phases. Use the source task's completion criterion to close individual tasks; this summary alone is insufficient.
+Multiplayer Play Mode and Fusion multi-peer are distinct harnesses. Record whether delay is RTT or one-way and which peers/scenarios ran. No GDD packet-loss percentage, FPS threshold, or maximum error tolerance is prescribed; label added engineering settings as such.
 
-1. Combat prototype: hunter, sword, dodge, boss I normal; readable and satisfying without upgrades.
-2. Vertical slice: refuge-contract-result loop, one upgrade, rewards, two phases, stable one-to-four-player attempts and progress.
-3. Base campaign: three families, five identities, 15 contracts, essential conditions, attributes, three abilities, seals, reachable ending.
-4. Stabilization: full-session failures, camera, information, balance, and saving resolved before optional expansion.
+## PM, achievements, equipment, and saving
 
-Report which gate and cases are being evaluated. Do not equate the prototype with campaign completion.
+| Setup and action | Observable expectation |
+| --- | --- |
+| First/third/tenth win and both feats, including coincident unlocks | Unique PM 2/1/1/1/1: six per boss, 30 campaign; later qualifying wins update counters without repeating PM |
+| Teammate uses flask; local player blocks with chip or receives healing | Personal indicators attributed correctly; own full-health flask invalidates no-healing, chip invalidates no-damage |
+| Complete each identity challenge | Correct attack/sequence linkage within one feat-eligible win; cosmetic emblem, no extra PM |
+| Test each node/rank and invalid dependency | 20 nodes, branch cost 12 each, total 48; no deduction on rejected allocation |
+| Configure with 2, 10, and 30 PM; reset in refuge | Valid prerequisites, at most 30 active, exact free refund and coherent saved balance/configuration |
+| Compare historical credited PM and active capacity | UI distinguishes them; future sources cannot silently raise active cap |
+| Combine tree, smithing, variants, and technique | +30% damage, +35% percentage posture, 112 life, 110 stamina, +7% speed, 12% mitigation, fixed defense windows |
+| Combine dodge, shield, Desafío, cooldown, and flask effects | Dodge reduction ≤10% / surcharge ≤5%, total block reduction ≤35%, cooldown ≥90% base, flask ≤44% with three charges |
+| Apply flat technique posture and fractional costs | Cap percentage posture on original base before flat addition; half-up applied integer values; stamina/costs keep decimals |
+| Buy R1 after Guardian | 100 coins + one guild fragment; victory payment 120 + one fragment + two Hierros de ceniza |
+| Buy ranks/variants, switch equipped piece | Rank costs 100/220/360 and fragments 1/2/3, correct slot caps, recipe 140 + two exclusive material, slot ranks preserved |
+| Reject unaffordable/capped purchase or resend confirmation | No partial deduction, duplicate charge, extra rank, or duplicate item |
+| Resolve same receipt twice; restart after journaling; recover valid backup | One coherent payment/counter/PM/unlock application; pending receipt is recoverable |
+| Fail save or use corrupt/unsupported input | Preserve recoverable profile and journal; show confirmed result versus pending save |
+| Migrate identifiable prior profile twice | At most one recognized win and 2 PM per boss, no retroactive resources/feats/XP conversion, backup uncertain data, no duplicate migration |
+
+For exact slot caps, recipe tradeoffs, nodes, techniques, receipt fields, and eligibility, read the relevant progression/combat references instead of duplicating formulas in tests or UI.
+
+## Mastery, UI, and human evidence
+
+- Records separate initial group sizes. Ordinary best time accepts a valid win; fast merit requires feat eligibility.
+- Aprendiz on access, Cazador at one valid win, Veterano at three plus one distinct merit, Maestro at five plus two. Identity plus fast merit can reach Maestro; ten wins are a separate PM milestone.
+- Initial fast thresholds: I 5:30, II 6:00, III/IV 6:30, V 8:00. Award once per boss regardless of qualifying group size.
+- New players identify cue/response for two Guardian attacks after two attempts. Test silhouette, sound, shape, reduced effects, camera/floor visibility, and four-player clutter.
+- Inspect compact life/stamina, flask icons, circular technique cooldown, allies/rescue, top-center boss posture/life/phase, PM/recipe requirements, record criteria, and personal result/save/inelegibility state.
+- Check text scaling, Spanish glyphs, focus/disabled/error feedback, sensitivity/inversion, reduced shake, separate volumes, and first-defeat hint per boss.
+- T070 measures purchases, participation, routes to Maestro, and 2/10/30-PM configurations. Session 20-40 min, campaign 6-10 h, mastery 12-20 h, successful I-IV 4-7 min and V 6-9 min are hypotheses, not verified times.
+- T071 requires an authorized PC build checked end to end with clean profiles: startup/input, solo campaign, private room, restart persistence, and Gremio Supremo. T072 retains evidence, fixes blockers, and separates pending polish/expansion.
+
+Report passed, failed, or not run per selected criterion and source task. Static inspection or authored assets cannot establish gameplay, human learning, rendered readability, standalone, or multiplayer acceptance.

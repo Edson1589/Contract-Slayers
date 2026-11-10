@@ -1,49 +1,31 @@
-# Sequential checklist and phase acceptance
+# V0.2 checklist and phase acceptance
 
-Source: [repository sequential checklist](../../../../Docs/Design/Contract_Slayers_Checklist_Secuencial.docx), October 29, 2026, based on the [GDD v0.1](../../../../Docs/Design/Contract_Slayers_GDD.docx). This is a phase map and a summary of workflow constraints, not a replacement for the original task definitions. Neither document records the current checkout's completion status.
+Sources: [development checklist v0.2](../../../../Docs/Design/Contract_Slayers_Checklist_Desarrollo_v0.2.docx) and [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026. This map does not replace the 72 tasks' original Previas and Verificación fields and does not record current completion.
 
-## Milestones and phases
+## GDD phases and checklist work packages
 
-| Milestone | Tasks | Required outcome |
-| --- | --- | --- |
-| 1: Combat prototype | T001-T024 | Readable, satisfying normal Guardian with starting equipment |
-| 2: Vertical slice | T025-T056 | Refuge, contract, payment, upgrade, saving, stable one-to-four-player attempts |
-| 3: Base campaign | T057-T104 | Three families, five bosses, 15 contracts, essential conditions, five seals and final title |
-| 4: Initial release | T105-T120 | Final presentation, full-session checks, validated candidate and retained sources |
+The GDD has phases 0-5. The checklist splits these into 12 work packages, each containing six tasks. Use the letter as well as the phase number when identifying requested work.
 
-| Checklist phase | Tasks | Scope and exit evidence |
-| --- | --- | --- |
-| 01: Playable foundation | T001-T008 | Solo simulation, movement, camera, input, resources, observable reset |
-| 02: Hunter combat | T009-T016 | Action windows, light/heavy, confirmed hits, dodge, block/parry, healing |
-| 03: Guardian and prototype | T017-T024 | Two-phase boss I, posture, retry, standalone prototype, new-player readability |
-| 04: Refuge and contract loop | T025-T032 | Services, solo preparation, safe arrival and threshold, results, menus, repeatable practice; three cycles covering defeat, abandonment, victory |
-| 05: Profile, rewards, first upgrade | T033-T040 | Versioned local profile, safe saving, unique payout, actual results, rank-one purchases, Impulso, persistence in a build |
-| 06: Private room and synchronization | T041-T048 | Room code, independent profiles, synchronized combat/travel/results; two computers complete at least three attempts including victory and defeat |
-| 07: Cooperation and slice acceptance | T049-T056 | Targeting, fixed scaling, downed/rescue/spectator states, disconnects, HUD; cycles with one, two, three, four hunters and 80-150 ms latency checks |
-| 08: Campaign progression | T057-T064 | Levels, attributes, loadout limits, all recipes, unlocks, 15 definitions, three abilities using test data |
-| 09: Beast family | T065-T072 | Heath arena, boss II normal/difficult, Aliento unlock, solo/four-player evidence, rank-two purchase |
-| 10: Guardian family | T073-T080 | Modular ruins, boss III, waves/core openings, Desafío, full equipment costs and persistence |
-| 11: Normal campaign | T081-T088 | Bosses IV/V normal/difficult; distinct decisions from I/III; fresh-profile normal route |
-| 12: Conditions and difficult variants | T089-T096 | Condition activation/cleanup, four essential conditions, compatible difficult variants, correct bonuses, four-player checks |
-| 13: Legendary campaign | T097-T104 | Five fixed legendary conditions, seals/title, all contract requirements/payments, fresh-profile completion |
-| 14: Presentation and accessibility | T105-T112 | Hunter/family animation, environments, VFX/audio/UI, options, introduction; revalidate combat readability |
-| 15: Stabilization and release | T113-T120 | Measured PC target, campaign matrix, recovery/balance fixes, versioned candidate/credits, clean-install and two-computer checks, retained validated build/sources/balance |
+| GDD phase | Checklist package | Tasks | Scope and exit evidence |
+| --- | --- | --- | --- |
+| 0 Audit | 0A Auditoría del proyecto | T001-T006 | Actual scene/code/data/UI inventory, functional baseline, retain/retire classification, stable IDs/data map, asset gaps, applicable profile migration or clean start |
+| 1 Foundation and Guardian | 1A Combate base del cazador | T007-T012 | Input/action ownership, camera, base resources/timing, light/heavy posture, dodge/guard/parry, flask application, Impulso |
+| 1 Foundation and Guardian | 1B Primer encuentro con el Guardián | T013-T018 | Unique encounter/arena, both phases, readable cues, transition/break ordering, fresh attempt/reset/result, solo starting-equipment and learning evidence |
+| 2 Loop and PM | 2A Refugio y persistencia de cacerías | T019-T024 | Complete/skip introduction, board/vestibule, local metrics/receipt, journal and atomic profile recovery, applicable migration, real Guardian payment and pending-save results |
+| 2 Loop and PM | 2B Progresión y equipo del corte local | T025-T030 | Unique PM milestones, 20-node tree, shared caps, smithing/special sword, Réplica and minimal record, fresh-profile win/spend/equip/reassign/restart loop |
+| 3 Cooperative slice | 3A Sala privada y combate sincronizado | T031-T036 | Code rooms, individual access and readiness invalidation, host authority, fixed scaling, committed targets/signals, downed/rescue/spectator flow |
+| 3 Cooperative slice | 3B Resultados individuales en cooperativo | T037-T042 | Base versus feat participation, personal receipt delivery/saving, disconnect timing, ally/result UI, Guardian with 1/2/3/4 and 80/150 ms evidence |
+| 4 Campaign | 4A Campaña y Colmillo del Brezal | T043-T048 | Five-ID access catalog, inactive old difficulty/condition/XP routes, heath/quadruped, charge pairs, personal identity/rewards, Zarpazo/Aliento/amulet, starting-gear and client evidence |
+| 4 Campaign | 4B Centinela del Monolito y Verdugo de la Cripta | T049-T054 | Heavy sanctuary, paired waves, core opening, Bastión/Desafío/shield, humanoid cripta reuse, delayed overhead/sweep/corridors, Corte/gauntlets and base-gear victories |
+| 4 Campaign | 4C Soberano y cierre de campaña | T055-T060 | Final arena, three phases at 55%/20%, identity/Juramento/armor, all seven slots/five recipes/eight techniques, five-seal/title route, solo starting equipment and independent group progress |
+| 5 Stabilization | 5A Maestría y presentación del juego | T061-T066 | Records by size, mastery/merits, profile trophies, panels/HUD, family animation and non-color cues, audio/accessibility/hints, introduction/dossiers/campaign closing |
+| 5 Stabilization | 5B Validación y cierre de la primera versión | T067-T072 | Learning/base-combat review, 1-4 cooperative regression at 80/150 ms, save/economy recovery, measured 2/10/30-PM balance, end-to-end PC build, retained acceptance evidence and separate pending polish |
 
-## Applying the order
+## Applying the source order
 
-- Follow task numbers and their explicit prerequisites. The source assumes earlier tasks and phases have met their completion criteria. Record unmet gates; user-directed work out of order does not close them.
-- Check the requested task's original `Previas` and `Hecho` fields in the repository checklist; do not infer them from this summary.
-- Keep phase 04's expected reward display separate from phase 05's persistent payout. Solo Fusion foundations precede private multiplayer in phase 06; one-to-four-player slice acceptance closes in phase 07.
-- Early placeholders must preserve essential cues and mechanics. Phase 14 adds final presentation after campaign validation; it does not defer readable telegraphs or safe saving until polish.
-- Keep implementation, static/editor checks, user gameplay, standalone checks, and multiplayer evidence separate. Do not enter or exit Play Mode; provide manual procedures for runtime criteria.
-- Record the tested revision/change and outcome at phase closure. Pending gameplay or human checks leave acceptance pending even when implementation exists.
-- Cacería doble and other conditional expansions remain after T120; a prototype or vertical slice does not replace the five-legendary campaign.
-
-## Checklist refinements
-
-- **T031, T033-T034:** offer the initial movement, lock-on, attack, dodge, and healing practice; allow repetition from training without blocking board access. Persist tutorial completion with the profile.
-- **T047:** host departure ends the session without a pending payout or penalty; already-confirmed, saved payments remain intact.
-- **T055-T056:** slice acceptance includes one, two, three, and four hunters; review online fairness at 80-150 ms simulated latency.
-- **T093:** Acecho continuo is exclusive to legendary II, not a generic difficult condition.
-- **T101:** boss V triggers fury once at 50% and once at 20%, without overlapping fury states. Lethal-hit precedence and scheduling when one hit crosses both thresholds still need an explicit rule.
-- **T113-T120:** choose and record a PC performance target and reference hardware; test all 15 contracts with one, two, and four players, including 20-40-minute sessions. Retain candidate version, licenses/credits, known issues, test evidence, and matching build/sources/balance. These are acceptance requirements, not authorization to run builds or sessions.
+- Read the requested task's exact direct prerequisites and verification. Do not infer them from adjacent task numbers or this table. Follow T001-T072 unless the user explicitly changes the work order.
+- Existing systems can satisfy a task only after evidence matches the current v0.2 criterion. Record source version with IDs; earlier T047/T101 or Phase_13 reports describe a different checklist and cannot silently close a v0.2 task.
+- Keep implementation, static inspection, compilation, edit-mode checks, visual review, user gameplay, standalone, and multiplayer evidence distinct. An explicit request to work out of order does not make missing acceptance pass.
+- The local slice already includes real recoverable receipts/payments in 2A and PM/tree/equipment in 2B. Private cooperation follows in 3A/3B; campaign production follows its accepted slice. Readable cues and recovery integrity are required before final polish.
+- Reference documents do not authorize task execution, cache deletion, profile resets, builds, or editor sessions. Do not enter or exit Play Mode; runtime interaction is performed manually by the user. T071's PC-build criterion remains pending without the required authorized build and user-run evidence.
+- At closure report v0.2 task IDs, implemented scope, actual checks, failures, and pending criteria. Do not mark the DOCX checkboxes as a side effect of implementation.

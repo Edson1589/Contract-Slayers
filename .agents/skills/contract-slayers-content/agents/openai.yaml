@@ -1,4 +1,4 @@
 interface:
   display_name: "Contract Slayers Content"
-  short_description: "Readable arenas, URP effects, UI, and asset loading"
+  short_description: "Readable arenas, animation families, and URP effects"
   default_prompt: "Use $contract-slayers-content to create the requested Contract Slayers scene or presentation assets."

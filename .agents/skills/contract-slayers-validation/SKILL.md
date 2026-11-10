@@ -1,13 +1,13 @@
 ---
 name: contract-slayers-validation
-description: Review Contract Slayers checklist acceptance, plan user-run gameplay and multiplayer checks, and perform authorized static or edit-mode validation. Use for phase gates, regression evidence, save checks, or desynchronization diagnosis; never treat a test plan as proof of a passed run.
+description: Review Contract Slayers v0.2 task gates, plan user-run combat and multiplayer checks, and perform authorized static or edit-mode validation. Use for acceptance, participation, PM, receipts, saves, and regression evidence; a test plan is not a passed run.
 ---
 
 # Contract Slayers validation
 
-Read [acceptance scenarios](references/acceptance-scenarios.md) and select only the rows relevant to the request or changed behavior. They derive from GDD v0.1 sections 11 and 12 and the mechanics those sections depend on. A full campaign audit needs broader evidence than a connection test.
+Read [acceptance scenarios](references/acceptance-scenarios.md) and select only the rows relevant to the request or changed behavior. They derive from [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 12-13 and their supporting rules. A full campaign audit needs broader evidence than a connection test.
 
-For sequential development or phase acceptance, also read the [checklist phase map](references/sequential-checklist.md). Identify task IDs and prerequisites before choosing checks. Use each task's original completion criterion in the [repository checklist](../../../Docs/Design/Contract_Slayers_Checklist_Secuencial.docx); the map does not replace the 120 source tasks.
+For sequential development or phase acceptance, also read the [checklist phase map](references/sequential-checklist.md). Identify v0.2 task IDs and prerequisites before choosing checks. Use each task's original `Previas` and `Verificación` fields in the [repository checklist](../../../Docs/Design/Contract_Slayers_Checklist_Desarrollo_v0.2.docx); the map does not replace its 72 source tasks. Earlier checklist IDs and phase reports refer to different definitions; verify their relevance to the current criterion.
 
 ## Scope and evidence
 
