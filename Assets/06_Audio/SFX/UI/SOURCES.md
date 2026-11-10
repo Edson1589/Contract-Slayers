@@ -25,3 +25,5 @@ The publisher's page identifies the pack as CC0. The included license explicitly
 | Large stamina loss / low-stamina threshold | cloth2.ogg |
 
 Unity imports these short clips as mono, preloaded, decompressed-on-load audio. Playback is local 2D audio, limited to three reusable voices, with per-cue cooldowns and priority for reward/error feedback. The UI volume is separate from combat effects volume and remains subject to the existing master volume.
+
+Combat reuse: `metalLatch.ogg` also provides the short metallic cue for a confirmed hunter parry. The Hunter prefab's dedicated `ParryAudio` source plays it spatially through effects volume, independently of interface volume. The original CC0 asset and license remain unchanged.

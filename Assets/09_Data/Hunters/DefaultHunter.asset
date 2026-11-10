@@ -18,6 +18,7 @@ MonoBehaviour:
   RegenerationDelay: 0.8
   WalkSpeed: 3
   SprintSpeed: 5.5
-  SprintCostPerSecond: 20
+  SprintCostPerSecond: 12
   TurnSpeed: 540
   WalkAnimationSpeed: 3
+  RescueRange: 3

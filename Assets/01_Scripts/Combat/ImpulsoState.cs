@@ -16,10 +16,14 @@ namespace ContractSlayers
             return true;
         }
 
-        public void BeginStrike(HunterAction action, int tick)
+        public bool CanBoost(HunterAction action, int tick) => action == HunterAction.Heavy && (BoostedStrike || IsActive(tick));
+        public void BeginStrike() => BoostedStrike = false;
+
+        public void ConfirmHit(HunterAction action, int tick)
         {
-            BoostedStrike = action == HunterAction.Heavy && IsActive(tick);
-            if (BoostedStrike) ExpiresTick = 0;
+            if (!CanBoost(action, tick)) return;
+            BoostedStrike = true;
+            ExpiresTick = 0;
         }
     }
 }

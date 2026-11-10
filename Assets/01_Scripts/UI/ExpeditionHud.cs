@@ -333,7 +333,7 @@ namespace ContractSlayers
             $"\n\nEspada: rango {profile.SwordRank}/3 · +{profile.SwordRank * 8}% daño base\nEscudo: rango {profile.ShieldRank}/3 · −{profile.ShieldRank * 5}% coste de bloqueo\n\nRECETAS POR OBJETO\nRango 1: 150 monedas + 2 hierros\nRango 2: 300 monedas + 3 colmillos\nRango 3: 500 monedas + 4 núcleos\n\nCompras secuenciales y guardadas.";
         public static string RecordDescription(PlayerProfile profile) => Wallet(profile) +
             $"\n\nPuntos libres: {profile.AvailablePoints} · Normales: {CampaignRules.CountBits(CampaignRules.VictoryMask(profile, 0))}/5\nHabilidad: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))} · E: activar\nPráctica: {(profile.TutorialCompleted ? "completada" : "disponible")}\n\n" + TrophyDescription(profile) +
-            "\n\nImpulso: pesado +25%, 5 s · CD 25 s\nAliento: +30 resistencia · CD 30 s · II Normal\nDesafío: atención / bloqueo −20%, 5 s\nCD 35 s · III Normal · Solo una habilidad equipada";
+            "\n\nImpulso: próximo pesado que impacte +20%, 5 s · CD 25 s\nAliento: +30 resistencia · CD 30 s · II Normal\nDesafío: atención / bloqueo −20%, 5 s\nCD 35 s · III Normal · Solo una habilidad equipada";
         public static string TrophyDescription(PlayerProfile profile)
         {
             string text = $"SELLOS {profile.LegendarySeals.Count}/5";

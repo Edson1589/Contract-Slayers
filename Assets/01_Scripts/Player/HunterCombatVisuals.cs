@@ -8,9 +8,11 @@ namespace ContractSlayers
         [SerializeField] private Transform swordPivot;
         [SerializeField] private Transform shieldPivot;
         [SerializeField] private Renderer actionRing;
+        [SerializeField] private AudioSource parryAudio;
         private Quaternion swordRest;
         private Quaternion shieldRest;
         private MaterialPropertyBlock properties;
+        private int lastParrySequence = -1;
 
         private void Awake()
         {
@@ -22,6 +24,8 @@ namespace ContractSlayers
         private void LateUpdate()
         {
             if (hunter.Object == null || !hunter.Object.IsValid) return;
+            if (AcceptParry(hunter.ParrySequence) && parryAudio != null && parryAudio.clip != null)
+                parryAudio.PlayOneShot(parryAudio.clip);
             var action = hunter.Action;
             float swing = 0;
             if (CombatRules.IsAttack(action))
@@ -45,6 +49,14 @@ namespace ContractSlayers
             else if (feedback && (hunter.LastOutcome == DamageOutcome.Hit || hunter.LastOutcome == DamageOutcome.GuardBroken)) color = Color.red;
             properties.SetColor("_BaseColor", color);
             actionRing.SetPropertyBlock(properties);
+        }
+
+        public bool AcceptParry(int sequence)
+        {
+            if (lastParrySequence < 0) { lastParrySequence = sequence; return false; }
+            if (sequence <= lastParrySequence) return false;
+            lastParrySequence = sequence;
+            return true;
         }
     }
 }

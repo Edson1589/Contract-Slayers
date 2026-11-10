@@ -16,6 +16,18 @@ namespace ContractSlayers
     {
         public static bool IsLight(HunterAction action) => action >= HunterAction.Light1 && action <= HunterAction.Light3;
         public static bool IsAttack(HunterAction action) => IsLight(action) || action == HunterAction.Heavy;
+        public static float RoundApplied(float value) => Mathf.Floor(value + 0.5f);
+        public static float SwordDamageMultiplier(float equipmentMultiplier, bool impulso) =>
+            Mathf.Min(1.3f, equipmentMultiplier + (impulso ? 0.2f : 0f));
+
+        public static bool TryApplyFlask(ref float health, ref int charges, float maximum, float fraction)
+        {
+            if (charges <= 0 || !HunterResourceRules.IsFinite(health) || !HunterResourceRules.IsFinite(maximum) ||
+                !HunterResourceRules.IsFinite(fraction) || health <= 0 || maximum <= 0 || fraction < 0 || fraction > 1) return false;
+            charges--;
+            health = Mathf.Min(maximum, health + RoundApplied(maximum * fraction));
+            return true;
+        }
         public static int RenderElapsedTicks(int startedTick, float renderTime, float delta) =>
             Mathf.Max(0, Mathf.FloorToInt(renderTime / delta + 0.00001f) - startedTick);
         public static int Ticks(float seconds, float delta) => Mathf.Max(0, Mathf.CeilToInt(seconds / delta - 0.00001f));
@@ -53,7 +65,7 @@ namespace ContractSlayers
                 if (parryWindow && attack.Parryable && !attack.IsArea)
                     return new HitResolution(DamageOutcome.Parried, postureContribution: parryPosture);
                 float blockCost = attack.BlockCost * blockCostMultiplier;
-                bool enough = stamina >= blockCost;
+                bool enough = stamina > blockCost;
                 return new HitResolution(stamina <= blockCost ? DamageOutcome.GuardBroken : DamageOutcome.Blocked,
                     enough ? attack.Damage * blockMultiplier : attack.Damage, Mathf.Min(stamina, blockCost));
             }

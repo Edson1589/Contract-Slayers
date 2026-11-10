@@ -23,7 +23,8 @@ namespace ContractSlayers
             float multiplier = source.GetComponentInParent<Combatant>()?.OutgoingDamageMultiplier ?? 1f;
             if (!HunterResourceRules.IsFinite(multiplier) || multiplier < 0) return new HitResolution(DamageOutcome.Rejected);
             var resolved = ResolveHit(source, attack);
-            var result = new HitResolution(resolved.Outcome, resolved.Damage * multiplier, resolved.StaminaCost, resolved.PostureContribution);
+            var result = new HitResolution(resolved.Outcome, CombatRules.RoundApplied(resolved.Damage * multiplier),
+                resolved.StaminaCost, resolved.PostureContribution);
             Health = Mathf.Clamp(Health - result.Damage, 0, MaxHealth);
             LastOutcome = result.Outcome;
             FeedbackTimer = TickTimer.CreateFromSeconds(Runner, 0.65f);

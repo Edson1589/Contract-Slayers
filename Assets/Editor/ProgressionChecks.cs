@@ -131,23 +131,7 @@ namespace ContractSlayers.Editor
 
         private static void CheckImpulsoAndEquipment()
         {
-            var ability = new ImpulsoState();
-            Check(!ability.TryActivate(false, HunterAction.Ready, 100, 0.01f) &&
-                !ability.TryActivate(true, HunterAction.Heal, 100, 0.01f) && !ability.TryActivate(true, HunterAction.Dead, 100, 0.01f),
-                "Unequipped, healing or dead hunters cannot activate Impulso.");
-            Check(ability.TryActivate(true, HunterAction.Ready, 100, 0.01f) && ability.ExpiresTick == 600 && ability.ReadyTick == 2600,
-                "Impulso must use five- and twenty-five-second simulation deadlines.");
-            ability.BeginStrike(HunterAction.Light1, 101);
-            Check(ability.IsActive(101) && !ability.BoostedStrike, "A light attack must not spend or receive the heavy buff.");
-            ability.BeginStrike(HunterAction.Heavy, 599);
-            Check(ability.BoostedStrike && !ability.IsActive(599), "One accepted heavy consumes the buff before expiry.");
-            ability.BeginStrike(HunterAction.Heavy, 600);
-            Check(!ability.BoostedStrike && !ability.TryActivate(true, HunterAction.Ready, 2599, 0.01f), "Another heavy cannot reuse the buff or bypass cooldown.");
-            Check(ability.TryActivate(true, HunterAction.Ready, 2600, 0.01f), "Ability becomes available at its cooldown boundary.");
-            ability.BeginStrike(HunterAction.Heavy, 3100);
-            Check(!ability.BoostedStrike, "A heavy exactly at the five-second expiry is not boosted.");
-            Check(Mathf.Approximately(45f * EquipmentRules.DamageMultiplier(1), 48.6f) &&
-                Mathf.Approximately(45f * EquipmentRules.DamageMultiplier(1) * 1.25f, 60.75f), "Sword and Impulso bonuses must use base damage without compounding reloads.");
+            CombatRuleChecks.CheckImpulso();
             var attack = new AttackDefinition { Damage = 20, BlockCost = 35, Parryable = false };
             var block = CombatRules.ResolveDefense(attack, false, true, true, false, 34, 0.2f, 30, EquipmentRules.BlockCostMultiplier(1));
             Check(block.Outcome == DamageOutcome.Blocked && Mathf.Approximately(block.StaminaCost, 33.25f) && Mathf.Approximately(block.Damage, 4),

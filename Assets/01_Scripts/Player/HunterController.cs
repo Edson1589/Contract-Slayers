@@ -17,6 +17,8 @@ namespace ContractSlayers
         [Networked] public AttemptPhase Phase { get; private set; }
         [Networked] public HunterAction Action { get; private set; }
         [Networked] public int HealingCharges { get; private set; }
+        [Networked] public int FlaskUses { get; private set; }
+        [Networked] public int ParrySequence { get; private set; }
         [Networked] private int ActionStartedTick { get; set; }
         [Networked] private int RecoveryTicks { get; set; }
         [Networked] private NetworkBool ComboQueued { get; set; }
@@ -59,8 +61,8 @@ namespace ContractSlayers
         public float BlockCostMultiplier => EquipmentRules.BlockCostMultiplier(ShieldRank) *
             (EquippedAbility == ActiveAbility.Desafio && AbilityState.IsActive(Runner.Tick.Raw) &&
                 (trial == null || trial.Boss == null || trial.Boss.ParticipantCount == 1) ? 0.8f : 1f);
-        public override float OutgoingDamageMultiplier => EquipmentRules.DamageMultiplier(SwordRank) *
-            (Action == HunterAction.Heavy && Impulso.BoostedStrike ? 1.25f : 1f);
+        public override float OutgoingDamageMultiplier => CombatRules.SwordDamageMultiplier(
+            EquipmentRules.DamageMultiplier(SwordRank), Impulso.CanBoost(Action, Runner.Tick.Raw));
         public bool ImpulsoActive => Impulso.IsActive(Runner.Tick.Raw);
         public float ImpulsoSeconds => Mathf.Max(0, Impulso.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime;
         public float ImpulsoCooldownSeconds => Mathf.Max(0, Impulso.ReadyTick - Runner.Tick.Raw) * Runner.DeltaTime;
@@ -83,6 +85,8 @@ namespace ContractSlayers
             trial = FindAnyObjectByType<TrialSession>();
             if (HasStateAuthority)
             {
+                EquippedAbility = ActiveAbility.Impulso;
+                ImpulsoEquipped = true;
                 SpawnPosition = transform.position;
                 SpawnYaw = transform.eulerAngles.y;
                 ResetHunter();
@@ -127,8 +131,15 @@ namespace ContractSlayers
             if (CombatRules.IsAttack(Action) && Window == ActionWindow.Active) hitbox.Resolve(combat.GetAttack(Action));
             if (Action == HunterAction.Heal && Window == ActionWindow.Active && !HealApplied && !HealthRestorationBlocked)
             {
-                Health = Mathf.Min(MaxHealth, Health + MaxHealth * combat.HealingFraction);
-                HealApplied = true;
+                float health = Health;
+                int charges = HealingCharges;
+                if (CombatRules.TryApplyFlask(ref health, ref charges, MaxHealth, combat.HealingFraction))
+                {
+                    Health = health;
+                    HealingCharges = charges;
+                    FlaskUses++;
+                    HealApplied = true;
+                }
             }
 
             bool sprintHeld = input.Buttons.IsSet(HunterButton.Sprint);
@@ -206,24 +217,26 @@ namespace ContractSlayers
                 CombatRules.CanChain(Action, Timing, ActionElapsedTicks, Runner.DeltaTime, combat.ComboWindowFrom, combat.ComboWindowTo)) ComboQueued = true;
             if (Action == HunterAction.Block)
             {
-                if (!input.Buttons.IsSet(HunterButton.Block)) Recover(HunterAction.BlockRecovery, combat.BlockReleaseRecovery);
+                if (input.Presses.IsSet(HunterButton.Block)) BeginBlock(input);
+                if (!input.Buttons.IsSet(HunterButton.Block) && !IsParrying) Recover(HunterAction.BlockRecovery, combat.BlockReleaseRecovery);
                 return;
             }
             if (Action != HunterAction.Ready) return;
             if (input.Presses.IsSet(HunterButton.HeavyAttack)) BeginAttack(HunterAction.Heavy, direction, input.CameraYaw);
-            else if (input.Presses.IsSet(HunterButton.Heal) && HealingCharges > 0 && Health < MaxHealth && !HealthRestorationBlocked)
+            else if (input.Presses.IsSet(HunterButton.Heal) && HealingCharges > 0 && !HealthRestorationBlocked)
             {
-                HealingCharges--;
                 HealApplied = false;
                 Enter(HunterAction.Heal);
             }
             else if (input.Presses.IsSet(HunterButton.LightAttack)) BeginAttack(HunterAction.Light1, direction, input.CameraYaw);
-            else if (input.Buttons.IsSet(HunterButton.Block))
-            {
-                Enter(HunterAction.Block);
-                ParryEligible = input.Presses.IsSet(HunterButton.Block);
-                Face(Quaternion.Euler(0, input.CameraYaw, 0) * Vector3.forward, true);
-            }
+            else if (input.Buttons.IsSet(HunterButton.Block) || input.Presses.IsSet(HunterButton.Block)) BeginBlock(input);
+        }
+
+        private void BeginBlock(HunterNetworkInput input)
+        {
+            Enter(HunterAction.Block);
+            ParryEligible = input.Presses.IsSet(HunterButton.Block) && TrySpendStamina(combat.ParryCost);
+            Face(Quaternion.Euler(0, input.CameraYaw, 0) * Vector3.forward, true);
         }
 
         private void BeginAttack(HunterAction action, Vector3 direction, float cameraYaw)
@@ -231,8 +244,7 @@ namespace ContractSlayers
             if (!TrySpendStamina(combat.GetAttack(action).StaminaCost)) return;
             Enter(action);
             var ability = Impulso;
-            // The next accepted heavy consumes Impulso even if it misses or is later canceled.
-            ability.BeginStrike(action, Runner.Tick.Raw);
+            ability.BeginStrike();
             Impulso = ability;
             hitbox.BeginStrike();
             Face(direction.sqrMagnitude > 0.001f ? direction : Quaternion.Euler(0, cameraYaw, 0) * Vector3.forward, true);
@@ -273,11 +285,24 @@ namespace ContractSlayers
             IsInvulnerable, Action == HunterAction.Block, CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
             IsParrying, Stamina, combat.BlockDamageMultiplier, combat.ParryPostureContribution, BlockCostMultiplier);
 
+        public override void OnAttackResolved(HitResolution result)
+        {
+            if (!HasStateAuthority || result.Damage <= 0) return;
+            var ability = Impulso;
+            ability.ConfirmHit(Action, Runner.Tick.Raw);
+            Impulso = ability;
+        }
+
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
             if (result.Damage > 0) { RescueReleaseRequired = true; CancelRescue(); }
             if (result.StaminaCost > 0) TrySpendStamina(result.StaminaCost);
-            if (result.Outcome == DamageOutcome.Parried) ParryEligible = false;
+            if (result.Outcome == DamageOutcome.Parried)
+            {
+                ParryEligible = false;
+                // Keep the cue sequence across attempt resets to prevent replayed presentation.
+                ParrySequence++;
+            }
             if (Health <= 0)
             {
                 var state = Cooperation;
@@ -307,6 +332,7 @@ namespace ContractSlayers
             Health = MaxHealth;
             Stamina = MaxStamina;
             HealingCharges = combat.HealingCharges;
+            FlaskUses = 0;
             Enter(HunterAction.Ready);
             HealApplied = false;
             ClearFeedback();

@@ -25,7 +25,7 @@ namespace ContractSlayers
         public ActionTiming Timing = new ActionTiming();
         [Min(0)] public float StaminaCost = 12f;
         [Min(0)] public float Damage = 20f;
-        [Min(0)] public float BlockCost = 20f;
+        [Min(0)] public float BlockCost = 30f;
         [Min(0)] public float PostureContribution = 5f;
         [Min(0.1f)] public float Range = 2.4f;
         [Range(1, 360)] public float Arc = 110f;
@@ -39,14 +39,14 @@ namespace ContractSlayers
     {
         public AttackDefinition[] LightAttacks =
         {
-            new AttackDefinition(),
-            new AttackDefinition { Damage = 23f, Timing = new ActionTiming { Windup = 0.25f, Active = 0.14f, Recovery = 0.4f } },
-            new AttackDefinition { Damage = 28f, Timing = new ActionTiming { Windup = 0.3f, Active = 0.16f, Recovery = 0.5f, AllowDodgeCancel = false } }
+            new AttackDefinition { PostureContribution = 6f, Timing = new ActionTiming { Recovery = 0.36f } },
+            new AttackDefinition { Damage = 22f, PostureContribution = 7f, Timing = new ActionTiming { Windup = 0.25f, Active = 0.14f, Recovery = 0.31f } },
+            new AttackDefinition { Damage = 26f, PostureContribution = 9f, Timing = new ActionTiming { Windup = 0.3f, Active = 0.16f, Recovery = 0.24f, AllowDodgeCancel = false } }
         };
         public AttackDefinition HeavyAttack = new AttackDefinition
         {
-            StaminaCost = 25f, Damage = 45f, PostureContribution = 25f, Range = 2.7f,
-            Timing = new ActionTiming { Windup = 0.65f, Active = 0.2f, Recovery = 0.7f, DodgeCancelFrom = 0.7f }
+            StaminaCost = 25f, Damage = 40f, PostureContribution = 22f, Range = 2.7f,
+            Timing = new ActionTiming { Windup = 0.65f, Active = 0.2f, Recovery = 0.3f, DodgeCancelFrom = 0.7f }
         };
         [Range(0, 1)] public float ComboWindowFrom = 0.1f;
         [Range(0, 1)] public float ComboWindowTo = 0.85f;
@@ -54,12 +54,13 @@ namespace ContractSlayers
         [Min(0)] public float DodgeCost = 22f;
         [Min(0.1f)] public float DodgeSpeed = 9f;
         [Min(0)] public float ParryWindow = 0.15f;
-        [Min(0)] public float ParryPostureContribution = 30f;
+        [Min(0)] public float ParryCost = 12f;
+        [Min(0)] public float ParryPostureContribution = 35f;
         [Range(1, 180)] public float BlockArc = 120f;
         [Range(0, 1)] public float BlockDamageMultiplier = 0.2f;
         [Range(0, 1)] public float BlockMoveMultiplier = 0.45f;
         [Min(0)] public float BlockReleaseRecovery = 0.12f;
-        [Min(0.01f)] public float GuardBreakDuration = 0.8f;
+        [Min(0.01f)] public float GuardBreakDuration = 1f;
         public ActionTiming Heal = new ActionTiming { Windup = 1.1f, Active = 0.1f, Recovery = 0.4f, AllowDodgeCancel = false };
         [Min(0)] public int HealingCharges = 3;
         [Range(0, 1)] public float HealingFraction = 0.4f;
@@ -72,7 +73,7 @@ namespace ContractSlayers
 
         private static AttackDefinition TestAttack(bool parryable, bool unblockable, bool area) => new AttackDefinition
         {
-            StaminaCost = 0, Damage = 20, BlockCost = 35, Range = 4.5f, Arc = area ? 360 : 100,
+            StaminaCost = 0, Damage = 20, BlockCost = 30, Range = 4.5f, Arc = area ? 360 : 100,
             Parryable = parryable, Unblockable = unblockable, IsArea = area,
             Timing = new ActionTiming { Windup = 1.2f, Active = 0.12f, Recovery = 0.5f, AllowDodgeCancel = false }
         };

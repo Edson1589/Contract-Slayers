@@ -34,12 +34,15 @@ Read [combat and input rules](references/combat-rules.md) for [GDD v0.2](../../.
 - Support free look and boss lock-on, collision correction, vertical inversion, sensitivity, and reduced camera motion. Keep floor hazards and the boss readable.
 - Match camera updates to KCC's rendered/interpolated pose and the existing Cinemachine Brain settings. Do not force every camera to `LateUpdate` without checking the integration.
 - Rig constraints adjust visuals; they cannot decide hits or displace the network root. Inspect the existing Animator and rig evaluation order before adding constraints.
+- Confirmed parry audio uses `HunterController.ParrySequence` and `HunterCombatVisuals.AcceptParry`; retain the monotonic sequence across attempt resets and ignore initial history/replayed snapshots. The Hunter prefab's `ParryAudio` source uses `SessionAudioVolume` for effects volume. Do not emit its sound directly from simulation callbacks.
 
 Use official Unity skills for package-specific rigging, UI, physics, or package operations when available. Use the MCP orchestration skill for requested editor changes; inspect live state and preserve unrelated objects. These instructions do not authorize Play Mode or package installs on their own.
 
 ## Verification
 
 For the mechanic changed, test a meaningful invariant: one hit per permitted strike, one resource charge per action, no wall penetration, or correct cancellation. Include remote-player behavior and differing frame/tick rates when executing network tests is authorized. Use the validation skill for a full multiplayer pass.
+
+The existing focused v0.2 check is `ContractSlayers.Editor.CombatRuleChecks.ValidatePhase1A()` in `Assets/Editor/CombatRuleChecks.cs` (menu: `Contract Slayers/Validate v0.2 Phase 1A (Edit Mode)`). It checks the linked hunter/combat assets, PC bindings, pure defense/flask/Impulso rules, and prefab movement ownership without starting a runner. Camera readability, action interruption, and network hit timing still require user-run gameplay. The earlier `CombatSetup.Validate()` also assumes TestArena is active; do not run its setup merely to validate the rules.
 
 Read the progression skill's [calculation rules](../contract-slayers-progression/references/economy-rules.md) when applying tree, equipment, or technique bonuses. Read its [hunt record rules](../contract-slayers-progression/references/hunt-record.md) when changing metrics. UI presentation belongs to `contract-slayers-ui`.
 
