@@ -25,6 +25,7 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority) return;
             ResetResources();
+            Metrics = new HuntMetrics { Phases = 1 };
             Phase = AttemptPhase.Combat;
             kcc.ResetVelocity();
         }
@@ -80,6 +81,8 @@ namespace ContractSlayers
             if (state.TryRescue(Runner.Tick.Raw))
             {
                 target.Cooperation = state;
+                RecordContribution(0, 0, true);
+                target.RecordHealing(target.MaxHealth * CooperationRules.RescueHealthFraction - target.Health);
                 target.Health = target.MaxHealth * CooperationRules.RescueHealthFraction;
                 target.Enter(HunterAction.Ready);
                 target.HealApplied = false; target.ClearFeedback(); target.hitbox.BeginStrike(); target.kcc.ResetVelocity();

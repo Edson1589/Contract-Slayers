@@ -28,7 +28,7 @@ namespace ContractSlayers
 
         private async Task StartPrivateRoom(bool host, string code)
         {
-            if (!IsExpedition || busy || IsRunning || destroying) return;
+            if (!IsExpedition || busy || IsRunning || destroying || PendingVictory) return;
             if (!PrivateRoomRules.ValidCode(code)) { Status = "Código inválido: usa las seis letras o números de la sala."; return; }
             if (Progression == null || !Progression.CanSave) { Status = "El perfil personal no está disponible para guardar."; return; }
             busy = true; input.ClearPending(); input.SetUiCapture(true);
@@ -48,7 +48,7 @@ namespace ContractSlayers
                 var result = await runner.StartGame(new StartGameArgs
                 {
                     GameMode = host ? GameMode.Host : GameMode.Client,
-                    SessionName = "CS13-" + code, PlayerCount = PrivateRoomRules.Capacity,
+                    SessionName = "CS02A-" + code, PlayerCount = PrivateRoomRules.Capacity,
                     IsOpen = true, IsVisible = false, EnableClientSessionCreation = false,
                     ConnectionToken = Encoding.UTF8.GetBytes(PrivateRoomRules.Protocol),
                     SceneManager = runner.gameObject.AddComponent<TrialSceneManager>(),
@@ -167,9 +167,9 @@ namespace ContractSlayers
                 text += "Cazador " + pair.Key.PlayerId + (pair.Key == runner.LocalPlayer ? " (tú)" : "") + ": " +
                     (!pair.Value.ProfileReceived ? "sincronizando perfil" : !pair.Value.CanSave ? "perfil no disponible" :
                     !PrivateRoomRules.Eligible(pair.Value, Contract.BossNumber, Contract.DifficultyIndex) ? CampaignRules.MissingRequirements(Contract.BossNumber, Contract.DifficultyIndex,
-                        pair.Value.NormalVictories, pair.Value.DifficultVictories, pair.Value.Seals) :
+                        pair.Value.NormalVictories, pair.Value.DifficultVictories, pair.Value.Seals, pair.Value.Introduction) :
                     pair.Value.Saved ? "pago guardado" : pair.Value.Ready ? "LISTO" : "conectado · sin confirmar") +
-                    (loadout ? $"\nEspada {pair.Value.SwordRank}/Escudo {pair.Value.ShieldRank} · V/R/M {pair.Value.HealthPoints}/{pair.Value.StaminaPoints}/{pair.Value.SpeedPoints} · {CampaignRules.AbilityName(pair.Value.Ability)}" : "") + "\n";
+                    (loadout ? $"\nEspada {pair.Value.SwordRank}/Escudo {pair.Value.ShieldRank} · {CampaignRules.AbilityName(pair.Value.Ability)}" : "") + "\n";
             return text.TrimEnd();
         }
 

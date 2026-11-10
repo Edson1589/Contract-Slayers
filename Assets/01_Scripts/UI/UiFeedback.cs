@@ -74,7 +74,8 @@ namespace ContractSlayers
         {
             // A saved receipt may be rendered many times, including after a save retry.
             if (receipt == null || string.IsNullOrEmpty(receipt.RewardId) || !rewards.Add(receipt.RewardId)) return false;
-            Notify(UiSound.Reward, $"RECOMPENSA GUARDADA · +{receipt.Coins} monedas · +{receipt.Experience} XP");
+            Notify(receipt.Result == AttemptPhase.Victory && receipt.Eligible ? UiSound.Reward : UiSound.Notice,
+                $"RESULTADO GUARDADO · +{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio");
             return true;
         }
 

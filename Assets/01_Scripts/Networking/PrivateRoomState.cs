@@ -12,6 +12,7 @@ namespace ContractSlayers
         [Networked] public NetworkBool InRefuge { get; private set; }
         [Networked] public NetworkBool Travelling { get; private set; }
         [Networked] public NetworkBool VictoryConfirmed { get; private set; }
+        [Networked] public NetworkBool ResultConfirmed { get; private set; }
         [Networked] public NetworkString<_64> AttemptId { get; private set; }
         [Networked] public int SceneGeneration { get; private set; }
         [Networked] public int Revision { get; private set; }
@@ -62,7 +63,7 @@ namespace ContractSlayers
             if (!HasStateAuthority || !InRefuge || Travelling || session == null || session.FindContract(id) == null) return;
             ContractId = id;
             var contract = session.FindContract(id);
-            Condition = contract.DifficultyIndex == 2 ? EncounterConditionRules.Legendary(contract.BossNumber) : EncounterCondition.None;
+            Condition = EncounterCondition.None;
             ProposalRevision++;
             Proposed = true;
             ClearReady();
@@ -70,6 +71,7 @@ namespace ContractSlayers
 
         public bool SelectCondition(EncounterCondition condition)
         {
+            if (condition != EncounterCondition.None) return false;
             if (!HasStateAuthority || !InRefuge || Travelling || !Proposed || session == null || !session.Contract.IsAvailable ||
                 !EncounterConditionRules.Compatible(session.Contract.BossNumber, session.Contract.DifficultyIndex, condition)) return false;
             if (Condition != condition) { Condition = condition; ProposalRevision++; ClearReady(); }
@@ -81,12 +83,16 @@ namespace ContractSlayers
         {
             if (!InRefuge || Travelling || !Members.TryGet(info.Source, out var member) ||
                 !PrivateRoomRules.ValidLoadout(loadout) || revision < member.ProfileRevision) return;
+            if (member.ProfileReceived && revision == member.ProfileRevision) return;
+            foreach (var pair in Members)
+                if (pair.Key != info.Source && pair.Value.ProfileReceived && pair.Value.ProfileId == loadout.ProfileId) return;
             // Only copy progression values; RPC payloads cannot grant readiness, payment or participation.
             loadout.ProfileReceived = true; loadout.CanSave = canSave; loadout.ProfileRevision = revision;
             loadout.SceneGeneration = member.SceneGeneration;
             member = loadout;
             member.Ready = false; member.Participant = false; member.RewardEligible = false; member.Saved = false;
             Members.Set(info.Source, member);
+            ClearReady();
             if (Runner.TryGetPlayerObject(info.Source, out var obj) && obj.TryGetComponent<HunterController>(out var hunter))
                 hunter.ApplyNetworkLoadout(member);
             Revision++;
@@ -112,7 +118,7 @@ namespace ContractSlayers
         [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer)]
         public void RPC_Saved(string attemptId, RpcInfo info = default)
         {
-            if (!Members.TryGet(info.Source, out var member) || !PrivateRoomRules.CanPay(member, VictoryConfirmed) ||
+            if (!Members.TryGet(info.Source, out var member) || !ResultConfirmed || !member.Participant ||
                 attemptId != AttemptId.ToString()) return;
             member.Saved = true; Members.Set(info.Source, member); Revision++;
         }
@@ -136,7 +142,7 @@ namespace ContractSlayers
             get
             {
                 foreach (var pair in Members)
-                    if (PrivateRoomRules.CanPay(pair.Value, VictoryConfirmed) && !pair.Value.Saved) return false;
+                    if (ResultConfirmed && pair.Value.Participant && !pair.Value.Saved) return false;
                 return true;
             }
         }
@@ -151,7 +157,7 @@ namespace ContractSlayers
                 Members.Set(player, member);
             }
             Travelling = true; InRefuge = false; SceneGeneration++;
-            VictoryConfirmed = false; AttemptId = ""; Revision++;
+            VictoryConfirmed = false; ResultConfirmed = false; AttemptId = ""; Revision++;
             Runner.SessionInfo.IsOpen = false;
             return true;
         }
@@ -188,10 +194,21 @@ namespace ContractSlayers
             foreach (var player in Players())
             {
                 var member = Members[player];
-                member.RewardEligible = member.Participant;
+                member.RewardEligible = member.Participant && Runner.TryGetPlayerObject(player, out var obj) &&
+                    obj.TryGetComponent<HunterController>(out var hunter) && HuntResultRules.Participated(hunter.Metrics,
+                        session.Boss.ParticipantCount, session.Boss.MaxHealth, session.Boss.MaxPosture, Runner.DeltaTime);
                 Members.Set(player, member);
             }
             VictoryConfirmed = true; Revision++;
+        }
+
+        internal void ConfirmResult() { if (HasStateAuthority) { ResultConfirmed = true; Revision++; } }
+
+        [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
+        public void RPC_Result([RpcTarget] PlayerRef player, HuntResultMessage message)
+        {
+            if (session == null || player != Runner.LocalPlayer) return;
+            session.ReceiveResult(message.Receipt());
         }
     }
 }

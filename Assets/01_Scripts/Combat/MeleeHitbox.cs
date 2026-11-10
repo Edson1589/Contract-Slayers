@@ -85,12 +85,15 @@ namespace ContractSlayers
                 HitTargets.Set(HitCount++, target.Object.Id);
                 var result = target.ReceiveHit(this, attack);
                 var owner = GetComponentInParent<Combatant>();
+                float postureBefore = owner is BossController sourceBoss ? sourceBoss.Posture : 0;
                 if (result.Outcome == DamageOutcome.Parried && owner is BossController boss && boss.IsAshGuardian)
                     result = new HitResolution(result.Outcome, result.Damage, result.StaminaCost,
                         boss.Health <= 0 ? 0 : BossRules.EffectivePosture(boss.Posture, result.PostureContribution, boss.MaxPosture, boss.State));
                 LastOutcome = result.Outcome;
                 LastPostureContribution = result.PostureContribution;
                 owner?.OnAttackResolved(result);
+                if (owner is BossController attackingBoss && target is HunterController defendingHunter)
+                    defendingHunter.RecordDefense(result.Outcome, attackingBoss, Mathf.Max(0, attackingBoss.Posture - postureBefore));
                 if (StrikeId != strike) return;
             }
         }

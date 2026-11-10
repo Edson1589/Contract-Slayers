@@ -40,6 +40,7 @@ namespace ContractSlayers
             ability == ActiveAbility.Aliento && (normals & 2) != 0 || ability == ActiveAbility.Desafio && (normals & 4) != 0;
         public static int VictoryMask(PlayerProfile profile, int difficulty)
         {
+            if (difficulty != 0) return 0;
             int mask = 0;
             for (int boss = 1; boss <= 5; boss++) if (profile.Victories.Contains(ContractId(boss, difficulty))) mask |= 1 << (boss - 1);
             return mask;
@@ -47,48 +48,42 @@ namespace ContractSlayers
         public static int SealMask(PlayerProfile profile)
         {
             int mask = 0;
-            for (int boss = 1; boss <= 5; boss++) if (profile.LegendarySeals.Contains(BossIds[boss - 1])) mask |= 1 << (boss - 1);
+            for (int boss = 1; boss <= 5; boss++) if (profile.Seals.Contains(BossIds[boss - 1])) mask |= 1 << (boss - 1);
             return mask;
         }
-        public static bool Eligible(int boss, int difficulty, int normals, int difficult, int seals)
+        public static bool Eligible(int boss, int difficulty, int normals, int difficult, int seals, bool introduction = true)
         {
-            if (boss < 1 || boss > 5 || difficulty < 0 || difficulty > 2) return false;
-            int bit = 1 << (boss - 1);
-            if (difficulty == 0) return boss == 1 || (normals & (bit >> 1)) != 0;
-            if (difficulty == 1) return (normals & bit) != 0;
-            return (difficult & bit) != 0 && (boss == 5 ? (seals & 15) == 15 : CountBits(normals) >= 3);
+            if (boss < 1 || boss > 5 || difficulty != 0 || !introduction) return false;
+            return boss == 1 || (boss == 5 ? (seals & 15) == 15 : (seals & 1) != 0);
         }
         public static bool Eligible(PlayerProfile profile, string id) => TryContract(id, out int boss, out int difficulty) &&
-            Eligible(boss, difficulty, VictoryMask(profile, 0), VictoryMask(profile, 1), SealMask(profile));
+            Eligible(boss, difficulty, VictoryMask(profile, 0), 0, SealMask(profile), profile.TutorialCompleted || profile.TutorialSkipped);
         public static int CountBits(int mask) { int count = 0; for (; mask > 0; mask >>= 1) count += mask & 1; return count; }
-        public static bool ValidProgress(int normals, int difficult, int seals) => normals >= 0 && normals <= 31 &&
-            (normals & (normals + 1)) == 0 && difficult >= 0 && difficult <= 31 && (difficult & ~normals) == 0 &&
-            seals >= 0 && seals <= 31 && (seals & ~difficult) == 0 && (seals == 0 || CountBits(normals) >= 3) &&
-            ((seals & 16) == 0 || (seals & 15) == 15);
-        public static string Requirements(int boss, int difficulty) => difficulty == 0 ?
-            (boss == 1 ? "Sin requisitos." : "Vencer al jefe " + (boss - 1) + " en Normal.") : difficulty == 1 ?
-            "Vencer a este jefe en Normal." : boss == 5 ? "Vencer a V en Difícil y reunir los cuatro sellos anteriores." :
-            "Vencer a este jefe en Difícil y a tres jefes distintos en Normal.";
-        public static string MissingRequirements(int boss, int difficulty, int normals, int difficult, int seals)
+        public static bool ValidProgress(int normals, int difficult, int seals) => normals >= 0 && normals <= 31 && difficult == 0 && seals == normals;
+        public static string Requirements(int boss, int difficulty) => difficulty != 0 ? "Contrato retirado." : boss == 1 ?
+            "Completar u omitir la introducción." : boss == 5 ? "Reunir los cuatro sellos anteriores." : "Sello de la Ceniza.";
+        public static string MissingRequirements(int boss, int difficulty, int normals, int difficult, int seals, bool introduction = true)
         {
-            if (Eligible(boss, difficulty, normals, difficult, seals)) return "Requisitos cumplidos";
-            if (difficulty == 0) return "Falta Normal " + (boss - 1);
-            if (difficulty == 1) return "Falta Normal " + boss;
-            string missing = (difficult & (1 << (boss - 1))) == 0 ? "Falta Difícil " + boss + ". " : "";
-            return missing + (boss == 5 ? "Sellos previos " + CountBits(seals & 15) + "/4" : "Normales distintos " + CountBits(normals) + "/3");
+            if (!introduction) return "Falta completar u omitir la introducción.";
+            return Eligible(boss, difficulty, normals, difficult, seals, introduction) ? "Requisitos cumplidos" : Requirements(boss, difficulty);
         }
         public static float BossHealthMultiplier(int difficulty) => difficulty == 1 ? 1.35f : difficulty == 2 ? 1.65f : 1;
         public static float BossDamageMultiplier(int difficulty) => difficulty == 1 ? 1.20f : difficulty == 2 ? 1.35f : 1;
         public static void Synchronize(PlayerProfile profile)
         {
             profile.SupremeGuild = SealMask(profile) == 31;
-            profile.Level = LevelForExperience(profile.Experience);
+            profile.Victories = profile.Seals.Select(id => id + "-normal").ToList();
             profile.UnlockedAbilities = Enum.GetValues(typeof(ActiveAbility)).Cast<ActiveAbility>()
                 .Where(a => AbilityUnlocked(a, VictoryMask(profile, 0))).Select(AbilityId).ToList();
+            if (!profile.UnlockedAbilities.Contains(profile.EquippedAbility)) profile.EquippedAbility = PlayerProfile.ImpulsoId;
+            profile.Recipes = profile.Seals.ToList();
+            profile.Techniques = new System.Collections.Generic.List<string> { PlayerProfile.ImpulsoId };
+            string[][] techniques = { new[] { "replica-de-ceniza" }, new[] { "zarpazo-de-brezal", "aliento" },
+                new[] { "bastion-del-monolito", "desafio" }, new[] { "corte-de-la-cripta" }, new[] { "juramento-de-la-ruina" } };
+            for (int i = 0; i < BossIds.Length; i++) if (profile.Seals.Contains(BossIds[i])) profile.Techniques.AddRange(techniques[i]);
             profile.UnlockedContracts.Clear();
             for (int boss = 1; boss <= 5; boss++)
-                for (int difficulty = 0; difficulty < 3; difficulty++)
-                    if (Eligible(profile, ContractId(boss, difficulty))) profile.UnlockedContracts.Add(ContractId(boss, difficulty));
+                if (Eligible(profile, ContractId(boss, 0))) profile.UnlockedContracts.Add(ContractId(boss, 0));
         }
     }
 }

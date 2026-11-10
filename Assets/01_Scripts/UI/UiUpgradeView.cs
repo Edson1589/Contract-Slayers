@@ -50,6 +50,7 @@ namespace ContractSlayers
         private ExpeditionHud hud;
         private static readonly Color Gold = new Color(.72f, .60f, .37f);
         private static readonly Color Paper = new Color(.90f, .84f, .70f);
+        private static readonly string[] MaterialLabels = { "HIERROS", "COLMILLOS", "NÚCLEOS", "ACEROS", "ESQUIRLAS" };
 
         private void Awake()
         {
@@ -110,20 +111,18 @@ namespace ContractSlayers
                 description.text = "Acepta un contrato. Prepara tu acero. Regresa con el sello.\n\n" + session.Status + "\n" + session.Progression?.Message;
             else
             {
-                bool victory = session.Boss.Result == AttemptPhase.Victory;
+                bool victory = session.DisplayedResult == AttemptPhase.Victory;
                 var receipt = session.AppliedReward;
                 resultSeal.color = victory ? Gold : new Color(.65f, .25f, .28f);
-                galleryCaption.text = victory ? "VICTORIA · SELLO DEL GREMIO" : "CAÍDO, PERO NO OLVIDADO";
+                galleryCaption.text = victory ? receipt != null && !receipt.Eligible ? "VICTORIA SIN PARTICIPACIÓN" : "VICTORIA · CONTRATO COMPLETADO" :
+                    session.DisplayedResult == AttemptPhase.Abandoned ? "CONTRATO ABANDONADO" : "CAÍDO, PERO NO OLVIDADO";
                 SetRewards(new[] { receipt == null ? "—\nMONEDAS" : $"+{receipt.Coins}\nMONEDAS",
-                    receipt == null ? "—\nMATERIALES" : $"+{receipt.Iron + receipt.Fangs + receipt.Cores}\n" + (receipt.Iron > 0 ? "HIERRO" : receipt.Fangs > 0 ? "COLMILLOS" : "NÚCLEOS"),
-                    receipt == null ? "—\nEXPERIENCIA" : $"+{receipt.Experience}\nEXPERIENCIA" });
+                    receipt == null ? "—\nMATERIALES" : $"+{receipt.Iron + receipt.Fangs + receipt.Cores + receipt.CryptSteel + receipt.RuinShards}\n" + MaterialLabels[session.Contract.BossNumber - 1],
+                    receipt == null ? "—\nFRAGMENTOS" : $"+{receipt.GuildFragments}\nFRAGMENTOS" });
                 rewardIcons[0].sprite = equipmentIcons[4];
                 rewardIcons[1].sprite = materialIcons[receipt == null || receipt.Iron > 0 ? 0 : receipt.Fangs > 0 ? 1 : 2];
-                rewardIcons[2].sprite = experienceSymbol;
-                description.text = victory ? receipt == null ? "PAGO SIN CONFIRMAR\n" + session.Status + "\nReintenta guardar antes de salir." :
-                    "PAGO APLICADO Y GUARDADO · Victoria registrada.\n" + (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "Sello obtenido: " + CampaignRules.SealNames[Array.IndexOf(CampaignRules.BossIds, receipt.GrantedSeal)] + "\n") +
-                    (receipt.GrantedSupremeGuild ? "Título obtenido: Gremio Supremo\n" : "") + ExpeditionHud.Wallet(session.Progression.Profile) :
-                    "Sin pago ni pérdida de recursos.\nObserva la preparación. Castiga la recuperación.";
+                rewardIcons[2].sprite = equipmentIcons[3];
+                description.text = session.ResultDescription;
                 if (session.IsOnline) description.text += session.PaymentsSaved ? "\nRegreso coordinado por el anfitrión." : "\nEsperando guardado de todos los pagos.";
             }
             if (session.UsingTestProfile) description.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + description.text;
@@ -150,8 +149,8 @@ namespace ContractSlayers
         private static void RenderWallet(TMP_Text[] values, PlayerProfile profile)
         {
             values[0].text = profile.Coins.ToString();
-            values[1].text = profile.Level.ToString();
-            values[2].text = profile.Level < 10 ? $"{profile.Experience}/{CampaignRules.ExperienceForLevel(profile.Level + 1)}" : $"{profile.Experience} · MÁX.";
+            values[1].text = profile.GuildFragments.ToString();
+            values[2].text = profile.CreditedPm.ToString();
             values[3].text = profile.Iron.ToString();
             values[4].text = profile.Fangs.ToString();
             values[5].text = profile.Cores.ToString();
@@ -176,16 +175,15 @@ namespace ContractSlayers
                 poster.Portrait.sprite = portraits[Mathf.Clamp(contract.BossNumber, 1, 5)];
                 poster.Portrait.color = eligible ? Color.white : new Color(.52f, .52f, .52f);
                 poster.Name.text = contract.Boss.DisplayName;
-                poster.Difficulty.text = contract.Difficulty.ToUpperInvariant();
-                poster.Requirement.text = eligible ? contract.ArenaDisplayName : contract.Requirements;
+                poster.Difficulty.text = session.Progression.Profile.Seals.Contains(CampaignRules.BossIds[contract.BossNumber - 1]) ? "COMPLETADO · REPETIBLE" : "CONTRATO DE CAZA";
+                poster.Requirement.text = eligible ? contract.ArenaDisplayName : CampaignRules.Requirements(contract.BossNumber, 0);
                 poster.Lock.gameObject.SetActive(!eligible);
-                poster.Seal.gameObject.SetActive(index == selected);
+                poster.Seal.gameObject.SetActive(session.Progression.Profile.Seals.Contains(CampaignRules.BossIds[contract.BossNumber - 1]));
                 poster.Frame.color = index == selected ? Gold : new Color(.35f, .28f, .20f, .65f);
-                var condition = PreviewCondition(session, contract);
-                poster.Coins.text = EncounterConditionRules.Coins(contract.ExpectedCoins, contract.DifficultyIndex, condition).ToString();
-                poster.Materials.text = (contract.ExpectedIron + contract.ExpectedFangs + contract.ExpectedCores).ToString();
+                poster.Coins.text = contract.ExpectedCoins.ToString();
+                poster.Materials.text = "2";
                 poster.Material.sprite = materialIcons[contract.ExpectedIron > 0 ? 0 : contract.ExpectedFangs > 0 ? 1 : 2];
-                poster.Experience.text = contract.ExpectedExperience.ToString();
+                poster.Experience.text = contract.ExpectedGuildFragments + " FG";
                 // Locked posters remain inspectable; proposal/confirmation keep their existing validation.
                 poster.Button.interactable = true;
             }
@@ -197,25 +195,18 @@ namespace ContractSlayers
                 detailText.GetComponentInParent<UnityEngine.UI.ScrollRect>().content.anchoredPosition = Vector2.zero;
             }
             detailName.text = viewed.Boss.DisplayName;
-            detailText.text = viewed.ArenaDisplayName + " · " + viewed.Difficulty + "\n" + BossDescription(viewed.BossNumber) +
-                "\n\n" + (viewed.DifficultyIndex == 2 ? viewed.Conditions : EncounterConditionRules.Name(PreviewCondition(session, viewed)) + "\n" + EncounterConditionRules.Description(PreviewCondition(session, viewed))) +
-                "\n\n" + viewed.Requirements + (!viewed.IsAvailable ? "\nENCUENTRO NO DISPONIBLE" : "") +
-                $"\nVida ×{CampaignRules.BossHealthMultiplier(viewed.DifficultyIndex):0.00} · Daño ×{CampaignRules.BossDamageMultiplier(viewed.DifficultyIndex):0.00}";
+            detailText.text = viewed.ArenaDisplayName + "\n" + BossDescription(viewed.BossNumber) +
+                "\n\n" + CampaignRules.Requirements(viewed.BossNumber, 0) + "\n\n" + viewed.ExpectedReward;
             proposal.text = "PROPUESTA · " + session.Contract.DisplayName + "\n" + session.ConditionDescription + "\n" +
                 (session.PartyReady ? "LISTOS PARA PARTIR" : "Pendiente de confirmar preparación") +
                 (session.IsOnline ? "\n" + session.RoomDescription(false) : "");
             var proposed = session.Contract;
-            paymentValues[0].text = EncounterConditionRules.Coins(proposed.ExpectedCoins, proposed.DifficultyIndex, session.Condition) + " MONEDAS";
-            paymentValues[1].text = (proposed.ExpectedIron + proposed.ExpectedFangs + proposed.ExpectedCores) + " " +
-                (proposed.ExpectedIron > 0 ? "HIERRO" : proposed.ExpectedFangs > 0 ? "COLMILLOS" : "NÚCLEOS");
-            paymentValues[2].text = proposed.ExpectedExperience + " XP";
+            paymentValues[0].text = proposed.ExpectedCoins + " MONEDAS";
+            paymentValues[1].text = "2 " + HuntResultRules.Materials[proposed.BossNumber - 1].ToUpperInvariant();
+            paymentValues[2].text = proposed.ExpectedGuildFragments + " FRAGMENTO DE GREMIO";
             paymentMaterial.sprite = materialIcons[proposed.ExpectedIron > 0 ? 0 : proposed.ExpectedFangs > 0 ? 1 : 2];
             RenderWallet(walletValues, session.Progression.Profile);
         }
-
-        private static EncounterCondition PreviewCondition(TrialSession session, ContractDefinition contract) =>
-            contract.Id == session.Contract.Id ? session.Condition : contract.DifficultyIndex == 2 ?
-                EncounterConditionRules.Legendary(contract.BossNumber) : EncounterCondition.None;
 
         public static string BossDescription(int boss) => boss switch
         {

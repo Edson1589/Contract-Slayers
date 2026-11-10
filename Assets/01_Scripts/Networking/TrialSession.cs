@@ -93,6 +93,9 @@ namespace ContractSlayers
         public async void StopSession()
         {
             if (busy || destroying) return;
+            CloseAttempt();
+            CaptureLocalAbandonment();
+            SettleVictory();
             busy = true;
             Status = "Finalizando sesión…";
             try
@@ -111,6 +114,7 @@ namespace ContractSlayers
         private async Task CleanupRunner()
         {
             CloseAttempt();
+            SettleVictory();
             roomDisconnected = true;
             Room = null; IsOnline = false; RoomCode = ""; sceneLoading = false; onlineLockTarget = null;
             contract = FindContract(PlayerProfile.InitialContractId) ?? contract;
@@ -182,6 +186,8 @@ namespace ContractSlayers
         public void OnShutdown(NetworkRunner source, ShutdownReason reason)
         {
             if (source != runner || destroying) return;
+            CaptureLocalAbandonment();
+            SettleVictory();
             roomDisconnected = true;
             PracticeActive = false;
             practiceRequested = false;
@@ -228,6 +234,7 @@ namespace ContractSlayers
         {
             if (source != runner || !IsOnline) return;
             roomDisconnected = true;
+            CaptureLocalAbandonment();
             Status = "Conexión finalizada: " + reason + ". Los pagos ya guardados se conservan.";
         }
         public void OnConnectRequest(NetworkRunner source, NetworkRunnerCallbackArgs.ConnectRequest request, byte[] token)

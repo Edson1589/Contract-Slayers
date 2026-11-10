@@ -95,6 +95,7 @@ namespace ContractSlayers
 
         public override void FixedUpdateNetwork()
         {
+            if (Recording) { var metrics = Metrics; metrics.Phases |= 1 << (trial.Boss.Phase - 1); Metrics = metrics; }
             // The owner predicts rollback-backed actions; only State Authority resolves hitboxes and final damage.
             if (!HasStateAuthority && !HasInputAuthority) return;
             if (!GetInput(out HunterNetworkInput input)) input = default;
@@ -135,6 +136,7 @@ namespace ContractSlayers
                 int charges = HealingCharges;
                 if (CombatRules.TryApplyFlask(ref health, ref charges, MaxHealth, combat.HealingFraction))
                 {
+                    RecordHealing(health - Health, true);
                     Health = health;
                     HealingCharges = charges;
                     FlaskUses++;
@@ -295,6 +297,12 @@ namespace ContractSlayers
 
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
+            if (Recording)
+            {
+                var metrics = Metrics; metrics.LifeLost += result.Damage;
+                if (Health <= 0 && Cooperation.Life == HunterLifeState.Standing) metrics.Falls++;
+                Metrics = metrics;
+            }
             if (result.Damage > 0) { RescueReleaseRequired = true; CancelRescue(); }
             if (result.StaminaCost > 0) TrySpendStamina(result.StaminaCost);
             if (result.Outcome == DamageOutcome.Parried)

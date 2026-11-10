@@ -12,21 +12,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 539cae67af2df8c48b4f1702f635559e, type: 3}
   m_Name: monolith-sentinel-normal
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
-  DisplayName: "Centinela del Monolito \u2014 Normal"
+  DisplayName: Centinela del Monolito
   Boss: {fileID: 11400000, guid: 2d647901bb6d3604294ea1db4025eba4, type: 2}
   ArenaScenePath: Assets/00_Scenes/Arenas/Ruins.unity
   Id: monolith-sentinel-normal
-  Difficulty: Normal
+  Difficulty:
   ArenaDisplayName: Ruinas del Monolito
   EncounterPrefab: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
-  Requirements: Vencer al jefe 2 en Normal.
+  Requirements: Sello de la Ceniza.
   Conditions: Ninguna
-  ExpectedCoins: 100
+  ExpectedCoins: 175
+  ExpectedGuildFragments: 1
+  ExpectedCryptSteel: 0
+  ExpectedRuinShards: 0
   ExpectedIron: 0
   ExpectedFangs: 0
   ExpectedCores: 2
-  ExpectedExperience: 100
+  ExpectedExperience: 0
   BossNumber: 3
   DifficultyIndex: 0

@@ -138,8 +138,8 @@ namespace ContractSlayers.Editor
 
         private static TMP_Text[] BuildWallet(Transform wallet, int columns, float width)
         {
-            var captions = new[] { "MONEDAS", "NIVEL", "EXPERIENCIA", "HIERRO", "COLMILLOS", "NÚCLEOS" };
-            var icons = new[] { "Coin", "Level", "Experience", "Iron", "Fang", "Core" };
+            var captions = new[] { "MONEDAS", "FRAGMENTOS", "PM", "HIERRO", "COLMILLOS", "NÚCLEOS" };
+            var icons = new[] { "Coin", "Shield", "Might", "Iron", "Fang", "Core" };
             var values = new List<TMP_Text>();
             float step = (width + 10) / columns, cellWidth = step - 10;
             for (int i = 0; i < captions.Length; i++)
@@ -492,31 +492,44 @@ namespace ContractSlayers.Editor
                 Preview(ExpeditionScreen.Smith, 0, resolution, resolution.x == 2560, resolution.x == 1024 ? 1 : resolution.x == 2560 ? 3 : 0);
             }
             Preview(ExpeditionScreen.Contracts, 0, new Vector2(1920, 1080));
-            Preview(ExpeditionScreen.Contracts, 14, new Vector2(1024, 768));
-            Preview(ExpeditionScreen.Contracts, 14, new Vector2(2560, 1080), true);
+            Preview(ExpeditionScreen.Contracts, 4, new Vector2(1024, 768));
+            Preview(ExpeditionScreen.Contracts, 4, new Vector2(2560, 1080), true);
             Preview(ExpeditionScreen.Record, 0, new Vector2(1920, 1080));
             Require(!Fusion.NetworkRunner.Instances.Any(), "No peers may be created by preview checks.");
             Debug.Log("Illustrated UI checks passed: bindings, input-safe art, cooldown boundaries, original UI regression and isolated layout fixtures at three resolutions. No gameplay or personal profiles used.");
         }
 
-        public static void Preview(ExpeditionScreen screen, int contractIndex, Vector2 resolution, bool largeWallet = false, int equipmentRank = 0)
+        public static void Preview(ExpeditionScreen screen, int contractIndex, Vector2 resolution, bool largeWallet = false, int equipmentRank = 0,
+            AttemptPhase result = AttemptPhase.Victory, bool pendingSave = false)
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Edit-mode preview only.");
             var preview = new PreviewRenderUtility();
             var source = AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath);
+            string fixture = Path.Combine(Path.GetTempPath(), "cs-ui-preview-" + Guid.NewGuid().ToString("N"));
             try
             {
                 var root = preview.InstantiatePrefabInScene(source);
                 foreach (var camera in root.GetComponentsInChildren<Camera>(true)) camera.enabled = false;
                 var session = root.GetComponentInChildren<TrialSession>(true);
-                // A fresh, nonexistent path supplies a disposable in-memory profile. No save method is invoked.
-                var progression = new PlayerProgression(new ProfileStore(Path.Combine(Path.GetTempPath(), "cs-ui-preview-" + Guid.NewGuid().ToString("N"), "hunter.json")));
+                // Initial identity persistence is confined to this disposable preview fixture.
+                var progression = new PlayerProgression(new ProfileStore(Path.Combine(fixture, "hunter.json")));
                 progression.Profile.Coins = largeWallet ? int.MaxValue : 500;
-                progression.Profile.Experience = largeWallet ? 100000 : 800;
-                progression.Profile.Level = CampaignRules.LevelForExperience(progression.Profile.Experience);
+                progression.Profile.GuildFragments = largeWallet ? int.MaxValue : 8;
+                progression.Profile.CreditedPm = 10;
                 progression.Profile.Iron = largeWallet ? int.MaxValue : 12;
                 progression.Profile.Fangs = 7; progression.Profile.Cores = 3;
                 progression.Profile.SwordRank = equipmentRank; progression.Profile.ShieldRank = equipmentRank;
+                if (screen == ExpeditionScreen.Result)
+                {
+                    var receipt = HuntResultRules.Create(progression.Profile.ProfileId, Guid.NewGuid().ToString("N"), 1, result, default, 1, 90, true);
+                    typeof(TrialSession).GetProperty("ConfirmedResult").SetValue(session, receipt);
+                    typeof(TrialSession).GetProperty("Status").SetValue(session, "Resultado confirmado · Guardado pendiente");
+                    if (!pendingSave)
+                    {
+                        Require(progression.TryReward(receipt, out var applied), "Preview result fixture must save.");
+                        typeof(TrialSession).GetProperty("AppliedReward").SetValue(session, applied);
+                    }
+                }
                 string profileBefore = JsonUtility.ToJson(progression.Profile);
                 string contractBefore = session.Contract.Id;
                 typeof(TrialSession).GetProperty("Progression").SetValue(session, progression);
@@ -567,7 +580,14 @@ namespace ContractSlayers.Editor
                     Require(!text.isTextOverflowing, screen + " text exceeds its box: " + text.name + " " + text.rectTransform.rect.size + " preferred " + text.preferredWidth + "/" + text.preferredHeight + " margin " + text.margin);
                 }
             }
-            finally { preview.Cleanup(); }
+            finally
+            {
+                preview.Cleanup();
+                string absolute = Path.GetFullPath(fixture);
+                Require(Path.GetDirectoryName(absolute).TrimEnd(Path.DirectorySeparatorChar) == Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar) &&
+                    Path.GetFileName(absolute).StartsWith("cs-ui-preview-", StringComparison.Ordinal), "Preview cleanup must stay inside its fixture.");
+                if (Directory.Exists(absolute)) Directory.Delete(absolute, true);
+            }
         }
 
         private static void CheckRegions(RectTransform parent, string[] names)

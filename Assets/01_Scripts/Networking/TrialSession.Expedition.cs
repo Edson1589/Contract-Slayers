@@ -17,9 +17,7 @@ namespace ContractSlayers
         public ExpeditionOptions Options => options;
         public SoloPreparation Preparation { get; } = new SoloPreparation();
         public EncounterCondition Condition => IsOnline && Room != null && Room.Object.IsValid ? Room.Condition : Preparation.Condition;
-        public string ConditionDescription => Contract.IsAshGuardian ? "Encuentro único · Sin condiciones" : Contract.DifficultyIndex == 2 && Contract.BossNumber == 5 ?
-            "Furia prolongada · 50% y 20%: 25 s de furia por umbral, daño recibido −80%, luego 4 s de agotamiento. Sin superposición." :
-            EncounterConditionRules.Name(Condition) + " · " + EncounterConditionRules.Description(Condition);
+        public string ConditionDescription => "Encuentro único";
         public string ExpectedReward => Contract.RewardFor(Condition);
         public ExpeditionScene SceneContext { get; private set; }
         public bool IsRefuge => IsExpedition && IsRunning && SceneContext != null && SceneContext.IsRefuge &&
@@ -68,7 +66,7 @@ namespace ContractSlayers
 
         private async Task StartExpeditionSession()
         {
-            if (busy || IsRunning || destroying) return;
+            if (busy || IsRunning || destroying || PendingVictory || Progression == null || !Progression.CanSave) return;
             busy = true;
             Status = "Preparando refugio...";
             input.ClearPending();
@@ -112,6 +110,7 @@ namespace ContractSlayers
 
         public void SelectCondition(EncounterCondition condition)
         {
+            if (condition != EncounterCondition.None) return;
             if (!IsRefuge || Busy || !IsHost || !ContractProposed) return;
             bool changed = IsOnline ? Room.SelectCondition(condition) : Preparation.SelectCondition(condition);
             if (changed) Status = "Condición propuesta: " + EncounterConditionRules.Name(Condition) + ". Todos deben confirmar.";
@@ -130,6 +129,7 @@ namespace ContractSlayers
         public async void ReturnToRefuge()
         {
             if (!IsExpedition || !IsRunning || busy || IsRefuge) return;
+            CloseAttempt();
             if (!SettleVictory()) return;
             if (IsOnline && (!IsHost || !PaymentsSaved || !Room.StartTravel(true)))
             { Status = "El anfitrión coordina el regreso cuando todos los pagos estén guardados."; return; }
@@ -238,7 +238,7 @@ namespace ContractSlayers
             if (!IsExpedition || Busy || Hunter == null || (!IsOnline && !Hunter.HasStateAuthority) || SceneContext == null) return;
             if (!SceneContext.IsRefuge)
             {
-                if (!IsOnline && Boss != null && !Boss.EncounterEnabled && SceneContext.IsAtThreshold(Hunter.transform.position) &&
+                if (!IsOnline && !PendingVictory && Boss != null && !Boss.EncounterEnabled && SceneContext.IsAtThreshold(Hunter.transform.position) &&
                     Boss.BeginEncounter(Guid.NewGuid().ToString("N")))
                 {
                     CaptureAttemptReward(Boss.AttemptId.ToString());

@@ -6,6 +6,8 @@ namespace ContractSlayers
 {
     public struct RoomMember : INetworkStruct
     {
+        public NetworkString<_64> ProfileId;
+        public NetworkBool Introduction;
         public NetworkBool ProfileReceived;
         public NetworkBool CanSave;
         public NetworkBool Ready;
@@ -30,7 +32,7 @@ namespace ContractSlayers
     {
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        public const string Protocol = "CS13:1";
+        public const string Protocol = "CS02A:1";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {
@@ -47,15 +49,16 @@ namespace ContractSlayers
         }
         public static bool ValidLoadout(int sword, int shield) => sword >= 0 && sword <= 3 && shield >= 0 && shield <= 3;
         public static bool ValidLoadout(RoomMember member) => ValidLoadout(member.SwordRank, member.ShieldRank) &&
-            CampaignRules.ValidPoints(member.Experience, member.HealthPoints, member.StaminaPoints, member.SpeedPoints) &&
+            Guid.TryParseExact(member.ProfileId.ToString(), "N", out _) && member.Experience == 0 &&
+            member.HealthPoints == 0 && member.StaminaPoints == 0 && member.SpeedPoints == 0 &&
             CampaignRules.ValidProgress(member.NormalVictories, member.DifficultVictories, member.Seals) &&
             CampaignRules.AbilityUnlocked(member.Ability, member.NormalVictories);
         public static bool Eligible(RoomMember member, int boss, int difficulty) => ValidLoadout(member) &&
-            CampaignRules.Eligible(boss, difficulty, member.NormalVictories, member.DifficultVictories, member.Seals);
+            CampaignRules.Eligible(boss, difficulty, member.NormalVictories, member.DifficultVictories, member.Seals, member.Introduction);
         public static RoomMember Loadout(PlayerProfile profile) => new RoomMember
         {
-            SwordRank = profile.SwordRank, ShieldRank = profile.ShieldRank, Experience = profile.Experience,
-            HealthPoints = profile.HealthPoints, StaminaPoints = profile.StaminaPoints, SpeedPoints = profile.SpeedPoints,
+            ProfileId = profile.ProfileId, Introduction = profile.TutorialCompleted || profile.TutorialSkipped,
+            SwordRank = profile.SwordRank, ShieldRank = profile.ShieldRank,
             Ability = CampaignRules.Ability(profile.EquippedAbility), NormalVictories = CampaignRules.VictoryMask(profile, 0),
             DifficultVictories = CampaignRules.VictoryMask(profile, 1), Seals = CampaignRules.SealMask(profile)
         };

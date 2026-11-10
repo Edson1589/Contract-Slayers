@@ -12,21 +12,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 539cae67af2df8c48b4f1702f635559e, type: 3}
   m_Name: ruin-sovereign-normal
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
-  DisplayName: "Soberano de la Ruina \u2014 Normal"
+  DisplayName: Soberano de la Ruina
   Boss: {fileID: 11400000, guid: 14e9950d2ead52a46a0abbb7f16bff2a, type: 2}
   ArenaScenePath: Assets/00_Scenes/Arenas/RuinThrone.unity
   Id: ruin-sovereign-normal
-  Difficulty: Normal
+  Difficulty:
   ArenaDisplayName: Trono de la Ruina
   EncounterPrefab: {fileID: 4580205826434412830, guid: 42024cd898fca3e4eba4da1e2b391024, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
-  Requirements: Vencer al jefe 4 en Normal.
+  Requirements: Reunir los cuatro sellos anteriores.
   Conditions: Ninguna
-  ExpectedCoins: 100
+  ExpectedCoins: 250
+  ExpectedGuildFragments: 1
+  ExpectedCryptSteel: 0
+  ExpectedRuinShards: 2
   ExpectedIron: 0
   ExpectedFangs: 0
-  ExpectedCores: 2
-  ExpectedExperience: 100
+  ExpectedCores: 0
+  ExpectedExperience: 0
   BossNumber: 5
   DifficultyIndex: 0

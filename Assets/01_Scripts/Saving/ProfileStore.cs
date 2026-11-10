@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using UnityEngine;
@@ -19,6 +21,7 @@ namespace ContractSlayers
         public string Path { get; }
         public string BackupPath => Path + ".bak";
         public string TemporaryPath => Path + ".tmp";
+        public string JournalPath => Path + ".receipts";
         public bool CanWrite { get; private set; }
         public string Notice { get; private set; } = "";
         private bool preserveBackup;
@@ -35,7 +38,7 @@ namespace ContractSlayers
                 bool unsupported;
                 var profile = Read(Path, out unsupported);
                 if (unsupported) { Notice = "Perfil de una versión no compatible. No se sobrescribirá."; return new PlayerProfile(); }
-                if (profile != null) { CanWrite = true; return profile; }
+                if (profile != null) return FinishLoad(profile, Path);
                 profile = Read(BackupPath, out unsupported);
                 if (unsupported) { Notice = "Respaldo de una versión no compatible. No se sobrescribirá."; return new PlayerProfile(); }
                 if (profile != null)
@@ -43,7 +46,7 @@ namespace ContractSlayers
                     preserveBackup = true;
                     CanWrite = true;
                     Notice = "Perfil recuperado desde el último respaldo válido; puede faltar el último cambio.";
-                    return profile;
+                    return FinishLoad(profile, BackupPath);
                 }
                 if (File.Exists(Path) || File.Exists(BackupPath) || File.Exists(TemporaryPath))
                 {
@@ -51,13 +54,80 @@ namespace ContractSlayers
                     return new PlayerProfile();
                 }
                 CanWrite = true;
-                return new PlayerProfile();
+                profile = new PlayerProfile();
+                if (Directory.Exists(JournalPath) && Directory.EnumerateFiles(JournalPath).Any())
+                { CanWrite = false; Notice = "Falta el perfil del diario. Archivos conservados; guardado bloqueado."; return profile; }
+                if (!TrySave(profile, out string error)) { CanWrite = false; Notice = error; }
+                return profile;
             }
             catch (Exception error) when (IsStorageError(error))
             {
+                CanWrite = false;
                 Notice = "No se pudo leer el perfil. Archivos conservados; guardado bloqueado.";
                 return new PlayerProfile();
             }
+        }
+
+        private PlayerProfile FinishLoad(PlayerProfile profile, string source)
+        {
+            CanWrite = true;
+            if (profile.MigrationVersion == -1)
+            {
+                string archive = Path + ".legacy-" + Guid.NewGuid().ToString("N") + ".json";
+                File.Copy(source, archive);
+                if (File.Exists(BackupPath)) File.Copy(BackupPath, archive + ".bak");
+                profile.MigrationVersion = PlayerProfile.CurrentVersion;
+                // Seed a v4 backup before this new identity can receive a result journal.
+                if (!TrySave(profile, out string error) || !TrySave(profile, out error)) { CanWrite = false; Notice = error; }
+                else Notice = "Perfil migrado a v0.2. Original conservado; sin pagos retroactivos.";
+            }
+            return profile;
+        }
+
+        public bool TryJournal(RewardReceipt receipt, string owner, out string message)
+        {
+            message = "";
+            if (!CanWrite || !HuntResultRules.Valid(receipt, owner)) { message = "Comprobante inválido o almacenamiento bloqueado."; return false; }
+            try
+            {
+                Directory.CreateDirectory(JournalPath);
+                string path = System.IO.Path.Combine(JournalPath, receipt.AttemptId + ".json");
+                string payload = JsonUtility.ToJson(receipt);
+                if (File.Exists(path))
+                {
+                    if (ReadPayload(path, out _) == payload) return true;
+                    message = "El intento ya tiene otro comprobante. Diario conservado."; return false;
+                }
+                WriteEnvelope(path + ".tmp", payload);
+                File.Move(path + ".tmp", path);
+                return true;
+            }
+            catch (Exception error) when (IsStorageError(error))
+            { message = "Resultado confirmado; no se pudo escribir el diario. Reintenta guardar."; return false; }
+        }
+
+        public List<RewardReceipt> ReadJournal(string owner)
+        {
+            var receipts = new List<RewardReceipt>();
+            try
+            {
+                if (!Directory.Exists(JournalPath)) return receipts;
+                // Recover a fully flushed receipt even if interruption preceded its rename.
+                foreach (string path in Directory.EnumerateFiles(JournalPath).Where(p => p.EndsWith(".json", StringComparison.Ordinal) || p.EndsWith(".json.tmp", StringComparison.Ordinal)))
+                {
+                    string payload = ReadPayload(path, out int version);
+                    var receipt = payload == null ? null : JsonUtility.FromJson<RewardReceipt>(payload);
+                    if (version != PlayerProfile.CurrentVersion || !HuntResultRules.Valid(receipt, owner))
+                    { CanWrite = false; Notice = "Diario inválido. Archivos conservados; guardado bloqueado."; return receipts; }
+                    var previous = receipts.FirstOrDefault(r => r.AttemptId == receipt.AttemptId);
+                    if (previous != null && JsonUtility.ToJson(previous) != payload)
+                    { CanWrite = false; Notice = "Comprobantes en conflicto. Guardado bloqueado."; return receipts; }
+                    if (previous == null) receipts.Add(receipt);
+                }
+            }
+            catch (Exception error) when (IsStorageError(error))
+            { CanWrite = false; Notice = "No se pudo recuperar el diario. Archivos conservados."; }
+            return receipts.OrderBy(r => r.ConfirmedAt).ThenBy(r => r.AttemptId, StringComparer.Ordinal).ToList();
         }
 
         public bool TrySave(PlayerProfile profile, out string message)
@@ -69,13 +139,7 @@ namespace ContractSlayers
             {
                 Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path));
                 string payload = JsonUtility.ToJson(profile);
-                string json = JsonUtility.ToJson(new SaveEnvelope { Version = PlayerProfile.CurrentVersion, Payload = payload, Checksum = Digest(payload) });
-                byte[] bytes = Encoding.UTF8.GetBytes(json);
-                using (var file = new FileStream(TemporaryPath, FileMode.Create, FileAccess.Write, FileShare.None))
-                {
-                    file.Write(bytes, 0, bytes.Length);
-                    file.Flush(true);
-                }
+                WriteEnvelope(TemporaryPath, payload);
                 if (File.Exists(Path))
                 {
                     // A corrupt primary must not replace the valid backup during recovery.
@@ -110,33 +174,36 @@ namespace ContractSlayers
             if (!File.Exists(path)) return null;
             try
             {
-                var envelope = JsonUtility.FromJson<SaveEnvelope>(File.ReadAllText(path, Encoding.UTF8));
-                if (envelope == null || string.IsNullOrEmpty(envelope.Payload) || envelope.Checksum != Digest(envelope.Payload)) return null;
-                var profile = JsonUtility.FromJson<PlayerProfile>(envelope.Payload);
-                unsupported = envelope.Version < 1 || envelope.Version > PlayerProfile.CurrentVersion ||
-                    profile != null && (profile.Version != envelope.Version);
-                if (!unsupported && profile != null && profile.Version == 1)
-                {
-                    // Validate the legacy budget before deriving levels from previously banked XP.
-                    if (profile.Level < 1 || profile.Level > 10 || profile.HealthPoints < 0 || profile.StaminaPoints < 0 || profile.SpeedPoints < 0 ||
-                        profile.HealthPoints + profile.StaminaPoints + profile.SpeedPoints > profile.Level - 1 ||
-                        !PlayerProfile.ValidIds(profile.Victories) || !PlayerProfile.ValidIds(profile.LegendarySeals) ||
-                        !PlayerProfile.ValidIds(profile.UnlockedContracts) || !PlayerProfile.ValidIds(profile.UnlockedAbilities) ||
-                        !profile.UnlockedContracts.Contains(PlayerProfile.InitialContractId) || !profile.UnlockedAbilities.Contains(PlayerProfile.ImpulsoId) ||
-                        profile.EquippedAbility == null || profile.EquippedAbility != "" && !profile.UnlockedAbilities.Contains(profile.EquippedAbility)) return null;
-                    profile.Version = PlayerProfile.CurrentVersion;
-                    if (profile.EquippedAbility == "") profile.EquippedAbility = PlayerProfile.ImpulsoId;
-                    CampaignRules.Synchronize(profile);
-                }
-                if (!unsupported && profile != null && profile.Version == 2)
-                {
-                    if (!PlayerProfile.ValidIds(profile.LegendarySeals)) return null;
-                    profile.Version = PlayerProfile.CurrentVersion;
-                    profile.SupremeGuild = CampaignRules.SealMask(profile) == 31;
-                }
+                string payload = ReadPayload(path, out int version);
+                if (payload == null) return null;
+                var profile = JsonUtility.FromJson<PlayerProfile>(payload);
+                unsupported = version < 1 || version > PlayerProfile.CurrentVersion || profile != null && profile.Version != version;
+                if (!unsupported && profile != null && version < PlayerProfile.CurrentVersion)
+                { profile = PlayerProfile.Migrate(profile); if (profile != null) profile.MigrationVersion = -1; }
                 return !unsupported && profile != null && profile.IsValid() ? profile : null;
             }
             catch (ArgumentException) { return null; }
+        }
+
+        private static string ReadPayload(string path, out int version)
+        {
+            version = 0;
+            try
+            {
+                var envelope = JsonUtility.FromJson<SaveEnvelope>(File.ReadAllText(path, Encoding.UTF8));
+                if (envelope == null || string.IsNullOrEmpty(envelope.Payload) || envelope.Checksum != Digest(envelope.Payload)) return null;
+                version = envelope.Version;
+                return envelope.Payload;
+            }
+            catch (ArgumentException) { return null; }
+        }
+
+        private static void WriteEnvelope(string path, string payload)
+        {
+            byte[] bytes = Encoding.UTF8.GetBytes(JsonUtility.ToJson(new SaveEnvelope
+                { Version = PlayerProfile.CurrentVersion, Payload = payload, Checksum = Digest(payload) }));
+            using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+            { file.Write(bytes, 0, bytes.Length); file.Flush(true); }
         }
 
         private static string Digest(string value)

@@ -1,0 +1,101 @@
+using System;
+using Fusion;
+
+namespace ContractSlayers
+{
+    [Serializable]
+    public struct HuntMetrics : INetworkStruct
+    {
+        public float Damage, Posture, LifeLost, HealingReceived;
+        public int Flasks, Falls, Rescues, Phases, PhaseContributions;
+        public int Contributions, FirstContributionTick, LastContributionTick;
+        public int Parries, ThrustParries, Evasions, CoreHits;
+        public int LastParrySequence, LastEvasionSequence, LastCoreSequence;
+
+        public void Contribute(float damage, float posture, int tick, int phase, bool rescue = false)
+        {
+            Damage += damage; Posture += posture;
+            if (rescue) Rescues++;
+            if (damage <= 0 && posture <= 0 && !rescue) return;
+            if (Contributions == 0) FirstContributionTick = tick;
+            LastContributionTick = tick;
+            Contributions++;
+            PhaseContributions |= 1 << (phase - 1);
+        }
+
+        public bool IsValid => Finite(Damage) && Finite(Posture) && Finite(LifeLost) && Finite(HealingReceived) &&
+            Flasks >= 0 && Falls >= 0 && Rescues >= 0 && Contributions >= 0 && Parries >= 0 && ThrustParries >= 0 &&
+            ThrustParries <= Parries && Evasions >= 0 && CoreHits >= 0 && Phases >= 0 && Phases <= 7 &&
+            PhaseContributions >= 0 && (PhaseContributions & ~Phases) == 0 && LastContributionTick >= FirstContributionTick;
+        private static bool Finite(float value) => HunterResourceRules.IsFinite(value) && value >= 0;
+    }
+
+    [Serializable]
+    public sealed class HuntRecord
+    {
+        public string BossId;
+        public int Victories, Defeats;
+        public float[] BestSeconds = new float[4];
+    }
+
+    public struct HuntResultMessage : INetworkStruct
+    {
+        public NetworkString<_32> Owner, Attempt;
+        public int Boss, GroupSize;
+        public AttemptPhase Result;
+        public HuntMetrics Metrics;
+        public float Seconds;
+        public NetworkBool Eligible;
+        public long ConfirmedAt;
+
+        public static HuntResultMessage From(RewardReceipt receipt) => new HuntResultMessage
+        {
+            Owner = receipt.OwnerId, Attempt = receipt.AttemptId, Boss = Array.IndexOf(CampaignRules.BossIds, receipt.BossId) + 1,
+            GroupSize = receipt.InitialGroupSize, Result = receipt.Result, Metrics = receipt.Metrics, Seconds = receipt.Seconds,
+            Eligible = receipt.Eligible, ConfirmedAt = receipt.ConfirmedAt
+        };
+        public RewardReceipt Receipt()
+        {
+            if (Boss < 1 || Boss > 5) return null;
+            var receipt = HuntResultRules.Create(Owner.ToString(), Attempt.ToString(), Boss, Result, Metrics, GroupSize, Seconds, Eligible);
+            receipt.ConfirmedAt = ConfirmedAt;
+            return receipt;
+        }
+    }
+
+    public static class HuntResultRules
+    {
+        public static readonly int[] Coins = { 120, 150, 175, 200, 250 };
+        public static readonly string[] Materials = { "Hierros de ceniza", "Colmillos endurecidos", "Núcleos de piedra", "Aceros de cripta", "Esquirlas de la ruina" };
+        public static bool Participated(HuntMetrics metrics, int size, float health, float posture, float delta) => size == 1 ||
+            metrics.Contributions >= 2 && metrics.LastContributionTick - metrics.FirstContributionTick >= CombatRules.Ticks(2, delta) &&
+            (metrics.Damage * 50 >= health || metrics.Posture * 20 >= posture || metrics.Rescues > 0);
+
+        public static RewardReceipt Create(string owner, string attempt, int boss, AttemptPhase result, HuntMetrics metrics,
+            int size, float seconds, bool eligible)
+        {
+            bool paid = result == AttemptPhase.Victory && eligible;
+            return new RewardReceipt { OwnerId = owner, AttemptId = attempt, ContractId = CampaignRules.ContractId(boss, 0),
+                BossId = CampaignRules.BossIds[boss - 1], RewardId = attempt + ":" + owner, Result = result, Metrics = metrics,
+                InitialGroupSize = size, Seconds = seconds, Eligible = eligible, ConfirmedAt = DateTime.UtcNow.Ticks,
+                Coins = paid ? Coins[boss - 1] : 0, GuildFragments = paid ? 1 : 0,
+                Iron = paid && boss == 1 ? 2 : 0, Fangs = paid && boss == 2 ? 2 : 0, Cores = paid && boss == 3 ? 2 : 0,
+                CryptSteel = paid && boss == 4 ? 2 : 0, RuinShards = paid && boss == 5 ? 2 : 0 };
+        }
+
+        public static bool Valid(RewardReceipt receipt, string owner)
+        {
+            if (receipt == null || receipt.OwnerId != owner || !Guid.TryParseExact(owner, "N", out _) ||
+                !Guid.TryParseExact(receipt.AttemptId, "N", out _) || receipt.RewardId != receipt.AttemptId + ":" + owner ||
+                !CampaignRules.TryContract(receipt.ContractId, out int boss, out int difficulty) || difficulty != 0 ||
+                receipt.BossId != CampaignRules.BossIds[boss - 1] || receipt.InitialGroupSize < 1 || receipt.InitialGroupSize > 4 ||
+                !HunterResourceRules.IsFinite(receipt.Seconds) || receipt.Seconds < 0 || !receipt.Metrics.IsValid ||
+                receipt.ConfirmedAt <= 0 || receipt.Result != AttemptPhase.Victory && receipt.Result != AttemptPhase.Defeat &&
+                receipt.Result != AttemptPhase.Abandoned) return false;
+            var expected = Create(owner, receipt.AttemptId, boss, receipt.Result, receipt.Metrics, receipt.InitialGroupSize, receipt.Seconds, receipt.Eligible);
+            return receipt.Coins == expected.Coins && receipt.GuildFragments == expected.GuildFragments && receipt.Iron == expected.Iron &&
+                receipt.Fangs == expected.Fangs && receipt.Cores == expected.Cores && receipt.CryptSteel == expected.CryptSteel &&
+                receipt.RuinShards == expected.RuinShards && receipt.Experience == 0;
+        }
+    }
+}

@@ -12,21 +12,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 539cae67af2df8c48b4f1702f635559e, type: 3}
   m_Name: crypt-executioner-normal
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
-  DisplayName: "Verdugo de la Cripta \u2014 Normal"
+  DisplayName: Verdugo de la Cripta
   Boss: {fileID: 11400000, guid: ea8d06c0514349b4aa84e3a0c629ada8, type: 2}
   ArenaScenePath: Assets/00_Scenes/Arenas/Crypt.unity
   Id: crypt-executioner-normal
-  Difficulty: Normal
+  Difficulty:
   ArenaDisplayName: Cripta del Verdugo
   EncounterPrefab: {fileID: 3483100014838852973, guid: ed3d1f40be64bfd4686c8111eabbf4c3, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
-  Requirements: Vencer al jefe 3 en Normal.
+  Requirements: Sello de la Ceniza.
   Conditions: Ninguna
-  ExpectedCoins: 100
-  ExpectedIron: 2
+  ExpectedCoins: 200
+  ExpectedGuildFragments: 1
+  ExpectedCryptSteel: 2
+  ExpectedRuinShards: 0
+  ExpectedIron: 0
   ExpectedFangs: 0
   ExpectedCores: 0
-  ExpectedExperience: 100
+  ExpectedExperience: 0
   BossNumber: 4
   DifficultyIndex: 0

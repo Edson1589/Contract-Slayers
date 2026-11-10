@@ -9,11 +9,12 @@ namespace ContractSlayers
         public void Propose(ContractDefinition contract)
         {
             Selected = contract;
-            Condition = contract != null && contract.DifficultyIndex == 2 ? EncounterConditionRules.Legendary(contract.BossNumber) : EncounterCondition.None;
+            Condition = EncounterCondition.None;
             ResetReady();
         }
         public bool SelectCondition(EncounterCondition condition)
         {
+            if (condition != EncounterCondition.None) return false;
             if (Starting || Selected == null || !Selected.IsAvailable ||
                 !EncounterConditionRules.Compatible(Selected.BossNumber, Selected.DifficultyIndex, condition)) return false;
             if (Condition != condition) { Condition = condition; ResetReady(); }

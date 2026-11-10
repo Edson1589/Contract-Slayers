@@ -8,6 +8,15 @@ namespace ContractSlayers
     [Serializable]
     public sealed class RewardReceipt
     {
+        public string OwnerId;
+        public string BossId;
+        public AttemptPhase Result;
+        public HuntMetrics Metrics;
+        public int InitialGroupSize;
+        public float Seconds;
+        public bool Eligible;
+        public long ConfirmedAt;
+        public int GuildFragments, CryptSteel, RuinShards, GrantedPm;
         public string AttemptId;
         public string ContractId;
         public string RewardId;
@@ -23,10 +32,21 @@ namespace ContractSlayers
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
         public const string ImpulsoId = "impulso";
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
+        public string ProfileId = Guid.NewGuid().ToString("N");
+        public int MigrationVersion;
+        public int GuildFragments, CryptSteel, RuinShards, CreditedPm;
+        public int ArchivedIron, ArchivedCores;
+        public bool TutorialSkipped;
+        public List<string> Seals = new List<string>();
+        public List<string> Recipes = new List<string>();
+        public List<string> Techniques = new List<string> { ImpulsoId };
+        public List<string> Achievements = new List<string>();
+        public List<HuntRecord> Hunts = new List<HuntRecord>();
+        // Legacy fields remain serialized for migration; XP and allocations no longer drive gameplay.
         public int Coins;
         public int Iron;
         public int Fangs;
@@ -42,37 +62,69 @@ namespace ContractSlayers
         public bool TutorialCompleted;
         public List<string> UnlockedAbilities = new List<string> { ImpulsoId };
         public List<string> Victories = new List<string>();
-        public List<string> UnlockedContracts = new List<string> { InitialContractId };
+        public List<string> UnlockedContracts = new List<string>();
         public List<string> LegendarySeals = new List<string>();
         public bool SupremeGuild;
         public List<RewardReceipt> Rewards = new List<RewardReceipt>();
-        public int AvailablePoints => Level - 1 - HealthPoints - StaminaPoints - SpeedPoints;
+        public int AvailablePoints => 0;
 
         public PlayerProfile Copy() => JsonUtility.FromJson<PlayerProfile>(JsonUtility.ToJson(this));
 
         public bool IsValid()
         {
-            if (Version != CurrentVersion || Coins < 0 || Iron < 0 || Fangs < 0 || Cores < 0 || Experience < 0 ||
-                Level != CampaignRules.LevelForExperience(Experience) || !CampaignRules.ValidPoints(Experience, HealthPoints, StaminaPoints, SpeedPoints) ||
+            if (Version != CurrentVersion || !Guid.TryParseExact(ProfileId, "N", out _) || Coins < 0 || Iron < 0 || Fangs < 0 || Cores < 0 ||
+                GuildFragments < 0 || CryptSteel < 0 || RuinShards < 0 || ArchivedIron < 0 || ArchivedCores < 0 || CreditedPm < 0 || CreditedPm > 30 ||
                 SwordRank < 0 || SwordRank > 3 || ShieldRank < 0 || ShieldRank > 3 || Rewards == null ||
                 !ValidIds(UnlockedAbilities) || !ValidIds(Victories) || !ValidIds(UnlockedContracts) || !ValidIds(LegendarySeals) ||
-                !UnlockedAbilities.Contains(ImpulsoId) || !UnlockedContracts.Contains(InitialContractId) ||
+                !ValidIds(Seals) || !ValidIds(Recipes) || !ValidIds(Techniques) || !ValidIds(Achievements) || Hunts == null ||
+                !Seals.All(id => CampaignRules.BossIds.Contains(id)) || !UnlockedAbilities.Contains(ImpulsoId) ||
                 !UnlockedAbilities.Contains(EquippedAbility) || !UnlockedAbilities.All(id => id == "impulso" || id == "aliento" || id == "desafio") ||
                 !CampaignRules.AbilityUnlocked(CampaignRules.Ability(EquippedAbility), CampaignRules.VictoryMask(this, 0)) ||
-                !Victories.All(id => CampaignRules.TryContract(id, out _, out _)) ||
+                !Victories.All(id => CampaignRules.TryContract(id, out _, out int difficulty) && difficulty == 0) ||
                 !UnlockedContracts.All(id => CampaignRules.Eligible(this, id)) ||
-                !LegendarySeals.All(id => CampaignRules.BossIds.Contains(id) && Victories.Contains(id + "-legendary")) ||
-                SupremeGuild != (CampaignRules.SealMask(this) == 31) ||
-                !CampaignRules.ValidProgress(CampaignRules.VictoryMask(this, 0), CampaignRules.VictoryMask(this, 1), CampaignRules.SealMask(this))) return false;
+                SupremeGuild != (CampaignRules.SealMask(this) == 31)) return false;
+            if (Hunts.Any(h => h == null || !CampaignRules.BossIds.Contains(h.BossId) || h.Victories < 0 || h.Defeats < 0 ||
+                h.BestSeconds == null || h.BestSeconds.Length != 4 || h.BestSeconds.Any(t => !HunterResourceRules.IsFinite(t) || t < 0)) ||
+                Hunts.Select(h => h.BossId).Distinct().Count() != Hunts.Count) return false;
             var attempts = new HashSet<string>(StringComparer.Ordinal);
-            var rewardIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var receipt in Rewards)
-                if (receipt == null || string.IsNullOrWhiteSpace(receipt.AttemptId) || string.IsNullOrWhiteSpace(receipt.ContractId) ||
-                    string.IsNullOrWhiteSpace(receipt.RewardId) || receipt.Coins < 0 || receipt.Iron < 0 || receipt.Fangs < 0 ||
-                    receipt.Cores < 0 || receipt.Experience < 0 ||
-                    !string.IsNullOrEmpty(receipt.GrantedSeal) && (!LegendarySeals.Contains(receipt.GrantedSeal) || receipt.ContractId != receipt.GrantedSeal + "-legendary") ||
-                    receipt.GrantedSupremeGuild && !SupremeGuild || !attempts.Add(receipt.AttemptId) || !rewardIds.Add(receipt.RewardId)) return false;
+                if (!HuntResultRules.Valid(receipt, ProfileId) || !attempts.Add(receipt.AttemptId) ||
+                    receipt.GrantedPm < 0 || receipt.GrantedPm > 2 || receipt.GrantedSupremeGuild && !SupremeGuild ||
+                    !string.IsNullOrEmpty(receipt.GrantedSeal) && !Seals.Contains(receipt.GrantedSeal)) return false;
             return true;
+        }
+
+        internal static PlayerProfile Migrate(PlayerProfile legacy)
+        {
+            if (legacy.Version < 1 || legacy.Version > 3 || legacy.Coins < 0 || legacy.Iron < 0 || legacy.Fangs < 0 || legacy.Cores < 0 ||
+                legacy.Experience < 0 || legacy.Level < 1 || legacy.Level > 10 || legacy.SwordRank < 0 || legacy.SwordRank > 3 ||
+                legacy.ShieldRank < 0 || legacy.ShieldRank > 3 || !ValidIds(legacy.Victories) ||
+                !legacy.Victories.All(id => CampaignRules.TryContract(id, out _, out _)) || !ValidIds(legacy.LegendarySeals) ||
+                !legacy.LegendarySeals.All(CampaignRules.BossIds.Contains) || legacy.Rewards == null ||
+                legacy.Rewards.Any(r => r == null || string.IsNullOrWhiteSpace(r.AttemptId) || string.IsNullOrWhiteSpace(r.RewardId) || !CampaignRules.TryContract(r.ContractId, out _, out _) ||
+                    r.Coins < 0 || r.Iron < 0 || r.Fangs < 0 || r.Cores < 0 || r.Experience < 0)) return null;
+            if (legacy.Rewards.Select(r => r.AttemptId).Distinct().Count() != legacy.Rewards.Count ||
+                legacy.Rewards.Select(r => r.RewardId).Distinct().Count() != legacy.Rewards.Count) return null;
+            bool ironMapped = legacy.Rewards.Where(r => r.Iron > 0).All(r => r.ContractId.StartsWith("ash-guardian-", StringComparison.Ordinal)) &&
+                legacy.Rewards.Sum(r => (long)r.Iron) >= legacy.Iron;
+            bool coresMapped = legacy.Rewards.Where(r => r.Cores > 0).All(r => r.ContractId.StartsWith("monolith-sentinel-", StringComparison.Ordinal)) &&
+                legacy.Rewards.Sum(r => (long)r.Cores) >= legacy.Cores;
+            var result = new PlayerProfile { Coins = legacy.Coins, Iron = ironMapped ? legacy.Iron : 0, Fangs = legacy.Fangs, Cores = coresMapped ? legacy.Cores : 0,
+                ArchivedIron = ironMapped ? 0 : legacy.Iron, ArchivedCores = coresMapped ? 0 : legacy.Cores,
+                SwordRank = legacy.SwordRank, ShieldRank = legacy.ShieldRank, TutorialCompleted = legacy.TutorialCompleted || legacy.Victories.Count > 0,
+                MigrationVersion = CurrentVersion };
+            foreach (string id in legacy.Victories)
+            {
+                CampaignRules.TryContract(id, out int boss, out _);
+                string bossId = CampaignRules.BossIds[boss - 1];
+                if (result.Seals.Contains(bossId)) continue;
+                result.Seals.Add(bossId);
+                result.Hunts.Add(new HuntRecord { BossId = bossId, Victories = 1 });
+                result.Achievements.Add(bossId + ":first-victory"); result.CreditedPm += 2;
+            }
+            CampaignRules.Synchronize(result);
+            if (result.UnlockedAbilities.Contains(legacy.EquippedAbility)) result.EquippedAbility = legacy.EquippedAbility;
+            return result.IsValid() ? result : null;
         }
 
         internal static bool ValidIds(List<string> values) => values != null &&

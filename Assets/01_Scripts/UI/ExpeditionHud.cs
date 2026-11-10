@@ -68,8 +68,7 @@ namespace ContractSlayers
             else if (IsFinished()) Show(ExpeditionScreen.Result);
             else Show(open ? ExpeditionScreen.Pause : ExpeditionScreen.None);
         }
-        private bool IsFinished() => session.Boss != null &&
-            (session.Boss.Result == AttemptPhase.Victory || session.Boss.Result == AttemptPhase.Defeat);
+        private bool IsFinished() => session.Boss != null && session.Boss.AttemptFinished;
 
         public void ShowService(RefugeService service)
         {
@@ -79,6 +78,8 @@ namespace ContractSlayers
         }
         public void Show(ExpeditionScreen value)
         {
+            if (value == ExpeditionScreen.Conditions) value = ExpeditionScreen.Contracts;
+            if (value == ExpeditionScreen.Attributes) value = ExpeditionScreen.Record;
             screen = value;
             changing = true;
             input.ClearPending();
@@ -154,7 +155,8 @@ namespace ContractSlayers
                     Action(1, "Crear sala privada", () => { session.CreatePrivateRoom(); feedback?.WatchConnection(); });
                     Action(2, "Unirse mediante código", () => Show(ExpeditionScreen.Join));
                     Action(3, "Opciones", OpenOptions);
-                    Action(4, "Salir", session.QuitApplication);
+                    Action(4, session.PendingVictory ? "Reintentar guardado pendiente" : "Salir",
+                        session.PendingVictory ? session.RetryProfileSave : session.QuitApplication);
                     break;
                 case ExpeditionScreen.Join:
                     title.text = "UNIRSE A SALA PRIVADA";
@@ -184,46 +186,27 @@ namespace ContractSlayers
                     }
                     else
                     {
-                        Action(2, "Abandonar y volver al refugio", session.ReturnToRefuge, session.IsHost && session.PaymentsSaved);
+                        Action(2, "Abandonar contrato", session.AbandonAttempt, session.IsHost && session.PaymentsSaved);
                         Action(3, "Reintentar desde la zona segura", session.RetryExpedition, session.CanResetAttempt);
                     }
                     if (session.IsOnline) Action(4, "Sala / participantes / salir", () => Show(ExpeditionScreen.Room));
                     break;
                 case ExpeditionScreen.Contracts:
                     var viewed = session.Contracts.Length > 0 ? session.Contracts[contractIndex % session.Contracts.Length] : contract;
-                    var viewedCondition = viewed.Id == contract.Id ? session.Condition :
-                        viewed.DifficultyIndex == 2 ? EncounterConditionRules.Legendary(viewed.BossNumber) : EncounterCondition.None;
                     title.text = "TABLÓN DE CONTRATOS";
-                    body.text = $"FICHA {contractIndex + 1}/{session.Contracts.Length} · {viewed.DisplayName}\nCondición: " +
-                        (viewed.DifficultyIndex == 2 ? viewed.Conditions : EncounterConditionRules.Name(viewedCondition)) +
-                        (viewed.DifficultyIndex == 2 ? "" : "\n" + EncounterConditionRules.Description(viewedCondition)) + $"\nAcceso: {viewed.Requirements}\n" +
+                    body.text = $"FICHA {contractIndex + 1}/{session.Contracts.Length} · {viewed.DisplayName}\nArena: {viewed.ArenaDisplayName}\nAcceso: {CampaignRules.Requirements(viewed.BossNumber, 0)}\n" +
                         (CampaignRules.Eligible(session.Progression.Profile, viewed.Id) ? "Requisitos personales cumplidos." : "BLOQUEADO: faltan requisitos personales.") +
                         (viewed.IsAvailable ? "\nEncuentro disponible." : "\nEncuentro pendiente de implementación.") +
-                        $"\nVida ×{CampaignRules.BossHealthMultiplier(viewed.DifficultyIndex):0.00} · Daño ×{CampaignRules.BossDamageMultiplier(viewed.DifficultyIndex):0.00}\nPAGO: {viewed.RewardFor(viewedCondition)}\n\nPROPUESTA: {contract.DisplayName}\n" +
+                        (session.Progression.Profile.Seals.Contains(CampaignRules.BossIds[viewed.BossNumber - 1]) ? "\nCOMPLETADO · Repetible" : "") +
+                        $"\nPAGO: {viewed.ExpectedReward}\n\nPROPUESTA: {contract.DisplayName}\n" +
                         session.ConditionDescription + "\nPago individual: " + session.ExpectedReward + "\n" +
                         (session.PartyReady ? "LISTOS PARA PARTIR" : "Falta confirmar preparación.") + "\n" +
                         (session.IsOnline ? session.RoomDescription(false) : Wallet(session.Progression.Profile));
                     Action(0, "Ficha anterior", () => contractIndex = (contractIndex + session.Contracts.Length - 1) % session.Contracts.Length, session.Contracts.Length > 0, UiSound.Contract);
                     Action(1, "Ficha siguiente", () => contractIndex = (contractIndex + 1) % session.Contracts.Length, session.Contracts.Length > 0, UiSound.Contract);
-                    Action(2, viewed.DifficultyIndex == 1 ? "Proponer / elegir condición" : "Proponer esta ficha", () =>
-                    { session.SelectContract(viewed.Id); Show(viewed.DifficultyIndex == 1 ? ExpeditionScreen.Conditions : ExpeditionScreen.Contracts); }, session.IsHost && session.IsRefuge, UiSound.Contract);
+                    Action(2, "Proponer esta ficha", () => session.SelectContract(viewed.Id), session.IsHost && session.IsRefuge, UiSound.Contract);
                     Action(3, "Confirmar propuesta", session.ConfirmPreparation, session.ContractProposed && contract.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, contract.Id), UiSound.Confirm);
                     Action(4, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.PartyReady && contract.IsAvailable && session.Progression.CanSave);
-                    break;
-                case ExpeditionScreen.Conditions:
-                    title.text = "CONDICIÓN DEL CONTRATO DIFÍCIL";
-                    body.text = contract.DisplayName + "\n" + session.ConditionDescription + "\nPago individual: " + session.ExpectedReward +
-                        "\n\nSolo una condición. Cambiarla borra todas las confirmaciones.\n\n" +
-                        "Caza sin auxilio: sin curaciones ni rescates; cero vida: espectador.\n" +
-                        "Furia prolongada: 25 s con daño recibido −80%; después agotamiento.\n" +
-                        "Terreno inestable: sectores avisados; cruz central segura.";
-                    for (int i = 0; i <= 3; i++)
-                    {
-                        var condition = (EncounterCondition)i;
-                        Action(i, EncounterConditionRules.Name(condition), () => session.SelectCondition(condition),
-                            session.IsHost && session.IsRefuge && contract.DifficultyIndex == 1, UiSound.Contract);
-                    }
-                    Action(4, "Volver al tablón", () => Show(ExpeditionScreen.Contracts));
                     break;
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
@@ -240,18 +223,7 @@ namespace ContractSlayers
                         Action(i, "Equipar " + CampaignRules.AbilityName(ability), () => session.EquipAbility(ability), session.Progression.CanSave &&
                             session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(ability)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(ability), UiSound.Confirm);
                     }
-                    Action(3, "Asignar / reasignar atributos", () => Show(ExpeditionScreen.Attributes));
                     if (session.TutorialSavePending) Action(4, "Reintentar guardado de práctica", session.RetryProfileSave);
-                    break;
-                case ExpeditionScreen.Attributes:
-                    var profile = session.Progression.Profile;
-                    title.text = "ATRIBUTOS";
-                    body.text = AttributeDescription(profile) + "\n\n" + session.Progression.Message;
-                    Action(0, "+1 Vida", () => session.AssignPoints(profile.HealthPoints + 1, profile.StaminaPoints, profile.SpeedPoints), profile.AvailablePoints > 0 && profile.HealthPoints < 3 && session.Progression.CanSave, UiSound.Confirm);
-                    Action(1, "+1 Resistencia", () => session.AssignPoints(profile.HealthPoints, profile.StaminaPoints + 1, profile.SpeedPoints), profile.AvailablePoints > 0 && profile.StaminaPoints < 3 && session.Progression.CanSave, UiSound.Confirm);
-                    Action(2, "+1 Velocidad", () => session.AssignPoints(profile.HealthPoints, profile.StaminaPoints, profile.SpeedPoints + 1), profile.AvailablePoints > 0 && profile.SpeedPoints < 3 && session.Progression.CanSave, UiSound.Confirm);
-                    Action(3, "Recuperar todos los puntos · gratis", () => session.AssignPoints(0, 0, 0), session.Progression.CanSave, UiSound.Confirm);
-                    Action(4, "Volver al registro", () => Show(ExpeditionScreen.Record));
                     break;
                 case ExpeditionScreen.Training:
                     title.text = "PRÁCTICA DEL CAZADOR";
@@ -261,7 +233,8 @@ namespace ContractSlayers
                     Action(1, "Practicar golpe normal", () => Emit(TrainingAttack.Normal), !session.IsOnline);
                     Action(2, "Practicar estocada desviable", () => Emit(TrainingAttack.Parryable), !session.IsOnline);
                     Action(3, "Practicar imbloqueable", () => Emit(TrainingAttack.Unblockable), !session.IsOnline);
-                    Action(4, session.PracticeActive ? "Terminar práctica" : "Continuar sin práctica", () => { session.StopPractice(); Show(ExpeditionScreen.None); });
+                    Action(4, session.PracticeActive ? "Terminar práctica" : "Omitir introducción / continuar", () =>
+                    { session.StopPractice(); session.SkipIntroduction(); if (session.PracticeCompleted || session.Progression.Profile.TutorialSkipped) Show(ExpeditionScreen.None); });
                     break;
                 case ExpeditionScreen.Options:
                     title.text = "OPCIONES";
@@ -274,16 +247,15 @@ namespace ContractSlayers
                     invert.SetIsOnWithoutNotify(session.Options.InvertY);
                     break;
                 case ExpeditionScreen.Result:
-                    bool victory = session.Boss.Result == AttemptPhase.Victory;
-                    title.text = victory ? "VICTORIA · CONTRATO COMPLETADO" : "DERROTA · CONTRATO FALLIDO";
+                    bool victory = session.DisplayedResult == AttemptPhase.Victory;
+                    title.text = victory ? "VICTORIA · CONTRATO COMPLETADO" : session.DisplayedResult == AttemptPhase.Defeat ? "DERROTA · CONTRATO FALLIDO" : "ABANDONO · CONTRATO CERRADO";
                     body.text = contract.DisplayName + "\n" + contract.ArenaDisplayName + "\n\n" +
-                        (victory ? RewardDescription(session.AppliedReward, session.Status) :
-                        "No hay pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones.") +
+                        session.ResultDescription +
                         "\n\n" + Wallet(session.Progression.Profile) + "\n\nReintentar restaura ambos combatientes.\nEl nuevo intento comienza al cruzar el umbral.";
                     if (session.IsOnline) body.text += "\n" + (session.PaymentsSaved ? "Regreso coordinado por el anfitrión." : "Esperando guardado de pagos de los participantes.");
                     Action(0, "Reintentar contrato", session.RetryExpedition, session.CanResetAttempt);
                     Action(1, "Volver al refugio", session.ReturnToRefuge, session.IsHost && !session.PendingVictory && session.PaymentsSaved);
-                    if (session.PendingVictory) Action(2, "Reintentar guardado del pago", session.RetryProfileSave);
+                    if (session.PendingVictory) Action(2, "Reintentar guardado del resultado", session.RetryProfileSave);
                     if (session.IsOnline) Action(3, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
                     break;
             }
@@ -325,27 +297,39 @@ namespace ContractSlayers
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
         }
 
-        public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · Nivel: {profile.Level} · XP: {profile.Experience}" +
-            (profile.Level < 10 ? $"/{CampaignRules.ExperienceForLevel(profile.Level + 1)}" : " · MÁXIMO") +
-            $"\nHierro: {profile.Iron} · Colmillos: {profile.Fangs} · Núcleos: {profile.Cores}";
+        public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · Fragmentos de gremio: {profile.GuildFragments} · PM: {profile.CreditedPm}" +
+            $"\nHierros de ceniza: {profile.Iron} · Colmillos: {profile.Fangs} · Núcleos: {profile.Cores}\nAceros de cripta: {profile.CryptSteel} · Esquirlas de la ruina: {profile.RuinShards}";
         public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot) => EquipmentRules.CanBuy(profile, slot);
         public static string SmithDescription(PlayerProfile profile) => Wallet(profile) +
             $"\n\nEspada: rango {profile.SwordRank}/3 · +{profile.SwordRank * 8}% daño base\nEscudo: rango {profile.ShieldRank}/3 · −{profile.ShieldRank * 5}% coste de bloqueo\n\nRECETAS POR OBJETO\nRango 1: 150 monedas + 2 hierros\nRango 2: 300 monedas + 3 colmillos\nRango 3: 500 monedas + 4 núcleos\n\nCompras secuenciales y guardadas.";
         public static string RecordDescription(PlayerProfile profile) => Wallet(profile) +
-            $"\n\nPuntos libres: {profile.AvailablePoints} · Normales: {CampaignRules.CountBits(CampaignRules.VictoryMask(profile, 0))}/5\nHabilidad: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))} · E: activar\nPráctica: {(profile.TutorialCompleted ? "completada" : "disponible")}\n\n" + TrophyDescription(profile) +
-            "\n\nImpulso: próximo pesado que impacte +20%, 5 s · CD 25 s\nAliento: +30 resistencia · CD 30 s · II Normal\nDesafío: atención / bloqueo −20%, 5 s\nCD 35 s · III Normal · Solo una habilidad equipada";
+            $"\n\nHabilidad: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))} · E: activar\nIntroducción: {(profile.TutorialCompleted ? "completada" : profile.TutorialSkipped ? "omitida" : "disponible")}\n\n" + TrophyDescription(profile) + HuntDescription(profile) +
+            (profile.ArchivedIron + (long)profile.ArchivedCores > 0 ? $"\nMateriales antiguos conservados en archivo: {profile.ArchivedIron} hierros · {profile.ArchivedCores} núcleos. Origen sin confirmar." : "");
+        private static string HuntDescription(PlayerProfile profile)
+        {
+            string text = "";
+            foreach (var hunt in profile.Hunts)
+            {
+                text += "\n" + CampaignRules.BossNames[Array.IndexOf(CampaignRules.BossIds, hunt.BossId)] + $": {hunt.Victories} victorias · {hunt.Defeats} derrotas";
+                for (int size = 0; size < 4; size++) if (hunt.BestSeconds[size] > 0) text += $"\nRécord {size + 1} cazador(es): {hunt.BestSeconds[size]:0.0} s";
+            }
+            return text;
+        }
         public static string TrophyDescription(PlayerProfile profile)
         {
-            string text = $"SELLOS {profile.LegendarySeals.Count}/5";
-            for (int i = 0; i < 5; i++) text += "\n" + (profile.LegendarySeals.Contains(CampaignRules.BossIds[i]) ? "[X] " : "[ ] ") + CampaignRules.SealNames[i];
+            string text = $"SELLOS {profile.Seals.Count}/5";
+            for (int i = 0; i < 5; i++) text += "\n" + (profile.Seals.Contains(CampaignRules.BossIds[i]) ? "[X] " : "[ ] ") + CampaignRules.SealNames[i];
             return text + "\n" + (profile.SupremeGuild ? "TÍTULO: Gremio Supremo" : "Gremio Supremo: reúne los cinco sellos.");
         }
-        public static string AttributeDescription(PlayerProfile profile) => Wallet(profile) +
-            $"\n\nPuntos libres: {profile.AvailablePoints}\nVida: {profile.HealthPoints}/3 · +{profile.HealthPoints * 10}%\nResistencia: {profile.StaminaPoints}/3 · +{profile.StaminaPoints * 8}%\nVelocidad: {profile.SpeedPoints}/3 · +{profile.SpeedPoints * 3}%\n\nReasignación gratuita en el refugio.\nVelocidad no cambia ataques ni esquivas.";
         public static string RewardDescription(RewardReceipt receipt, string message) => receipt == null ?
-            "PAGO SIN CONFIRMAR\n" + message + "\nReintenta guardar antes de salir." :
-            $"PAGO APLICADO Y GUARDADO\n+{receipt.Coins} monedas\n+{receipt.Iron} hierro · +{receipt.Fangs} colmillos · +{receipt.Cores} núcleos\n+{receipt.Experience} XP\nVictoria registrada." +
+            "GUARDADO PENDIENTE\n" + message + "\nReintenta guardar antes de salir." :
+            $"RESULTADO GUARDADO · {receipt.Seconds:0.0} s\n" + (receipt.Result == AttemptPhase.Victory ? receipt.Eligible ?
+            $"+{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio\n+2 {HuntResultRules.Materials[Array.IndexOf(CampaignRules.BossIds, receipt.BossId)]} · +{receipt.GrantedPm} PM" :
+            "VICTORIA SIN PARTICIPACIÓN · Sin pago ni desbloqueos.\nSe requieren dos aportes separados por 2 s y daño 2%, postura 5% o un rescate." :
+            receipt.Result == AttemptPhase.Defeat ? "DERROTA · Sin pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones." :
+            "ABANDONO · Sin pago, victoria ni derrota.") +
             (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nPrimera victoria: " + CampaignRules.SealNames[Array.IndexOf(CampaignRules.BossIds, receipt.GrantedSeal)]) +
+            (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nReceta y técnica desbloqueadas.") +
             (receipt.GrantedSupremeGuild ? "\nTítulo obtenido: Gremio Supremo" : "");
         public static string PracticeInstruction(PracticeStep step) => step switch
         {

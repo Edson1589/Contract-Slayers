@@ -7,11 +7,13 @@ namespace ContractSlayers
     {
         public PlayerProgression Progression { get; private set; }
         public RewardReceipt AppliedReward { get; private set; }
-        public bool CanResetAttempt => IsOnline ? IsHost && Room != null && !Room.Travelling && PaymentsSaved && !PendingVictory :
-            !IsExpedition || Boss == null || Boss.Result != AttemptPhase.Victory || AppliedReward != null;
-        public bool PendingVictory => IsOnline ? !roomDisconnected && IsRunning && Room != null && Room.Object.IsValid &&
-            Room.Members.TryGet(runner.LocalPlayer, out var member) && PrivateRoomRules.CanPay(member, Room.VictoryConfirmed) && AppliedReward == null :
-            IsExpedition && Boss != null && Boss.Result == AttemptPhase.Victory && AppliedReward == null;
+        public bool CanResetAttempt => !PendingVictory && (!IsExpedition || Boss == null || Boss.Result != AttemptPhase.Combat) &&
+            (!IsOnline || IsHost && Room != null && !Room.Travelling && PaymentsSaved);
+        public bool PendingVictory => ConfirmedResult != null && AppliedReward == null;
+        public RewardReceipt ConfirmedResult { get; private set; }
+        public AttemptPhase DisplayedResult => ConfirmedResult?.Result ?? Boss?.Result ?? AttemptPhase.Preparation;
+        public string ResultDescription => ConfirmedResult == null ? "RESULTADO SIN COMPROBANTE\nEsperando confirmación personal de la autoridad." :
+            ExpeditionHud.RewardDescription(AppliedReward, Status);
         public bool TutorialSavePending => tutorialPending;
         public bool UsingTestProfile { get; private set; }
         private RewardReceipt attemptReward;
@@ -29,7 +31,8 @@ namespace ContractSlayers
             if (UsingTestProfile) path = fixture;
 #endif
             Progression = new PlayerProgression(new ProfileStore(path));
-            PracticeOffered = Progression.Profile.TutorialCompleted;
+            ConfirmedResult = Progression.PendingReceipt;
+            PracticeOffered = Progression.Profile.TutorialCompleted || Progression.Profile.TutorialSkipped;
         }
 
         private void Update()
@@ -41,37 +44,78 @@ namespace ContractSlayers
             if (IsOnline && Room != null && Room.Object.IsValid && Room.AttemptId.ToString() != "" &&
                 (attemptReward == null || attemptReward.AttemptId != Room.AttemptId.ToString()))
                 CaptureAttemptReward(Room.AttemptId.ToString());
-            if (IsOnline && PendingVictory && settlementObserved != Room.AttemptId.ToString())
-            { settlementObserved = Room.AttemptId.ToString(); SettleVictory(); }
-            if (!IsOnline && Boss != null && Boss.Object != null && Boss.Object.IsValid && Boss.HasStateAuthority &&
-                Boss.Result == AttemptPhase.Victory && settlementObserved != Boss.AttemptId.ToString())
+            if (Boss != null && Boss.Object != null && Boss.Object.IsValid && Boss.EncounterEnabled && !Boss.AttemptFinished && attemptReward != null)
             {
-                settlementObserved = Boss.AttemptId.ToString();
-                SettleVictory();
+                attemptReward.Metrics = Hunter != null ? Hunter.Metrics : default;
+                attemptReward.Seconds = Boss.AttemptSeconds;
+                attemptReward.InitialGroupSize = Boss.ParticipantCount;
             }
+            if (PendingVictory && settlementObserved != ConfirmedResult.AttemptId)
+            { settlementObserved = ConfirmedResult.AttemptId; SettleVictory(); }
         }
 
         private void CaptureAttemptReward(string attemptId)
         {
+            if (ConfirmedResult != null && ConfirmedResult.AttemptId == attemptId)
+            { attemptReward = JsonUtility.FromJson<RewardReceipt>(JsonUtility.ToJson(ConfirmedResult)); return; }
             if (IsOnline) { AttemptNumber++; Status = "Contrato en combate"; }
             AppliedReward = null;
+            ConfirmedResult = null;
             settlementObserved = null;
-            attemptReward = new RewardReceipt { AttemptId = attemptId, ContractId = Contract.Id, RewardId = Contract.Id + ":" + attemptId,
-                Coins = EncounterConditionRules.Coins(Contract.ExpectedCoins, Contract.DifficultyIndex, Condition),
-                Iron = Contract.ExpectedIron, Fangs = Contract.ExpectedFangs, Cores = Contract.ExpectedCores, Experience = Contract.ExpectedExperience };
+            attemptReward = HuntResultRules.Create(Progression.Profile.ProfileId, attemptId, Contract.BossNumber, AttemptPhase.Abandoned,
+                default, Boss != null ? Boss.ParticipantCount : 1, 0, false);
+        }
+
+        internal void ConfirmAttemptResult(BossController boss)
+        {
+            if (!IsExpedition || Progression == null || boss != Boss || !boss.HasStateAuthority || !boss.AttemptFinished) return;
+            if (IsOnline && Room != null) Room.ConfirmResult();
+            foreach (var player in boss.Runner.ActivePlayers)
+            {
+                if (!boss.Runner.TryGetPlayerObject(player, out var obj) || !obj.TryGetComponent<HunterController>(out var hunter)) continue;
+                string owner = Progression.Profile.ProfileId;
+                if (IsOnline)
+                {
+                    if (Room == null || !Room.Members.TryGet(player, out var member) || !member.Participant) continue;
+                    owner = member.ProfileId.ToString();
+                }
+                bool eligible = HuntResultRules.Participated(hunter.Metrics, boss.ParticipantCount, boss.MaxHealth, boss.MaxPosture, boss.Runner.DeltaTime);
+                var receipt = HuntResultRules.Create(owner, boss.AttemptId.ToString(), Contract.BossNumber, boss.Result,
+                    hunter.Metrics, boss.ParticipantCount, boss.AttemptSeconds, eligible);
+                if (IsOnline) Room.RPC_Result(player, HuntResultMessage.From(receipt));
+                else ReceiveResult(receipt);
+            }
+        }
+
+        internal void ReceiveResult(RewardReceipt receipt)
+        {
+            if (Progression == null || !HuntResultRules.Valid(receipt, Progression.Profile.ProfileId)) return;
+            if (IsOnline && Room != null && Room.Object.IsValid && receipt.AttemptId == Room.AttemptId.ToString() &&
+                (attemptReward == null || attemptReward.AttemptId != receipt.AttemptId) &&
+                (ConfirmedResult == null || Progression.FindReward(ConfirmedResult.AttemptId) != null)) CaptureAttemptReward(receipt.AttemptId);
+            if (attemptReward != null && (receipt.AttemptId != attemptReward.AttemptId || receipt.ContractId != attemptReward.ContractId) ||
+                ConfirmedResult != null) return;
+            ConfirmedResult = receipt;
+            AppliedReward = null;
+            settlementObserved = null;
+            LastAttemptResult = receipt.Result;
+            Status = "Resultado confirmado · Guardado pendiente";
+        }
+
+        private void CaptureLocalAbandonment()
+        {
+            if (ConfirmedResult != null || attemptReward == null) return;
+            attemptReward.Result = AttemptPhase.Abandoned; attemptReward.Eligible = false;
+            ReceiveResult(attemptReward);
         }
 
         private bool SettleVictory()
         {
             if (!PendingVictory) return true;
-            string verifiedAttempt = IsOnline ? Room.AttemptId.ToString() : Boss.AttemptId.ToString();
-            if (Progression == null || (!IsOnline && !Boss.HasStateAuthority) || attemptReward == null ||
-                attemptReward.AttemptId != verifiedAttempt)
-            { Status = "No se pudo verificar la identidad de la victoria. No se liquidó."; return false; }
-            if (!Progression.TryReward(attemptReward, out var applied)) { Status = Progression.Message; return false; }
+            if (Progression == null || !Progression.TryReward(ConfirmedResult, out var applied)) { Status = Progression?.Message; return false; }
             AppliedReward = applied;
-            if (IsOnline) Room.RPC_Saved(verifiedAttempt);
-            Status = "Victoria y recompensa guardadas";
+            if (IsOnline && IsRunning && !roomDisconnected && Room != null && Room.Object.IsValid) Room.RPC_Saved(ConfirmedResult.AttemptId);
+            Status = "Resultado y progreso guardados";
             return true;
         }
 
@@ -80,17 +124,33 @@ namespace ContractSlayers
             if (Busy || Progression == null) return;
             if (tutorialPending) SaveTutorial();
             if (PendingVictory) SettleVictory();
+            if (Progression.RecoverPending()) return;
+            if (Progression.PendingReceipt != null) { ConfirmedResult = Progression.PendingReceipt; AppliedReward = null; }
         }
 
         private void SaveTutorial()
         {
             tutorialSaveAttempted = true;
             if (Progression.TryCompleteTutorial()) tutorialPending = false;
+            if (IsOnline && !tutorialPending) SendLocalProfile();
+        }
+
+        public void SkipIntroduction()
+        {
+            if (!IsRefuge || Busy || Progression == null) return;
+            if (Progression.TrySkipTutorial()) { PracticeOffered = true; RefreshLoadout(); }
+            else Status = Progression.Message;
+        }
+
+        public void AbandonAttempt()
+        {
+            if (Busy || !IsHost || Boss == null || !Boss.Object.IsValid) return;
+            Boss.AbandonEncounter();
         }
 
         public void BuyFirstUpgrade(EquipmentSlot slot)
         {
-            if (!IsRefuge || Busy || Progression == null) return;
+            if (!IsRefuge || Busy || Progression == null || !Progression.CanSave) return;
             if (Progression.TryUpgrade(slot)) RefreshLoadout();
         }
 

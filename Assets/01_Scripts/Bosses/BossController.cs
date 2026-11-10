@@ -45,6 +45,7 @@ namespace ContractSlayers
         public float ParticipantScale => CooperationRules.ParticipantScale(ParticipantCount);
         public bool IsAshGuardian => definition.IsAshGuardian;
         public bool AttemptFinished => Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || Result == AttemptPhase.Abandoned;
+        public int SequenceId => SequenceNumber;
         public float AttemptSeconds => Result == AttemptPhase.Preparation ? 0 :
             Mathf.Max(0, (AttemptFinished ? AttemptEndedTick : Runner.Tick.Raw) - AttemptStartedTick) * Runner.DeltaTime;
         public override float MaxHealth => definition.Boss.MaxHealth * (IsAshGuardian ? 1 : CampaignRules.BossHealthMultiplier(Difficulty)) * ParticipantScale;
@@ -328,6 +329,9 @@ namespace ContractSlayers
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
             var attacker = source.GetComponentInParent<HunterController>();
+            attacker?.RecordContribution(result.Damage, Health <= 0 || IsExhausted || BossRules.ShouldTransition(Health, MaxHealth, Phase) ? 0 :
+                BossRules.EffectivePosture(Posture, result.PostureContribution, MaxPosture, State));
+            if (result.Damage > 0 && CoreExposed) attacker?.RecordCoreHit();
             if (result.Damage > 0 && attacker != null && attacker.Runner == Runner)
             {
                 var player = attacker.Object.InputAuthority;
@@ -460,6 +464,7 @@ namespace ContractSlayers
             Enter(result == AttemptPhase.Victory ? BossState.Dead : BossState.Idle);
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.FinishAttempt(result);
+            TrialSession.Active?.ConfirmAttemptResult(this);
         }
     }
 }

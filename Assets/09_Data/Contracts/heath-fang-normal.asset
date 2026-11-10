@@ -12,21 +12,24 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 539cae67af2df8c48b4f1702f635559e, type: 3}
   m_Name: heath-fang-normal
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
-  DisplayName: "Colmillo del Brezal \u2014 Normal"
+  DisplayName: Colmillo del Brezal
   Boss: {fileID: 11400000, guid: a0b4a6f80fdb43a4094fbe81de668044, type: 2}
   ArenaScenePath: Assets/00_Scenes/Arenas/Heath.unity
   Id: heath-fang-normal
-  Difficulty: Normal
+  Difficulty:
   ArenaDisplayName: Claro del Brezal
   EncounterPrefab: {fileID: 4187659254481104790, guid: f8ac38694207c8441ad53ff6aeaa633e, type: 3}
   PhaseCount: 2
   AvailableFromStart: 0
-  Requirements: Vencer al jefe 1 en Normal.
+  Requirements: Sello de la Ceniza.
   Conditions: Ninguna
-  ExpectedCoins: 100
+  ExpectedCoins: 150
+  ExpectedGuildFragments: 1
+  ExpectedCryptSteel: 0
+  ExpectedRuinShards: 0
   ExpectedIron: 0
   ExpectedFangs: 2
   ExpectedCores: 0
-  ExpectedExperience: 100
+  ExpectedExperience: 0
   BossNumber: 2
   DifficultyIndex: 0

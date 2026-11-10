@@ -35,11 +35,10 @@ namespace ContractSlayers.Editor
             var store = new ProfileStore(path); var profile = store.Load();
             if (advanced)
             {
-                profile.Coins = 1900; profile.Iron = 4; profile.Fangs = 6; profile.Cores = 8; profile.Experience = 1800; profile.TutorialCompleted = true;
+                profile.Coins = 1900; profile.Iron = 4; profile.Fangs = 6; profile.Cores = 8; profile.GuildFragments = 12; profile.TutorialCompleted = true;
                 for (int boss = 1; boss <= 5; boss++)
                 {
-                    profile.Victories.Add(CampaignRules.ContractId(boss, 0)); profile.Victories.Add(CampaignRules.ContractId(boss, 1));
-                    if (boss < 5) { profile.Victories.Add(CampaignRules.ContractId(boss, 2)); profile.LegendarySeals.Add(CampaignRules.BossIds[boss - 1]); }
+                    if (boss < 5) profile.Seals.Add(CampaignRules.BossIds[boss - 1]);
                 }
             }
             CampaignRules.Synchronize(profile);
@@ -61,30 +60,30 @@ namespace ContractSlayers.Editor
             if (EditorApplication.isPlayingOrWillChangePlaymode) throw new InvalidOperationException("Campaign setup is edit-mode only.");
             var initial = AssetDatabase.LoadAssetAtPath<ContractDefinition>(ExpeditionSetup.ContractPath);
             if (initial == null) throw new InvalidOperationException("The existing Guardian contract is required.");
-            var catalog = new ContractDefinition[15];
-            var conditions = new[] { "Caza sin auxilio", "Acecho continuo", "Furia prolongada", "Terreno inestable", "Furia prolongada al 50% y 20%" };
+            var catalog = new ContractDefinition[5];
             for (int boss = 1; boss <= 5; boss++)
-                for (int difficulty = 0; difficulty < 3; difficulty++)
                 {
+                    const int difficulty = 0;
                     string id = CampaignRules.ContractId(boss, difficulty);
                     string path = boss == 1 && difficulty == 0 ? ExpeditionSetup.ContractPath : "Assets/09_Data/Contracts/" + id + ".asset";
                     var data = AssetDatabase.LoadAssetAtPath<ContractDefinition>(path);
                     if (data == null) { data = ScriptableObject.CreateInstance<ContractDefinition>(); AssetDatabase.CreateAsset(data, path); }
                     data.Id = id; data.BossNumber = boss; data.DifficultyIndex = difficulty;
-                    data.DisplayName = CampaignRules.BossNames[boss - 1] + " — " + CampaignRules.Difficulties[difficulty];
-                    data.Difficulty = CampaignRules.Difficulties[difficulty];
+                    data.DisplayName = CampaignRules.BossNames[boss - 1];
+                    data.Difficulty = "";
                     data.AvailableFromStart = boss == 1 && difficulty == 0;
                     data.Requirements = CampaignRules.Requirements(boss, difficulty);
-                    data.Conditions = difficulty == 2 ? conditions[boss - 1] : "Ninguna";
-                    data.ExpectedCoins = difficulty == 0 ? 100 : difficulty == 1 ? 170 : 250;
-                    data.ExpectedExperience = difficulty == 0 ? 100 : difficulty == 1 ? 150 : 200;
-                    int materials = difficulty + 2;
-                    data.ExpectedIron = boss == 1 || boss == 4 ? materials : 0;
+                    data.Conditions = "Ninguna";
+                    data.ExpectedCoins = HuntResultRules.Coins[boss - 1];
+                    data.ExpectedExperience = 0; data.ExpectedGuildFragments = 1;
+                    int materials = 2;
+                    data.ExpectedIron = boss == 1 ? materials : 0;
                     data.ExpectedFangs = boss == 2 ? materials : 0;
-                    data.ExpectedCores = boss == 3 || boss == 5 ? materials : 0;
-                    data.PhaseCount = 2;
-                    // Later identities and legendary conditions need their actual encounters before travel is enabled.
-                    bool playable = boss == 1 && difficulty < 2;
+                    data.ExpectedCores = boss == 3 ? materials : 0;
+                    data.ExpectedCryptSteel = boss == 4 ? materials : 0;
+                    data.ExpectedRuinShards = boss == 5 ? materials : 0;
+                    // Preserve authored arena and prefab references for every later boss.
+                    bool playable = boss == 1;
                     if (playable)
                     {
                         data.Boss = initial.Boss; data.EncounterPrefab = initial.EncounterPrefab;
@@ -96,7 +95,7 @@ namespace ContractSlayers.Editor
                         data.ArenaDisplayName = boss == 1 ? initial.ArenaDisplayName : "Encuentro pendiente";
                     }
                     EditorUtility.SetDirty(data);
-                    catalog[(boss - 1) * 3 + difficulty] = data;
+                    catalog[boss - 1] = data;
                 }
             var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
             try
@@ -109,7 +108,7 @@ namespace ContractSlayers.Editor
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
             AssetDatabase.SaveAssets();
-            Debug.Log("Campaign catalog configured: 15 definitions; previously authored encounter references retained. No profile was opened.");
+            Debug.Log("Campaign catalog configured: five unique definitions; authored encounter references retained. No personal profile was opened.");
         }
     }
 }
