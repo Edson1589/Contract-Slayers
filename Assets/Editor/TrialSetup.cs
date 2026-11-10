@@ -655,6 +655,11 @@ namespace ContractSlayers.Editor
 
         internal static bool IsOptionalReference(MonoBehaviour component, string path)
         {
+            if (component is BossVisuals && path == "animator")
+            {
+                var definition = new SerializedObject(component.GetComponent<BossController>()).FindProperty("definition").objectReferenceValue as BossCombatDefinition;
+                return definition != null && definition.Variant == BossVariant.Executioner;
+            }
             if (component is BossController && path == "_Target") return true;
             if (component is HunterController && (path == "_Rescuer" || path == "_RescueTarget")) return true;
             if (component is TrialSession session && path == "privateRoomPrefab") return !session.IsExpedition;

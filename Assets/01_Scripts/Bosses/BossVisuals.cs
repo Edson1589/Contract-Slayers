@@ -19,10 +19,22 @@ namespace ContractSlayers
         [SerializeField] private AudioClip heavyCue;
         [SerializeField] private AudioClip impactCue;
         [SerializeField] private AudioClip breakCue;
+        [SerializeField] private Animator animator;
         private MaterialPropertyBlock properties;
         private BossState lastState;
         private int lastTick = -1;
         private int lastAttempt;
+        private float previousHealth;
+        private float hitTime = -10;
+        private float victoryTime = -10;
+        private float readyTime;
+        private int animationState;
+        private int animationTick;
+        private int blendFrom;
+        private float animationTime;
+        private float blendFromTime;
+        private float blendStarted;
+        private Quaternion previousFacing;
 
         public static string Cue(BossState state, BossPattern pattern, int step, int phase, int strikeCount = 0)
         {
@@ -59,7 +71,8 @@ namespace ContractSlayers
             // Reach the raised pose early, then hold it until the delayed impact.
             if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Overhead) preparation = Mathf.Clamp01(elapsed / .55f);
             float impact = Mathf.Clamp01((elapsed - timing.Windup) / Mathf.Max(0.01f, timing.Active));
-            ApplyPose(state, boss.ActionPattern, boss.Step, preparation, impact, boss.Difficulty == 2 ? boss.StrikeCount : 0);
+            if (animator != null) Animate(state);
+            else ApplyPose(state, boss.ActionPattern, boss.Step, preparation, impact, boss.Difficulty == 2 ? boss.StrikeCount : 0);
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             Color color = state == BossState.Staggered ? Color.white : state == BossState.Recovery ? new Color(0.45f, 0.9f, 0.5f) :
@@ -80,6 +93,74 @@ namespace ContractSlayers
                 lastState = state;
                 lastTick = boss.StartedTick;
             }
+        }
+
+        public static string AnimationName(BossState state, BossPattern pattern, int step, bool legendaryTriple)
+        {
+            if (state == BossState.Dead) return "Death";
+            if (state == BossState.Staggered) return "Stagger";
+            if (state == BossState.PhaseTransition) return "Phase";
+            if (state == BossState.Approach) return "Walk";
+            if (state == BossState.Preparation || state == BossState.Attacking || state == BossState.Recovery)
+                return pattern == BossPattern.Combo ? (legendaryTriple && step == 0 ? "TripleOpener" : "Slash" + (step + 1)) : pattern.ToString();
+            return "Idle";
+        }
+
+        private void Animate(BossState state)
+        {
+            float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
+            bool reset = lastAttempt != boss.Attempt || animationState == 0;
+            if (reset)
+            {
+                previousHealth = boss.Health; hitTime = victoryTime = -10;
+                animationState = blendFrom = 0; previousFacing = transform.rotation; readyTime = clock;
+            }
+            if (boss.Health < previousHealth) hitTime = clock;
+            previousHealth = boss.Health;
+            string name = AnimationName(state, boss.ActionPattern, boss.Step, boss.Difficulty == 2 && boss.StrikeCount == 3);
+            float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
+            float time = boss.InSequence ? BeastVisuals.AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
+                boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 4) :
+                state == BossState.Staggered ? Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration) :
+                state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
+                Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed / 1.2f : 1 / 3f), 1);
+            float turn = Mathf.DeltaAngle(previousFacing.eulerAngles.y, transform.eulerAngles.y);
+            previousFacing = transform.rotation;
+            // Only free states can flinch or celebrate; never hide a committed strike or its warning.
+            if (state == BossState.Idle || state == BossState.Approach)
+            {
+                if (boss.Result == AttemptPhase.Defeat)
+                {
+                    if (victoryTime < 0) victoryTime = clock;
+                    name = "Victory"; time = Mathf.Clamp01((clock - victoryTime) / 3);
+                }
+                else if (!boss.EncounterEnabled) { name = "Ready"; time = Mathf.Clamp01((clock - readyTime) / 2); }
+                else if (boss.IsExhausted) { name = "Stagger"; time = Mathf.Clamp01(elapsed / boss.Definition.FuryExhaustion); }
+                else if (clock - hitTime < .6f) { name = "Hit"; time = Mathf.Clamp01((clock - hitTime) / .6f); }
+                else if (boss.IsFurious && state == BossState.Idle) { name = "Fury"; time = Mathf.Repeat(clock / 3, 1); }
+                else if (state == BossState.Idle && Mathf.Abs(turn) > .05f)
+                { name = turn > 0 ? "TurnRight" : "TurnLeft"; time = Mathf.Repeat(clock / 1.2f, 1); }
+            }
+            int hash = Animator.StringToHash("Base Layer." + name);
+            int tick = boss.InSequence || state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? boss.StartedTick : 0;
+            if (hash != animationState || tick != animationTick)
+            {
+                blendFrom = animationState; blendFromTime = animationTime; blendStarted = clock;
+                animationState = hash; animationTick = tick;
+            }
+            animator.speed = 0;
+            animator.applyRootMotion = false;
+            float blend = Mathf.Clamp01((clock - blendStarted) / .08f);
+            // Reuse the beast's render-time sampling pattern for skipped frames and remote observers.
+            if (blendFrom != 0 && blend < 1)
+            {
+                animator.Play(blendFrom, 0, blendFromTime);
+                animator.Update(0);
+                animator.CrossFade(animationState, .08f, 0, time, blend);
+            }
+            else animator.Play(animationState, 0, time);
+            animator.Update(0);
+            animationTime = time;
         }
 
         // Cosmetic pose preview is also used in edit mode; it never writes the network root or resolves damage.
