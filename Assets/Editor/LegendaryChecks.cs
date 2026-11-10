@@ -39,7 +39,7 @@ namespace ContractSlayers.Editor
 
         private static void CheckEncounters()
         {
-            for (int boss = 1; boss <= 5; boss++)
+            for (int boss = 2; boss <= 5; boss++)
             {
                 var c = LegendarySetup.Contract(boss, 2); var normal = LegendarySetup.Contract(boss, 0);
                 Check(c.IsAvailable && c.EncounterPrefab == normal.EncounterPrefab && c.Boss == normal.Boss && c.ArenaScenePath == normal.ArenaScenePath,
@@ -60,15 +60,9 @@ namespace ContractSlayers.Editor
                     EncounterConditionRules.Coins(c.ExpectedCoins, 2, preparation.Condition) == 250, "Mandatory conditions have no optional-condition bonus.");
             }
             var ash = LegendarySetup.Contract(1, 2).EncounterPrefab.GetComponent<BossController>().Definition;
-            int combos = 0;
-            for (int sequence = 0; sequence < 24; sequence++)
-                if (ash.Sequence(sequence, 1, 2) == BossPattern.Combo)
-                { Check(BossRules.LegendaryComboStrikes(sequence) == 2 + combos % 2, "Consecutive legendary combos alternate two and three hits."); combos++; }
-            Check(ash.LegendaryTripleOpener.Timing.Windup > ash.Combo[0].Timing.Windup &&
-                BossVisuals.Cue(BossState.Preparation, BossPattern.Combo, 0, 1, 2) != BossVisuals.Cue(BossState.Preparation, BossPattern.Combo, 0, 1, 3),
-                "Triple combo announces its count with a longer first anticipation.");
-            Check(ash.Strikes(BossPattern.Combo, 1, 0) == 2 && ash.Strikes(BossPattern.Combo, 2, 0) == 3 && ash.Strikes(BossPattern.Combo, 1, 1) == 3,
-                "Normal and Difficult combos retain their rules.");
+            Check(!LegendarySetup.Contract(1, 2).IsAvailable && ash.Strikes(BossPattern.Combo, 1, 0) == 2 &&
+                ash.Strikes(BossPattern.Combo, 2, 0, 1) == 2 && ash.Strikes(BossPattern.Combo, 2, 0, 2) == 3,
+                "The unique v0.2 Guardian replaces Legendary with alternating second-phase closures.");
             var beast = LegendarySetup.Contract(2, 2).EncounterPrefab.GetComponent<BossController>().Definition;
             Check(EncounterConditionRules.ChargeRecovery(EncounterCondition.ContinuousStalking, BossPattern.Charge, 0, 2, beast.ChargeLinkRecovery) < beast.ChargeLinkRecovery &&
                 EncounterConditionRules.ChargeRecovery(EncounterCondition.ContinuousStalking, BossPattern.Charge, 1, 2, beast.Charge.Timing.Recovery) == beast.Charge.Timing.Recovery,

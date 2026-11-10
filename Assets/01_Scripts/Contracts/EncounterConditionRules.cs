@@ -48,6 +48,7 @@ namespace ContractSlayers
         { 1 => EncounterCondition.NoAid, 2 => EncounterCondition.ContinuousStalking, 3 or 5 => EncounterCondition.ProlongedFury,
             4 => EncounterCondition.UnstableTerrain, _ => EncounterCondition.None };
         public static bool Compatible(int boss, int difficulty, EncounterCondition condition) => boss >= 1 && boss <= 5 && difficulty >= 0 && difficulty <= 2 &&
+            (boss != 1 || difficulty == 0 && condition == EncounterCondition.None) &&
             (difficulty == 2 ? condition == Legendary(boss) :
                 condition == EncounterCondition.None || difficulty == 1 && condition >= EncounterCondition.NoAid && condition <= EncounterCondition.UnstableTerrain);
         public static int Coins(int coins, int difficulty, EncounterCondition condition) =>

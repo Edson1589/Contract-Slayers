@@ -97,7 +97,7 @@ namespace ContractSlayers.Editor
                     c.ExpectedExperience == (c.DifficultyIndex == 0 ? 100 : c.DifficultyIndex == 1 ? 150 : 200) &&
                     c.ExpectedIron == (c.BossNumber == 1 || c.BossNumber == 4 ? materials : 0) &&
                     c.ExpectedFangs == (c.BossNumber == 2 ? materials : 0) && c.ExpectedCores == (c.BossNumber == 3 || c.BossNumber == 5 ? materials : 0), "Difficulty/material rewards.");
-                Check(c.IsAvailable, "All fifteen campaign encounters are configured.");
+                Check(c.IsAvailable == (!c.IsAshGuardian || c.DifficultyIndex == 0), "Guardian's historical variants are inactive; other encounters await their campaign tasks.");
             }
             Check(Mathf.Approximately(100 * CampaignRules.BossHealthMultiplier(1) * CooperationRules.ParticipantScale(3), 324) &&
                 Mathf.Approximately(100 * CampaignRules.BossDamageMultiplier(2), 135), "Difficulty before group health scaling; damage independent.");

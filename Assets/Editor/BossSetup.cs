@@ -17,6 +17,41 @@ namespace ContractSlayers.Editor
         public const string DataPath = "Assets/09_Data/Bosses/AshGuardianCombat.asset";
         public const string BossPath = "Assets/09_Data/Bosses/AshGuardian.asset";
 
+        [MenuItem("Contract Slayers/Apply v0.2 Phase 1B Data (Edit Mode)")]
+        public static void ApplyPhase1BData()
+        {
+            Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Guardian data setup is edit-mode only.");
+            var data = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(DataPath);
+            Require(data != null && data.Boss != null, "Reuse the existing Guardian definitions.");
+            data.Boss.MaxHealth = 2400; data.Boss.MaxPosture = 160;
+            data.TransitionDuration = 1.2f;
+            data.PostureBreakDuration = 3;
+            data.Combo[0].Damage = 18; data.Combo[0].Timing.Windup = .60f;
+            data.Combo[1].Damage = 20; data.Combo[1].Timing.Windup = .45f - data.Combo[0].Timing.Active;
+            data.Combo[1].Timing.Recovery = .90f;
+            data.Combo[2].Damage = 26; data.Combo[2].Timing.Windup = .82f - data.Combo[1].Timing.Active;
+            data.Combo[2].Timing.Recovery = 1.35f;
+            data.Thrust.Damage = 24; data.Thrust.Timing.Windup = .72f; data.Thrust.Timing.Recovery = 1.05f;
+            data.Thrust.Parryable = true; data.Thrust.Unblockable = false;
+            data.Overhead.Damage = 34; data.Overhead.Timing.Windup = .95f; data.Overhead.Timing.Recovery = 1.65f;
+            data.Overhead.Parryable = false; data.Overhead.Unblockable = true;
+            foreach (var attack in data.Combo.Concat(new[] { data.Thrust, data.Overhead })) attack.BlockCost = 30;
+            data.AshWarning = data.Overhead.Timing.Windup; data.AshDuration = 2; data.AshDamage.Damage = 12;
+            var contract = AssetDatabase.LoadAssetAtPath<ContractDefinition>(ExpeditionSetup.ContractPath);
+            Require(contract != null && contract.Boss == data.Boss, "Reuse the existing Guardian contract identity.");
+            contract.DisplayName = "Guardián de Ceniza"; contract.Difficulty = ""; contract.Conditions = "Ninguna";
+            EditorUtility.SetDirty(data.Boss); EditorUtility.SetDirty(data); EditorUtility.SetDirty(contract);
+            var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try
+            {
+                var blade = root.GetComponentsInChildren<Renderer>(true).Single(r => r.name == "AshGuardianSword");
+                TrialSetup.Set(root.GetComponent<BossVisuals>(), "weaponFlash", blade);
+                PrefabUtility.SaveAsPrefabAsset(root, PrefabPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+            AssetDatabase.SaveAssets();
+        }
+
         [MenuItem("Contract Slayers/Configure Phase 3 Guardian")]
         public static void Apply()
         {
@@ -30,8 +65,8 @@ namespace ContractSlayers.Editor
             {
                 bossData = ScriptableObject.CreateInstance<BossDefinition>();
                 bossData.DisplayName = "Guardián de Ceniza";
-                bossData.MaxHealth = 900;
-                bossData.MaxPosture = 100;
+                bossData.MaxHealth = 2400;
+                bossData.MaxPosture = 160;
                 AssetDatabase.CreateAsset(bossData, BossPath);
             }
             var combat = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(DataPath);

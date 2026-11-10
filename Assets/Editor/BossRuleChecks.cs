@@ -40,11 +40,11 @@ namespace ContractSlayers.Editor
             Check(data.Combo.Length == 3 && BossCombatDefinition.StrikeCount(BossPattern.Combo, 1) == 2 &&
                 BossCombatDefinition.StrikeCount(BossPattern.Combo, 2) == 3, "Combo phases have incorrect strike counts.");
             Check(data.Combo[2].Timing.Windup > data.Combo[1].Timing.Windup, "The third strike must have a deliberate delay.");
-            Check(data.Overhead.Timing.Windup > data.Thrust.Timing.Windup && data.Overhead.Timing.Recovery >= 2,
+            Check(data.Overhead.Timing.Windup > data.Thrust.Timing.Windup && data.Overhead.Timing.Recovery >= (data.IsAshGuardian ? 1.65f : 2),
                 "The overhead must have a slow warning and a real punish window.");
             foreach (var attack in new[] { data.Combo[0], data.Combo[1], data.Combo[2], data.Thrust, data.Overhead })
             {
-                Check(attack.Timing.Windup >= 0.4f && attack.Timing.Active > 0 && attack.Timing.Recovery > 0 && attack.Range > data.PreferredDistance,
+                Check(attack.Timing.Windup >= (data.IsAshGuardian ? .25f : .4f) && attack.Timing.Active > 0 && attack.Timing.Recovery > 0 && attack.Range > data.PreferredDistance,
                     "Each attack needs readable windup, impact, recovery and reachable range.");
                 foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
                 {

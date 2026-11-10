@@ -24,7 +24,9 @@ namespace ContractSlayers
         [Min(0)] public int ExpectedExperience = 100;
         public int BossNumber = 1;
         public int DifficultyIndex;
+        public bool IsAshGuardian => BossNumber == 1;
         public bool IsAvailable => !string.IsNullOrWhiteSpace(Id) && Boss != null && EncounterPrefab != null &&
+            (!IsAshGuardian || DifficultyIndex == 0) &&
             !string.IsNullOrWhiteSpace(ArenaScenePath) && PhaseCount == 2 && DifficultyIndex >= 0 && DifficultyIndex <= 2 &&
             CampaignRules.TryContract(Id, out int boss, out int difficulty) && boss == BossNumber && difficulty == DifficultyIndex;
         public string ExpectedReward => RewardFor(EncounterCondition.None);

@@ -37,13 +37,13 @@ namespace ContractSlayers.Editor
             {
                 for (int i = 0; i < 4; i++)
                     Check(EncounterConditionRules.Compatible(boss, difficulty, (EncounterCondition)i) ==
-                        (difficulty == 2 ? (EncounterCondition)i == EncounterConditionRules.Legendary(boss) : i == 0 || difficulty == 1), "Legendary fixes its condition; only Difficult accepts optional conditions.");
+                        (boss == 1 ? difficulty == 0 && i == 0 : difficulty == 2 ? (EncounterCondition)i == EncounterConditionRules.Legendary(boss) : i == 0 || difficulty == 1), "Guardian is unique; remaining legacy encounters retain their conditions.");
                 Check(EncounterConditionRules.Compatible(boss, difficulty, EncounterCondition.ContinuousStalking) == (boss == 2 && difficulty == 2), "Stalking is exclusive to legendary II.");
                 Check(!EncounterConditionRules.Compatible(boss, difficulty, (EncounterCondition)99), "Unknown conditions are rejected.");
-                if (difficulty == 2) Check(Contract(boss, difficulty).IsAvailable, "Phase 13 enables the fixed legendary encounters.");
+                if (difficulty == 2) Check(Contract(boss, difficulty).IsAvailable == (boss != 1), "Only Guardian's legacy encounters are retired in phase 1B.");
             }
             Check(!EncounterConditionRules.Compatible(0, 1, EncounterCondition.NoAid) && !EncounterConditionRules.Compatible(1, -1, EncounterCondition.None), "Invalid contract coordinates are rejected.");
-            var preparation = new SoloPreparation(); preparation.Propose(Contract(1, 1));
+            var preparation = new SoloPreparation(); preparation.Propose(Contract(2, 1));
             Check(preparation.Confirm() && preparation.Ready, "Base Difficult preparation can be confirmed.");
             Check(preparation.SelectCondition(EncounterCondition.NoAid) && !preparation.Ready && !preparation.TryStart(), "Changing a condition revokes departure readiness.");
             Check(preparation.Confirm() && preparation.SelectCondition(EncounterCondition.UnstableTerrain) && !preparation.Ready, "Every change clears readiness.");

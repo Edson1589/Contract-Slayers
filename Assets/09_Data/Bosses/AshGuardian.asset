@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: AshGuardian
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossDefinition
   DisplayName: "Guardi\xE1n de Ceniza"
-  MaxHealth: 900
-  MaxPosture: 100
+  MaxHealth: 2400
+  MaxPosture: 160

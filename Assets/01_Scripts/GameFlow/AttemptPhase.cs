@@ -5,6 +5,7 @@ namespace ContractSlayers
         Preparation,
         Combat,
         Victory,
-        Defeat
+        Defeat,
+        Abandoned
     }
 }

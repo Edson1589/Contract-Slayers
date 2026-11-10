@@ -17,7 +17,7 @@ namespace ContractSlayers
         public ExpeditionOptions Options => options;
         public SoloPreparation Preparation { get; } = new SoloPreparation();
         public EncounterCondition Condition => IsOnline && Room != null && Room.Object.IsValid ? Room.Condition : Preparation.Condition;
-        public string ConditionDescription => Contract.DifficultyIndex == 2 && Contract.BossNumber == 5 ?
+        public string ConditionDescription => Contract.IsAshGuardian ? "Encuentro único · Sin condiciones" : Contract.DifficultyIndex == 2 && Contract.BossNumber == 5 ?
             "Furia prolongada · 50% y 20%: 25 s de furia por umbral, daño recibido −80%, luego 4 s de agotamiento. Sin superposición." :
             EncounterConditionRules.Name(Condition) + " · " + EncounterConditionRules.Description(Condition);
         public string ExpectedReward => Contract.RewardFor(Condition);
@@ -39,6 +39,7 @@ namespace ContractSlayers
 
         private void Awake()
         {
+            contracts = Array.FindAll(contracts, item => item != null && item.IsAvailable);
             if (IsExpedition && Active != null && Active != this) { Destroy(transform.root.gameObject); return; }
             Active = this;
             if (IsExpedition) DontDestroyOnLoad(transform.root.gameObject);
@@ -178,6 +179,7 @@ namespace ContractSlayers
 
         private void ClearExpeditionActors()
         {
+            CloseAttempt();
             AppliedReward = null;
             attemptReward = null;
             settlementObserved = null;

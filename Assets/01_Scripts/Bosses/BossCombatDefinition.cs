@@ -13,6 +13,7 @@ namespace ContractSlayers
         public BossDefinition Boss;
         public BossFamily Family;
         public BossVariant Variant;
+        public bool IsAshGuardian => Family == BossFamily.Humanoid && Variant == BossVariant.Standard;
         [Header("Encounter conditions")]
         [Min(.1f)] public float FuryExhaustion = 4;
         [Min(.1f)] public float TerrainWarning = 4;
@@ -110,7 +111,8 @@ namespace ContractSlayers
             BossPattern.Combo => Combo[step], BossPattern.Thrust => Thrust, _ => Overhead
         };
         public static int StrikeCount(BossPattern pattern, int phase) => pattern == BossPattern.Combo ? (phase == 1 ? 2 : 3) : 1;
-        public int Strikes(BossPattern pattern, int phase, int difficulty) => LaterBossRules.IsRoyalChain(pattern) ? 3 :
+        public int Strikes(BossPattern pattern, int phase, int difficulty, int combo = 1) => IsAshGuardian && pattern == BossPattern.Combo ? BossRules.AshComboStrikes(phase, combo) :
+            LaterBossRules.IsRoyalChain(pattern) ? 3 :
             pattern == BossPattern.Execution ? (phase == 2 ? 2 : 1) :
             pattern == BossPattern.FrontalPair || pattern == BossPattern.DoubleSlam ? 2 :
             pattern == BossPattern.Combo && Variant == BossVariant.Executioner ? (difficulty == 1 ? 2 : 1) :
@@ -118,7 +120,8 @@ namespace ContractSlayers
             pattern == BossPattern.Stomp || pattern == BossPattern.Charge ? (phase == 2 ? 2 : 1) :
             pattern == BossPattern.Bite ? (difficulty == 1 ? 3 : 2) :
             pattern == BossPattern.Combo && difficulty == 1 ? 3 : StrikeCount(pattern, phase);
-        public float Recovery(BossPattern pattern, int step, int phase, int difficulty) =>
+        public float Recovery(BossPattern pattern, int step, int phase, int difficulty, int strikeCount = 0) =>
+            IsAshGuardian ? BossRules.AshRecovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
             (LaterBossRules.IsRoyalChain(pattern) ? (step == 2 ? RoyalCoreRecovery : RoyalLinkRecovery) :
                 pattern == BossPattern.Execution && step == 0 && phase == 2 ? ExecutionLinkRecovery :
                 pattern == BossPattern.FrontalPair && step == 0 ? PairLinkRecovery :
@@ -130,7 +133,6 @@ namespace ContractSlayers
         public BossPattern Sequence(int sequence, int phase, int difficulty) => Variant != BossVariant.Standard ? LaterBossRules.Sequence(Variant, sequence, phase, difficulty) :
             Family == BossFamily.Guardian ? GuardianRules.Pattern(sequence, phase, difficulty) :
             Family == BossFamily.Quadruped ? BeastRules.Pattern(sequence, phase, difficulty) :
-            difficulty == 1 ? ((sequence % 4) switch { 0 => BossPattern.Thrust, 1 => BossPattern.Combo, 2 => BossPattern.Overhead, _ => BossPattern.Combo }) :
             (BossPattern)(sequence % 3);
         private static AttackDefinition Strike(float damage, float range, float arc, float windup, float active,
             float recovery, bool parryable = false, bool unblockable = false) => new AttackDefinition
@@ -143,7 +145,19 @@ namespace ContractSlayers
 
     public static class BossRules
     {
-        public static int LegendaryComboStrikes(int sequence) => 2 + Mathf.Max(0, sequence) / 3 % 2;
+        public static int AshComboStrikes(int phase, int combo) => phase == 2 && combo % 2 == 0 ? 3 : 2;
+        public static BossPattern AshPattern(int sequence, float distance, float preferredDistance) =>
+            distance > preferredDistance + .5f ? (sequence % 2 == 0 ? BossPattern.Thrust : BossPattern.Overhead) : (BossPattern)(sequence % 3);
+        public static float AshRecovery(BossCombatDefinition data, BossPattern pattern, int step, int count) =>
+            pattern == BossPattern.Combo && step + 1 < count ? 0 : data.Attack(pattern, step).Timing.Recovery;
+        public static float EffectivePosture(float current, float contribution, float maximum, BossState state) =>
+            state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? 0 :
+            AddPosture(current, contribution, maximum) - current;
+        public static AttemptPhase? Outcome(float bossHealth, bool anyStanding) =>
+            bossHealth <= 0 ? AttemptPhase.Victory : !anyStanding ? AttemptPhase.Defeat : null;
+        public static int ImpactEndTick(ActionTiming timing, int elapsed, int tick, float delta) => timing != null &&
+            CombatRules.Window(timing, elapsed, delta) == ActionWindow.Active ?
+            tick + Mathf.Max(0, CombatRules.Ticks(timing.Windup, delta) + CombatRules.Ticks(timing.Active, delta) - elapsed) : tick;
         // Allow one centimeter at arrival instead of requesting movements smaller than float position precision.
         public static bool NeedsApproach(float distance, float stoppingDistance) => distance > stoppingDistance + 0.01f;
         // Lethal damage wins over phase change; phase change wins over a simultaneous posture break.

@@ -109,7 +109,7 @@ namespace ContractSlayers
                 kcc.Move(Vector3.zero);
                 return;
             }
-            if (Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat)
+            if (Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat || Phase == AttemptPhase.Abandoned)
             {
                 kcc.Move(Vector3.zero);
                 return;
@@ -281,7 +281,7 @@ namespace ContractSlayers
         }
 
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) =>
-            !IsStanding || Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat ? new HitResolution(DamageOutcome.Rejected) : CombatRules.ResolveDefense(attack,
+            !IsStanding || Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat || Phase == AttemptPhase.Abandoned ? new HitResolution(DamageOutcome.Rejected) : CombatRules.ResolveDefense(attack,
             IsInvulnerable, Action == HunterAction.Block, CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
             IsParrying, Stamina, combat.BlockDamageMultiplier, combat.ParryPostureContribution, BlockCostMultiplier);
 

@@ -84,9 +84,13 @@ namespace ContractSlayers
                 // Mark evades and parries too: staying inside one active swing cannot hit again later.
                 HitTargets.Set(HitCount++, target.Object.Id);
                 var result = target.ReceiveHit(this, attack);
+                var owner = GetComponentInParent<Combatant>();
+                if (result.Outcome == DamageOutcome.Parried && owner is BossController boss && boss.IsAshGuardian)
+                    result = new HitResolution(result.Outcome, result.Damage, result.StaminaCost,
+                        boss.Health <= 0 ? 0 : BossRules.EffectivePosture(boss.Posture, result.PostureContribution, boss.MaxPosture, boss.State));
                 LastOutcome = result.Outcome;
                 LastPostureContribution = result.PostureContribution;
-                GetComponentInParent<Combatant>()?.OnAttackResolved(result);
+                owner?.OnAttackResolved(result);
                 if (StrikeId != strike) return;
             }
         }

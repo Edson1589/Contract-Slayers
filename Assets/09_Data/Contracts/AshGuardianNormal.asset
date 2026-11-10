@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 539cae67af2df8c48b4f1702f635559e, type: 3}
   m_Name: AshGuardianNormal
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.ContractDefinition
-  DisplayName: "Guardi\xE1n de Ceniza \u2014 Normal"
+  DisplayName: "Guardi\xE1n de Ceniza"
   Boss: {fileID: 11400000, guid: 11b0e8915df5e264f83027cbe65e7055, type: 2}
   ArenaScenePath: Assets/00_Scenes/Arenas/AshGuardianArena.unity
   Id: ash-guardian-normal
-  Difficulty: Normal
+  Difficulty:
   ArenaDisplayName: Patio de las cenizas
   EncounterPrefab: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
   PhaseCount: 2

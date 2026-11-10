@@ -36,7 +36,9 @@ namespace ContractSlayers
         public int AttemptNumber { get; private set; }
         public ContractDefinition Contract => IsOnline && Room != null && Room.Object.IsValid ? FindContract(Room.ContractId.ToString()) ?? contract : contract;
         public ContractDefinition[] Contracts => contracts;
-        public ContractDefinition FindContract(string id) => Array.Find(contracts, item => item != null && item.Id == id) ?? (contract != null && contract.Id == id ? contract : null);
+        public ContractDefinition FindContract(string id) => Array.Find(contracts, item => item != null && item.IsAvailable && item.Id == id) ??
+            (contract != null && contract.IsAvailable && contract.Id == id ? contract : null);
+        public AttemptPhase? LastAttemptResult { get; private set; }
 
         private void Start()
         {
@@ -108,6 +110,7 @@ namespace ContractSlayers
 
         private async Task CleanupRunner()
         {
+            CloseAttempt();
             roomDisconnected = true;
             Room = null; IsOnline = false; RoomCode = ""; sceneLoading = false; onlineLockTarget = null;
             contract = FindContract(PlayerProfile.InitialContractId) ?? contract;
@@ -155,6 +158,9 @@ namespace ContractSlayers
             if (Emitter != null) Emitter.ResetEmitter();
             if (Boss != null)
             {
+                // The hunter was already reset by this tick; do not finish its replacement attempt.
+                if (Boss.AttemptFinished) LastAttemptResult = Boss.Result;
+                else if (Boss.Result == AttemptPhase.Combat) LastAttemptResult = AttemptPhase.Abandoned;
                 Boss.Restore();
                 if (IsExpedition) { Boss.PrepareEncounter(); SceneContext.ArenaGate.enabled = false; }
                 else AttemptNumber++;
@@ -164,6 +170,13 @@ namespace ContractSlayers
                 hunterCamera.SetLockTarget(Boss.LockPoint);
             }
             if (IsExpedition && IsRefuge) RestorePractice();
+        }
+        private void CloseAttempt()
+        {
+            if (Boss == null || Boss.Object == null || !Boss.Object.IsValid) return;
+            Boss.AbandonEncounter();
+            if (Boss.AttemptFinished) LastAttemptResult = Boss.Result;
+            else if (Boss.Result == AttemptPhase.Combat) LastAttemptResult = AttemptPhase.Abandoned;
         }
         public void OnInputMissing(NetworkRunner source, PlayerRef player, NetworkInput networkInput) => networkInput.Set(default(HunterNetworkInput));
         public void OnShutdown(NetworkRunner source, ShutdownReason reason)

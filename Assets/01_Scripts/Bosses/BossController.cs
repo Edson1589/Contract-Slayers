@@ -22,6 +22,11 @@ namespace ContractSlayers
         [Networked] public NetworkBool EncounterEnabled { get; private set; }
         [Networked] public NetworkString<_64> AttemptId { get; private set; }
         [Networked] private int SequenceNumber { get; set; }
+        [Networked] private int ComboNumber { get; set; }
+        [Networked] private NetworkBool TransitionPending { get; set; }
+        [Networked] private int TransitionAfterTick { get; set; }
+        [Networked] public int AttemptStartedTick { get; private set; }
+        [Networked] public int AttemptEndedTick { get; private set; }
         [Networked] private TickTimer Pause { get; set; }
         [Networked] private Vector3 SpawnPosition { get; set; }
         [Networked] private Quaternion SpawnRotation { get; set; }
@@ -38,19 +43,23 @@ namespace ContractSlayers
         public Transform LockPoint => lockPoint;
         public override CombatTeam Team => CombatTeam.Enemies;
         public float ParticipantScale => CooperationRules.ParticipantScale(ParticipantCount);
-        public override float MaxHealth => definition.Boss.MaxHealth * CampaignRules.BossHealthMultiplier(Difficulty) * ParticipantScale;
-        public override float OutgoingDamageMultiplier => CampaignRules.BossDamageMultiplier(Difficulty);
+        public bool IsAshGuardian => definition.IsAshGuardian;
+        public bool AttemptFinished => Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || Result == AttemptPhase.Abandoned;
+        public float AttemptSeconds => Result == AttemptPhase.Preparation ? 0 :
+            Mathf.Max(0, (AttemptFinished ? AttemptEndedTick : Runner.Tick.Raw) - AttemptStartedTick) * Runner.DeltaTime;
+        public override float MaxHealth => definition.Boss.MaxHealth * (IsAshGuardian ? 1 : CampaignRules.BossHealthMultiplier(Difficulty)) * ParticipantScale;
+        public override float OutgoingDamageMultiplier => IsAshGuardian ? 1 : CampaignRules.BossDamageMultiplier(Difficulty);
         public float MaxPosture => definition.Boss.MaxPosture * ParticipantScale;
-        public AttackDefinition Attack => Difficulty == 2 && !IsBeast && !IsGuardian && !IsExecutioner &&
-            Pattern == BossPattern.Combo && StrikeCount == 3 && Step == 0 ? definition.LegendaryTripleOpener : definition.Attack(Pattern, Step);
+        public AttackDefinition Attack => definition.Attack(Pattern, Step);
         public BossPattern ActionPattern => definition.ActionPattern(Pattern, Step);
         public bool IsExecutioner => definition.Variant == BossVariant.Executioner;
         public bool IsSovereign => definition.Variant == BossVariant.Sovereign;
         public bool IsBeast => definition.Family == BossFamily.Quadruped;
-        public int StrikeCount => ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge ? 2 :
-            Difficulty == 2 && !IsBeast && !IsGuardian && !IsExecutioner && Pattern == BossPattern.Combo ?
-                BossRules.LegendaryComboStrikes(SequenceNumber - 1) : definition.Strikes(Pattern, Phase, Difficulty);
-        public float RecoverySeconds => EncounterConditionRules.ChargeRecovery(ActiveCondition, Pattern, Step, StrikeCount,
+        public int StrikeCount => IsAshGuardian ? definition.Strikes(Pattern, Phase, 0, ComboNumber) :
+            ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge ? 2 :
+            definition.Strikes(Pattern, Phase, Difficulty);
+        public float RecoverySeconds => IsAshGuardian ? definition.Recovery(Pattern, Step, Phase, 0, StrikeCount) :
+            EncounterConditionRules.ChargeRecovery(ActiveCondition, Pattern, Step, StrikeCount,
             ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge && Step == 0 ? definition.ChargeLinkRecovery :
             definition.Recovery(Pattern, Step, Phase, Difficulty));
         public string Cue => IsExecutioner ? BossVisuals.ExecutionerCue(VisualState, Pattern, Step, StrikeCount) :
@@ -82,12 +91,16 @@ namespace ContractSlayers
             if (!HasStateAuthority) return;
             transform.SetPositionAndRotation(SpawnPosition, SpawnRotation);
             ParticipantCount = 1;
+            if (IsAshGuardian) { Difficulty = 0; SelectedCondition = EncounterCondition.None; }
             RecentDamage.Clear();
             Challenge = default;
             Health = MaxHealth;
             Phase = 1;
             Posture = 0;
             SequenceNumber = 0;
+            ComboNumber = 0;
+            TransitionPending = false; TransitionAfterTick = 0;
+            AttemptStartedTick = AttemptEndedTick = 0;
             Pattern = IsGuardian ? BossPattern.Punch : IsBeast ? BossPattern.Charge : BossPattern.Combo;
             Step = 0;
             Target = null;
@@ -105,7 +118,12 @@ namespace ContractSlayers
 
         public override void FixedUpdateNetwork()
         {
-            if (!HasStateAuthority || !EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
+            if (!HasStateAuthority || !EncounterEnabled || AttemptFinished) return;
+            if (TransitionPending)
+            {
+                if (Runner.Tick.Raw >= TransitionAfterTick) StartPhaseTransition();
+                else return;
+            }
             if (UpdateCondition()) return;
             if (IsBeast) UpdateRearThreat();
             if (State == BossState.Staggered || State == BossState.PhaseTransition)
@@ -116,7 +134,7 @@ namespace ContractSlayers
                     Posture = 0;
                     Target = null;
                     Enter(BossState.Idle);
-                    Pause = TickTimer.CreateFromSeconds(Runner, definition.PauseSeconds(Difficulty));
+                    Pause = IsAshGuardian ? TickTimer.None : TickTimer.CreateFromSeconds(Runner, definition.PauseSeconds(Difficulty));
                 }
                 return;
             }
@@ -135,6 +153,7 @@ namespace ContractSlayers
                 return;
             }
             if (!Pause.ExpiredOrNotRunning(Runner)) return;
+            if (IsAshGuardian) SelectTarget();
             ApplyChallengeAtBoundary();
             if (!LivingTarget()) SelectTarget();
             if (!LivingTarget()) { State = BossState.Idle; return; }
@@ -143,24 +162,29 @@ namespace ContractSlayers
             offset.y = 0;
             float distance = offset.magnitude;
             if (distance > definition.DetectionRange) { Target = null; State = BossState.Idle; return; }
+            if (Result == AttemptPhase.Preparation) AttemptStartedTick = Runner.Tick.Raw;
             Result = AttemptPhase.Combat;
             if (offset.sqrMagnitude > 0.001f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), definition.TurnSpeed * Runner.DeltaTime);
-            if (BossRules.NeedsApproach(distance, definition.PreferredDistance))
+            var nextPattern = IsAshGuardian ? BossRules.AshPattern(SequenceNumber, distance, definition.PreferredDistance) : definition.Sequence(SequenceNumber, Phase, Difficulty);
+            if (IsAshGuardian && nextPattern == BossPattern.Overhead && !HasAshSideExits(Runner.GetPhysicsScene())) nextPattern = BossPattern.Thrust;
+            float stoppingDistance = IsAshGuardian && nextPattern != BossPattern.Combo ? definition.Attack(nextPattern, 0).Range - .3f : definition.PreferredDistance;
+            if (BossRules.NeedsApproach(distance, stoppingDistance))
             {
                 State = BossState.Approach;
-                float movement = Mathf.Min(definition.MoveSpeed * Runner.DeltaTime, distance - definition.PreferredDistance);
+                float movement = Mathf.Min(definition.MoveSpeed * Runner.DeltaTime, distance - stoppingDistance);
                 if (IsGuardian) transform.position = ClipBossDestination(transform.position + offset.normalized * movement);
                 else Move(offset.normalized, movement);
                 return;
             }
             if (Vector3.Angle(transform.forward, offset) > 8) return;
-            BeginSequence(definition.Sequence(SequenceNumber, Phase, Difficulty));
+            BeginSequence(nextPattern);
         }
 
         private void BeginSequence(BossPattern pattern)
         {
             Pattern = pattern;
+            if (IsAshGuardian && pattern == BossPattern.Combo) ComboNumber++;
             SequenceNumber++;
             Step = 0;
             if (Challenge.Pending)
@@ -176,8 +200,8 @@ namespace ContractSlayers
         // Resolve after all hunters have submitted this tick's defense and KCC displacement.
         public void AfterTick()
         {
-            if (!HasStateAuthority || !EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
-            if (!AnyLivingHunter()) { Finish(AttemptPhase.Defeat); return; }
+            if (!HasStateAuthority || !EncounterEnabled || AttemptFinished) return;
+            if (!AnyLivingHunter()) { Finish(Health <= 0 ? AttemptPhase.Victory : AttemptPhase.Defeat); return; }
             ResolveTerrain();
             if (State == BossState.Attacking)
             {
@@ -200,7 +224,8 @@ namespace ContractSlayers
             // Damage and downed expiry win over a rescue completing on the same tick.
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.ResolveRescue();
-            if (!AnyLivingHunter()) Finish(AttemptPhase.Defeat);
+            var outcome = BossRules.Outcome(Health, AnyLivingHunter());
+            if (outcome.HasValue) Finish(outcome.Value);
         }
 
         private bool AnyLivingHunter()
@@ -214,11 +239,11 @@ namespace ContractSlayers
         public void ConfigureDifficulty(int difficulty)
         {
             if (!HasStateAuthority || Result != AttemptPhase.Preparation || difficulty < 0 || difficulty > 2) return;
-            Difficulty = difficulty; Health = MaxHealth;
+            Difficulty = IsAshGuardian ? 0 : difficulty; Health = MaxHealth;
         }
         public void RequestChallenge(HunterController hunter)
         {
-            if (!HasStateAuthority || !EncounterEnabled || ParticipantCount <= 1 || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || hunter == null ||
+            if (!HasStateAuthority || !EncounterEnabled || ParticipantCount <= 1 || AttemptFinished || hunter == null ||
                 hunter.Runner != Runner || !hunter.IsStanding || hunter.EquippedAbility != ActiveAbility.Desafio ||
                 Vector3.Distance(hunter.transform.position, transform.position) > definition.DetectionRange ||
                 !Runner.TryGetPlayerObject(hunter.Object.InputAuthority, out var registered) || registered != hunter.Object) return;
@@ -240,6 +265,7 @@ namespace ContractSlayers
         private void SelectTarget()
         {
             float highestScore = float.NegativeInfinity;
+            var previous = Target;
             Target = null;
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding)
@@ -249,7 +275,8 @@ namespace ContractSlayers
                     float damage = RecentDamage.TryGet(player, out var recent) ? CooperationRules.RecentDamage(recent.Amount, recent.Tick,
                         Runner.Tick.Raw, CombatRules.Ticks(definition.RecentDamageMemory, Runner.DeltaTime)) : 0;
                     float score = CooperationRules.TargetScore(distance, definition.DetectionRange, damage, definition.Boss.MaxHealth, definition.RecentDamageWeight);
-                    if (score > highestScore || score == highestScore && (Target == null || player.RawEncoded < Target.InputAuthority.RawEncoded))
+                    if (score > highestScore || score == highestScore && (obj == previous || Target != previous &&
+                        (Target == null || player.RawEncoded < Target.InputAuthority.RawEncoded)))
                     { highestScore = score; Target = obj; }
                 }
         }
@@ -266,13 +293,14 @@ namespace ContractSlayers
         private void BeginStrike()
         {
             Enter(BossState.Preparation); AshCreated = false; hitbox.BeginStrike();
+            if (IsAshGuardian && Phase == 2 && Pattern == BossPattern.Overhead) CreateAsh();
             if (IsBeast) PrepareBeastStrike();
             if (IsGuardian) PrepareGuardianStrike();
         }
         private void Enter(BossState state) { State = state; StartedTick = Runner.Tick.Raw; }
         private void CancelSequence()
         {
-            Target = null;
+            if (!IsAshGuardian) Target = null;
             hitbox.BeginStrike();
             ClearBeastMotion(false);
             Enter(BossState.Idle);
@@ -281,13 +309,20 @@ namespace ContractSlayers
 
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack)
         {
-            if (!EncounterEnabled || Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || State == BossState.PhaseTransition)
+            if (!EncounterEnabled || AttemptFinished || State == BossState.PhaseTransition)
                 return new HitResolution(DamageOutcome.Rejected);
             float multiplier = State == BossState.Staggered ? definition.VulnerableDamageMultiplier :
                 CoreExposed && GuardianRules.AtCore(source.transform.position, transform.position, transform.forward, definition.CoreArc, definition.CoreReach) ?
                 definition.CoreDamageMultiplier : 1;
-            return new HitResolution(DamageOutcome.Hit, attack.Damage * multiplier * EncounterConditionRules.IncomingDamageMultiplier(Fury.Stage),
-                postureContribution: attack.PostureContribution * definition.HeavyPostureMultiplier);
+            float damage = attack.Damage * multiplier * EncounterConditionRules.IncomingDamageMultiplier(Fury.Stage);
+            float posture = attack.PostureContribution * definition.HeavyPostureMultiplier;
+            if (IsAshGuardian)
+            {
+                float remaining = Health - CombatRules.RoundApplied(damage * (source.GetComponentInParent<Combatant>()?.OutgoingDamageMultiplier ?? 1));
+                posture = remaining <= 0 || BossRules.ShouldTransition(remaining, MaxHealth, Phase) ? 0 :
+                    BossRules.EffectivePosture(Posture, posture, MaxPosture, State);
+            }
+            return new HitResolution(DamageOutcome.Hit, damage, postureContribution: posture);
         }
 
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
@@ -304,15 +339,21 @@ namespace ContractSlayers
                         CombatRules.Ticks(definition.RecentDamageMemory, Runner.DeltaTime))) });
                 }
             }
-            if (Health <= 0) { Finish(AttemptPhase.Victory); return; }
+            // Finish Ash Guardian after this tick's impacts, preserving simultaneous life loss and victory priority.
+            if (Health <= 0) { if (!IsAshGuardian) Finish(AttemptPhase.Victory); return; }
             QueueFuryThresholds();
             if (BossRules.ShouldTransition(Health, MaxHealth, Phase))
             {
-                Phase = 2;
-                Posture = 0;
-                CancelHazard();
-                hitbox.BeginStrike();
-                Enter(BossState.PhaseTransition);
+                if (IsAshGuardian && State == BossState.Staggered)
+                {
+                    if (!TransitionPending)
+                    {
+                        TransitionAfterTick = attacker != null && CombatRules.IsAttack(attacker.Action) ?
+                            BossRules.ImpactEndTick(attacker.Timing, attacker.ActionElapsedTicks, Runner.Tick.Raw, Runner.DeltaTime) : Runner.Tick.Raw;
+                        TransitionPending = true;
+                    }
+                }
+                else StartPhaseTransition();
                 return;
             }
             if (result.Damage > 0) AddPosture(result.PostureContribution);
@@ -326,12 +367,20 @@ namespace ContractSlayers
 
         private void AddPosture(float contribution)
         {
-            if (IsExhausted || State == BossState.Staggered || State == BossState.PhaseTransition || State == BossState.Dead || Result == AttemptPhase.Defeat) return;
+            if (Health <= 0 || IsExhausted || State == BossState.Staggered || State == BossState.PhaseTransition || State == BossState.Dead || AttemptFinished) return;
             Posture = BossRules.AddPosture(Posture, contribution, MaxPosture);
             if (Posture < MaxPosture) return;
             hitbox.BeginStrike();
             CancelHazard();
             Enter(BossState.Staggered);
+        }
+
+        private void StartPhaseTransition()
+        {
+            Phase = 2; Posture = 0; TransitionPending = false; TransitionAfterTick = 0;
+            if (IsAshGuardian) ComboNumber = 0;
+            CancelHazard(); hitbox.BeginStrike(); Target = null; Pause = TickTimer.None;
+            Enter(BossState.PhaseTransition);
         }
 
         private void CreateAsh()
@@ -345,6 +394,22 @@ namespace ContractSlayers
             ashHitbox.transform.SetPositionAndRotation(AshCenter, AshRotation);
             ashHitbox.BeginStrike();
         }
+
+        private bool HasAshSideExits(PhysicsScene physics)
+        {
+            ashHitbox.transform.SetPositionAndRotation(transform.position, transform.rotation);
+            float side = Mathf.Max(definition.AshSize.x * .5f,
+                Mathf.Tan(definition.Overhead.Arc * .5f * Mathf.Deg2Rad) * definition.Overhead.Range) + definition.BodyRadius;
+            // Test both escape lanes before commitment; living hunters never count as terrain cover.
+            for (int sample = 0; sample < 3; sample++)
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var point = transform.position + transform.forward * (.8f + definition.AshSize.y * sample * .5f) +
+                        transform.right * (side * sign) + Vector3.up;
+                    if (ashHitbox.AreaHasCover(physics, point)) return false;
+                }
+            return true;
+        }
         public void PrepareEncounter()
         {
             if (!HasStateAuthority) return;
@@ -357,16 +422,22 @@ namespace ContractSlayers
 
         public bool BeginEncounter(string attemptId, int participants = 1)
         {
-            if (!HasStateAuthority || EncounterEnabled || Result != AttemptPhase.Preparation || string.IsNullOrWhiteSpace(attemptId) || participants < 1 || participants > 4) return false;
+            if (!HasStateAuthority || EncounterEnabled || Result != AttemptPhase.Preparation || string.IsNullOrWhiteSpace(attemptId) || attemptId.Length > 64 || participants < 1 || participants > 4) return false;
             if (!EncounterConditionRules.Compatible(IsBeast ? 2 : IsExecutioner ? 4 : IsSovereign ? 5 : IsGuardian ? 3 : 1, Difficulty, SelectedCondition)) return false;
             ParticipantCount = participants;
             Health = MaxHealth; Posture = 0; RecentDamage.Clear();
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.BeginCooperativeAttempt();
             AttemptId = attemptId;
+            AttemptStartedTick = Runner.Tick.Raw; AttemptEndedTick = 0;
+            Result = AttemptPhase.Combat;
             EncounterEnabled = true;
             BeginCondition();
             return true;
+        }
+        public void AbandonEncounter()
+        {
+            if (HasStateAuthority && EncounterEnabled && !AttemptFinished && Result == AttemptPhase.Combat) Finish(AttemptPhase.Abandoned);
         }
         private void CancelHazard()
         {
@@ -375,8 +446,10 @@ namespace ContractSlayers
         }
         private void Finish(AttemptPhase result)
         {
-            if (Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat) return;
+            if (AttemptFinished) return;
             Result = result;
+            AttemptEndedTick = Runner.Tick.Raw;
+            TransitionPending = false; TransitionAfterTick = 0; Target = null;
             if (result == AttemptPhase.Victory && TrialSession.Active != null && TrialSession.Active.Room != null)
                 TrialSession.Active.Room.ConfirmVictory(AttemptId.ToString());
             CancelHazard();

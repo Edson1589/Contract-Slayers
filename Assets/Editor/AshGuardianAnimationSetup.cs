@@ -167,14 +167,14 @@ namespace ContractSlayers.Editor
                             for (int count = 2; count <= 3; count++)
                                 for (int step = 0; step < (pattern == BossPattern.Combo ? count : 1); step++)
                                 {
-                                    var timing = difficulty == 2 && count == 3 && step == 0 && pattern == BossPattern.Combo ? data.LegendaryTripleOpener.Timing : data.Attack(pattern, step).Timing;
-                                    float recovery = data.Recovery(pattern, step, phase, difficulty);
+                                    var timing = data.Attack(pattern, step).Timing;
+                                    float recovery = data.Recovery(pattern, step, phase, difficulty, count);
                                     int windup = CombatRules.Ticks(timing.Windup, delta), active = CombatRules.Ticks(timing.Active, delta);
                                     Require(BeastVisuals.AttackAnimationTime(timing, recovery, windup-1, delta) < .4f &&
                                         Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup, delta), .4f) &&
                                         Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup+active, delta), .6f) &&
-                                        Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup+active+CombatRules.Ticks(recovery,delta), delta), 1), "Attack poses drift from tick windows.");
-                                    Require(clips.ContainsKey(BossVisuals.AnimationName(BossState.Attacking, pattern, step, difficulty == 2 && count == 3)), "A difficulty step has no animation.");
+                                        Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup+active+CombatRules.Ticks(recovery,delta), delta), recovery == 0 ? .6f : 1), "Attack poses drift from tick windows.");
+                                    Require(clips.ContainsKey(BossVisuals.AnimationName(BossState.Attacking, pattern, step, false)), "An encounter step has no animation.");
                                 }
             Require(BossVisuals.AnimationName(BossState.Preparation, BossPattern.Combo, 0, true) !=
                 BossVisuals.AnimationName(BossState.Preparation, BossPattern.Combo, 0, false), "Legendary two/three-strike windups must differ.");

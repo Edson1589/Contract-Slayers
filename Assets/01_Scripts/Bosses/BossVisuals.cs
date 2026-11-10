@@ -20,8 +20,9 @@ namespace ContractSlayers
         [SerializeField] private AudioClip impactCue;
         [SerializeField] private AudioClip breakCue;
         [SerializeField] private Animator animator;
+        [SerializeField] private Renderer weaponFlash;
         private MaterialPropertyBlock properties;
-        private BossState lastState;
+        private int lastCueStage;
         private int lastTick = -1;
         private int lastAttempt;
         private float previousHealth;
@@ -41,12 +42,14 @@ namespace ContractSlayers
             if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
             if (state == BossState.PhaseTransition) return "FASE II · DESPERTAR DE CENIZA";
             if (state == BossState.Dead) return "GUARDIÁN DERROTADO";
-            if (state == BossState.Recovery) return "RECUPERACIÓN · CONTRAATACA";
+            if (state == BossState.Recovery) return pattern == BossPattern.Combo && step + 1 < strikeCount ?
+                "NO TERMINÓ · ESPERA EL SIGUIENTE TAJO" : "RECUPERACIÓN · CONTRAATACA";
             if (state == BossState.Attacking) return "¡IMPACTO!";
             if (state != BossState.Preparation) return "";
             return pattern == BossPattern.Thrust ? "[P] ESTOCADA · PARRY / ESQUIVA LATERAL" :
                 pattern == BossPattern.Overhead ? "[X] VERTICAL · IMBLOQUEABLE · ESQUIVA" :
-                $"TAJOS {step + 1}/{(strikeCount > 0 ? strikeCount : phase == 1 ? 2 : 3)}" + (step == 2 ? " · ESPERA..." : " · BLOQUEA / ESQUIVA");
+                step == 2 ? "[!] CODO ALTO · REMATE TARDÍO · ESPERA..." :
+                $"TAJOS {step + 1}/{(strikeCount > 0 ? strikeCount : phase == 1 ? 2 : 3)} · BLOQUEA / ESQUIVA";
         }
 
         public static string ExecutionerCue(BossState state, BossPattern pattern, int step, int count)
@@ -80,19 +83,36 @@ namespace ContractSlayers
             properties ??= new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", boss.Phase == 2 ? new Color(1, 0.3f, 0.08f) : new Color(0.9f, 0.65f, 0.2f));
             crest.SetPropertyBlock(properties);
+            if (weaponFlash != null)
+            {
+                properties.SetColor("_BaseColor", state == BossState.Preparation && boss.ActionPattern == BossPattern.Thrust ?
+                    Color.Lerp(Color.white, Color.cyan, Mathf.PingPong(elapsed * 8, 1)) : Color.white);
+                weaponFlash.SetPropertyBlock(properties);
+            }
             attackLine.enabled = boss.InSequence && state != BossState.Recovery;
             if (attackLine.enabled) DrawAttack(boss.Attack, boss.ActionPattern, color);
-            DrawAsh(boss.AshPresent, boss.AshVisuallyActive, boss.AshCenter, boss.AshRotation);
-            if (lastAttempt != boss.Attempt) { audioSource.Stop(); lastTick = -1; lastAttempt = boss.Attempt; }
-            if (lastState != state || lastTick != boss.StartedTick)
+            bool overheadPreview = boss.IsAshGuardian && boss.Pattern == BossPattern.Overhead &&
+                boss.InSequence && state == BossState.Preparation && !boss.AshPresent;
+            DrawAsh(boss.AshPresent || overheadPreview, boss.AshVisuallyActive,
+                overheadPreview ? transform.position + transform.forward * (boss.Definition.AshSize.y * .5f + .8f) : boss.AshCenter,
+                overheadPreview ? transform.rotation : boss.AshRotation);
+            if (lastAttempt != boss.Attempt) { audioSource.Stop(); lastTick = -1; lastCueStage = 0; lastAttempt = boss.Attempt; }
+            if (AcceptCue(state, boss.StartedTick, ref lastTick, ref lastCueStage))
             {
                 AudioClip sound = state == BossState.Preparation ? (boss.ActionPattern == BossPattern.Thrust ? thrustCue :
                     boss.ActionPattern == BossPattern.Overhead ? heavyCue : normalCue) : state == BossState.Attacking ? impactCue :
                     state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
-                lastState = state;
-                lastTick = boss.StartedTick;
             }
+        }
+
+        public static bool AcceptCue(BossState state, int tick, ref int lastTick, ref int lastStage)
+        {
+            int stage = state == BossState.Preparation ? 1 : state == BossState.Attacking ? 2 :
+                state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? 3 : 0;
+            if (stage == 0 || tick < lastTick || tick == lastTick && stage <= lastStage) return false;
+            lastTick = tick; lastStage = stage;
+            return true;
         }
 
         public static string AnimationName(BossState state, BossPattern pattern, int step, bool legendaryTriple)
@@ -124,6 +144,8 @@ namespace ContractSlayers
                 state == BossState.Staggered ? Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration) :
                 state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
                 Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed / 1.2f : 1 / 3f), 1);
+            if (boss.IsAshGuardian && boss.Pattern == BossPattern.Combo && boss.Step == 2 && state == BossState.Preparation)
+                time = .4f * Mathf.Clamp01(elapsed / .15f);
             float turn = Mathf.DeltaAngle(previousFacing.eulerAngles.y, transform.eulerAngles.y);
             previousFacing = transform.rotation;
             // Only free states can flinch or celebrate; never hide a committed strike or its warning.

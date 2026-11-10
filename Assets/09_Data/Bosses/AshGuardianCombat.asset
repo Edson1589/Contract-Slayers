@@ -43,21 +43,21 @@ MonoBehaviour:
   SequencePause: 0.75
   RecentDamageMemory: 8
   RecentDamageWeight: 4
-  TransitionDuration: 2.5
+  TransitionDuration: 1.2
   PostureBreakDuration: 3
   HeavyPostureMultiplier: 1
   ParryPostureMultiplier: 1
   VulnerableDamageMultiplier: 1.25
   Combo:
   - Timing:
-      Windup: 0.7
+      Windup: 0.6
       Active: 0.18
       Recovery: 0.35
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
     Damage: 18
-    BlockCost: 28
+    BlockCost: 30
     PostureContribution: 0
     Range: 3.3
     Arc: 120
@@ -65,14 +65,14 @@ MonoBehaviour:
     Unblockable: 0
     IsArea: 0
   - Timing:
-      Windup: 0.5
+      Windup: 0.26999998
       Active: 0.18
-      Recovery: 1.15
+      Recovery: 0.9
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
     Damage: 20
-    BlockCost: 28
+    BlockCost: 30
     PostureContribution: 0
     Range: 3.3
     Arc: 120
@@ -80,14 +80,14 @@ MonoBehaviour:
     Unblockable: 0
     IsArea: 0
   - Timing:
-      Windup: 1.05
+      Windup: 0.64
       Active: 0.2
-      Recovery: 1.5
+      Recovery: 1.35
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 24
-    BlockCost: 28
+    Damage: 26
+    BlockCost: 30
     PostureContribution: 0
     Range: 3.5
     Arc: 130
@@ -96,14 +96,14 @@ MonoBehaviour:
     IsArea: 0
   Thrust:
     Timing:
-      Windup: 0.9
+      Windup: 0.72
       Active: 0.18
-      Recovery: 1.35
+      Recovery: 1.05
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 26
-    BlockCost: 28
+    Damage: 24
+    BlockCost: 30
     PostureContribution: 0
     Range: 4.2
     Arc: 30
@@ -128,22 +128,22 @@ MonoBehaviour:
     IsArea: 0
   Overhead:
     Timing:
-      Windup: 1.5
+      Windup: 0.95
       Active: 0.22
-      Recovery: 2.4
+      Recovery: 1.65
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 36
-    BlockCost: 28
+    Damage: 34
+    BlockCost: 30
     PostureContribution: 0
     Range: 4.5
     Arc: 38
     Parryable: 0
     Unblockable: 1
     IsArea: 0
-  AshWarning: 0.85
-  AshDuration: 3
+  AshWarning: 0.95
+  AshDuration: 2
   AshSize: {x: 1.5, y: 6}
   AshDamage:
     Timing:
@@ -153,7 +153,7 @@ MonoBehaviour:
       AllowDodgeCancel: 1
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 18
+    Damage: 12
     BlockCost: 20
     PostureContribution: 0
     Range: 2.4

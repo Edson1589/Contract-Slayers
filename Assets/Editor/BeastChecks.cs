@@ -76,9 +76,9 @@ namespace ContractSlayers.Editor
                 BeastRules.MotionPosition(BossPattern.Leap, origin, destination, 1, data.LeapHeight) == destination, "Leap height is authoritative and landing returns to ground exactly.");
             Check(BossRules.ShouldTransition(50, 100, 1) && !BossRules.ShouldTransition(50, 100, 2) && !BossRules.ShouldTransition(0, 100, 1), "One transition; lethal damage takes precedence.");
             var guardian = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
-            Check(guardian.Family == BossFamily.Humanoid && guardian.Strikes(BossPattern.Combo, 1, 0) == 2 && guardian.Strikes(BossPattern.Combo, 1, 1) == 3 &&
-                guardian.Sequence(0, 1, 0) != guardian.Sequence(0, 1, 1) && guardian.Recovery(BossPattern.Overhead, 0, 2, 1) < guardian.Overhead.Timing.Recovery,
-                "Guardian difficult changes sequences/recovery without changing its normal data.");
+            Check(guardian.IsAshGuardian && guardian.Strikes(BossPattern.Combo, 1, 0) == 2 && guardian.Strikes(BossPattern.Combo, 1, 1) == 2 &&
+                guardian.Sequence(0, 1, 0) == guardian.Sequence(0, 1, 1) && guardian.Recovery(BossPattern.Overhead, 0, 2, 1) == guardian.Overhead.Timing.Recovery,
+                "The v0.2 Guardian has one encounter; other families retain their pending legacy variants.");
             foreach (var pattern in new[] { BossPattern.Charge, BossPattern.Bite, BossPattern.Tail, BossPattern.Leap })
                 Check(!string.IsNullOrWhiteSpace(BeastVisuals.Cue(BossState.Preparation, pattern, 0, 2)), "Every attack has a non-color cue.");
         }

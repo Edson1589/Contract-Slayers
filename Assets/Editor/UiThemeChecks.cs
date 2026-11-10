@@ -33,9 +33,34 @@ namespace ContractSlayers.Editor
             Check(font != null && font.atlasPopulationMode == AtlasPopulationMode.Static && font.HasCharacters("ÁÉÍÓÚÜÑáéíóúüñ¡¿"), "Bake Spanish heading glyphs.");
             CheckMotion();
             CheckBars();
+            CheckPostureFill(prefab);
             CheckLayout();
             Check(Fusion.NetworkRunner.Instances.Count() == 0, "Checks must not start a network runner.");
             Debug.Log("UI edit-mode checks passed: references, five actions, input-safe decorations, Spanish glyphs, panel reversal/closing, and independent bar feedback. Gameplay was not run.");
+        }
+
+        private static void CheckPostureFill(GameObject root)
+        {
+            var original = root.GetComponentsInChildren<UnityEngine.UI.Slider>(true).Single(s => s.name == "BossPosture");
+            var copy = UnityEngine.Object.Instantiate(original.gameObject);
+            try
+            {
+                var slider = copy.GetComponent<UnityEngine.UI.Slider>();
+                copy.SetActive(true);
+                float previousWidth = 0;
+                foreach (float value in new[] { .125f, .5f, 1f })
+                {
+                    slider.SetValueWithoutNotify(value);
+                    var fill = slider.fillRect;
+                    var image = fill.GetComponent<UnityEngine.UI.Image>();
+                    Check(fill.rect.height > 0 && fill.rect.width > previousWidth && image.enabled && image.color.a > 0,
+                        "Boss posture fill must remain visible and grow with accumulated posture.");
+                    previousWidth = fill.rect.width;
+                }
+                slider.SetValueWithoutNotify(0);
+                Check(slider.normalizedValue == 0, "Posture reset must return the displayed value to zero.");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(copy); }
         }
 
         private static void CheckMotion()

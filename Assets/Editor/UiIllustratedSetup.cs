@@ -247,7 +247,10 @@ namespace ContractSlayers.Editor
             Place((RectTransform)boss.Find("TrainingStatus"), 64, -2, 622, 44);
             var bossName = boss.Find("TrainingStatus").GetComponent<TMP_Text>(); bossName.font = Heading; bossName.fontSize = 27; bossName.alignment = TextAlignmentOptions.Center;
             Place((RectTransform)boss.Find("DummyHealth"), 20, -52, 710, 14);
-            Place((RectTransform)boss.Find("BossPosture"), 20, -77, 710, 5);
+            var posture = boss.Find("BossPosture").GetComponent<UnityEngine.UI.Slider>();
+            Place((RectTransform)posture.transform, 20, -77, 710, 5);
+            posture.fillRect.offsetMin = new Vector2(3, 1);
+            posture.fillRect.offsetMax = new Vector2(-3, -1);
             Place((RectTransform)boss.Find("BossCue"), 64, -108, 622, 56);
             var cue = boss.Find("BossCue").GetComponent<TMP_Text>(); cue.alignment = TextAlignmentOptions.Center;
             var symbols = Rect(boss, "StateSymbols", 0, 0, 750, 172);
