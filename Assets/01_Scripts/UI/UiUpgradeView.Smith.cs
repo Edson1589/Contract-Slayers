@@ -33,14 +33,14 @@ namespace ContractSlayers
         {
             var profile = session.Progression.Profile;
             RenderWallet(smithWalletValues, profile);
-            actionList.anchoredPosition = new Vector2(40, -126);
-            actionList.sizeDelta = new Vector2(1600, 810);
-            var positions = new[] { new Vector2(24, -586), new Vector2(414, -586), new Vector2(824, -586), new Vector2(1210, -586), new Vector2(1200, -720) };
+            actionList.anchoredPosition = new Vector2(40, -140);
+            actionList.sizeDelta = new Vector2(1600, 890);
+            var positions = new[] { new Vector2(24, -654), new Vector2(414, -654), new Vector2(824, -654), new Vector2(1210, -654), new Vector2(1200, -816) };
             for (int i = 0; i < actionIcons.Length; i++)
             {
                 var button = actionIcons[i].transform.parent.GetComponent<UnityEngine.UI.Button>();
                 var rect = (RectTransform)button.transform;
-                rect.anchoredPosition = positions[i]; rect.sizeDelta = new Vector2(i < 2 ? 322 : i == 4 ? 400 : 366, 60);
+                rect.anchoredPosition = positions[i]; rect.sizeDelta = new Vector2(i < 2 ? 322 : i == 4 ? 400 : 366, 52);
                 actionIcons[i].sprite = i < 2 ? equipmentIcons[i] : i == 2 ? smithAshFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite : i == 3 ? equipmentIcons[0] : experienceSymbol;
                 var colors = button.colors;
                 colors.normalColor = i < 3 ? new Color(.44f, .20f, .23f) : new Color(.16f, .19f, .22f);

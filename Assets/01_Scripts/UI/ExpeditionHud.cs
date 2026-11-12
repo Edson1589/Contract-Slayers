@@ -44,6 +44,10 @@ namespace ContractSlayers
         private UiFeedback feedback;
         private UiUpgradeView presentation;
         public ExpeditionScreen Screen => screen;
+        public int SelectedTreeNode => treeNode;
+        public int SelectedRecordBoss => recordBoss;
+        public int SelectedTechnique => selectedAbility;
+        public bool ConfirmingTreeReset => confirmTreeReset;
 
         private void Awake()
         {
@@ -93,6 +97,28 @@ namespace ContractSlayers
         }
 
         private void OpenOptions() { optionsReturn = screen; Show(ExpeditionScreen.Options); }
+        public void BrowseTreeNode(int node)
+        {
+            if (screen != ExpeditionScreen.Attributes || session.Busy || node < 0 || node >= 20) return;
+            treeNode = node;
+            confirmTreeReset = false;
+            feedback?.Play(UiSound.Click);
+            RenderScreen();
+        }
+        public void BrowseRecordBoss(int boss)
+        {
+            if (screen != ExpeditionScreen.Record || session.Busy || boss < 1 || boss > 5) return;
+            recordBoss = boss;
+            feedback?.Play(UiSound.Click);
+            RenderScreen();
+        }
+        public void BrowseTechnique(int technique)
+        {
+            if (screen != ExpeditionScreen.Record || session.Busy || technique < 0 || technique >= 4) return;
+            selectedAbility = technique;
+            feedback?.Play(UiSound.Click);
+            RenderScreen();
+        }
         public void BrowseContract(int index)
         {
             if (screen != ExpeditionScreen.Contracts || session.Busy || index < 0 || index >= session.Contracts.Length) return;

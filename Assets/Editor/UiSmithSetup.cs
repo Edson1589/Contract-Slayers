@@ -36,7 +36,7 @@ namespace ContractSlayers.Editor
             var smith = ((GameObject)data.FindProperty("smith").objectReferenceValue).transform;
             var actions = (RectTransform)data.FindProperty("actionList").objectReferenceValue;
             if (smith.GetSiblingIndex() > actions.GetSiblingIndex()) smith.SetSiblingIndex(actions.GetSiblingIndex());
-            Place((RectTransform)smith, 40, -126, 1600, 810);
+            Place((RectTransform)smith, 40, -140, 1600, 890);
             foreach (string name in new[] { "ResourceHeading", "RecipeHeading", "Flask", "Recipe0", "Recipe1", "Recipe2" }) smith.Find(name).gameObject.SetActive(false);
             var wallet = smith.Find("Wallet"); Place((RectTransform)wallet, 0, 0, 1600, 96);
             int[] resources = { 0, 1, 3, 2 };
@@ -57,52 +57,52 @@ namespace ContractSlayers.Editor
             for (int i = 0; i < 2; i++)
             {
                 float x = i * 390;
-                var card = smith.Find("Equipment" + i); Place((RectTransform)card, x, -166, 370, 510);
-                Image(card, "Plate", "Parchment", 0, 0, 370, 510, Hex("22282D"));
+                var card = smith.Find("Equipment" + i); Place((RectTransform)card, x, -166, 370, 556);
+                Image(card, "Plate", "Parchment", 0, 0, 370, 556, Hex("22282D"));
                 Image(card, "TopRule", null, 0, 0, 370, 3, Gold);
                 Image(card, "Icon", i == 0 ? "Sword" : "Shield", 24, -24, 64, 64, Gold);
                 Text(card, "Name", i == 0 ? "ESPADA" : "ESCUDO", 110, -24, 236, 39, 25, Paper, true);
-                Style((TMP_Text)data.FindProperty("smithRanks").GetArrayElementAtIndex(i).objectReferenceValue, card, 110, -64, 236, 28, 19, Gold, true);
+                Style((TMP_Text)data.FindProperty("smithRanks").GetArrayElementAtIndex(i).objectReferenceValue, card, 110, -72, 236, 30, 19, Gold, true);
                 Style((TMP_Text)data.FindProperty("smithBonuses").GetArrayElementAtIndex(i).objectReferenceValue, card, 24, -112, 190, 66, 38, Paper, true);
-                Text(card, "Effect", i == 0 ? "DAÑO BASE DE ESPADA" : "COSTE DE BLOQUEO", 24, -178, 322, 26, 16, Muted, true);
+                Text(card, "Effect", i == 0 ? "DAÑO BASE DE ESPADA" : "COSTE DE BLOQUEO", 24, -190, 322, 28, 16, Muted, true);
                 var entry = cards.GetArrayElementAtIndex(i);
-                Assign(entry, "Next", Text(card, "Next", "", 24, -214, 322, 60, 20, Paper));
+                Assign(entry, "Next", Text(card, "Next", "", 24, -236, 322, 64, 20, Paper));
                 var pips = entry.FindPropertyRelative("Ranks"); pips.arraySize = 3;
                 for (int pip = 0; pip < 3; pip++) pips.GetArrayElementAtIndex(pip).objectReferenceValue = Image(card, "RankPip" + pip, null, 226 + pip * 40, -134, 28, 8, Gold);
-                Image(card, "CoinIcon", "Coin", 24, -282, 26, 26, Gold);
-                Assign(entry, "CostCoins", Text(card, "CostCoins", "", 62, -282, 284, 28, 19, Paper, true));
-                Image(card, "FragmentIcon", "GuildFragment", 24, -318, 26, 26, Gold);
-                Assign(entry, "CostFragments", Text(card, "CostFragments", "", 62, -318, 284, 28, 19, Paper, true));
-                Assign(entry, "Availability", Text(card, "Availability", "", 24, -354, 322, 50, 17, Gold));
+                Image(card, "CoinIcon", "Coin", 24, -320, 26, 26, Gold);
+                Assign(entry, "CostCoins", Text(card, "CostCoins", "", 62, -320, 284, 30, 19, Paper, true));
+                Image(card, "FragmentIcon", "GuildFragment", 24, -360, 26, 26, Gold);
+                Assign(entry, "CostFragments", Text(card, "CostFragments", "", 62, -360, 284, 30, 19, Paper, true));
+                Assign(entry, "Availability", Text(card, "Availability", "", 24, -406, 322, 64, 17, Gold));
             }
-            var variants = Rect(smith, "Variants", 800, -166, 800, 510);
-            Image(variants, "Plate", "Parchment", 0, 0, 800, 510, Hex("22282D"));
-            var guild = Image(variants, "GuildVariant", "PosterFrame", 24, -24, 752, 84, Gold);
-            Image(guild.transform, "Icon", "Sword", 16, -14, 56, 56, Paper);
-            Text(guild.transform, "Name", "ESPADA DEL GREMIO", 88, -12, 420, 30, 23, Paper, true);
-            Set(data, "smithGuildState", Text(guild.transform, "State", "", 88, -48, 630, 24, 16, Gold, true));
+            var variants = Rect(smith, "Variants", 800, -166, 800, 556);
+            Image(variants, "Plate", "Parchment", 0, 0, 800, 556, Hex("22282D"));
+            var guild = Image(variants, "GuildVariant", "PosterFrame", 24, -20, 752, 96, Gold);
+            Image(guild.transform, "Icon", "Sword", 20, -20, 56, 56, Paper);
+            Text(guild.transform, "Name", "ESPADA DEL GREMIO", 96, -14, 632, 36, 23, Paper, true);
+            Set(data, "smithGuildState", Text(guild.transform, "State", "", 96, -58, 632, 26, 16, Gold, true));
             Set(data, "smithGuildFrame", guild);
-            var ash = Image(variants, "AshVariant", "PosterFrame", 24, -124, 752, 238, Gold);
-            Image(ash.transform, "Icon", "AshSword", 16, -16, 72, 72, Gold);
-            Text(ash.transform, "Name", "ESPADA DE CENIZA", 108, -18, 360, 35, 28, Paper, true);
-            Set(data, "smithAshState", Text(ash.transform, "State", "", 108, -64, 300, 25, 16, Gold, true));
-            Set(data, "smithRecipeState", Text(ash.transform, "RecipeState", "", 430, -64, 298, 25, 15, Gold, true));
-            Image(ash.transform, "RecipeLock", "Lock", 704, -64, 22, 22, Gold);
+            var ash = Image(variants, "AshVariant", "PosterFrame", 24, -132, 752, 280, Gold);
+            Image(ash.transform, "Icon", "AshSword", 20, -20, 72, 72, Gold);
+            Text(ash.transform, "Name", "ESPADA DE CENIZA", 112, -20, 596, 44, 28, Paper, true);
+            Set(data, "smithAshState", Text(ash.transform, "State", "", 112, -72, 290, 30, 16, Gold, true));
+            Set(data, "smithRecipeState", Text(ash.transform, "RecipeState", "", 430, -72, 266, 30, 15, Gold, true));
+            Image(ash.transform, "RecipeLock", "Lock", 706, -76, 22, 22, Gold);
             Set(data, "smithAshFrame", ash);
-            Benefit(ash.transform, "Benefit", "+6%", "Primer golpe tras parry · 2 s", 24, -104, Hex("273630"));
-            Benefit(ash.transform, "Tradeoff", "−2%", "Otros golpes de espada", 388, -104, Hex("3A292C"));
-            Image(ash.transform, "CoinIcon", "Coin", 24, -202, 26, 26, Gold);
-            Set(data, "smithCraftCoins", Text(ash.transform, "CostCoins", "", 62, -202, 260, 29, 19, Paper, true));
-            Image(ash.transform, "IronIcon", "Iron", 388, -202, 26, 26, Gold);
-            Set(data, "smithCraftIron", Text(ash.transform, "CostIron", "", 426, -202, 302, 29, 18, Paper, true));
-            Set(data, "smithRecipeHint", Text(variants, "RecipeHint", "", 24, -366, 752, 44, 16, Muted));
+            Benefit(ash.transform, "Benefit", "+6%", "Primer golpe tras parry · 2 s", 24, -116, Hex("273630"));
+            Benefit(ash.transform, "Tradeoff", "−2%", "Otros golpes de espada", 388, -116, Hex("3A292C"));
+            Image(ash.transform, "CoinIcon", "Coin", 24, -232, 26, 26, Gold);
+            Set(data, "smithCraftCoins", Text(ash.transform, "CostCoins", "", 62, -232, 260, 30, 19, Paper, true));
+            Image(ash.transform, "IronIcon", "Iron", 388, -232, 26, 26, Gold);
+            Set(data, "smithCraftIron", Text(ash.transform, "CostIron", "", 426, -232, 302, 30, 18, Paper, true));
+            Set(data, "smithRecipeHint", Text(variants, "RecipeHint", "", 24, -424, 752, 48, 16, Muted));
             var charges = (TMP_Text)data.FindProperty("smithCharges").objectReferenceValue;
-            Style(charges, smith, 0, -684, 1600, 26, 15, Muted, true);
+            Style(charges, smith, 0, -740, 1600, 26, 15, Muted, true);
             var message = (TMP_Text)data.FindProperty("smithMessage").objectReferenceValue;
-            Style(message, smith, 24, -750, 1070, 58, 19, Paper);
+            Style(message, smith, 24, -826, 1092, 44, 19, Paper);
             smith.Find("MessageScroll").gameObject.SetActive(false);
-            Image(smith, "StatusPlate", "Parchment", 0, -736, 1140, 74, Hex("252B30")).transform.SetAsFirstSibling();
-            Text(smith, "StatusCaption", "FORJA Y EQUIPO  /  GUARDADO INDIVIDUAL", 24, -710, 1100, 24, 15, Gold, true);
+            Image(smith, "StatusPlate", "Parchment", 0, -816, 1140, 64, Hex("252B30")).transform.SetAsFirstSibling();
+            Text(smith, "StatusCaption", "FORJA Y EQUIPO  /  GUARDADO INDIVIDUAL", 24, -784, 1100, 24, 15, Gold, true);
             var hud = view.GetComponent<ExpeditionHud>(); var hudData = new SerializedObject(hud);
             for (int i = 0; i < 5; i++)
             {
@@ -115,9 +115,9 @@ namespace ContractSlayers.Editor
 
         private static void Benefit(Transform parent, string name, string value, string caption, float x, float y, Color color)
         {
-            var box = Image(parent, name, "Parchment", x, y, 340, 78, color);
-            Text(box.transform, "Value", value, 16, -9, 100, 35, 29, Paper, true);
-            Text(box.transform, "Caption", caption, 16, -47, 308, 24, 17, Paper);
+            var box = Image(parent, name, "Parchment", x, y, 340, 92, color);
+            Text(box.transform, "Value", value, 16, -6, 308, 46, 29, Paper, true);
+            Text(box.transform, "Caption", caption, 16, -56, 308, 26, 17, Paper);
         }
         private static RectTransform Rect(Transform parent, string name, float x, float y, float width, float height)
         {

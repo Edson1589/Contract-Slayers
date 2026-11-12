@@ -12,6 +12,29 @@ namespace ContractSlayers.Editor
     public static class UiIllustratedSetup
     {
         public const string Art = "Assets/07_UI/Upgrade/";
+
+        [MenuItem("Contract Slayers/UI/Apply Menu Spacing")]
+        public static void ApplyMenuSpacing()
+        {
+            Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Menu spacing requires Edit Mode.");
+            var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
+            try
+            {
+                var canvas = root.GetComponentInChildren<Canvas>(true);
+                string before = OriginalReferences(canvas);
+                var view = canvas.GetComponent<UiUpgradeView>();
+                BuildGallery(canvas.transform.Find("ExpeditionMenu"), view);
+                var board = canvas.transform.Find("ExpeditionMenu/HuntBoard");
+                ((RectTransform)board).sizeDelta = new Vector2(1572, 868);
+                BuildResourceStrips(board, view);
+                SpaceOptions(canvas.transform.Find("ExpeditionMenu"));
+                UiSmithSetup.Build(view);
+                UiJournalSetup.Build(view);
+                Require(before == OriginalReferences(canvas), "Spacing must preserve original controls and HUD bindings.");
+                PrefabUtility.SaveAsPrefabAsset(root, ExpeditionSetup.SystemsPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
         private static readonly Color Gold = Hex("B79A63"), Paper = Hex("D6C39A"), Ink = Hex("191B20"), Blood = Hex("81323B");
         private static readonly string[] PortraitNames = { "Hunter", "AshGuardian", "HeathFang", "MonolithSentinel", "CryptExecutioner", "RuinSovereign" };
         private static readonly string[] ResourceIconNames = { "Coin", "Experience", "Level", "Iron", "Fang", "Core", "Sword", "Shield", "Flask", "Might", "Breath", "Challenge" };
@@ -27,6 +50,7 @@ namespace ContractSlayers.Editor
             CreateArt();
             CreateResourceArt();
             CreateSmithArt();
+            CreateJournalArt();
             for (int i = 0; i < PortraitNames.Length; i++) RenderPortrait(i);
             var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
             try
@@ -62,13 +86,15 @@ namespace ContractSlayers.Editor
             BuildGallery(menu, view);
             BuildSmith(menu, view);
             UiSmithSetup.Build(view);
+            UiJournalSetup.Build(view);
             StyleHud(root, view);
+            SpaceOptions(menu);
             foreach (var label in root.GetComponentsInChildren<TMP_Text>(true)) label.raycastTarget = false;
         }
 
         private static void BuildBoard(Transform menu, UiUpgradeView view)
         {
-            var board = Rect(menu, "HuntBoard", 54, -145, 1572, 820);
+            var board = Rect(menu, "HuntBoard", 54, -145, 1572, 868);
             Set(view, "board", board.gameObject);
             var page = Text(board, "Archive", "ARCHIVO DE CAZA", 0, 0, 1050, 30, 18, Gold, true);
             Set(view, "page", page);
@@ -124,33 +150,33 @@ namespace ContractSlayers.Editor
 
         private static void BuildResourceStrips(Transform board, UiUpgradeView view)
         {
-            var payment = Rect(board, "PaymentStrip", 0, -704, 1050, 44);
-            Text(payment, "Caption", "PAGO INDIVIDUAL", 0, -7, 200, 32, 18, Gold, true);
+            var payment = Rect(board, "PaymentStrip", 0, -710, 1050, 60);
+            Text(payment, "Caption", "PAGO INDIVIDUAL", 0, -12, 200, 32, 18, Gold, true);
             var paymentText = new List<TMP_Text>();
             for (int i = 0; i < 3; i++)
             {
-                var icon = Image(payment, "Icon" + i, i == 0 ? "Coin" : i == 1 ? "Iron" : "Experience", 204 + i * 280, -5, 32, 32, Gold);
+                var icon = Image(payment, "Icon" + i, i == 0 ? "Coin" : i == 1 ? "Iron" : "GuildFragment", 204 + i * 280, -14, 32, 32, Gold);
                 if (i == 1) Set(view, "paymentMaterial", icon);
-                paymentText.Add(Text(payment, "Value" + i, "", 246 + i * 280, -5, 220, 34, 20, Hex("E9E1D1"), true));
+                paymentText.Add(Text(payment, "Value" + i, "", 246 + i * 280, -12, 220, 36, 20, Hex("E9E1D1"), true));
             }
             SetObjects(view, "paymentValues", paymentText.ToArray());
-            var wallet = Rect(board, "WalletStrip", 0, -760, 1050, 56);
+            var wallet = Rect(board, "WalletStrip", 0, -782, 1050, 76);
             SetObjects(view, "walletValues", BuildWallet(wallet, 6, 1050));
         }
 
         private static TMP_Text[] BuildWallet(Transform wallet, int columns, float width)
         {
             var captions = new[] { "MONEDAS", "FRAGMENTOS", "PM", "HIERRO", "COLMILLOS", "NÚCLEOS" };
-            var icons = new[] { "Coin", "Shield", "Might", "Iron", "Fang", "Core" };
+            var icons = new[] { "Coin", "GuildFragment", "Experience", "Iron", "Fang", "Core" };
             var values = new List<TMP_Text>();
             float step = (width + 10) / columns, cellWidth = step - 10;
             for (int i = 0; i < captions.Length; i++)
             {
-                var badge = Rect(wallet, "Resource" + i, i % columns * step, -(i / columns) * 68, cellWidth, 56);
-                Image(badge, "Plate", "Parchment", 0, 0, cellWidth, 56, Hex("272A2D"));
-                Image(badge, "Icon", icons[i], 10, -13, 30, 30, Gold);
-                Text(badge, "Caption", captions[i], 48, -4, cellWidth - 54, 20, 12, Gold, true);
-                var value = Text(badge, "Value", "0", 48, -24, cellWidth - 54, 28, 18, Hex("E9E1D1"));
+                var badge = Rect(wallet, "Resource" + i, i % columns * step, -(i / columns) * 84, cellWidth, 72);
+                Image(badge, "Plate", "Parchment", 0, 0, cellWidth, 72, Hex("272A2D"));
+                Image(badge, "Icon", icons[i], 10, -22, 30, 30, Gold);
+                Text(badge, "Caption", captions[i], 48, -8, cellWidth - 64, 22, 12, Gold, true);
+                var value = Text(badge, "Value", "0", 48, -34, cellWidth - 64, 26, 18, Hex("E9E1D1"));
                 value.fontSizeMin = 14; values.Add(value);
             }
             return values.ToArray();
@@ -196,28 +222,45 @@ namespace ContractSlayers.Editor
 
         private static void BuildGallery(Transform menu, UiUpgradeView view)
         {
-            var gallery = Rect(menu, "IllustratedGallery", 64, -150, 650, 270);
+            var gallery = Rect(menu, "IllustratedGallery", 64, -150, 800, 270);
             Set(view, "gallery", gallery.gameObject);
-            Image(gallery, "Plate", "Parchment", 0, 0, 650, 270, Hex("222529")).transform.SetAsFirstSibling();
-            Set(view, "galleryPortrait", Image(gallery, "Portrait", "HunterPortrait", 392, -12, 246, 246, Color.white));
+            Image(gallery, "Plate", "Parchment", 0, 0, 800, 270, Hex("222529")).transform.SetAsFirstSibling();
+            Set(view, "galleryPortrait", Image(gallery, "Portrait", "HunterPortrait", 534, -12, 246, 246, Color.white));
             var art = gallery.Find("Portrait").GetComponent<UnityEngine.UI.Image>(); art.preserveAspect = true;
             Image(gallery, "GuildMark", "Seal", 24, -24, 130, 130, new Color(Gold.r, Gold.g, Gold.b, .2f));
             Set(view, "resultSeal", Image(gallery, "ResultSeal", "Crown", 47, -47, 84, 84, Gold));
-            Set(view, "galleryCaption", Text(gallery, "Caption", "CINCO SELLOS.\nUN JURAMENTO.", 24, -174, 344, 78, 25, Gold, true));
-            var rewards = Rect(gallery, "RewardCards", 0, -286, 650, 112);
+            Set(view, "galleryCaption", Text(gallery, "Caption", "CINCO SELLOS.\nUN JURAMENTO.", 24, -174, 488, 78, 25, Gold, true));
+            var rewards = Rect(gallery, "RewardCards", 0, -286, 800, 112);
             Set(view, "rewards", rewards.gameObject);
             var values = new List<TMP_Text>();
             var icons = new List<UnityEngine.UI.Image>();
             for (int i = 0; i < 3; i++)
             {
-                var tile = Rect(rewards, "Reward" + i, i * 220, 0, 210, 100);
-                Image(tile, "Plate", "Parchment", 0, 0, 210, 100, Hex("302C27"));
-                icons.Add(Image(tile, "Icon", i == 0 ? "Coin" : i == 1 ? "Iron" : "Experience", 12, -28, 36, 36, Gold));
-                values.Add(Text(tile, "Value", "", 58, -18, 142, 72, 22, Hex("E9E1D1"), true));
+                var tile = Rect(rewards, "Reward" + i, i * 274, 0, 252, 112);
+                Image(tile, "Plate", "Parchment", 0, 0, 252, 112, Hex("302C27"));
+                icons.Add(Image(tile, "Icon", i == 0 ? "Coin" : i == 1 ? "Iron" : "Experience", 16, -38, 36, 36, Gold));
+                values.Add(Text(tile, "Value", "", 68, -20, 164, 72, 22, Hex("E9E1D1"), true));
             }
             SetObjects(view, "rewardValues", values.ToArray());
             SetObjects(view, "rewardIcons", icons.ToArray());
             gallery.gameObject.SetActive(false);
+        }
+
+        private static void SpaceOptions(Transform menu)
+        {
+            var options = Rect(menu, "Options", 64, -180, 1312, 640);
+            for (int i = 0; i < 6; i++)
+            {
+                var label = (RectTransform)options.Find(i < 5 ? "Label" + i : "InterfaceVolumeLabel");
+                Place(label, 16, -12 - i * 92, 460, 42);
+                var slider = options.Find(i < 5 ? "Slider" + i : "InterfaceVolume").GetComponent<UnityEngine.UI.Slider>();
+                Place((RectTransform)slider.transform, 512, -16 - i * 92, 760, 30);
+                var handle = slider.handleRect;
+                // Slider drives vertical stretch, so 14 extra pixels plus the 30 px track yield a 44 px handle.
+                handle.anchorMin = new Vector2(handle.anchorMin.x, 0); handle.anchorMax = new Vector2(handle.anchorMax.x, 1);
+                handle.pivot = Vector2.one * .5f; handle.anchoredPosition = Vector2.zero; handle.sizeDelta = new Vector2(18, 14);
+            }
+            Place((RectTransform)options.Find("InvertY"), 16, -560, 500, 44);
         }
 
         private static void StyleHud(Transform root, UiUpgradeView view)
@@ -352,6 +395,7 @@ namespace ContractSlayers.Editor
         }
 
         public static void CreateSmithArt() => CreateResourceArt(new[] { "GuildFragment", "AshSword" });
+        public static void CreateJournalArt() => CreateResourceArt(new[] { "CryptSteel", "RuinShard" });
 
         private static void CreateResourceArt(IEnumerable<string> names = null)
         {
@@ -387,6 +431,10 @@ namespace ContractSlayers.Editor
         {
             switch (name)
             {
+                case "CryptSteel": return new[] { Trace(24, 17, 24, 72, 37, 87, 50, 72, 50, 17, 24, 17),
+                    Trace(56, 17, 56, 61, 69, 76, 82, 61, 82, 17, 56, 17), Trace(31, 32, 43, 32), Trace(63, 32, 75, 32) };
+                case "RuinShard": return new[] { Trace(46, 91, 69, 69, 58, 48, 69, 19, 38, 11, 20, 44, 35, 57, 46, 91),
+                    Trace(46, 91, 44, 58, 58, 48, 38, 11), Trace(35, 57, 44, 58), Trace(77, 53, 90, 39, 79, 25, 72, 39, 77, 53) };
                 case "GuildFragment": return new[] { Trace(48, 90, 66, 69, 51, 44, 33, 66, 48, 90),
                     Trace(22, 56, 39, 37, 29, 13, 12, 31, 22, 56), Trace(72, 57, 88, 37, 76, 13, 59, 32, 72, 57) };
                 case "AshSword": return ResourcePaths("Sword").Concat(new[] { Trace(24, 48, 14, 60, 22, 80, 28, 65, 24, 48),
@@ -447,7 +495,8 @@ namespace ContractSlayers.Editor
             var importer = (TextureImporter)AssetImporter.GetAtPath(path); importer.textureType = TextureImporterType.Sprite;
             importer.spriteImportMode = SpriteImportMode.Single; importer.mipmapEnabled = false; importer.alphaIsTransparency = true;
             importer.wrapMode = TextureWrapMode.Clamp; importer.textureCompression = TextureImporterCompression.CompressedHQ;
-            if (ResourceIconNames.Contains(Path.GetFileNameWithoutExtension(path)) || path.EndsWith("GuildFragment.png") || path.EndsWith("AshSword.png")) importer.textureCompression = TextureImporterCompression.Uncompressed;
+            if (ResourceIconNames.Contains(Path.GetFileNameWithoutExtension(path)) || path.EndsWith("GuildFragment.png") || path.EndsWith("AshSword.png") ||
+                path.EndsWith("CryptSteel.png") || path.EndsWith("RuinShard.png")) importer.textureCompression = TextureImporterCompression.Uncompressed;
             if (sliced) importer.spriteBorder = new Vector4(20, 20, 20, 20);
             importer.SaveAndReimport();
         }
@@ -461,7 +510,7 @@ namespace ContractSlayers.Editor
                 while (property.NextVisible(true)) if (property.propertyType == SerializedPropertyType.ObjectReference)
                     result.Add(component.GetType().Name + property.propertyPath + ":" + (property.objectReferenceValue != null ? property.objectReferenceValue.GetEntityId().ToString() : "null"));
             }
-            foreach (var control in canvas.GetComponentsInChildren<UnityEngine.UI.Selectable>(true).Where(c => !c.name.StartsWith("Poster") && !(c is UnityEngine.UI.Scrollbar)))
+            foreach (var control in canvas.GetComponentsInChildren<UnityEngine.UI.Selectable>(true).Where(c => !c.name.StartsWith("Poster") && !c.name.StartsWith("Journal") && !(c is UnityEngine.UI.Scrollbar)))
             {
                 var button = control as UnityEngine.UI.Button; var slider = control as UnityEngine.UI.Slider; var toggle = control as UnityEngine.UI.Toggle;
                 result.Add(control.name + (button != null ? JsonUtility.ToJson(button.onClick) : slider != null ? JsonUtility.ToJson(slider.onValueChanged) + slider.minValue + ":" + slider.maxValue : toggle != null ? JsonUtility.ToJson(toggle.onValueChanged) : ""));
@@ -483,6 +532,7 @@ namespace ContractSlayers.Editor
                 Require(field.objectReferenceValue != null, "Missing illustrated UI binding: " + field.propertyPath);
             foreach (var image in prefab.GetComponentsInChildren<UnityEngine.UI.Image>(true).Where(x => AssetDatabase.GetAssetPath(x.sprite).StartsWith(Art)))
                 Require(!image.raycastTarget || image.name == "Parchment" && image.transform.parent.name.StartsWith("Poster") ||
+                    image.TryGetComponent<UnityEngine.UI.Selectable>(out var selectable) && selectable.targetGraphic == image ||
                     image.GetComponent<UnityEngine.UI.Mask>() != null || image.GetComponentInParent<UnityEngine.UI.Scrollbar>(true) != null, "Decoration captures input: " + image.name);
             Require(view.GetComponent<Canvas>().GetComponent<UnityEngine.UI.GraphicRaycaster>() != null, "Keep the UI raycaster.");
             for (int i = 0; i < PortraitNames.Length; i++) Require(Sprite(PortraitNames[i] + "Portrait") != null, "Missing real prefab portrait.");
@@ -503,12 +553,15 @@ namespace ContractSlayers.Editor
             Preview(ExpeditionScreen.Contracts, 4, new Vector2(1024, 768));
             Preview(ExpeditionScreen.Contracts, 4, new Vector2(2560, 1080), true);
             Preview(ExpeditionScreen.Record, 0, new Vector2(1920, 1080));
+            foreach (var resolution in new[] { new Vector2(1920, 1080), new Vector2(1024, 768), new Vector2(2560, 1080) })
+                foreach (var screen in new[] { ExpeditionScreen.Pause, ExpeditionScreen.Join, ExpeditionScreen.Room, ExpeditionScreen.Training, ExpeditionScreen.Options, ExpeditionScreen.Result })
+                    Preview(screen, 0, resolution);
             Require(!Fusion.NetworkRunner.Instances.Any(), "No peers may be created by preview checks.");
             Debug.Log("Illustrated UI checks passed: bindings, input-safe art, cooldown boundaries, original UI regression and isolated layout fixtures at three resolutions. No gameplay or personal profiles used.");
         }
 
         public static void Preview(ExpeditionScreen screen, int contractIndex, Vector2 resolution, bool largeWallet = false, int equipmentRank = 0,
-            AttemptPhase result = AttemptPhase.Victory, bool pendingSave = false, bool progressionFixture = false)
+            AttemptPhase result = AttemptPhase.Victory, bool pendingSave = false, bool progressionFixture = false, string capturePath = null)
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Edit-mode preview only.");
             var preview = new PreviewRenderUtility();
@@ -589,6 +642,16 @@ namespace ContractSlayers.Editor
                 }
                 if (screen == ExpeditionScreen.Main)
                     CheckRegions((RectTransform)menu.Find("IllustratedGallery"), new[] { "Portrait", "Caption" });
+                if (screen == ExpeditionScreen.Options)
+                {
+                    var options = (RectTransform)menu.Find("Options");
+                    foreach (var slider in options.GetComponentsInChildren<UnityEngine.UI.Slider>())
+                    {
+                        UiSmithChecks.Inset(options, (RectTransform)slider.transform, 16);
+                        Require(slider.handleRect.rect.height == 44, "Options handles must not stretch between rows.");
+                    }
+                    CheckRegions(options, new[] { "Slider0", "Slider1", "Slider2", "Slider3", "Slider4", "InterfaceVolume", "InvertY" });
+                }
                 if (screen == ExpeditionScreen.Smith)
                 {
                     Require(!menu.Find("Description").gameObject.activeSelf && !menu.Find("IllustratedGallery").gameObject.activeSelf, "Smith must use its dedicated resource and recipe panels.");
@@ -604,6 +667,22 @@ namespace ContractSlayers.Editor
                 {
                     text.ForceMeshUpdate();
                     Require(!text.isTextOverflowing, screen + " text exceeds its box: " + text.name + " " + text.rectTransform.rect.size + " preferred " + text.preferredWidth + "/" + text.preferredHeight + " margin " + text.margin);
+                }
+                if (capturePath != null)
+                {
+                    var cameraObject = new GameObject("MenuSpacingPreviewCamera", typeof(Camera));
+                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cameraObject, canvas.gameObject.scene);
+                    var captureCamera = cameraObject.GetComponent<Camera>(); captureCamera.enabled = false;
+                    captureCamera.orthographic = true; captureCamera.orthographicSize = rect.rect.height / 2;
+                    captureCamera.transform.position = new Vector3(0, 0, -100);
+                    captureCamera.nearClipPlane = .01f; captureCamera.farClipPlane = 1000;
+                    captureCamera.aspect = resolution.x / resolution.y;
+                    captureCamera.overrideSceneCullingMask = UnityEditor.SceneManagement.EditorSceneManager.GetSceneCullingMask(canvas.gameObject.scene);
+                    captureCamera.clearFlags = CameraClearFlags.SolidColor; captureCamera.backgroundColor = new Color(.035f, .043f, .055f);
+                    canvas.worldCamera = captureCamera;
+                    foreach (var graphic in menu.GetComponentsInChildren<UnityEngine.UI.Graphic>()) graphic.SetAllDirty();
+                    Canvas.ForceUpdateCanvases();
+                    UiSmithChecks.Capture(captureCamera, resolution, capturePath);
                 }
             }
             finally

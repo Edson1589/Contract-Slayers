@@ -60,31 +60,48 @@ namespace ContractSlayers
                 int slot = i;
                 posters[i].Button.onClick.AddListener(() => hud.BrowseContract(posterIndices[slot]));
             }
+            BindJournalControls();
         }
 
         public void RenderMenu(ExpeditionScreen screen, TrialSession session, int selected)
         {
             bool contracts = screen == ExpeditionScreen.Contracts && !session.Busy;
             bool smithOpen = screen == ExpeditionScreen.Smith && !session.Busy;
+            bool journalOpen = !session.Busy && (screen == ExpeditionScreen.Record || screen == ExpeditionScreen.Attributes);
             bool illustrated = !session.Busy && (screen == ExpeditionScreen.Main || screen == ExpeditionScreen.Result);
             board.SetActive(contracts);
             smith.SetActive(smithOpen);
             gallery.SetActive(illustrated);
             rewards.SetActive(illustrated && screen != ExpeditionScreen.Main);
-            description.gameObject.SetActive(!contracts && !smithOpen && (screen != ExpeditionScreen.Options || session.Busy));
-            menu.sizeDelta = contracts || smithOpen ? new Vector2(1680, 1000) : new Vector2(1320, 840);
-            menu.Find("GuildFooter").gameObject.SetActive(!contracts && !smithOpen);
+            if (recordPanel != null) recordPanel.SetActive(journalOpen && screen == ExpeditionScreen.Record);
+            if (treePanel != null) treePanel.SetActive(journalOpen && screen == ExpeditionScreen.Attributes);
+            description.gameObject.SetActive(!contracts && !smithOpen && !journalOpen && (screen != ExpeditionScreen.Options || session.Busy));
+            menu.sizeDelta = contracts || smithOpen || journalOpen ? new Vector2(1680, 1040) : new Vector2(1440, 920);
+            var close = (RectTransform)menu.Find("Close");
+            close.anchorMin = close.anchorMax = close.pivot = Vector2.one;
+            close.anchoredPosition = new Vector2(-40, -42);
+            close.sizeDelta = new Vector2(210, 52);
+            ((RectTransform)menu.Find("Title")).sizeDelta = new Vector2(menu.sizeDelta.x - 450, 68);
+            ((RectTransform)menu.Find("GoldRule")).sizeDelta = new Vector2(menu.sizeDelta.x - 128, 1);
+            menu.Find("GuildFooter").gameObject.SetActive(!contracts && !smithOpen && !journalOpen);
             actionList.anchorMin = actionList.anchorMax = actionList.pivot = smithOpen ? new Vector2(0, 1) : new Vector2(1, 1);
-            actionList.anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -260 : contracts ? -650 : -160);
-            actionList.sizeDelta = new Vector2(450, contracts ? 300 : 520);
-            actionList.GetComponent<UnityEngine.UI.VerticalLayoutGroup>().spacing = contracts ? 8 : 14;
+            actionList.anchoredPosition = new Vector2(-48, screen == ExpeditionScreen.Join ? -284 : contracts ? -650 : -180);
+            actionList.sizeDelta = new Vector2(480, contracts ? 300 : 600);
+            actionList.GetComponent<UnityEngine.UI.VerticalLayoutGroup>().spacing = contracts ? 12 : 20;
+            var roomCode = (RectTransform)menu.Find("RoomCode");
+            roomCode.anchoredPosition = new Vector2(-48, -180);
+            roomCode.sizeDelta = new Vector2(480, 76);
             for (int i = 0; i < actionIcons.Length; i++)
             {
                 var button = actionIcons[i].transform.parent.GetComponent<UnityEngine.UI.Button>();
-                button.GetComponentInChildren<TMP_Text>(true).font = smithOpen ? smithRanks[0].font : description.font;
+                var caption = button.GetComponentInChildren<TMP_Text>(true);
+                caption.font = smithOpen ? smithRanks[0].font : description.font;
+                caption.color = description.color;
+                caption.textWrappingMode = TextWrappingModes.Normal;
+                actionIcons[i].color = Gold;
                 var element = button.GetComponent<UnityEngine.UI.LayoutElement>();
-                element.preferredHeight = contracts ? 48 : 74;
-                element.ignoreLayout = smithOpen || contracts && i < 2;
+                element.preferredHeight = contracts ? 52 : 80;
+                element.ignoreLayout = smithOpen || journalOpen || contracts && i < 2;
                 if (element.ignoreLayout)
                 {
                     var rect = (RectTransform)button.transform;
@@ -101,8 +118,8 @@ namespace ContractSlayers
                 button.colors = colors;
             }
             bool tiles = illustrated && screen != ExpeditionScreen.Main;
-            description.rectTransform.anchoredPosition = new Vector2(64, tiles ? -566 : illustrated ? -446 : -160);
-            description.rectTransform.sizeDelta = new Vector2(650, tiles ? 190 : illustrated ? 285 : 570);
+            description.rectTransform.anchoredPosition = new Vector2(64, tiles ? -590 : illustrated ? -466 : -180);
+            description.rectTransform.sizeDelta = new Vector2(800, tiles ? 260 : illustrated ? 350 : 650);
             if (screen != lastScreen) { lastScreen = screen; revealStarted = Time.unscaledTime; }
             if (session.Busy) return;
             for (int i = 0; i < actionIcons.Length; i++)
@@ -110,6 +127,7 @@ namespace ContractSlayers
                     screen == ExpeditionScreen.Record && i < 3 ? abilityIcons[i] : equipmentIcons[3];
             if (contracts) RenderBoard(session, selected);
             if (smithOpen) RenderSmithCards(session);
+            if (journalOpen) RenderJournal(screen, session);
             if (!illustrated) return;
             galleryPortrait.sprite = portraits[screen == ExpeditionScreen.Result ? Mathf.Clamp(session.Contract.BossNumber, 1, 5) : 0];
             galleryCaption.text = screen == ExpeditionScreen.Result ? session.Contract.Boss.DisplayName : "CINCO SELLOS.\nUN JURAMENTO.";

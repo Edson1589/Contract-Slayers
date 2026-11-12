@@ -10,7 +10,7 @@ Source: [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Novembe
 ## Inspect and extend the current interface
 
 - Inspect the affected scene/prefab, uGUI hierarchy, serialized bindings, event handlers, data consumers, and editor setup scripts. Read UI.md if it exists and applies; it is absent in the November 9 snapshot. Use the GDD and current art baseline without requiring a missing file.
-- Extend the existing Canvas/TextMeshPro interface. Pair this skill with the available official uGUI skill for RectTransform, layout, prefab, and Canvas work. Use the Unity MCP orchestration skill for editor operations after identifying the instance/state/scene. No alternate UI framework or parallel HUD controller for a small panel.
+- Extend the existing Canvas/TextMeshPro interface using the complementary tools below. Follow the editor workflow in AGENTS.md. No alternate UI framework or parallel HUD controller for a small panel.
 - For presentation-only work, preserve buttons, events, references, navigation, and mechanics. For requested functional screen changes, update affected bindings and consumers together. Do not freeze obsolete difficulty/XP UI into the v0.2 flow merely because it already exists.
 - Read validated model state. Contract access, PM budgets, costs, caps, participation, achievements, and payment belong to progression/combat/network code. UI sends intent and shows the confirmed result, pending state, or rejection reason.
 
@@ -25,6 +25,13 @@ Source: [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Novembe
 - **Results:** personal outcome, time, payment, new PM, achievements, seals, techniques, and unlocks; explicit inelegibility reason or pending save when applicable. Offer retry/refuge and a brief hint after the first defeat against that boss.
 
 Read [progression references](../contract-slayers-progression/SKILL.md) when the requested screen depends on domain rules; do not copy formulas into view code. Keep player-facing Spanish names.
+
+## UI/UX tool selection
+
+- Use the installed [Unity UI router](../ui/SKILL.md) when the framework is unclear; pair this skill with [ui-ugui](../ui-ugui/SKILL.md) for the existing runtime Canvas, RectTransform, layout, and prefab work. Use [optimize-text-mesh-pro](../optimize-text-mesh-pro/SKILL.md) for font assets, fallbacks, SDF quality, or TMP rendering cost. These are local skills from [Unity-Technologies/skills](https://github.com/Unity-Technologies/skills); read only the relevant skill and references.
+- Pair with [game-ui-ux](../game-ui-ux/SKILL.md), from [parodyband/game-ui-ux](https://github.com/parodyband/game-ui-ux), for interaction design, visual hierarchy, focus/navigation, accessibility, or a UI critique. Apply its guidance within this project's GDD, approved art direction, existing controls, and validation boundaries.
+- Use the imported [DOTween](https://dotween.demigiant.com/documentation.php) for requested local UI transitions or feedback when existing presentation components do not already cover the behavior. Inspect UiPanelMotion, UiControlFeedback, and UiBarFeedback first; do not migrate them merely because DOTween is installed or let two systems animate the same property. Use `DG.Tweening` and the installed uGUI shortcuts for CanvasGroup fades, Graphic colors, or RectTransform motion. Keep game rules and authoritative values outside tweens.
+- DOTween lives under `Assets/Plugins/Demigiant/DOTween`, with preferences in `Assets/Resources/DOTweenSettings.asset`. Recheck loaded modules and settings before relying on an API: the verified configuration enables uGUI and Safe Mode, while TMP-specific and UI Toolkit modules are disabled. Do not assume Pro or TMP-specific shortcuts; use supported generic `DOTween.To` for TMP properties when needed. Retain tween ownership, cancel or reverse replaced transitions, and clean up owned tweens on disable/destroy. Use unscaled updates where UI must remain responsive independently of game time, and preserve existing interaction/raycast timing and reduced-motion behavior. Consult the installed XML/module sources for API signatures; do not rerun setup or change global defaults for a visual tweak.
 
 ## Reuse and create art
 

@@ -99,12 +99,22 @@ namespace ContractSlayers.Editor
                 Contains((RectTransform)smith.Find("Equipment1"), (RectTransform)controls[1].transform);
                 Contains((RectTransform)smith.Find("Variants"), (RectTransform)controls[2].transform);
                 Contains((RectTransform)smith.Find("Variants"), (RectTransform)controls[3].transform);
+                var ash = (RectTransform)smith.Find("Variants/AshVariant");
+                foreach (string name in new[] { "Name", "State", "RecipeState", "Benefit", "Tradeoff", "CostCoins", "CostIron" })
+                    Inset(ash, (RectTransform)ash.Find(name), 16);
+                foreach (string name in new[] { "Benefit", "Tradeoff" })
+                {
+                    var benefit = ash.Find(name);
+                    Inset((RectTransform)benefit, (RectTransform)benefit.Find("Caption"), 10);
+                    var value = (RectTransform)benefit.Find("Value"); var caption = (RectTransform)benefit.Find("Caption");
+                    Require(-value.anchoredPosition.y + value.rect.height + 4 <= -caption.anchoredPosition.y, "Bonus value and explanation need separate vertical space.");
+                }
                 Contains(canvasRect, (RectTransform)menu);
                 foreach (var graphic in smith.GetComponentsInChildren<UnityEngine.UI.Graphic>()) Require(!graphic.raycastTarget, "Smithy decoration must not block controls: " + graphic.name);
                 Require(before == JsonUtility.ToJson(progression.Profile), "Rendering cannot change balances, ownership or allocation.");
                 if (capturePath != null) Capture(previewCamera, resolution, capturePath);
                 // Returning to another menu must restore the shared action layout.
-                view.RenderMenu(ExpeditionScreen.Record, session, 0);
+                view.RenderMenu(ExpeditionScreen.Pause, session, 0);
                 Require(menu.Find("Actions").GetComponentsInChildren<UnityEngine.UI.LayoutElement>().All(e => !e.ignoreLayout), "Shared menu layout must be restored after the smithy.");
             }
             finally
@@ -117,8 +127,11 @@ namespace ContractSlayers.Editor
             }
         }
 
-        private static void Capture(Camera camera, Vector2 resolution, string path)
+        internal static void Capture(Camera camera, Vector2 resolution, string path)
         {
+            foreach (var canvas in camera.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Canvas>(true)).Where(c => c.worldCamera == camera))
+            { canvas.enabled = false; canvas.enabled = true; }
+            Canvas.ForceUpdateCanvases();
             var target = RenderTexture.GetTemporary((int)resolution.x, (int)resolution.y, 24);
             var previous = RenderTexture.active;
             Texture2D image = null;
@@ -126,6 +139,8 @@ namespace ContractSlayers.Editor
             {
                 var request = new UnityEngine.Rendering.Universal.UniversalRenderPipeline.SingleCameraRequest { destination = target };
                 Require(UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(camera, request), "Installed URP must support the preview request.");
+                UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, request);
+                Canvas.ForceUpdateCanvases();
                 UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, request);
                 RenderTexture.active = target;
                 image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
@@ -143,6 +158,17 @@ namespace ContractSlayers.Editor
                 Vector2 point = parent.InverseTransformPoint(corner);
                 Require(point.x >= parent.rect.xMin - .2f && point.x <= parent.rect.xMax + .2f && point.y >= parent.rect.yMin - .2f && point.y <= parent.rect.yMax + .2f,
                     child.name + " must fit inside " + parent.name);
+            }
+        }
+        internal static void Inset(RectTransform parent, RectTransform child, float padding)
+        {
+            var corners = new Vector3[4]; child.GetWorldCorners(corners);
+            foreach (var corner in corners)
+            {
+                Vector2 point = parent.InverseTransformPoint(corner);
+                Require(point.x >= parent.rect.xMin + padding - .2f && point.x <= parent.rect.xMax - padding + .2f &&
+                    point.y >= parent.rect.yMin + padding - .2f && point.y <= parent.rect.yMax - padding + .2f,
+                    child.name + " needs " + padding + " px inset inside " + parent.name);
             }
         }
         private static void Require(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
