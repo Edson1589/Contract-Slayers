@@ -82,10 +82,15 @@ namespace ContractSlayers.Editor
                 TrialSetup.Set(feedback, "notificationBurst", sparks.GetComponent<UiBurstGraphic>());
                 feedback.Notify(UiSound.Error, "Fixture"); feedback.Advance(.2f);
                 Check(note.activeSelf && note.GetComponent<CanvasGroup>().alpha == 1, "A notification must finish appearing.");
+                feedback.Notify(UiSound.Notice, "Replacement"); feedback.Advance(.2f);
+                Check(note.activeSelf && label.GetComponent<TMPro.TMP_Text>().text == "Replacement", "A newer notification must replace its predecessor.");
                 feedback.Advance(3);
                 Check(!note.activeSelf, "A notification must return to its inactive state.");
+                feedback.Notify(UiSound.Error, "Interrupted"); feedback.enabled = false;
+                typeof(UiFeedback).GetMethod("OnDisable", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(feedback, null);
+                Check(!note.activeSelf && note.GetComponent<CanvasGroup>().alpha == 0, "Disabling feedback must cancel its owned notification.");
             }
-            finally { UnityEngine.Object.DestroyImmediate(obj); }
+            finally { UiArtDirectionChecks.ReleasePreview(obj); UnityEngine.Object.DestroyImmediate(obj); }
         }
 
         private static void CheckControls()
@@ -107,7 +112,7 @@ namespace ContractSlayers.Editor
                 feedback.OnPointerDown(pointer);
                 Check(clicks == 1, "Locked feedback must not activate a disabled action.");
             }
-            finally { UnityEngine.Object.DestroyImmediate(obj); }
+            finally { UiArtDirectionChecks.ReleasePreview(obj); UnityEngine.Object.DestroyImmediate(obj); }
         }
 
         private static void CheckBurst()

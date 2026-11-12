@@ -83,7 +83,7 @@ namespace ContractSlayers.Editor
                 motion.SetVisible(false, 0); motion.Advance(.16f);
                 Check(!obj.activeSelf, "Closing must eventually deactivate the panel.");
             }
-            finally { UnityEngine.Object.DestroyImmediate(obj); }
+            finally { UiArtDirectionChecks.ReleasePreview(obj); UnityEngine.Object.DestroyImmediate(obj); }
         }
 
         private static void CheckBars()

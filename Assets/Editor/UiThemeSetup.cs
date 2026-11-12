@@ -16,11 +16,11 @@ namespace ContractSlayers.Editor
     {
         private const string Art = "Assets/07_UI/Icons/";
         private const string FontPath = "Assets/07_UI/Fonts/Oswald SDF.asset";
-        private static readonly Color Ink = Hex("101316");
-        private static readonly Color Steel = Hex("293039");
-        private static readonly Color Gold = Hex("B79A63");
-        private static readonly Color Paper = Hex("ECE6D9");
-        private static readonly Color Blood = Hex("71333A");
+        private static readonly Color Ink = UiPalette.Ink;
+        private static readonly Color Steel = UiPalette.Steel;
+        private static readonly Color Gold = UiPalette.Gold;
+        private static readonly Color Paper = UiPalette.Paper;
+        private static readonly Color Blood = UiPalette.Blood;
         private static TMP_FontAsset heading;
 
         [MenuItem("Contract Slayers/UI/Apply Dark Fantasy Theme")]
@@ -178,6 +178,7 @@ namespace ContractSlayers.Editor
         private static void StyleGameplay(Transform root)
         {
             var hunter = Card(root, "HunterCard", new Vector2(0, 1), new Vector2(32, -32), new Vector2(478, 340));
+            hunter.GetComponent<UnityEngine.UI.Image>().color = Color.clear;
             Move(root, hunter, "HealthValue", new Vector2(54, -23), new Vector2(395, 28));
             Move(root, hunter, "HealthBar", new Vector2(24, -61), new Vector2(430, 28));
             Move(root, hunter, "StaminaValue", new Vector2(54, -108), new Vector2(395, 28));
@@ -186,6 +187,7 @@ namespace ContractSlayers.Editor
             Decor(hunter, "HealthIcon", "Flask", new Vector2(0, 1), new Vector2(24, -23), new Vector2(22, 28), Gold);
             Decor(hunter, "StaminaIcon", "Sword", new Vector2(0, 1), new Vector2(24, -106), new Vector2(22, 28), Gold);
             var boss = Card(root, "BossCard", new Vector2(1, 1), new Vector2(-32, -32), new Vector2(590, 345));
+            boss.GetComponent<UnityEngine.UI.Image>().color = Color.clear;
             Move(root, boss, "TrainingStatus", new Vector2(24, -20), new Vector2(542, 106));
             Move(root, boss, "DummyHealth", new Vector2(24, -137), new Vector2(542, 26));
             Move(root, boss, "BossPosture", new Vector2(24, -179), new Vector2(542, 12));

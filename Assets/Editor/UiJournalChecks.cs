@@ -43,6 +43,7 @@ namespace ContractSlayers.Editor
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Journal preview requires Edit Mode.");
             var scene = EditorSceneManager.NewPreviewScene();
             string directory = Path.Combine(Path.GetTempPath(), "cs-journal-preview-" + Guid.NewGuid().ToString("N"));
+            GameObject root = null;
             Directory.CreateDirectory(directory);
             try
             {
@@ -71,7 +72,7 @@ namespace ContractSlayers.Editor
                 }
                 if (fixture != Fixture.Blocked) CampaignRules.Synchronize(profile);
                 string before = JsonUtility.ToJson(profile);
-                var root = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath), scene);
+                root = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath), scene);
                 foreach (var camera in root.GetComponentsInChildren<Camera>(true)) camera.enabled = false;
                 var session = root.GetComponentInChildren<TrialSession>(true);
                 typeof(TrialSession).GetProperty("Progression").SetValue(session, progression);
@@ -162,6 +163,7 @@ namespace ContractSlayers.Editor
             }
             finally
             {
+                UiArtDirectionChecks.ReleasePreview(root);
                 EditorSceneManager.ClosePreviewScene(scene);
                 string absolute = Path.GetFullPath(directory);
                 Require(Path.GetDirectoryName(absolute).TrimEnd(Path.DirectorySeparatorChar) == Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar) &&

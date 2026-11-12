@@ -1,4 +1,5 @@
 using System;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 
@@ -28,6 +29,7 @@ namespace ContractSlayers
         [SerializeField] private TMP_Text detailName, detailText, proposal, page, galleryCaption;
         [SerializeField] private TMP_Text[] rewardValues;
         [SerializeField] private TMP_Text[] paymentValues, walletValues;
+        [SerializeField] private TMP_Text[] settingValues;
         [SerializeField] private TMP_Text[] smithWalletValues, smithRanks, smithBonuses;
         [SerializeField] private TMP_Text smithMessage, smithCharges;
         [SerializeField] private UnityEngine.UI.Image paymentMaterial;
@@ -45,11 +47,11 @@ namespace ContractSlayers
         private int previousPhase = -1, previousState = -1;
         private float pulseUntil;
         private ExpeditionScreen lastScreen = (ExpeditionScreen)(-1);
-        private float revealStarted;
+        private Tween rewardReveal;
         private string viewedContract;
         private ExpeditionHud hud;
-        private static readonly Color Gold = new Color(.72f, .60f, .37f);
-        private static readonly Color Paper = new Color(.90f, .84f, .70f);
+        private static readonly Color Gold = UiPalette.Gold;
+        private static readonly Color Paper = UiPalette.Paper;
         private static readonly string[] MaterialLabels = { "HIERROS", "COLMILLOS", "NÚCLEOS", "ACEROS", "ESQUIRLAS" };
 
         private void Awake()
@@ -69,6 +71,7 @@ namespace ContractSlayers
             bool smithOpen = screen == ExpeditionScreen.Smith && !session.Busy;
             bool journalOpen = !session.Busy && (screen == ExpeditionScreen.Record || screen == ExpeditionScreen.Attributes);
             bool illustrated = !session.Busy && (screen == ExpeditionScreen.Main || screen == ExpeditionScreen.Result);
+            bool main = screen == ExpeditionScreen.Main && !session.Busy;
             board.SetActive(contracts);
             smith.SetActive(smithOpen);
             gallery.SetActive(illustrated);
@@ -76,18 +79,35 @@ namespace ContractSlayers
             if (recordPanel != null) recordPanel.SetActive(journalOpen && screen == ExpeditionScreen.Record);
             if (treePanel != null) treePanel.SetActive(journalOpen && screen == ExpeditionScreen.Attributes);
             description.gameObject.SetActive(!contracts && !smithOpen && !journalOpen && (screen != ExpeditionScreen.Options || session.Busy));
-            menu.sizeDelta = contracts || smithOpen || journalOpen ? new Vector2(1680, 1040) : new Vector2(1440, 920);
+            menu.sizeDelta = contracts || smithOpen || journalOpen ? new Vector2(1680, 1040) : main ? new Vector2(1680, 960) : new Vector2(1440, 920);
             var close = (RectTransform)menu.Find("Close");
             close.anchorMin = close.anchorMax = close.pivot = Vector2.one;
             close.anchoredPosition = new Vector2(-40, -42);
             close.sizeDelta = new Vector2(210, 52);
-            ((RectTransform)menu.Find("Title")).sizeDelta = new Vector2(menu.sizeDelta.x - 450, 68);
-            ((RectTransform)menu.Find("GoldRule")).sizeDelta = new Vector2(menu.sizeDelta.x - 128, 1);
-            menu.Find("GuildFooter").gameObject.SetActive(!contracts && !smithOpen && !journalOpen);
+            var heading = menu.Find("Title").GetComponent<TMP_Text>();
+            heading.rectTransform.anchoredPosition = main ? new Vector2(64, -40) : new Vector2(136, -42);
+            heading.rectTransform.sizeDelta = main ? new Vector2(600, 210) : new Vector2(menu.sizeDelta.x - 420, 68);
+            heading.fontSize = heading.fontSizeMax = main ? 66 : 40;
+            heading.fontSizeMin = main ? 60 : 30;
+            if (main) heading.text = "CONTRACT\nSLAYERS";
+            menu.Find("HeaderSeal").gameObject.SetActive(!main);
+            menu.Find("GuildCaption").gameObject.SetActive(false);
+            menu.Find("GuildFooter").gameObject.SetActive(false);
+            var rule = (RectTransform)menu.Find("GoldRule");
+            rule.anchorMin = rule.anchorMax = rule.pivot = new Vector2(0, 1);
+            rule.anchoredPosition = new Vector2(64, main ? -260 : -120);
+            rule.sizeDelta = new Vector2(main ? 560 : menu.sizeDelta.x - 128, 1);
             actionList.anchorMin = actionList.anchorMax = actionList.pivot = smithOpen ? new Vector2(0, 1) : new Vector2(1, 1);
             actionList.anchoredPosition = new Vector2(-48, screen == ExpeditionScreen.Join ? -284 : contracts ? -650 : -180);
             actionList.sizeDelta = new Vector2(480, contracts ? 300 : 600);
             actionList.GetComponent<UnityEngine.UI.VerticalLayoutGroup>().spacing = contracts ? 12 : 20;
+            if (main)
+            {
+                actionList.anchorMin = actionList.anchorMax = actionList.pivot = new Vector2(0, 1);
+                actionList.anchoredPosition = new Vector2(64, -300);
+                actionList.sizeDelta = new Vector2(560, 510);
+                actionList.GetComponent<UnityEngine.UI.VerticalLayoutGroup>().spacing = 14;
+            }
             var roomCode = (RectTransform)menu.Find("RoomCode");
             roomCode.anchoredPosition = new Vector2(-48, -180);
             roomCode.sizeDelta = new Vector2(480, 76);
@@ -96,11 +116,11 @@ namespace ContractSlayers
                 var button = actionIcons[i].transform.parent.GetComponent<UnityEngine.UI.Button>();
                 var caption = button.GetComponentInChildren<TMP_Text>(true);
                 caption.font = smithOpen ? smithRanks[0].font : description.font;
-                caption.color = description.color;
+                caption.color = button.interactable ? description.color : UiPalette.Muted;
                 caption.textWrappingMode = TextWrappingModes.Normal;
                 actionIcons[i].color = Gold;
                 var element = button.GetComponent<UnityEngine.UI.LayoutElement>();
-                element.preferredHeight = contracts ? 52 : 80;
+                element.preferredHeight = contracts ? 52 : main ? 76 : 80;
                 element.ignoreLayout = smithOpen || journalOpen || contracts && i < 2;
                 if (element.ignoreLayout)
                 {
@@ -111,17 +131,39 @@ namespace ContractSlayers
                 else
                 {
                     var rect = (RectTransform)button.transform;
-                    rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 1);
+                    rect.anchorMin = rect.anchorMax = rect.pivot = main ? new Vector2(0, 1) : new Vector2(1, 1);
                 }
-                var colors = button.colors;
-                colors.normalColor = i == (contracts ? 2 : 0) ? new Color(.44f, .2f, .23f) : new Color(.16f, .19f, .22f);
-                button.colors = colors;
+                button.colors = UiPalette.ButtonColors(i == (contracts ? 2 : 0));
             }
             bool tiles = illustrated && screen != ExpeditionScreen.Main;
             description.rectTransform.anchoredPosition = new Vector2(64, tiles ? -590 : illustrated ? -466 : -180);
             description.rectTransform.sizeDelta = new Vector2(800, tiles ? 260 : illustrated ? 350 : 650);
-            if (screen != lastScreen) { lastScreen = screen; revealStarted = Time.unscaledTime; }
+            if (main)
+            {
+                description.rectTransform.anchoredPosition = new Vector2(64, -830);
+                description.rectTransform.sizeDelta = new Vector2(620, 84);
+            }
+            var galleryRect = (RectTransform)gallery.transform;
+            galleryRect.anchoredPosition = main ? new Vector2(816, -142) : new Vector2(64, -150);
+            galleryRect.sizeDelta = main ? new Vector2(800, 680) : new Vector2(800, 270);
+            galleryPortrait.rectTransform.anchoredPosition = main ? new Vector2(60, 0) : new Vector2(534, -12);
+            galleryPortrait.rectTransform.sizeDelta = main ? new Vector2(680, 680) : new Vector2(246, 246);
+            gallery.transform.Find("Plate").gameObject.SetActive(!main);
+            gallery.transform.Find("GuildMark").gameObject.SetActive(false);
+            galleryCaption.gameObject.SetActive(!main);
+            if (screen != lastScreen)
+            {
+                lastScreen = screen;
+                rewardReveal?.Kill(); rewardReveal = null;
+                rewards.transform.localScale = Vector3.one;
+                if (tiles)
+                {
+                    rewards.transform.localScale = Vector3.one * .98f;
+                    rewardReveal = rewards.transform.DOScale(1, .24f).SetEase(Ease.OutCubic).SetUpdate(true).SetTarget(this).SetAutoKill(false).Pause();
+                }
+            }
             if (session.Busy) return;
+            if (screen == ExpeditionScreen.Options) RenderOptions(session.Options);
             for (int i = 0; i < actionIcons.Length; i++)
                 actionIcons[i].sprite = screen == ExpeditionScreen.Smith && i < 2 ? equipmentIcons[i] :
                     screen == ExpeditionScreen.Record && i < 3 ? abilityIcons[i] : equipmentIcons[3];
@@ -133,20 +175,18 @@ namespace ContractSlayers
             galleryCaption.text = screen == ExpeditionScreen.Result ? session.Contract.Boss.DisplayName : "CINCO SELLOS.\nUN JURAMENTO.";
             resultSeal.gameObject.SetActive(screen == ExpeditionScreen.Result);
             if (screen == ExpeditionScreen.Main)
-                description.text = "Acepta un contrato. Prepara tu acero. Regresa con el sello.\n\n" + session.Status + "\n" + session.Progression?.Message;
+                description.text = session.Status + (string.IsNullOrEmpty(session.Progression?.Message) ? "" : "\n" + session.Progression.Message);
             else
             {
                 bool victory = session.DisplayedResult == AttemptPhase.Victory;
                 var receipt = session.AppliedReward;
                 resultSeal.color = victory ? Gold : new Color(.65f, .25f, .28f);
-                galleryCaption.text = victory ? receipt != null && !receipt.Eligible ? "VICTORIA SIN PARTICIPACIÓN" : "VICTORIA · CONTRATO COMPLETADO" :
-                    session.DisplayedResult == AttemptPhase.Abandoned ? "CONTRATO ABANDONADO" : "CAÍDO, PERO NO OLVIDADO";
+                galleryCaption.text = session.Contract.Boss.DisplayName;
                 SetRewards(new[] { receipt == null ? "—\nMONEDAS" : $"+{receipt.Coins}\nMONEDAS",
                     receipt == null ? "—\nMATERIALES" : $"+{receipt.Iron + receipt.Fangs + receipt.Cores + receipt.CryptSteel + receipt.RuinShards}\n" + MaterialLabels[session.Contract.BossNumber - 1],
                     receipt == null ? "—\nFRAGMENTOS" : $"+{receipt.GuildFragments}\nFRAGMENTOS" });
                 rewardIcons[0].sprite = equipmentIcons[4];
-                rewardIcons[1].sprite = materialIcons[receipt == null || receipt.Iron > 0 ? 0 : receipt.Fangs > 0 ? 1 : 2];
-                rewardIcons[2].sprite = equipmentIcons[3];
+                rewardIcons[1].sprite = materialIcons[Mathf.Clamp(session.Contract.BossNumber - 1, 0, materialIcons.Length - 1)];
                 description.text = session.ResultDescription;
                 if (session.IsOnline) description.text += session.PaymentsSaved ? "\nRegreso coordinado por el anfitrión." : "\nEsperando guardado de todos los pagos.";
             }
@@ -158,6 +198,17 @@ namespace ContractSlayers
             for (int i = 0; i < rewardValues.Length; i++) rewardValues[i].text = values[i];
         }
 
+        public void RenderOptions(ExpeditionOptions options)
+        {
+            if (settingValues == null || settingValues.Length != 6) return;
+            settingValues[0].text = options.HorizontalSensitivity.ToString("0.00");
+            settingValues[1].text = options.VerticalSensitivity.ToString("0.00");
+            settingValues[2].text = Mathf.RoundToInt(options.MasterVolume * 100) + "%";
+            settingValues[3].text = Mathf.RoundToInt(options.MusicVolume * 100) + "%";
+            settingValues[4].text = Mathf.RoundToInt(options.EffectsVolume * 100) + "%";
+            settingValues[5].text = Mathf.RoundToInt(options.InterfaceVolume * 100) + "%";
+        }
+
         private static void RenderWallet(TMP_Text[] values, PlayerProfile profile)
         {
             values[0].text = profile.Coins.ToString();
@@ -166,6 +217,8 @@ namespace ContractSlayers
             values[3].text = profile.Iron.ToString();
             values[4].text = profile.Fangs.ToString();
             values[5].text = profile.Cores.ToString();
+            if (values.Length > 6) values[6].text = profile.CryptSteel.ToString();
+            if (values.Length > 7) values[7].text = profile.RuinShards.ToString();
         }
 
         private void RenderBoard(TrialSession session, int selected)
@@ -194,7 +247,7 @@ namespace ContractSlayers
                 poster.Frame.color = index == selected ? Gold : new Color(.35f, .28f, .20f, .65f);
                 poster.Coins.text = contract.ExpectedCoins.ToString();
                 poster.Materials.text = "2";
-                poster.Material.sprite = materialIcons[contract.ExpectedIron > 0 ? 0 : contract.ExpectedFangs > 0 ? 1 : 2];
+                poster.Material.sprite = materialIcons[Mathf.Clamp(contract.BossNumber - 1, 0, materialIcons.Length - 1)];
                 poster.Experience.text = contract.ExpectedGuildFragments + " FG";
                 // Locked posters remain inspectable; proposal/confirmation keep their existing validation.
                 poster.Button.interactable = true;
@@ -216,7 +269,7 @@ namespace ContractSlayers
             paymentValues[0].text = proposed.ExpectedCoins + " MONEDAS";
             paymentValues[1].text = "2 " + HuntResultRules.Materials[proposed.BossNumber - 1].ToUpperInvariant();
             paymentValues[2].text = proposed.ExpectedGuildFragments + " FRAGMENTO DE GREMIO";
-            paymentMaterial.sprite = materialIcons[proposed.ExpectedIron > 0 ? 0 : proposed.ExpectedFangs > 0 ? 1 : 2];
+            paymentMaterial.sprite = materialIcons[Mathf.Clamp(proposed.BossNumber - 1, 0, materialIcons.Length - 1)];
             RenderWallet(walletValues, session.Progression.Profile);
         }
 
@@ -251,7 +304,7 @@ namespace ContractSlayers
             staminaValue.text = $"{hunter.Stamina:0} / {hunter.MaxStamina:0}";
             combatStatus.text = hunter.IsDowned ? $"DERRIBADO · {hunter.DownedSeconds:0.0}s" : hunter.IsSpectating ? "ESPECTADOR" : "";
             for (int i = 0; i < flasks.Length; i++) flasks[i].color = i < hunter.HealingCharges ? Paper : new Color(.4f, .4f, .4f, .35f);
-            abilityIcon.sprite = abilityIcons[hunter.EquippedAbility == ActiveAbility.Replica ? 0 : Mathf.Clamp((int)hunter.EquippedAbility, 0, abilityIcons.Length - 1)];
+            abilityIcon.sprite = abilityIcons[Mathf.Clamp((int)hunter.EquippedAbility, 0, abilityIcons.Length - 1)];
             cooldown.fillAmount = Mathf.Clamp01(hunter.AbilityCooldownSeconds / hunter.TechniqueCooldown);
             abilityText.text = CampaignRules.AbilityName(hunter.EquippedAbility) + (hunter.ChallengePending ? " · PENDIENTE" :
                 hunter.AbilityActiveSeconds > 0 ? $" · ACTIVO {hunter.AbilityActiveSeconds:0}s" : hunter.AbilityCooldownSeconds > 0 ? $" · {hunter.AbilityCooldownSeconds:0}s" : " · E");
@@ -299,9 +352,10 @@ namespace ContractSlayers
 
         private void LateUpdate()
         {
-            if (!rewards.activeInHierarchy) return;
-            float t = Mathf.Clamp01((Time.unscaledTime - revealStarted) / .3f);
-            rewards.transform.localScale = Vector3.one * Mathf.Lerp(.96f, 1, Mathf.SmoothStep(0, 1, t));
+            if (rewardReveal != null && rewards.activeInHierarchy)
+                rewardReveal.Goto(rewardReveal.Elapsed() + Time.unscaledDeltaTime, false);
         }
+
+        private void OnDisable() { rewardReveal?.Kill(); rewardReveal = null; lastScreen = (ExpeditionScreen)(-1); }
     }
 }

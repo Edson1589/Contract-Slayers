@@ -6,19 +6,22 @@ Design: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 
 Stylized dark fantasy: blackened steel, dark red accents, aged gold, parchment, and readable semicaricatured boss silhouettes. Reserve gold primarily for selection/progress and add shape/contrast for critical warnings. Refuge lighting is warm; parchment posters hold boss renders. Keep panels quieter than the gameplay information they support.
 
-UiThemeSetup and UiIllustratedSetup establish these colors:
+`UiPalette` supplies shared colors to runtime presentation and editor builders. The November 12 art direction uses:
 
 | Role | Existing values |
 | --- | --- |
-| Ink / dark panel | #101316; illustrated #191B20 |
-| Steel | #293039 |
-| Aged gold | #B79A63 |
-| Light text / parchment | #ECE6D9 / #D6C39A |
-| Blood accent | #71333A; illustrated #81323B |
+| Ink / dark panel | #101216 |
+| Steel | #242A32 |
+| Aged gold | #C4A66A |
+| Light text / parchment | #EFE8DA / #D6C39A |
+| Muted text | #ADB4BD |
+| Blood accent | #702F39 |
 
-Use the affected component's existing palette consistently; these are observed tokens, not a new theming framework. Headings use Assets/07_UI/Fonts/Oswald SDF.asset with Spanish glyphs and licensed source alongside it. Body text uses the existing LiberationSans SDF asset/fallback. Reuse fonts and licenses; do not replace a font solely to add a screen.
+Use these existing shared tokens; parchment is reserved for contract posters, while other panels use steel surfaces and restrained borders. Headings use Assets/07_UI/Fonts/Oswald SDF.asset with Spanish glyphs and licensed source alongside it. Body text uses the existing LiberationSans SDF asset/fallback. Reuse fonts and licenses; do not replace a font solely to add a screen.
 
 Current CanvasScaler reference is 1920×1080 with Expand. Recheck the affected Canvas; use responsive anchors/layout and inspect overflow at supported resolutions and text scales. Do not hardcode every panel to a screenshot size. Compact HUD should leave nearby floor, boss weapon, and movement routes visible.
+
+User decision, November 12: `HunterCard` and `BossCard` have fully transparent background Images. Preserve their bars, text, icons and feedback; editor builders must not restore black panel backgrounds.
 
 ## Existing implementation touchpoints
 
@@ -34,8 +37,14 @@ Current CanvasScaler reference is 1920×1080 with Expand. Recheck the affected C
 | Assets/Editor/UiIllustratedSetup.cs | Poster/resource generation, portrait rendering, illustrated setup, and Check method |
 | Assets/Editor/UiFeedbackSetup.cs | Feedback setup; inspect affected targets before running |
 | Assets/Editor/UiThemeChecks.cs and UiFeedbackChecks.cs | Focused existing edit-mode checks; review assumptions before reuse |
+| Assets/Editor/UiArtDirectionSetup.cs | Unified styling of the shared prefab and standalone TestArena UI, with preserved bindings/events |
+| Assets/Editor/UiArtDirectionChecks.cs | Isolated focus/settings checks and synthetic HUD previews |
 
 Do not run a broad Apply method to tweak one panel. UiThemeSetup.Apply also touches the trial scene, and UiIllustratedSetup.Apply regenerates art/portraits. Inspect their scope and keep mutations within the requested targets. Existing check assumptions about three abilities, difficulty, or XP must be updated when those consumers change; an old passing check cannot establish v0.2 acceptance.
+
+For an authorized full UI restyle, `UiArtDirectionSetup.Apply` reapplies the existing menu spacing before the final style. Earlier builders alone do not restore the final art direction. It does not regenerate portraits. `RenderPortrait(index, overwrite: true)` refreshes an existing portrait while preserving its GUID; its isolated URP capture bakes preview meshes, samples an idle pose and retains alpha. Never change source rigs or their runtime culling bounds to frame a UI portrait.
+
+Panel, press, notification and reward tweens are owned by their presentation component. They remain paused and advance individually through unscaled time or explicit edit-mode `Advance` calls; do not also auto-play them or drive global DOTween updates. Kill owned tweens on replacement/disable. Settings readouts show actual option values; focus recovery keeps a valid selection and skips unavailable actions. Five material sprites, four technique sprites and eight board wallet values have separate bindings.
 
 ## Existing art inventory
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "Contract Slayers UI"
-  short_description: "Illustrated uGUI, compact HUD, and reusable icon art"
+  short_description: "Unified dark fantasy uGUI, compact HUD, and reusable art"
   default_prompt: "Use $contract-slayers-ui to update the requested screen using the existing visual style and reusable assets under GDD v0.2."

@@ -38,6 +38,7 @@ namespace ContractSlayers.Editor
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Smithy preview requires Edit Mode.");
             var scene = EditorSceneManager.NewPreviewScene();
             string directory = Path.Combine(Path.GetTempPath(), "cs-smith-preview-" + Guid.NewGuid().ToString("N"));
+            GameObject root = null;
             Directory.CreateDirectory(directory);
             try
             {
@@ -59,7 +60,7 @@ namespace ContractSlayers.Editor
                 }
                 string before = JsonUtility.ToJson(profile);
                 var asset = AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath);
-                var root = (GameObject)PrefabUtility.InstantiatePrefab(asset, scene);
+                root = (GameObject)PrefabUtility.InstantiatePrefab(asset, scene);
                 foreach (var camera in root.GetComponentsInChildren<Camera>(true)) camera.enabled = false;
                 var session = root.GetComponentInChildren<TrialSession>(true);
                 typeof(TrialSession).GetProperty("Progression").SetValue(session, progression);
@@ -119,6 +120,7 @@ namespace ContractSlayers.Editor
             }
             finally
             {
+                UiArtDirectionChecks.ReleasePreview(root);
                 EditorSceneManager.ClosePreviewScene(scene);
                 string absolute = Path.GetFullPath(directory);
                 Require(Path.GetDirectoryName(absolute).TrimEnd(Path.DirectorySeparatorChar) == Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar) &&
@@ -127,12 +129,12 @@ namespace ContractSlayers.Editor
             }
         }
 
-        internal static void Capture(Camera camera, Vector2 resolution, string path)
+        internal static void Capture(Camera camera, Vector2 resolution, string path, bool transparent = false)
         {
             foreach (var canvas in camera.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Canvas>(true)).Where(c => c.worldCamera == camera))
             { canvas.enabled = false; canvas.enabled = true; }
             Canvas.ForceUpdateCanvases();
-            var target = RenderTexture.GetTemporary((int)resolution.x, (int)resolution.y, 24);
+            var target = RenderTexture.GetTemporary((int)resolution.x, (int)resolution.y, 24, RenderTextureFormat.ARGB32);
             var previous = RenderTexture.active;
             Texture2D image = null;
             try
@@ -143,9 +145,12 @@ namespace ContractSlayers.Editor
                 Canvas.ForceUpdateCanvases();
                 UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(camera, request);
                 RenderTexture.active = target;
-                image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+                image = new Texture2D(target.width, target.height, transparent ? TextureFormat.RGBA32 : TextureFormat.RGB24, false);
                 image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0); image.Apply();
-                Require(image.GetPixels32().Where((_, i) => i % 41 == 0).Distinct().Count() > 40, "Capture must contain rendered UI, not only the clear color.");
+                if (transparent) Require(image.GetPixels32().Any(pixel => pixel.a == 0) && image.GetPixels32().Count(pixel => pixel.a > 0) > image.width * image.height / 100,
+                    "Portrait must contain a readable silhouette and transparent surroundings.");
+                else Require(image.GetPixels32().Where((_, i) => i % 41 == 0).Distinct().Count() > 40, "Capture must contain rendered UI, not only the clear color.");
+                Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
                 File.WriteAllBytes(path, image.EncodeToPNG());
             }
             finally { RenderTexture.active = previous; if (image != null) UnityEngine.Object.DestroyImmediate(image); RenderTexture.ReleaseTemporary(target); }

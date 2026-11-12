@@ -8,7 +8,7 @@ namespace ContractSlayers.Editor
 {
     public static class UiSmithSetup
     {
-        private static readonly Color Gold = Hex("B79A63"), Paper = Hex("ECE6D9"), Muted = Hex("A5ADB5");
+        private static readonly Color Gold = UiPalette.Gold, Paper = UiPalette.Paper, Muted = UiPalette.Muted;
         private static TMP_FontAsset Heading => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/07_UI/Fonts/Oswald SDF.asset");
         private static TMP_FontAsset Body => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
 

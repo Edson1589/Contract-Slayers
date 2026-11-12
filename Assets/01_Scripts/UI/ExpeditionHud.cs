@@ -61,13 +61,17 @@ namespace ContractSlayers
             music.onValueChanged.AddListener(value => { session.Options.MusicVolume = value; ApplyOptions(); });
             effects.onValueChanged.AddListener(value => { session.Options.EffectsVolume = value; ApplyOptions(); });
             if (interfaceVolume != null) interfaceVolume.onValueChanged.AddListener(value =>
-            { session.Options.InterfaceVolume = value; feedback?.Play(UiSound.Click); });
+            { session.Options.InterfaceVolume = value; presentation?.RenderOptions(session.Options); feedback?.Play(UiSound.Click); });
             invert.onValueChanged.AddListener(value => { session.Options.InvertY = value; ApplyOptions(); });
             back.onClick.AddListener(() => Show(screen == ExpeditionScreen.Options ? optionsReturn : ExpeditionScreen.None));
             Show(ExpeditionScreen.Main);
         }
 
-        private void ApplyOptions() => session.Options.Apply(cameraDriver);
+        private void ApplyOptions()
+        {
+            session.Options.Apply(cameraDriver);
+            presentation?.RenderOptions(session.Options);
+        }
         private void OnMenuChanged(bool open)
         {
             if (changing) return;
@@ -97,6 +101,20 @@ namespace ContractSlayers
         }
 
         private void OpenOptions() { optionsReturn = screen; Show(ExpeditionScreen.Options); }
+        private void FocusMenu(UnityEngine.EventSystems.EventSystem events)
+        {
+            if (events == null || screen == ExpeditionScreen.None || session.Busy) return;
+            var current = events.currentSelectedGameObject;
+            if (current != null && current.activeInHierarchy && current.transform.IsChildOf(panel.transform) &&
+                current.TryGetComponent<UnityEngine.UI.Selectable>(out var selected) && selected.IsInteractable()) return;
+            UnityEngine.UI.Selectable first = screen == ExpeditionScreen.Options ? horizontal :
+                screen == ExpeditionScreen.Join ? roomCodeInput : null;
+            if (first == null)
+                foreach (var action in actions)
+                    if (action.gameObject.activeInHierarchy && action.IsInteractable()) { first = action; break; }
+            if (first == null && back.gameObject.activeInHierarchy) first = back;
+            events.SetSelectedGameObject(first != null ? first.gameObject : null);
+        }
         public void BrowseTreeNode(int node)
         {
             if (screen != ExpeditionScreen.Attributes || session.Busy || node < 0 || node >= 20) return;
@@ -309,6 +327,7 @@ namespace ContractSlayers
             }
             if (session.UsingTestProfile) body.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + body.text;
             presentation?.RenderMenu(screen, session, contractIndex);
+            FocusMenu(UnityEngine.EventSystems.EventSystem.current);
         }
 
         private void Emit(TrainingAttack attack) { Show(ExpeditionScreen.None); session.StopPractice(); input.RequestTestAttack(attack); }

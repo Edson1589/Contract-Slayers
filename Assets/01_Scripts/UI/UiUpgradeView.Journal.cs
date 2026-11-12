@@ -98,9 +98,7 @@ namespace ContractSlayers
             label.color = button.interactable ? description.color : JournalMuted;
             actionIcons[index].sprite = icon;
             actionIcons[index].color = button.interactable ? Gold : JournalLocked;
-            var colors = button.colors;
-            colors.normalColor = index == 2 ? new Color(.38f, .29f, .16f) : new Color(.16f, .19f, .22f);
-            button.colors = colors;
+            button.colors = UiPalette.ButtonColors(index == 2);
         }
 
         private void RenderTree(TrialSession session)

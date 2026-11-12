@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DG.Tweening;
 using TMPro;
 using UnityEngine;
 
@@ -19,7 +20,7 @@ namespace ContractSlayers
         private readonly float[] nextSound = new float[(int)UiSound.Count];
         private readonly HashSet<string> rewards = new HashSet<string>();
         private readonly UiSound[] activeCue = new UiSound[3];
-        private float noticeAge = 3;
+        private Sequence noticeTween;
         private HunterController observedHunter;
         private BossController observedBoss;
         private int phase;
@@ -27,7 +28,7 @@ namespace ContractSlayers
         private HunterLifeState life;
         private bool abilityCooling;
         private bool watchingConnection;
-        public static readonly Color Gold = new Color(.72f, .60f, .39f);
+        public static readonly Color Gold = UiPalette.Gold;
         public static readonly Color Red = new Color(.82f, .30f, .32f);
         public float Volume => session != null ? Mathf.Clamp01(session.Options.InterfaceVolume) : .75f;
 
@@ -64,9 +65,14 @@ namespace ContractSlayers
             if (notification == null) return;
             notificationText.text = message;
             notificationAccent.color = cue == UiSound.Error ? Red : Gold;
-            noticeAge = 0;
+            noticeTween?.Kill();
             notification.gameObject.SetActive(true);
             notification.alpha = 0;
+            notification.transform.localScale = Vector3.one * .99f;
+            noticeTween = DOTween.Sequence().SetUpdate(true).SetTarget(this).SetAutoKill(false).Pause();
+            noticeTween.Append(notification.DOFade(1, .15f))
+                .Join(notification.transform.DOScale(1, .15f).SetEase(Ease.OutCubic))
+                .AppendInterval(2.15f).Append(notification.DOFade(0, .3f));
             notificationBurst.Emit(notificationAccent.color);
         }
 
@@ -99,11 +105,19 @@ namespace ContractSlayers
         public void Advance(float seconds)
         {
             if (notification == null || !notification.gameObject.activeSelf) return;
-            noticeAge += Mathf.Max(0, seconds);
-            float alpha = Mathf.Clamp01(noticeAge / .15f) * Mathf.Clamp01((2.6f - noticeAge) / .3f);
-            notification.alpha = alpha;
-            notification.transform.localScale = Vector3.one * Mathf.Lerp(.98f, 1, Mathf.Clamp01(noticeAge / .2f));
-            if (noticeAge >= 2.6f) notification.gameObject.SetActive(false);
+            if (noticeTween == null) return;
+            noticeTween.Goto(noticeTween.Elapsed() + Mathf.Max(0, seconds), false);
+            if (noticeTween.IsComplete())
+            {
+                notification.gameObject.SetActive(false);
+                noticeTween.Kill(); noticeTween = null;
+            }
+        }
+
+        private void OnDisable()
+        {
+            noticeTween?.Kill(); noticeTween = null;
+            if (notification != null) { notification.alpha = 0; notification.gameObject.SetActive(false); }
         }
 
         private void ObserveHud()

@@ -42,9 +42,7 @@ namespace ContractSlayers
                 var rect = (RectTransform)button.transform;
                 rect.anchoredPosition = positions[i]; rect.sizeDelta = new Vector2(i < 2 ? 322 : i == 4 ? 400 : 366, 52);
                 actionIcons[i].sprite = i < 2 ? equipmentIcons[i] : i == 2 ? smithAshFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite : i == 3 ? equipmentIcons[0] : experienceSymbol;
-                var colors = button.colors;
-                colors.normalColor = i < 3 ? new Color(.44f, .20f, .23f) : new Color(.16f, .19f, .22f);
-                button.colors = colors;
+                button.colors = UiPalette.ButtonColors(i < 3);
             }
             for (int i = 0; i < 2; i++)
             {

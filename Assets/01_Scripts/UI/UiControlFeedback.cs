@@ -1,3 +1,4 @@
+using DG.Tweening;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -17,6 +18,8 @@ namespace ContractSlayers
         private bool pressed;
         private float flash;
         private Color tint;
+        private Tween scaleTween;
+        private Vector3 targetScale = Vector3.one;
         public UiSound Cue { get => cue; set => cue = value; }
         public string BlockedMessage { get; set; } = "ACCIÓN BLOQUEADA · Revisa requisitos y estado de la sala.";
 
@@ -26,7 +29,7 @@ namespace ContractSlayers
             feedback = GetComponentInParent<UiFeedback>();
             hovered = selected = pressed = false;
             flash = 0; tint = UiFeedback.Gold;
-            transform.localScale = Vector3.one;
+            targetScale = transform.localScale = Vector3.one;
             if (glow != null) glow.color = Color.clear;
         }
 
@@ -64,16 +67,27 @@ namespace ContractSlayers
         public void Advance(float seconds)
         {
             flash = Mathf.Max(0, flash - Mathf.Max(0, seconds));
-            var target = Vector3.one * (pressed && control is UnityEngine.UI.Button ? .975f : 1);
-            if ((transform.localScale - target).sqrMagnitude > .000001f)
-                transform.localScale = Vector3.Lerp(transform.localScale, target, Mathf.Clamp01(seconds * 25));
+            bool enabled = control != null && control.IsInteractable();
+            var target = Vector3.one * (pressed && enabled && control is UnityEngine.UI.Button ? .98f : 1);
+            if (target != targetScale)
+            {
+                scaleTween?.Kill(); targetScale = target;
+                scaleTween = transform.DOScale(target, .1f).SetEase(Ease.OutCubic).SetUpdate(true).SetTarget(this).SetAutoKill(false).Pause();
+            }
+            if (scaleTween != null) scaleTween.Goto(scaleTween.Elapsed() + Mathf.Max(0, seconds), false);
             if (glow == null) return;
             var color = tint;
-            color.a = flash > 0 ? flash / .3f * .25f : (hovered || selected) ? .09f : 0;
+            color.a = flash > 0 ? flash / .3f * .25f : enabled && (hovered || selected) ?
+                (glow.rectTransform.rect.width <= 6 ? .9f : .12f) : 0;
             var next = Color.Lerp(glow.color, color, Mathf.Clamp01(seconds * 22));
             if ((Vector4)(next - glow.color) != Vector4.zero) glow.color = next;
         }
 
-        private void OnDisable() { transform.localScale = Vector3.one; pressed = hovered = selected = false; }
+        private void OnDisable()
+        {
+            scaleTween?.Kill(); scaleTween = null;
+            targetScale = transform.localScale = Vector3.one;
+            pressed = hovered = selected = false;
+        }
     }
 }
