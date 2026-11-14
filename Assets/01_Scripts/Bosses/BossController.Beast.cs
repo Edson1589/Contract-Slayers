@@ -37,7 +37,7 @@ namespace ContractSlayers
             }
             var offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
             if (offset.magnitude > definition.DetectionRange) { Target = null; State = BossState.Idle; return; }
-            var pattern = definition.Sequence(SequenceNumber, Phase, Difficulty);
+            var pattern = BeastRules.PatternAtRange(SequenceNumber, Phase, offset.magnitude, definition.PreferredDistance);
             float range = pattern == BossPattern.Charge ? definition.ChargeDistance : pattern == BossPattern.Leap ? definition.LeapDistance : definition.PreferredDistance;
             if (offset.sqrMagnitude > 0.001f)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), definition.TurnSpeed * Runner.DeltaTime);
@@ -52,11 +52,13 @@ namespace ContractSlayers
 
         private void PrepareBeastStrike()
         {
+            // Retarget only before the second scrape; the replicated destination then stays committed.
+            if (Pattern == BossPattern.Charge && Step == 1) SelectTarget();
             ashHitbox.BeginStrike();
             MotionOrigin = MotionDestination = transform.position;
             if (Pattern == BossPattern.Charge || Pattern == BossPattern.Leap)
             {
-                Vector3 offset = Vector3.ProjectOnPlane(Target.transform.position - MotionOrigin, Vector3.up);
+                Vector3 offset = LivingTarget() ? Vector3.ProjectOnPlane(Target.transform.position - MotionOrigin, Vector3.up) : transform.forward;
                 Vector3 direction = offset.sqrMagnitude > 0.001f ? offset.normalized : transform.forward;
                 transform.rotation = Quaternion.LookRotation(direction);
                 Vector3 requested = Pattern == BossPattern.Charge ? MotionOrigin + direction * definition.ChargeDistance :

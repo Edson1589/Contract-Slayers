@@ -111,6 +111,22 @@ namespace ContractSlayers.Editor
                 label.font = Body; label.fontSize = label.fontSizeMax = 22; label.fontSizeMin = 18;
             }
             data.ApplyModifiedPropertiesWithoutUndo();
+            ConfigureHeathOption(view);
+        }
+
+        public static void ConfigureHeathOption(UiUpgradeView view)
+        {
+            var data = new SerializedObject(view);
+            var smith = ((GameObject)data.FindProperty("smith").objectReferenceValue).transform;
+            Text(smith, "VariantHeading", "02  /  ESPADAS", 800, -122, 410, 32, 21, Gold, true);
+            var image = Image(smith, "VariantNext", "Parchment", 1230, -116, 370, 42, Gold);
+            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Surface.png"); image.color = Color.white;
+            image.raycastTarget = true;
+            var button = image.GetComponent<UnityEngine.UI.Button>() ?? image.gameObject.AddComponent<UnityEngine.UI.Button>();
+            button.targetGraphic = image; button.colors = UiPalette.ButtonColors(false);
+            Text(image.transform, "Caption", "Ver amuletos", 12, -4, 346, 32, 20, Paper, true).alignment = TextAlignmentOptions.Center;
+            Set(data, "smithVariantNext", button);
+            data.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void Benefit(Transform parent, string name, string value, string caption, float x, float y, Color color)

@@ -15,6 +15,7 @@ namespace ContractSlayers
         [SerializeField] private SmithUpgradeCard[] smithCards;
         [SerializeField] private TMP_Text smithRecipeState, smithGuildState, smithAshState, smithCraftCoins, smithCraftIron, smithRecipeHint;
         [SerializeField] private UnityEngine.UI.Image smithGuildFrame, smithAshFrame;
+        [SerializeField] private UnityEngine.UI.Button smithVariantNext;
         private static readonly Color SmithWarning = new Color(.95f, .64f, .50f);
 
         public static string SmithAvailability(PlayerProfile profile, EquipmentSlot slot, bool canSave)
@@ -31,6 +32,7 @@ namespace ContractSlayers
 
         private void RenderSmithCards(TrialSession session)
         {
+            if (hud == null) hud = GetComponent<ExpeditionHud>();
             var profile = session.Progression.Profile;
             RenderWallet(smithWalletValues, profile);
             actionList.anchoredPosition = new Vector2(40, -140);
@@ -64,25 +66,47 @@ namespace ContractSlayers
                 for (int pip = 0; pip < card.Ranks.Length; pip++) card.Ranks[pip].color = pip < rank ? Gold : new Color(.25f, .28f, .31f);
                 SetSmithButton(i, maximum ? "RANGO MÁXIMO" : "Mejorar a rango " + next);
             }
-            bool recipe = profile.Recipes.Contains(CampaignRules.BossIds[0]);
+            bool amulet = hud.SmithAmulet;
+            var materialBadge = smith.transform.Find("Wallet/Resource3");
+            materialBadge.Find("Caption").GetComponent<TMP_Text>().text = amulet ? "COLMILLOS ENDURECIDOS" : "HIERROS DE CENIZA";
+            materialBadge.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = materialIcons[amulet ? 1 : 0];
+            smithWalletValues[3].text = (amulet ? profile.Fangs : profile.Iron).ToString();
+            bool owned = amulet ? profile.HeathAmuletOwned : profile.AshSwordOwned;
+            bool equipped = amulet ? profile.HeathAmuletEquipped : profile.AshSwordEquipped;
+            int material = amulet ? profile.Fangs : profile.Iron;
+            string piece = amulet ? "amuleto" : "espada";
+            bool recipe = profile.Recipes.Contains(CampaignRules.BossIds[amulet ? 1 : 0]);
+            smith.transform.Find("VariantHeading").GetComponent<TMP_Text>().text = amulet ? "02  /  AMULETOS" : "02  /  ESPADAS";
+            smithGuildFrame.transform.Find("Name").GetComponent<TMP_Text>().text = amulet ? "INSIGNIA DEL GREMIO" : "ESPADA DEL GREMIO";
+            smithAshFrame.transform.Find("Name").GetComponent<TMP_Text>().text = amulet ? "AMULETO DEL BREZAL" : "ESPADA DE CENIZA";
+            smithAshFrame.transform.Find("Benefit/Value").GetComponent<TMP_Text>().text = amulet ? "+8%" : "+6%";
+            smithAshFrame.transform.Find("Benefit/Caption").GetComponent<TMP_Text>().text = amulet ? "Primer golpe tras evasión · 2 s" : "Primer golpe tras parry · 2 s";
+            smithAshFrame.transform.Find("Tradeoff/Value").GetComponent<TMP_Text>().text = amulet ? "+5%" : "−2%";
+            smithAshFrame.transform.Find("Tradeoff/Caption").GetComponent<TMP_Text>().text = amulet ? "Coste base de esquiva" : "Otros golpes de espada";
+            smithAshFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = amulet ? materialIcons[1] : recordTechniques[(int)ActiveAbility.Replica].Icon.sprite;
+            smithAshFrame.transform.Find("IronIcon").GetComponent<UnityEngine.UI.Image>().sprite = materialIcons[amulet ? 1 : 0];
+            smithGuildFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = amulet ? experienceSymbol : equipmentIcons[0];
+            actionIcons[2].sprite = smithAshFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite;
+            actionIcons[3].sprite = smithGuildFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite;
+            smithVariantNext.GetComponentInChildren<TMP_Text>(true).text = amulet ? "Ver espadas" : "Ver amuletos";
             smithAshFrame.transform.Find("RecipeLock").gameObject.SetActive(!recipe);
-            smithRecipeState.text = profile.AshSwordOwned ? "FABRICADA" : recipe ? "RECETA DESBLOQUEADA" : "RECETA BLOQUEADA";
+            smithRecipeState.text = owned ? "FABRICADA" : recipe ? "RECETA DESBLOQUEADA" : "RECETA BLOQUEADA";
             smithRecipeState.color = recipe ? Gold : SmithWarning;
-            smithGuildState.text = profile.AshSwordEquipped ? "DISPONIBLE · CAMBIO GRATUITO" : "EQUIPADA";
-            smithAshState.text = !profile.AshSwordOwned ? "POR FABRICAR" : profile.AshSwordEquipped ? "EQUIPADA" : "EN TU EQUIPO";
-            smithGuildFrame.color = profile.AshSwordEquipped ? new Color(.23f, .26f, .29f) : Gold;
-            smithAshFrame.color = profile.AshSwordEquipped ? Gold : new Color(.23f, .26f, .29f);
-            smithCraftCoins.text = profile.AshSwordOwned ? "PAGO ÚNICO" : "140 MONEDAS";
-            smithCraftIron.text = profile.AshSwordOwned ? "YA FABRICADA" : "2 HIERROS DE CENIZA";
-            smithCraftCoins.color = profile.AshSwordOwned || profile.Coins >= 140 ? Paper : SmithWarning;
-            smithCraftIron.color = profile.AshSwordOwned || profile.Iron >= 2 ? Paper : SmithWarning;
-            smithRecipeHint.text = !recipe ? "Vence al Guardián de Ceniza para obtener esta receta." : profile.AshSwordOwned ?
-                "Puedes alternar ambas espadas gratis. El rango de la ranura se conserva." :
-                profile.Coins < 140 || profile.Iron < 2 ? "Reúne 140 monedas y 2 Hierros de ceniza. La fabricación se paga una sola vez." : "Recursos reunidos. Fabrica la variante y luego equípala.";
-            SetSmithButton(2, profile.AshSwordOwned ? "YA FABRICADA" : !recipe ? "RECETA BLOQUEADA" : "Fabricar espada");
-            SetSmithButton(3, profile.AshSwordEquipped ? "Equipar espada del gremio" : "Equipar espada de ceniza");
+            smithGuildState.text = equipped ? "DISPONIBLE · CAMBIO GRATUITO" : "EQUIPADA";
+            smithAshState.text = !owned ? "POR FABRICAR" : equipped ? "EQUIPADA" : "EN TU EQUIPO";
+            smithGuildFrame.color = equipped ? new Color(.23f, .26f, .29f) : Gold;
+            smithAshFrame.color = equipped ? Gold : new Color(.23f, .26f, .29f);
+            smithCraftCoins.text = owned ? "PAGO ÚNICO" : "140 MONEDAS";
+            smithCraftIron.text = owned ? "YA FABRICADA" : amulet ? "2 COLMILLOS ENDURECIDOS" : "2 HIERROS DE CENIZA";
+            smithCraftCoins.color = owned || profile.Coins >= 140 ? Paper : SmithWarning;
+            smithCraftIron.color = owned || material >= 2 ? Paper : SmithWarning;
+            smithRecipeHint.text = !recipe ? "Vence al " + (amulet ? "Colmillo del Brezal" : "Guardián de Ceniza") + " para obtener esta receta." : owned ?
+                (amulet ? "Cambio de variante gratuito. Esta ranura no tiene rangos." : "Cambio de variante gratuito; el rango de la ranura se conserva.") :
+                "Requiere 140 monedas y 2 " + (amulet ? "Colmillos endurecidos." : "Hierros de ceniza.");
+            SetSmithButton(2, owned ? "YA FABRICADA" : !recipe ? "RECETA BLOQUEADA" : "Fabricar " + piece);
+            SetSmithButton(3, equipped ? "Equipar pieza del gremio" : "Equipar " + piece + (amulet ? " del brezal" : " de ceniza"));
             SetSmithButton(4, "Registro y árbol de PM");
-            smithCharges.text = "EL RANGO PERTENECE A LA RANURA · CAMBIAR DE ESPADA NO LO REINICIA";
+            smithCharges.text = amulet ? "UNA VARIANTE POR RANURA · CAMBIO GRATUITO · EL AMULETO NO TIENE RANGOS" : "EL RANGO PERTENECE A LA RANURA · CAMBIAR DE ESPADA NO LO REINICIA";
             smithMessage.text = (session.Progression.CanSave ? "" : "GUARDADO BLOQUEADO · ") +
                 (string.IsNullOrEmpty(session.Progression.Message) ? "Cada compra confirmada guarda tu progreso." : session.Progression.Message);
             if (session.UsingTestProfile) smithMessage.text = "PERFIL DE PRUEBA · " + smithMessage.text;

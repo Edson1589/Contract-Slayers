@@ -28,12 +28,12 @@ namespace ContractSlayers.Editor
             Require(UiUpgradeView.SmithAvailability(profile, EquipmentSlot.Sword, true).StartsWith("Recursos reunidos") &&
                 UiUpgradeView.SmithAvailability(profile, EquipmentSlot.Sword, false).StartsWith("Guardado bloqueado"), "Available funds cannot bypass a blocked save.");
             foreach (var size in new[] { new Vector2(1920, 1080), new Vector2(1024, 768), new Vector2(2560, 1080) })
-                foreach (Fixture fixture in Enum.GetValues(typeof(Fixture))) Preview(fixture, size);
+                foreach (Fixture fixture in Enum.GetValues(typeof(Fixture))) { Preview(fixture, size); Preview(fixture, size, amulet: true); }
             Require(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Preview must preserve the user's scene.");
             Debug.Log("Smithy UI: PASS - five profile states at three resolutions, resource hints, original actions, ownership, rank/craft caps, save blocking, decoration and text bounds. No Play Mode, peers or personal profile used.");
         }
 
-        public static void Preview(Fixture fixture, Vector2 resolution, string capturePath = null)
+        public static void Preview(Fixture fixture, Vector2 resolution, string capturePath = null, bool amulet = false)
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Smithy preview requires Edit Mode.");
             var scene = EditorSceneManager.NewPreviewScene();
@@ -48,14 +48,17 @@ namespace ContractSlayers.Editor
                 var profile = progression.Profile;
                 if (fixture != Fixture.Locked && fixture != Fixture.Blocked)
                 {
-                    profile.TutorialSkipped = true; profile.Seals.Add(CampaignRules.BossIds[0]); CampaignRules.Synchronize(profile);
-                    profile.Coins = 1000; profile.GuildFragments = 10; profile.Iron = 4; profile.CreditedPm = 2;
+                    profile.TutorialSkipped = true; profile.Seals.Add(CampaignRules.BossIds[0]);
+                    if (amulet) profile.Seals.Add(CampaignRules.BossIds[1]);
+                    CampaignRules.Synchronize(profile);
+                    profile.Coins = 1000; profile.GuildFragments = 10; profile.Iron = profile.Fangs = 4; profile.CreditedPm = 2;
                 }
                 if (fixture == Fixture.Owned || fixture == Fixture.Equipped)
-                { profile.AshSwordOwned = true; profile.SwordRank = 2; profile.ShieldRank = 1; }
+                { profile.AshSwordOwned = true; profile.HeathAmuletOwned = amulet; profile.SwordRank = 2; profile.ShieldRank = 1; }
                 if (fixture == Fixture.Equipped)
                 {
                     profile.AshSwordEquipped = true; profile.SwordRank = profile.ShieldRank = 3;
+                    profile.HeathAmuletEquipped = amulet;
                     profile.Coins = profile.GuildFragments = profile.Iron = int.MaxValue;
                 }
                 string before = JsonUtility.ToJson(profile);
@@ -68,6 +71,7 @@ namespace ContractSlayers.Editor
                 var view = canvas.GetComponent<UiUpgradeView>(); var hud = canvas.GetComponent<ExpeditionHud>();
                 typeof(ExpeditionHud).GetField("screen", Private).SetValue(hud, ExpeditionScreen.Smith);
                 typeof(ExpeditionHud).GetField("presentation", Private).SetValue(hud, view);
+                typeof(ExpeditionHud).GetProperty("SmithAmulet").SetValue(hud, amulet);
                 foreach (Transform child in canvas.transform) child.gameObject.SetActive(child.name == "ExpeditionMenu");
                 typeof(ExpeditionHud).GetMethod("RenderScreen", Private).Invoke(hud, null);
                 var menu = canvas.transform.Find("ExpeditionMenu"); menu.GetComponent<UiPanelMotion>().Advance(1);
@@ -111,7 +115,7 @@ namespace ContractSlayers.Editor
                     Require(-value.anchoredPosition.y + value.rect.height + 4 <= -caption.anchoredPosition.y, "Bonus value and explanation need separate vertical space.");
                 }
                 Contains(canvasRect, (RectTransform)menu);
-                foreach (var graphic in smith.GetComponentsInChildren<UnityEngine.UI.Graphic>()) Require(!graphic.raycastTarget, "Smithy decoration must not block controls: " + graphic.name);
+                foreach (var graphic in smith.GetComponentsInChildren<UnityEngine.UI.Graphic>()) Require(!graphic.raycastTarget || graphic.GetComponent<UnityEngine.UI.Button>() != null, "Smithy decoration must not block controls: " + graphic.name);
                 Require(before == JsonUtility.ToJson(progression.Profile), "Rendering cannot change balances, ownership or allocation.");
                 if (capturePath != null) Capture(previewCamera, resolution, capturePath);
                 // Returning to another menu must restore the shared action layout.

@@ -62,7 +62,7 @@ namespace ContractSlayers
             EquippedAbility == ActiveAbility.Desafio && AbilityState.IsActive(Runner.Tick.Raw) &&
                 (trial == null || trial.Boss == null || trial.Boss.ParticipantCount == 1));
         public override float OutgoingDamageMultiplier => UpgradeTreeRules.Damage(Tree, SwordRank, Action, ReactiveHit,
-            AshSword, ReactiveHit && ReactiveParry, Impulso.CanBoost(Action, Runner.Tick.Raw));
+            AshSword, ReactiveHit && ReactiveParry, Impulso.CanBoost(Action, Runner.Tick.Raw), HeathAmulet, ZarpazoHit);
         public bool ImpulsoActive => Impulso.IsActive(Runner.Tick.Raw);
         public float ImpulsoSeconds => Mathf.Max(0, Impulso.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime;
         public float ImpulsoCooldownSeconds => Mathf.Max(0, Impulso.ReadyTick - Runner.Tick.Raw) * Runner.DeltaTime;
@@ -190,7 +190,7 @@ namespace ContractSlayers
             if (dodge && (Action == HunterAction.Ready || Action == HunterAction.Block ||
                 (Timing != null && CombatRules.CanDodgeCancel(Action, Timing, ActionElapsedTicks, Runner.DeltaTime))))
             {
-                if (TrySpendStamina(combat.DodgeCost * (1 - .10f * Tree.Rank(13))))
+                if (TrySpendStamina(combat.DodgeCost * UpgradeTreeRules.DodgeCostMultiplier(Tree, HeathAmulet)))
                 {
                     DodgeDirection = direction.sqrMagnitude > 0.001f ? direction.normalized : -kcc.TransformDirection;
                     Enter(HunterAction.Dodge);
@@ -274,8 +274,11 @@ namespace ContractSlayers
         public override void OnAttackResolved(HitResolution result)
         {
             if (!HasStateAuthority || result.Damage <= 0) return;
+            if (Recording && ReactiveHit && !ReactiveParry)
+            { var metrics = Metrics; metrics.CounterCharge(ReactiveCharge); Metrics = metrics; }
             ReactiveUntilTick = 0;
-            if (ReplicaHit) { var replica = AbilityState; replica.TryConsumeReplica(Runner.Tick.Raw); AbilityState = replica; }
+            ReactiveCharge = 0;
+            if (ReplicaHit || ZarpazoHit) { var technique = AbilityState; technique.TryConsumeReplica(Runner.Tick.Raw); AbilityState = technique; }
             var ability = Impulso;
             ability.ConfirmHit(Action, Runner.Tick.Raw);
             Impulso = ability;
@@ -339,6 +342,7 @@ namespace ContractSlayers
             Impulso = default;
             AbilityState = default;
             HasRecentParry = false; LastParryTick = 0; ReactiveUntilTick = 0; ReactiveParry = false; NextEvasionRestoreTick = 0;
+            HasRecentEvasion = false; LastEvasionTick = 0; ReactiveCharge = 0;
         }
 
         public void FinishAttempt(AttemptPhase result)
@@ -364,7 +368,7 @@ namespace ContractSlayers
             if (!HasStateAuthority || !PrivateRoomRules.ValidLoadout(member) || Phase == AttemptPhase.Combat) return;
             SwordRank = member.SwordRank;
             ShieldRank = member.ShieldRank;
-            Tree = member.Tree; AshSword = member.AshSword;
+            Tree = member.Tree; AshSword = member.AshSword; HeathAmulet = member.HeathAmulet;
             HealthPoints = member.HealthPoints; StaminaPoints = member.StaminaPoints; SpeedPoints = member.SpeedPoints;
             EquippedAbility = member.Ability;
             ImpulsoEquipped = member.Ability == ActiveAbility.Impulso;

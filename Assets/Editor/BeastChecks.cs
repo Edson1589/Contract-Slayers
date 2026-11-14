@@ -14,6 +14,7 @@ namespace ContractSlayers.Editor
     public static class BeastChecks
     {
         [MenuItem("Contract Slayers/Validate Phase 9 (Edit Mode)")]
+        [MenuItem("Contract Slayers/Validate v0.2 Phase 4A (Edit Mode)")]
         public static void Run()
         {
             Check(!EditorApplication.isPlayingOrWillChangePlaymode, "Beast checks must not enter Play Mode.");
@@ -22,26 +23,33 @@ namespace ContractSlayers.Editor
             CheckRules(data); CheckAssets(data); CheckArena();
             string directory = Path.Combine(Path.GetTempPath(), "ContractSlayersPhase9Checks-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
-            try { CheckProgression(Path.Combine(directory, "hunter.json")); }
+            try { CheckOptions(); CheckCatalog(); CheckProgression(Path.Combine(directory, "hunter.json")); CheckMigration(Path.Combine(directory, "v5.json")); }
             finally
             {
                 Check(Path.GetDirectoryName(directory).TrimEnd(Path.DirectorySeparatorChar) == Path.GetTempPath().TrimEnd(Path.DirectorySeparatorChar) &&
                     Path.GetFileName(directory).StartsWith("ContractSlayersPhase9Checks-", StringComparison.Ordinal), "Unsafe fixture cleanup path.");
                 Directory.Delete(directory, true);
             }
-            CampaignChecks.Run(); CooperationChecks.Run();
             Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0, "Checks must not start a runner.");
-            Debug.Log("Phase 9 edit-mode checks passed: committed charge/leap trajectories, warning windows, rear threat, phase/difficulty sequences, baked assets, arena context/scene registration, II rewards/Aliento/rank-two persistence and phase 4-8 regressions. No gameplay, latency, multiplayer, build or personal profile was used.");
+            Debug.Log("Phase4A: PASS - five-contract access, retired variants, Heath stats/attack timing, committed trajectories, baked quadruped/arena assets, distinct-charge identity, repeat/deduplicated rewards, Zarpazo/Aliento/amulet, v5 migration and journal/reload. Edit Mode only; no gameplay, latency, peers, build or personal profile used.");
         }
 
         private static void CheckRules(BossCombatDefinition data)
         {
             Check(data.Strikes(BossPattern.Charge, 1, 0) == 1 && data.Strikes(BossPattern.Charge, 2, 0) == 2 &&
-                data.Strikes(BossPattern.Bite, 1, 0) == 2 && data.Strikes(BossPattern.Bite, 2, 1) == 3, "Normal and difficult sequence counts.");
+                data.Strikes(BossPattern.Bite, 1, 0) == 2 && data.Strikes(BossPattern.Bite, 2, 1) == 2, "One encounter: paired charges and double bites, independent of retired difficulty.");
             Check(Enumerable.Range(0, 6).All(i => data.Sequence(i, 1, 0) != BossPattern.Leap) &&
                 Enumerable.Range(0, 6).Any(i => data.Sequence(i, 2, 0) == BossPattern.Leap), "Leap starts in phase two.");
-            Check(data.Charge.Timing.Windup >= 1 && data.ChargeLinkRecovery >= .5f && data.Leap.Timing.Windup >= 1.4f &&
+            Check(data.Boss.MaxHealth == 2650 && data.Boss.MaxPosture == 165 && Mathf.Approximately(data.TransitionDuration, 1.2f), "v0.2 Heath base stats and transition.");
+            Check(Mathf.Approximately(data.Charge.Timing.Windup, .78f) && Mathf.Approximately(data.ChargeLinkRecovery, .65f) && Mathf.Approximately(data.Leap.Timing.Windup, .90f) &&
                 data.LeapFlightSeconds < data.Leap.Timing.Windup && data.ChargeWidth >= data.BodyRadius * 2, "Readable and physically consistent telegraphs.");
+            Check(data.Charge.Damage == 30 && data.Bites[0].Damage == 15 && data.Bites[1].Damage == 19 && data.Tail.Damage == 23 && data.Leap.Damage == 33,
+                "v0.2 charge/bite/tail/leap damage.");
+            Check(Mathf.Approximately(data.Bites[0].Timing.Windup, .48f) && Mathf.Approximately(data.Bites[0].Timing.Active + data.Recovery(BossPattern.Bite, 0, 1, 0) + data.Bites[1].Timing.Windup, .40f) &&
+                Mathf.Approximately(data.Bites[1].Timing.Recovery, .95f) && Mathf.Approximately(data.Tail.Timing.Windup, .66f) && Mathf.Approximately(data.Tail.Timing.Recovery, 1.10f) &&
+                Mathf.Approximately(data.Leap.Timing.Recovery, 1.45f), "Bite follow-up and closing recoveries match v0.2.");
+            Check(BeastRules.PatternAtRange(0, 1, 2, 2.6f) == BossPattern.Bite && BeastRules.PatternAtRange(0, 1, 8, 2.6f) == BossPattern.Charge &&
+                BeastRules.PatternAtRange(2, 2, 8, 2.6f) == BossPattern.Leap, "Close bites, medium charge and independent phase-two leap.");
             Check(data.Charge.Unblockable && !data.Charge.Parryable && data.Leap.IsArea && data.Leap.Unblockable &&
                 !data.Leap.Parryable && !data.Tail.IsArea && data.Tail.Arc <= 180, "Dodge and rear-sweep defense rules.");
             Check(BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.back * 3, data.Tail.Range) &&
@@ -68,8 +76,8 @@ namespace ContractSlayers.Editor
                     CombatRules.Window(data.Leap.Timing, landing - 1, delta) == ActionWindow.Windup &&
                     CombatRules.Window(data.Leap.Timing, landing, delta) == ActionWindow.Active, "Landing damage begins only after the marked warning/flight.");
                 float normalRecovery = data.Recovery(BossPattern.Charge, 1, 2, 0), difficultRecovery = data.Recovery(BossPattern.Charge, 1, 2, 1);
-                Check(difficultRecovery < normalRecovery && difficultRecovery >= 1.2f &&
-                    BeastRules.TotalTicks(charge, difficultRecovery, delta) < BeastRules.TotalTicks(charge, normalRecovery, delta), "Difficult shortens recovery while keeping a punish window.");
+                Check(Mathf.Approximately(normalRecovery, 1.55f) && difficultRecovery == normalRecovery &&
+                    Mathf.Approximately(data.Recovery(BossPattern.Charge, 0, 1, 0), 1.30f), "A full closing opening follows the pair; retired difficulty cannot shorten it.");
             }
             var apex = BeastRules.MotionPosition(BossPattern.Leap, origin, destination, .5f, data.LeapHeight);
             Check(Mathf.Approximately(apex.y, data.LeapHeight) &&
@@ -98,7 +106,7 @@ namespace ContractSlayers.Editor
             foreach (string field in new[] { "boss", "body", "jaw", "tail", "eyes", "warning", "direction", "cue", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue" })
                 Check(visuals.FindProperty(field).objectReferenceValue != null, "Missing visual reference: " + field);
             Check(prefab.GetComponentsInChildren<MeshFilter>().All(f => f.sharedMesh != null && AssetDatabase.Contains(f.sharedMesh)), "Low-poly meshes must persist as assets.");
-            for (int difficulty = 0; difficulty < 2; difficulty++)
+            for (int difficulty = 0; difficulty < 1; difficulty++)
             {
                 var contract = AssetDatabase.LoadAssetAtPath<ContractDefinition>("Assets/09_Data/Contracts/" + CampaignRules.ContractId(2, difficulty) + ".asset");
                 Check(contract.IsAvailable && contract.EncounterPrefab == network && contract.Boss == data.Boss && contract.ArenaScenePath == BeastSetup.ArenaPath &&
@@ -135,27 +143,106 @@ namespace ContractSlayers.Editor
         {
             var progression = new PlayerProgression(new ProfileStore(path));
             Check(!CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 0)), "II starts locked.");
-            for (int i = 0; i < 6; i++) Check(progression.TryReward(Reward(1, "guardian-" + i), out _), "Guardian fixture payments.");
+            Check(!progression.TryCraftHeathAmulet() && !progression.TryEquipAmulet(true) && !progression.TryEquipAbility(ActiveAbility.Zarpazo), "Fresh equipment and technique stay locked.");
+            Check(progression.TrySkipTutorial(), "Introduction can be skipped.");
+            Check(progression.TryReward(Reward(progression.Profile, 1), out _), "Guardian fixture payment.");
             Check(CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 0)) &&
                 !progression.Profile.UnlockedAbilities.Contains("aliento"), "I opens II without prematurely unlocking Aliento.");
-            for (int i = 0; i < 3; i++) Check(progression.TryReward(Reward(2, "beast-" + i), out _), "II normal fixture payments.");
-            Check(progression.Profile.Coins == 900 && progression.Profile.Iron == 12 && progression.Profile.Fangs == 6 && progression.Profile.Experience == 900 &&
-                progression.Profile.UnlockedAbilities.Contains("aliento") && CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 1)), "II pays its own material and unlocks ability/difficult.");
-            foreach (var slot in new[] { EquipmentSlot.Sword, EquipmentSlot.Shield })
-                Check(progression.TryUpgrade(slot) && progression.TryUpgrade(slot), "Separate sequential rank-two purchases.");
-            Check(progression.Profile.Coins == 0 && progression.Profile.Fangs == 0 && progression.Profile.Iron == 8 &&
-                progression.Profile.SwordRank == 2 && progression.Profile.ShieldRank == 2 && progression.TryEquipAbility(ActiveAbility.Aliento), "Rank-two costs and selection.");
+            var metrics = new HuntMetrics { Evasions = 2 }; metrics.CounterCharge(2); metrics.CounterCharge(2);
+            Check(metrics.ChargeCounterattacks == 1, "One charge cannot grant two counterattacks.");
+            metrics.CounterCharge(3); metrics.CounterCharge(2);
+            Check(metrics.ChargeCounterattacks == 2 && metrics.IsValid, "Different passes of one pair qualify; older/repeated identities do not.");
+            var first = Reward(progression.Profile, 2); first.Metrics = metrics;
+            Check(progression.TryReward(first, out var awarded), "Heath first win.");
+            Check(progression.Profile.Coins == 270 && progression.Profile.Fangs == 2 && progression.Profile.Iron == 2 && progression.Profile.GuildFragments == 2 &&
+                progression.Profile.CreditedPm == 4 && awarded.GrantedSeal == "heath-fang" && !progression.Profile.Achievements.Contains("heath-fang:trajectory-hunter"), "Base victory pays and unlocks, but does not grant an ineligible identity.");
+            Check(progression.Profile.UnlockedAbilities.Contains("aliento") && progression.Profile.UnlockedAbilities.Contains("zarpazo-de-brezal") &&
+                progression.Profile.Recipes.Contains("heath-fang") && !CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 1)), "II unlocks both techniques and the recipe; retired contracts remain unavailable.");
+            Check(progression.TryCraftHeathAmulet() && progression.TryCraftHeathAmulet() && progression.TryEquipAmulet(true) && progression.Profile.Coins == 130 && progression.Profile.Fangs == 0,
+                "Amulet craft charges once and consumes only Heath material.");
+            Check(progression.TryEquipAbility(ActiveAbility.Zarpazo) && PrivateRoomRules.Loadout(progression.Profile).HeathAmulet && PrivateRoomRules.ValidLoadout(PrivateRoomRules.Loadout(progression.Profile)), "Confirmed cooperative loadout contains amulet and Zarpazo.");
+            var feat = Reward(progression.Profile, 2); feat.Metrics = metrics; feat.Metrics.Flasks = 1; feat.Metrics.LifeLost = 1; feat.FeatEligible = true;
+            Check(progression.TryReward(feat, out var emblem) && emblem.GrantedPm == 0 && emblem.GrantedAchievements == "trajectory-hunter", "Identity awards an emblem without PM.");
+            var repeat = Reward(progression.Profile, 2); repeat.Metrics = feat.Metrics; repeat.FeatEligible = true;
+            Check(progression.TryReward(repeat, out var third) && third.GrantedPm == 1, "Third victory repeats full payment and only grants the unique milestone PM.");
+            Check(progression.Profile.Coins == 430 && progression.Profile.Fangs == 4 && progression.Profile.GuildFragments == 4 && progression.Profile.CreditedPm == 5 &&
+                progression.Profile.Achievements.Count(id => id == "heath-fang:trajectory-hunter") == 1 && progression.Profile.Experience == 0, "Repeat payout has no duplicate seal/emblem/XP.");
             var reloaded = new PlayerProgression(new ProfileStore(path));
-            Check(reloaded.TryReward(Reward(2, "beast-2"), out _) && reloaded.Profile.Coins == 0 && reloaded.Profile.Fangs == 0 &&
-                reloaded.Profile.Rewards.Count == 9 && reloaded.Profile.SwordRank == 2 && reloaded.Profile.ShieldRank == 2 && reloaded.Profile.EquippedAbility == "aliento", "Reload cannot duplicate a payment or lose purchases/unlocks.");
-            Check(Mathf.Approximately(45 * EquipmentRules.DamageMultiplier(2), 52.2f) &&
-                Mathf.Approximately(35 * EquipmentRules.BlockCostMultiplier(2), 31.5f), "Rank-two benefits remain based on original values.");
+            Check(reloaded.TryReward(repeat, out _) && reloaded.Profile.Coins == 430 && reloaded.Profile.Fangs == 4 && reloaded.Profile.Rewards.Count == 4 &&
+                reloaded.Profile.HeathAmuletOwned && reloaded.Profile.HeathAmuletEquipped && reloaded.Profile.EquippedAbility == "zarpazo-de-brezal", "Journal/reload preserves options and rejects duplicate payment.");
+            Check(reloaded.TryEquipAmulet(false) && reloaded.Profile.HeathAmuletOwned && reloaded.Profile.Coins == 430, "Guild insignia can be re-equipped free.");
         }
-        private static RewardReceipt Reward(int boss, string attempt) => new RewardReceipt
+
+        private static void CheckOptions()
         {
-            AttemptId = attempt, ContractId = CampaignRules.ContractId(boss, 0), RewardId = "phase9:" + attempt,
-            Coins = 100, Iron = boss == 1 ? 2 : 0, Fangs = boss == 2 ? 2 : 0, Experience = 100
-        };
+            foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
+            {
+                var state = new ActiveAbilityState();
+                Check(!state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta) && state.ReadyTick == 0, "A dodge input alone cannot activate Zarpazo or spend cooldown.");
+                Check(state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta, recentEvasion: true) &&
+                    state.ReadyTick == 100 + CombatRules.Ticks(24, delta) && state.ExpiresTick == 100 + CombatRules.Ticks(4, delta), "Zarpazo uses its own four-second window and 24-second cooldown.");
+                Check(!state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 101, delta, recentEvasion: true) && state.TryConsumeReplica(101) && !state.TryConsumeReplica(101), "The connecting-hit benefit and cooldown cannot repeat.");
+                state = default;
+                Check(!state.TryActivate(ActiveAbility.Aliento, HunterAction.Ready, 100, delta, missingStamina: false) && state.ReadyTick == 0 &&
+                    state.TryActivate(ActiveAbility.Aliento, HunterAction.Ready, 100, delta, missingStamina: true) && state.ReadyTick == 100 + CombatRules.Ticks(30, delta), "Aliento rejects full stamina without spending cooldown.");
+                state = default;
+                Check(state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta, recentEvasion: true) && !state.TryConsumeReplica(state.ExpiresTick), "An expired technique cannot boost a later hit.");
+            }
+            var tree = new TreeAllocation(); tree.Set(13, 1);
+            Near(UpgradeTreeRules.DodgeCostMultiplier(default, true) * 22, 23.1f, "Amulet surcharge on base cost.");
+            Near(UpgradeTreeRules.DodgeCostMultiplier(tree, true) * 22, 20.9f, "Amulet and M4 sum on the same base.");
+            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, false, false, false, true), 1.08f, "Amulet benefits the first evasion counterattack.");
+            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, false, true, false, true), 1, "Parry cannot trigger the amulet.");
+            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, false, false, false, false, true), 1, "Ordinary sword hit has no amulet bonus.");
+            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Heavy, true, false, false, false, true, true), 1.26f, "Zarpazo stacks with the amulet.");
+            Near(UpgradeTreeRules.Damage(default, 3, HunterAction.Heavy, true, false, false, false, true, true), 1.30f, "Combined damage respects the shared cap.");
+            var forged = new RoomMember { HeathAmulet = true }; Check(!PrivateRoomRules.ValidLoadout(forged), "Invalid cooperative loadout stays rejected.");
+        }
+
+        private static void CheckCatalog()
+        {
+            var systems = AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath);
+            var entries = new SerializedObject(systems.GetComponentInChildren<TrialSession>(true)).FindProperty("contracts");
+            Check(entries.arraySize == 5, "Five active contracts.");
+            var profile = new PlayerProfile { TutorialSkipped = true }; CampaignRules.Synchronize(profile);
+            Check(profile.UnlockedContracts.SequenceEqual(new[] { CampaignRules.ContractId(1, 0) }), "Introduction opens only Guardian.");
+            profile.Seals.Add("ash-guardian"); CampaignRules.Synchronize(profile);
+            Check(profile.UnlockedContracts.Count == 4 && !CampaignRules.Eligible(profile, CampaignRules.ContractId(5, 0)), "Guardian opens the three intermediate bosses in parallel.");
+            for (int boss = 1; boss <= 5; boss++)
+            {
+                var contract = (ContractDefinition)entries.GetArrayElementAtIndex(boss - 1).objectReferenceValue;
+                Check(contract.IsAvailable && contract.Id == CampaignRules.ContractId(boss, 0) && contract.ExpectedCoins == HuntResultRules.Coins[boss - 1] &&
+                    contract.ExpectedGuildFragments == 1 && contract.ExpectedExperience == 0 && contract.DifficultyIndex == 0 && contract.Conditions == "Ninguna", "Unique catalog IDs, rewards and no active XP/conditions.");
+                Check(!CampaignRules.Eligible(profile, CampaignRules.ContractId(boss, 1)) && !CampaignRules.Eligible(profile, CampaignRules.ContractId(boss, 2)), "Legacy variants cannot be selected.");
+            }
+            for (int mask = 0; mask < 16; mask++)
+                Check(CampaignRules.Eligible(5, 0, mask, 0, mask) == (mask == 15), "Sovereign requires every prior seal.");
+            var host = PrivateRoomRules.Loadout(profile); host.ProfileReceived = host.CanSave = host.Ready = true;
+            var guest = PrivateRoomRules.Loadout(new PlayerProfile { TutorialSkipped = true }); guest.ProfileReceived = guest.CanSave = guest.Ready = true;
+            Check(!PrivateRoomRules.CanDepart(new[] { host, guest }, true, 2), "Host seals cannot bypass a client's missing access.");
+        }
+
+        private static void CheckMigration(string path)
+        {
+            var old = new PlayerProfile { Version = 5, TutorialSkipped = true, Coins = 333, SwordRank = 2 };
+            old.Seals.Add("ash-guardian"); old.Seals.Add("heath-fang"); CampaignRules.Synchronize(old);
+            old.UnlockedAbilities.Remove("zarpazo-de-brezal");
+            string payload = JsonUtility.ToJson(old).Replace("\"HeathAmuletOwned\":false,", "").Replace("\"HeathAmuletEquipped\":false,", "");
+            string digest;
+            using (var hash = System.Security.Cryptography.SHA256.Create()) digest = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(payload)));
+            File.WriteAllText(path, JsonUtility.ToJson(new LegacyEnvelope { Version = 5, Payload = payload, Checksum = digest }));
+            var migrated = new PlayerProgression(new ProfileStore(path));
+            Check(migrated.CanSave && migrated.Profile.Version == PlayerProfile.CurrentVersion && migrated.Profile.ProfileId == old.ProfileId &&
+                migrated.Profile.Coins == 333 && migrated.Profile.SwordRank == 2 && migrated.Profile.UnlockedAbilities.Contains("zarpazo-de-brezal") &&
+                !migrated.Profile.HeathAmuletOwned && !migrated.Profile.HeathAmuletEquipped, "v5 migration preserves identity/resources/ranks and adds earned technique access without granting equipment.");
+            Check(new PlayerProgression(new ProfileStore(path)).Profile.Coins == 333, "Reload does not repeat migration payment.");
+            string before = JsonUtility.ToJson(migrated.Profile);
+            Check(!migrated.TryCraftHeathAmulet() && JsonUtility.ToJson(migrated.Profile) == before, "Missing exclusive material leaves every balance unchanged.");
+        }
+        [Serializable] private sealed class LegacyEnvelope { public int Version; public string Payload, Checksum; }
+        private static RewardReceipt Reward(PlayerProfile profile, int boss) => HuntResultRules.Create(profile.ProfileId, Guid.NewGuid().ToString("N"), boss,
+            AttemptPhase.Victory, new HuntMetrics(), 1, 90, true);
+        private static void Near(float actual, float expected, string message) => Check(Mathf.Abs(actual - expected) < .001f, message);
         private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }
     }
 }

@@ -35,10 +35,10 @@ namespace ContractSlayers.Editor
                     Preview(ExpeditionScreen.Attributes, fixture, size);
                 }
             Require(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Preserve the user's open scene.");
-            Debug.Log("Hunter journal: PASS - record/tree, four disposable profile states, three aspect ratios, all 20 nodes/five bosses/four techniques, focus controls, text bounds, prerequisites, cap/save blocking, reset confirmation, unchanged profiles and shared-menu restoration. No Play Mode or peers.");
+            Debug.Log("Hunter journal: PASS - record/tree, four disposable profile states, three aspect ratios, all 20 nodes/five bosses/five implemented techniques, focus controls, text bounds, prerequisites, cap/save blocking, reset confirmation, unchanged profiles and shared-menu restoration. No Play Mode or peers.");
         }
 
-        public static void Preview(ExpeditionScreen screen, Fixture fixture, Vector2 resolution, string capturePath = null, int selected = 0)
+        public static void Preview(ExpeditionScreen screen, Fixture fixture, Vector2 resolution, string capturePath = null, int selected = 0, int selectedTechnique = 0)
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Journal preview requires Edit Mode.");
             var scene = EditorSceneManager.NewPreviewScene();
@@ -135,14 +135,14 @@ namespace ContractSlayers.Editor
                         bosses[i].Button.onClick.Invoke(); Require(hud.SelectedRecordBoss == i + 1, "Select every boss, including locked dossiers.");
                         CheckText(menu, resolution);
                     }
-                    for (int i = 0; i < 4; i++)
+                    for (int i = 0; i < techniques.Length; i++)
                     {
-                        techniques[i].Button.onClick.Invoke(); Require(hud.SelectedTechnique == i, "Select all four techniques.");
+                        techniques[i].Button.onClick.Invoke(); Require(hud.SelectedTechnique == i, "Select every implemented technique.");
                         string id = CampaignRules.AbilityId((ActiveAbility)i);
                         Require(controls[3].interactable == (progression.CanSave && profile.UnlockedAbilities.Contains(id) && profile.EquippedAbility != id), "Equipment respects save/unlock/current selection.");
                         CheckText(menu, resolution);
                     }
-                    hud.BrowseRecordBoss(Mathf.Clamp(selected + 1, 1, 5)); hud.BrowseTechnique(0);
+                    hud.BrowseRecordBoss(Mathf.Clamp(selected + 1, 1, 5)); hud.BrowseTechnique(selectedTechnique);
                 }
                 CheckText(menu, resolution);
                 Contains(canvasRect, (RectTransform)menu);

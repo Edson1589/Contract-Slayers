@@ -14,15 +14,36 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossCombatDefinition
   Boss: {fileID: 11400000, guid: a0b4a6f80fdb43a4094fbe81de668044, type: 2}
   Family: 1
+  Variant: 0
+  FuryExhaustion: 4
+  TerrainWarning: 4
+  TerrainDuration: 3
+  TerrainMasks: 0900000006000000030000000c000000
+  TerrainDamage:
+    Timing:
+      Windup: 0.22
+      Active: 0.12
+      Recovery: 0.35
+      AllowDodgeCancel: 1
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 20
+    BlockCost: 30
+    PostureContribution: 0
+    Range: 2.4
+    Arc: 110
+    Parryable: 1
+    Unblockable: 1
+    IsArea: 1
   DifficultRecoveryMultiplier: 0.8
   DetectionRange: 60
   MoveSpeed: 3.5
   TurnSpeed: 150
   PreferredDistance: 2.6
-  SequencePause: 0.75
+  SequencePause: 0
   RecentDamageMemory: 8
   RecentDamageWeight: 4
-  TransitionDuration: 2.5
+  TransitionDuration: 1.2
   PostureBreakDuration: 3
   HeavyPostureMultiplier: 1
   ParryPostureMultiplier: 1
@@ -89,6 +110,22 @@ MonoBehaviour:
     Parryable: 1
     Unblockable: 0
     IsArea: 0
+  LegendaryTripleOpener:
+    Timing:
+      Windup: 1.1
+      Active: 0.18
+      Recovery: 0.35
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 18
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 3.3
+    Arc: 120
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 0
   Overhead:
     Timing:
       Windup: 1.5
@@ -126,9 +163,9 @@ MonoBehaviour:
     IsArea: 1
   Charge:
     Timing:
-      Windup: 1.2
+      Windup: 0.78
       Active: 0.75
-      Recovery: 1.8
+      Recovery: 1.3
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
@@ -142,13 +179,13 @@ MonoBehaviour:
     IsArea: 0
   Bites:
   - Timing:
-      Windup: 0.8
+      Windup: 0.48
       Active: 0.16
-      Recovery: 0.35
+      Recovery: 0
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 19
+    Damage: 15
     BlockCost: 28
     PostureContribution: 0
     Range: 3.5
@@ -157,13 +194,13 @@ MonoBehaviour:
     Unblockable: 0
     IsArea: 0
   - Timing:
-      Windup: 0.6
+      Windup: 0.24000001
       Active: 0.16
-      Recovery: 1.4
+      Recovery: 0.95
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 23
+    Damage: 19
     BlockCost: 28
     PostureContribution: 0
     Range: 3.6
@@ -188,13 +225,13 @@ MonoBehaviour:
     IsArea: 0
   Tail:
     Timing:
-      Windup: 1
+      Windup: 0.66
       Active: 0.22
-      Recovery: 1.6
+      Recovery: 1.1
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 26
+    Damage: 23
     BlockCost: 28
     PostureContribution: 0
     Range: 4.2
@@ -204,13 +241,13 @@ MonoBehaviour:
     IsArea: 0
   Leap:
     Timing:
-      Windup: 1.6
+      Windup: 0.9
       Active: 0.22
-      Recovery: 2
+      Recovery: 1.45
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 34
+    Damage: 33
     BlockCost: 20
     PostureContribution: 0
     Range: 3.2
@@ -220,10 +257,102 @@ MonoBehaviour:
     IsArea: 1
   ChargeDistance: 11
   ChargeWidth: 2.4
-  ChargeLinkRecovery: 0.8
+  ChargeLinkRecovery: 0.65
   LeapDistance: 9
-  LeapFlightSeconds: 0.8
+  LeapFlightSeconds: 0.6
   LeapHeight: 3
   RearThreatSeconds: 2.2
   BodyRadius: 0.8
   BodyHalfLength: 0.95
+  Punch:
+    Timing:
+      Windup: 1.5
+      Active: 0.2
+      Recovery: 1.8
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 32
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 4.6
+    Arc: 65
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 0
+  Sweep:
+    Timing:
+      Windup: 1.3
+      Active: 0.25
+      Recovery: 1.8
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 27
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 5.8
+    Arc: 220
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 0
+  Stomp:
+    Timing:
+      Windup: 1.5
+      Active: 1.6
+      Recovery: 1.8
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 28
+    BlockCost: 60
+    PostureContribution: 0
+    Range: 15
+    Arc: 360
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 1
+  DoubleSlam:
+    Timing:
+      Windup: 1.3
+      Active: 0.22
+      Recovery: 3
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 38
+    BlockCost: 50
+    PostureContribution: 0
+    Range: 2.5
+    Arc: 360
+    Parryable: 0
+    Unblockable: 1
+    IsArea: 1
+  WaveStartRadius: 1.2
+  WaveThickness: 0.65
+  PulseLinkRecovery: 0.6
+  SlamOffset: {x: 2.6, y: 3}
+  SlamLinkRecovery: 0.6
+  CoreDamageMultiplier: 1.5
+  CoreArc: 120
+  CoreReach: 4.8
+  ExecutionLinkRecovery: 0.75
+  SecondPunch:
+    Timing:
+      Windup: 1.05
+      Active: 0.22
+      Recovery: 2
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 38
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 5.2
+    Arc: 75
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 0
+  PairLinkRecovery: 0.55
+  RoyalLinkRecovery: 0.85
+  RoyalCoreRecovery: 4.5

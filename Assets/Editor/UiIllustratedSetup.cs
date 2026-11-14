@@ -24,7 +24,7 @@ namespace ContractSlayers.Editor
                 string before = OriginalReferences(canvas);
                 var view = canvas.GetComponent<UiUpgradeView>();
                 SetObjects(view, "materialIcons", new[] { Sprite("Iron"), Sprite("Fang"), Sprite("Core"), Sprite("CryptSteel"), Sprite("RuinShard") });
-                SetObjects(view, "abilityIcons", new[] { Sprite("Might"), Sprite("Breath"), Sprite("Challenge"), Sprite("AshSword") });
+                SetObjects(view, "abilityIcons", new[] { Sprite("Might"), Sprite("Breath"), Sprite("Challenge"), Sprite("AshSword"), Sprite("Fang") });
                 BuildGallery(canvas.transform.Find("ExpeditionMenu"), view);
                 var board = canvas.transform.Find("ExpeditionMenu/HuntBoard");
                 ((RectTransform)board).sizeDelta = new Vector2(1572, 868);
@@ -78,7 +78,7 @@ namespace ContractSlayers.Editor
             Set(view, "description", menu.Find("Description").GetComponent<TMP_Text>());
             SetObjects(view, "portraits", PortraitNames.Select(n => Sprite(n + "Portrait")).ToArray());
             SetObjects(view, "materialIcons", new[] { Sprite("Iron"), Sprite("Fang"), Sprite("Core"), Sprite("CryptSteel"), Sprite("RuinShard") });
-            SetObjects(view, "abilityIcons", new[] { Sprite("Might"), Sprite("Breath"), Sprite("Challenge"), Sprite("AshSword") });
+            SetObjects(view, "abilityIcons", new[] { Sprite("Might"), Sprite("Breath"), Sprite("Challenge"), Sprite("AshSword"), Sprite("Fang") });
             SetObjects(view, "equipmentIcons", new[] { Sprite("Sword"), Sprite("Shield"), Sprite("Flask"), Sprite("Chevron"), Sprite("Coin") });
             Set(view, "experienceSymbol", Sprite("Experience"));
             SetObjects(view, "actionIcons", menu.Find("Actions").GetComponentsInChildren<UnityEngine.UI.Button>(true).Select(b => b.transform.Find("ActionGlyph").GetComponent<UnityEngine.UI.Image>()).ToArray());

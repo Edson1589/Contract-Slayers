@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ContractSlayers
 {
-    public enum ActiveAbility { Impulso, Aliento, Desafio, Replica }
+    public enum ActiveAbility { Impulso, Aliento, Desafio, Replica, Zarpazo }
 
     public static class CampaignRules
     {
@@ -20,11 +20,12 @@ namespace ContractSlayers
             boss = 0; difficulty = -1; return false;
         }
         public static string AbilityId(ActiveAbility ability) => ability switch
-        { ActiveAbility.Impulso => "impulso", ActiveAbility.Aliento => "aliento", ActiveAbility.Desafio => "desafio", ActiveAbility.Replica => "replica-de-ceniza", _ => "" };
-        public static string AbilityName(ActiveAbility ability) => ability == ActiveAbility.Replica ? "Réplica de Ceniza" : ability == ActiveAbility.Desafio ? "Desafío" : ability.ToString();
-        public static ActiveAbility Ability(string id) => id == "replica-de-ceniza" ? ActiveAbility.Replica : id == "aliento" ? ActiveAbility.Aliento : id == "desafio" ? ActiveAbility.Desafio : ActiveAbility.Impulso;
+        { ActiveAbility.Impulso => "impulso", ActiveAbility.Aliento => "aliento", ActiveAbility.Desafio => "desafio", ActiveAbility.Replica => "replica-de-ceniza", ActiveAbility.Zarpazo => "zarpazo-de-brezal", _ => "" };
+        public static string AbilityName(ActiveAbility ability) => ability == ActiveAbility.Zarpazo ? "Zarpazo de Brezal" : ability == ActiveAbility.Replica ? "Réplica de Ceniza" : ability == ActiveAbility.Desafio ? "Desafío" : ability.ToString();
+        public static ActiveAbility Ability(string id) => id == "zarpazo-de-brezal" ? ActiveAbility.Zarpazo : id == "replica-de-ceniza" ? ActiveAbility.Replica : id == "aliento" ? ActiveAbility.Aliento : id == "desafio" ? ActiveAbility.Desafio : ActiveAbility.Impulso;
         public static bool AbilityUnlocked(ActiveAbility ability, int normals) => ability == ActiveAbility.Impulso ||
-            ability == ActiveAbility.Aliento && (normals & 2) != 0 || ability == ActiveAbility.Desafio && (normals & 4) != 0 || ability == ActiveAbility.Replica && (normals & 1) != 0;
+            (ability == ActiveAbility.Aliento || ability == ActiveAbility.Zarpazo) && (normals & 2) != 0 || ability == ActiveAbility.Desafio && (normals & 4) != 0 || ability == ActiveAbility.Replica && (normals & 1) != 0;
+        public static float AbilityCooldown(ActiveAbility ability) => ability == ActiveAbility.Impulso ? 25 : ability == ActiveAbility.Replica ? 26 : ability == ActiveAbility.Zarpazo ? 24 : ability == ActiveAbility.Aliento ? 30 : 35;
         public static int VictoryMask(PlayerProfile profile, int difficulty)
         {
             if (difficulty != 0) return 0;
@@ -54,8 +55,8 @@ namespace ContractSlayers
             if (!introduction) return "Falta completar u omitir la introducción.";
             return Eligible(boss, difficulty, normals, difficult, seals, introduction) ? "Requisitos cumplidos" : Requirements(boss, difficulty);
         }
-        public static float BossHealthMultiplier(int difficulty) => difficulty == 1 ? 1.35f : difficulty == 2 ? 1.65f : 1;
-        public static float BossDamageMultiplier(int difficulty) => difficulty == 1 ? 1.20f : difficulty == 2 ? 1.35f : 1;
+        public static float BossHealthMultiplier(int difficulty) => 1;
+        public static float BossDamageMultiplier(int difficulty) => 1;
         public static void Synchronize(PlayerProfile profile)
         {
             profile.SupremeGuild = SealMask(profile) == 31;

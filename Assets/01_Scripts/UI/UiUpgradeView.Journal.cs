@@ -178,9 +178,9 @@ namespace ContractSlayers
                 recordAchievements[i].State.text = earned ? "OBTENIDO" : i < 3 ? Mathf.Min(hunt.Victories, i == 0 ? 1 : i == 1 ? 3 : 10) + " / " + (i == 0 ? 1 : i == 1 ? 3 : 10) : "PENDIENTE";
                 recordAchievements[i].State.color = earned ? Gold : JournalMuted;
             }
-            bool identity = boss == 0 && profile.Achievements.Contains(id + ":perfect-guard");
-            recordIdentity.text = boss == 0 ? "GUARDIA PERFECTA  ·  " + (identity ? "EMBLEMA OBTENIDO" : "EMBLEMA PENDIENTE") +
-                "\n2 estocadas desviadas en una victoria apta · 0 PM" : "EMBLEMA DE IDENTIDAD\nSin registro de emblema disponible para este jefe.";
+            bool identity = profile.Achievements.Contains(id + (boss == 0 ? ":perfect-guard" : ":trajectory-hunter"));
+            recordIdentity.text = boss <= 1 ? (boss == 0 ? "GUARDIA PERFECTA" : "CAZADOR DE TRAYECTORIAS") + " · " + (identity ? "OBTENIDO" : "PENDIENTE") +
+                (boss == 0 ? "\n2 estocadas desviadas · victoria apta · 0 PM" : "\n2 contraataques tras cargas distintas · victoria apta · 0 PM") : "EMBLEMA DE IDENTIDAD\nSin registro de emblema disponible para este jefe.";
             for (int i = 0; i < 4; i++) recordTimes[i].text = hunt.BestSeconds[i] > 0 ?
                 ((int)hunt.BestSeconds[i] / 60).ToString("00") + ":" + (hunt.BestSeconds[i] % 60).ToString("00.0") : "—";
             int[] materials = { profile.Iron, profile.Fangs, profile.Cores, profile.CryptSteel, profile.RuinShards };
@@ -198,12 +198,13 @@ namespace ContractSlayers
             techniqueName.text = CampaignRules.AbilityName(ability);
             techniqueDescription.text = ability switch
             {
-                ActiveAbility.Impulso => "Potencia tu siguiente golpe de espada.\nActívalo con E y aprovecha la apertura.",
-                ActiveAbility.Aliento => "Recupera resistencia al activar la técnica.\nÚsalo cuando necesites retomar el ritmo.",
+                ActiveAbility.Impulso => "Siguiente pesado conectado en 5 s: +20% daño.\nEnfriamiento base: 25 s.",
+                ActiveAbility.Aliento => "Restaura hasta 30 de resistencia. Requiere resistencia por debajo del máximo.\nEnfriamiento base: 30 s.",
+                ActiveAbility.Zarpazo => "Requiere evasión válida en los últimos 2 s. Siguiente golpe de espada en 4 s: +18% daño. Enfriamiento: 24 s.",
                 ActiveAbility.Desafio => "Reserva la atención del jefe para ti.\nCoordina su uso con el resto del grupo.",
                 _ => "Tras un parry válido, prepara una réplica.\nTu siguiente golpe añade daño de postura."
             };
-            techniqueState.text = !owned ? "BLOQUEADA\nObtén el sello de " + (technique == 1 ? "Brezal." : technique == 2 ? "Monolito." : "Ceniza.") :
+            techniqueState.text = !owned ? "BLOQUEADA\nObtén el sello de " + (ability == ActiveAbility.Aliento || ability == ActiveAbility.Zarpazo ? "Brezal." : ability == ActiveAbility.Desafio ? "Monolito." : "Ceniza.") :
                 profile.EquippedAbility == CampaignRules.AbilityId(ability) ? "EQUIPADA · E\nUna técnica activa por cazador." : "DISPONIBLE\nPuedes equiparla en el refugio.";
             techniqueState.color = owned ? Gold : SmithWarning;
             recordStatus.text = JournalStatus(session) + (profile.SupremeGuild ? " · GREMIO SUPREMO" : "") +

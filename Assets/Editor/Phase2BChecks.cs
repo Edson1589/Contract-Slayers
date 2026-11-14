@@ -188,7 +188,7 @@ namespace ContractSlayers.Editor
             Directory.CreateDirectory(path + ".receipts");
             WriteEnvelope(Path.Combine(path + ".receipts", receipt.AttemptId + ".json"), 4, JsonUtility.ToJson(receipt));
             var p = new PlayerProgression(new ProfileStore(path));
-            Check(p.CanSave && p.Profile.Version == 5 && p.Profile.ProfileId == profile.ProfileId && p.Profile.Coins == 157 && p.Profile.SwordRank == 2 && p.Profile.CreditedPm == 2,
+            Check(p.CanSave && p.Profile.Version == PlayerProfile.CurrentVersion && p.Profile.ProfileId == profile.ProfileId && p.Profile.Coins == 157 && p.Profile.SwordRank == 2 && p.Profile.CreditedPm == 2,
                 "V4 migration preserves identity/ranks and replays a pending old journal once.");
             Check(Directory.GetFiles(Path.GetDirectoryName(path), Path.GetFileName(path) + ".legacy-*.json").Length == 1, "Original v4 envelope is archived.");
             p = new PlayerProgression(new ProfileStore(path));

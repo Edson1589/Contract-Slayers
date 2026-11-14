@@ -112,6 +112,7 @@ namespace ContractSlayers
         };
         public static int StrikeCount(BossPattern pattern, int phase) => pattern == BossPattern.Combo ? (phase == 1 ? 2 : 3) : 1;
         public int Strikes(BossPattern pattern, int phase, int difficulty, int combo = 1) => IsAshGuardian && pattern == BossPattern.Combo ? BossRules.AshComboStrikes(phase, combo) :
+            Family == BossFamily.Quadruped ? (pattern == BossPattern.Bite || pattern == BossPattern.Charge && phase == 2 ? 2 : 1) :
             LaterBossRules.IsRoyalChain(pattern) ? 3 :
             pattern == BossPattern.Execution ? (phase == 2 ? 2 : 1) :
             pattern == BossPattern.FrontalPair || pattern == BossPattern.DoubleSlam ? 2 :
@@ -122,6 +123,7 @@ namespace ContractSlayers
             pattern == BossPattern.Combo && difficulty == 1 ? 3 : StrikeCount(pattern, phase);
         public float Recovery(BossPattern pattern, int step, int phase, int difficulty, int strikeCount = 0) =>
             IsAshGuardian ? BossRules.AshRecovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
+            Family == BossFamily.Quadruped ? BeastRules.Recovery(this, pattern, step, phase) :
             (LaterBossRules.IsRoyalChain(pattern) ? (step == 2 ? RoyalCoreRecovery : RoyalLinkRecovery) :
                 pattern == BossPattern.Execution && step == 0 && phase == 2 ? ExecutionLinkRecovery :
                 pattern == BossPattern.FrontalPair && step == 0 ? PairLinkRecovery :

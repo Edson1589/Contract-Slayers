@@ -18,6 +18,14 @@ namespace ContractSlayers
         public int Contributions, FirstContributionTick, LastContributionTick;
         public int Parries, ThrustParries, Evasions, CoreHits;
         public int LastParrySequence, LastEvasionSequence, LastCoreSequence;
+        public int ChargeCounterattacks, LastCounteredCharge;
+
+        public void CounterCharge(int charge)
+        {
+            if (charge <= 0 || charge <= LastCounteredCharge) return;
+            LastCounteredCharge = charge;
+            ChargeCounterattacks++;
+        }
 
         public void Contribute(float damage, float posture, int tick, int phase, bool rescue = false)
         {
@@ -32,7 +40,8 @@ namespace ContractSlayers
 
         public bool IsValid => Finite(Damage) && Finite(Posture) && Finite(LifeLost) && Finite(HealingReceived) &&
             Flasks >= 0 && Falls >= 0 && Rescues >= 0 && Contributions >= 0 && Parries >= 0 && ThrustParries >= 0 &&
-            ThrustParries <= Parries && Evasions >= 0 && CoreHits >= 0 && Phases >= 0 && Phases <= 7 &&
+            ThrustParries <= Parries && Evasions >= 0 && CoreHits >= 0 && ChargeCounterattacks >= 0 && ChargeCounterattacks <= Evasions &&
+            LastCounteredCharge >= 0 && (ChargeCounterattacks == 0) == (LastCounteredCharge == 0) && Phases >= 0 && Phases <= 7 &&
             PhaseContributions >= 0 && (PhaseContributions & ~Phases) == 0 && LastContributionTick >= FirstContributionTick;
         private static bool Finite(float value) => HunterResourceRules.IsFinite(value) && value >= 0;
     }

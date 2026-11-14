@@ -178,6 +178,14 @@ namespace ContractSlayers
         {
             if (IsRefuge && !Busy && Progression != null && Progression.TryEquipSword(ash)) RefreshLoadout();
         }
+        public void CraftHeathAmulet()
+        {
+            if (IsRefuge && !Busy && Progression != null && Progression.TryCraftHeathAmulet()) RefreshLoadout();
+        }
+        public void EquipAmulet(bool heath)
+        {
+            if (IsRefuge && !Busy && Progression != null && Progression.TryEquipAmulet(heath)) RefreshLoadout();
+        }
 
         public void EquipAbility(ActiveAbility ability)
         {

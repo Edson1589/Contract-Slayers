@@ -7,8 +7,14 @@ namespace ContractSlayers
         public static BossPattern Pattern(int sequence, int phase, int difficulty)
         {
             if (phase == 2 && sequence % 3 == 2) return BossPattern.Leap;
-            return (sequence + (difficulty == 1 ? 1 : 0)) % 2 == 0 ? BossPattern.Charge : BossPattern.Bite;
+            return sequence % 2 == 0 ? BossPattern.Charge : BossPattern.Bite;
         }
+        public static BossPattern PatternAtRange(int sequence, int phase, float distance, float biteRange) =>
+            phase == 2 && sequence % 3 == 2 ? BossPattern.Leap : distance <= biteRange ? BossPattern.Bite : BossPattern.Charge;
+        public static float Recovery(BossCombatDefinition data, BossPattern pattern, int step, int phase) =>
+            pattern == BossPattern.Bite && step == 0 ? 0 :
+            pattern == BossPattern.Charge ? (phase == 2 && step == 0 ? data.ChargeLinkRecovery : phase == 2 ? 1.55f : 1.30f) :
+            data.Attack(pattern, step).Timing.Recovery;
         public static bool InRear(Vector3 position, Vector3 forward, Vector3 hunter, float range)
         {
             Vector3 offset = Vector3.ProjectOnPlane(hunter - position, Vector3.up);

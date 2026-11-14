@@ -40,6 +40,14 @@ namespace ContractSlayers
         private int contractIndex;
         private int treeNode;
         private int recordBoss = 1, selectedAbility;
+        public bool SmithAmulet { get; private set; }
+        public void BrowseSmithVariant()
+        {
+            if (screen != ExpeditionScreen.Smith || session.Busy) return;
+            SmithAmulet = !SmithAmulet;
+            feedback?.Play(UiSound.Click);
+            RenderScreen();
+        }
         private bool confirmTreeReset;
         private int resultPage = 1;
         private TextOverflowModes defaultOverflow;
@@ -137,7 +145,7 @@ namespace ContractSlayers
         }
         public void BrowseTechnique(int technique)
         {
-            if (screen != ExpeditionScreen.Record || session.Busy || technique < 0 || technique >= 4) return;
+            if (screen != ExpeditionScreen.Record || session.Busy || technique < 0 || technique >= Enum.GetValues(typeof(ActiveAbility)).Length) return;
             selectedAbility = technique;
             feedback?.Play(UiSound.Click);
             RenderScreen();
@@ -267,10 +275,11 @@ namespace ContractSlayers
                     int nextSword = session.Progression.Profile.SwordRank + 1, nextShield = session.Progression.Profile.ShieldRank + 1;
                     Action(0, $"Confirmar espada R{nextSword}", () => session.BuyUpgrade(EquipmentSlot.Sword, nextSword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave, UiSound.Purchase);
                     Action(1, $"Confirmar escudo R{nextShield}", () => session.BuyUpgrade(EquipmentSlot.Shield, nextShield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave, UiSound.Purchase);
-                    Action(2, "Fabricar Espada de ceniza", session.CraftAshSword, !session.Progression.Profile.AshSwordOwned && session.Progression.CanSave &&
-                        session.Progression.Profile.Recipes.Contains(CampaignRules.BossIds[0]) && session.Progression.Profile.Coins >= 140 && session.Progression.Profile.Iron >= 2, UiSound.Purchase);
-                    bool equipAsh = !session.Progression.Profile.AshSwordEquipped;
-                    Action(3, equipAsh ? "Equipar Espada de ceniza" : "Equipar Espada del gremio", () => session.EquipSword(equipAsh), session.Progression.CanSave && (!equipAsh || session.Progression.Profile.AshSwordOwned), UiSound.Confirm);
+                    bool variantOwned = SmithAmulet ? session.Progression.Profile.HeathAmuletOwned : session.Progression.Profile.AshSwordOwned;
+                    bool variantEquipped = SmithAmulet ? session.Progression.Profile.HeathAmuletEquipped : session.Progression.Profile.AshSwordEquipped;
+                    Action(2, SmithAmulet ? "Fabricar Amuleto del brezal" : "Fabricar Espada de ceniza", () => { if (SmithAmulet) session.CraftHeathAmulet(); else session.CraftAshSword(); }, !variantOwned && session.Progression.CanSave &&
+                        session.Progression.Profile.Recipes.Contains(CampaignRules.BossIds[SmithAmulet ? 1 : 0]) && session.Progression.Profile.Coins >= 140 && (SmithAmulet ? session.Progression.Profile.Fangs : session.Progression.Profile.Iron) >= 2, UiSound.Purchase);
+                    Action(3, variantEquipped ? "Equipar pieza del gremio" : "Equipar variante", () => { if (SmithAmulet) session.EquipAmulet(!variantEquipped); else session.EquipSword(!variantEquipped); }, session.Progression.CanSave && (variantEquipped || variantOwned), UiSound.Confirm);
                     Action(4, "Registro y árbol de PM", () => Show(ExpeditionScreen.Record));
                     break;
                 case ExpeditionScreen.Record:
@@ -278,7 +287,7 @@ namespace ContractSlayers
                     body.text = RecordDescription(session.Progression.Profile, recordBoss) + "\n\n" + session.Progression.Message;
                     Action(0, "Jefe anterior", () => recordBoss = (recordBoss + 3) % 5 + 1);
                     Action(1, "Jefe siguiente", () => recordBoss = recordBoss % 5 + 1);
-                    Action(2, "Ver técnica: " + CampaignRules.AbilityName((ActiveAbility)selectedAbility), () => selectedAbility = (selectedAbility + 1) % 4);
+                    Action(2, "Ver técnica: " + CampaignRules.AbilityName((ActiveAbility)selectedAbility), () => selectedAbility = (selectedAbility + 1) % Enum.GetValues(typeof(ActiveAbility)).Length);
                     var chosenAbility = (ActiveAbility)selectedAbility;
                     Action(3, "Equipar " + CampaignRules.AbilityName(chosenAbility), () => session.EquipAbility(chosenAbility), session.Progression.CanSave &&
                         session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(chosenAbility)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(chosenAbility), UiSound.Confirm);
@@ -391,7 +400,8 @@ namespace ContractSlayers
         public static string SmithDescription(PlayerProfile profile) => Wallet(profile) +
             $"\n\nEspada R{profile.SwordRank}/3: +{profile.SwordRank * 4}% daño · Escudo R{profile.ShieldRank}/3: −{profile.ShieldRank * 5}% bloqueo" +
             "\n\nR1: 100 monedas + 1 fragmento\nR2: 220 monedas + 2 fragmentos\nR3: 360 monedas + 3 fragmentos" +
-            "\nEspada de ceniza: receta + 140 monedas + 2 Hierros. +6% primer golpe tras parry (2 s), −2% otros golpes. Conserva rango.";
+            "\nEspada de ceniza: receta + 140 monedas + 2 Hierros. +6% primer golpe tras parry (2 s), −2% otros golpes. Conserva rango." +
+            "\nAmuleto del brezal: receta + 140 monedas + 2 Colmillos. +8% primer golpe tras evasión (2 s), +5% coste base de esquiva.";
         public static string TreeDescription(PlayerProfile profile, int selected)
         {
             int branch = selected / 5;
@@ -412,6 +422,7 @@ namespace ContractSlayers
             string[] labels = { "Primera victoria (2 PM)", "Tres victorias (1 PM)", "Diez victorias (1 PM)", "Sin curaciones (1 PM)", "Sin recibir daño (1 PM)" };
             for (int i = 0; i < ids.Length; i++) text += "\n" + (profile.Achievements.Contains(hunt.BossId + ":" + ids[i]) ? "[X] " : "[ ] ") + labels[i];
             if (hunt.BossId == CampaignRules.BossIds[0]) text += "\n" + (profile.Achievements.Contains(hunt.BossId + ":perfect-guard") ? "[X] " : "[ ] ") + "Guardia perfecta: 2 estocadas desviadas, victoria apta. Emblema, 0 PM.";
+            if (hunt.BossId == CampaignRules.BossIds[1]) text += "\n" + (profile.Achievements.Contains(hunt.BossId + ":trajectory-hunter") ? "[X] " : "[ ] ") + "Cazador de trayectorias: 2 contraataques tras embestidas distintas, victoria apta. Emblema, 0 PM.";
             text += "\nHazañas: victoria apta, sin derribos. Sin curaciones: ni frascos ni vida recibida; sin daño: cero vida perdida.";
             for (int size = 0; size < 4; size++) if (hunt.BestSeconds[size] > 0) text += $"\nRécord {size + 1} cazador(es): {hunt.BestSeconds[size]:0.0} s";
             return text;
@@ -466,7 +477,7 @@ namespace ContractSlayers
                 " · Sin hazañas: " + EligibilityDescription(member.EligibilityFailures, true) : "") +
             (member.Saved ? " · GUARDADO" : " · GUARDADO PENDIENTE");
         public static string AchievementNames(string ids) => ids.Replace("first-victory", "Primera victoria").Replace("three-victories", "Tres victorias")
-            .Replace("ten-victories", "Diez victorias").Replace("no-healing", "Sin curaciones").Replace("no-damage", "Sin recibir daño").Replace("perfect-guard", "Guardia perfecta").Replace(",", ", ");
+            .Replace("ten-victories", "Diez victorias").Replace("no-healing", "Sin curaciones").Replace("no-damage", "Sin recibir daño").Replace("perfect-guard", "Guardia perfecta").Replace("trajectory-hunter", "Cazador de trayectorias").Replace(",", ", ");
         public static string PracticeInstruction(PracticeStep step) => step switch
         {
             PracticeStep.Movement => "1/5 · WASD: muévete al menos 1,5 m. Ratón: gira la cámara.",

@@ -63,6 +63,7 @@ namespace ContractSlayers
                 posters[i].Button.onClick.AddListener(() => hud.BrowseContract(posterIndices[slot]));
             }
             BindJournalControls();
+            if (smithVariantNext != null) smithVariantNext.onClick.AddListener(hud.BrowseSmithVariant);
         }
 
         public void RenderMenu(ExpeditionScreen screen, TrialSession session, int selected)
@@ -283,7 +284,7 @@ namespace ContractSlayers
         };
 
         public static float CooldownFraction(ActiveAbility ability, float seconds) =>
-            Mathf.Clamp01(seconds / (ability == ActiveAbility.Impulso ? 25f : ability == ActiveAbility.Aliento ? 30f : 35f));
+            Mathf.Clamp01(seconds / CampaignRules.AbilityCooldown(ability));
 
         public void RenderCombat(TrialSession session)
         {

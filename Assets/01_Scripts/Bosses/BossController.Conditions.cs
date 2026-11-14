@@ -25,6 +25,7 @@ namespace ContractSlayers
 
         public bool ConfigureCondition(EncounterCondition condition)
         {
+            if (condition != EncounterCondition.None) return false;
             if (!HasStateAuthority || EncounterEnabled || Result != AttemptPhase.Preparation ||
                 !EncounterConditionRules.Compatible(IsBeast ? 2 : IsExecutioner ? 4 : IsSovereign ? 5 : IsGuardian ? 3 : 1, Difficulty, condition)) return false;
             if (condition == EncounterCondition.UnstableTerrain && (terrainHitbox == null || !EncounterConditionRules.ValidTerrainPattern(definition.TerrainMasks))) return false;

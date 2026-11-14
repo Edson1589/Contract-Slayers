@@ -61,7 +61,7 @@ namespace ContractSlayers.Editor
                 var expected = new[] { .01f.ToString("0.00"), 1f.ToString("0.00"), "0%", "50%", "100%", "25%" };
                 for (int i = 0; i < expected.Length; i++)
                     Require(((TMP_Text)values.GetArrayElementAtIndex(i).objectReferenceValue).text == expected[i], "Setting readout must match the actual option.");
-                Require(data.FindProperty("materialIcons").arraySize == 5 && data.FindProperty("abilityIcons").arraySize == 4 &&
+                Require(data.FindProperty("materialIcons").arraySize == 5 && data.FindProperty("abilityIcons").arraySize == 5 &&
                     data.FindProperty("walletValues").arraySize == 8, "Every material, technique and wallet resource must have a distinct binding.");
                 for (int i = 0; i < 3; i++)
                 {
@@ -74,7 +74,7 @@ namespace ContractSlayers.Editor
             Require(DG.Tweening.DOTween.TotalActiveTweens() == tweens, "Fixtures must release their owned tweens.");
             Require(SceneManager.GetActiveScene() == active && active.isDirty == dirty, "Checks must preserve the user's open scene.");
             Require(!Fusion.NetworkRunner.Instances.Any(), "Checks must not create peers.");
-            Debug.Log("Unified UI checks: PASS - focus entry/preservation/recovery, settings values, five materials/four techniques/eight resources, unchanged editor scene. No Play Mode or peers.");
+            Debug.Log("Unified UI checks: PASS - focus entry/preservation/recovery, settings values, five materials/five implemented techniques/eight resources, unchanged editor scene. No Play Mode or peers.");
         }
 
         public static void PreviewHud(Vector2 resolution, string path)

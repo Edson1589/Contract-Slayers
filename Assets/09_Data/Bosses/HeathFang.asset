@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: HeathFang
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossDefinition
   DisplayName: Colmillo del Brezal
-  MaxHealth: 1050
-  MaxPosture: 110
+  MaxHealth: 2650
+  MaxPosture: 165

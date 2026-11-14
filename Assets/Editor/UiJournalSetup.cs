@@ -166,16 +166,7 @@ namespace ContractSlayers.Editor
             }
             var techniques = Plate(root, "TechniqueDossier", 1108, -120, 472, 660);
             Text(techniques, "Heading", "TÉCNICA ACTIVA", 24, -14, 424, 30, 22, Gold, true);
-            var choices = data.FindProperty("recordTechniques"); choices.arraySize = 4;
-            string[] glyphs = { "Might", "Breath", "Challenge", "AshSword" };
-            for (int i = 0; i < 4; i++)
-            {
-                var choice = Choice(techniques, "JournalTechnique" + i, glyphs[i], 24 + i * 108, -58, 100, 128, choices.GetArrayElementAtIndex(i));
-                Image(choice, "Icon", glyphs[i], 28, -10, 44, 44, Gold);
-                Text(choice, "Caption", i == 3 ? "Réplica" : CampaignRules.AbilityName((ActiveAbility)i), 8, -58, 84, 26, 15, Paper, true).alignment = TextAlignmentOptions.Center;
-                Text(choice, "State", "", 8, -92, 84, 22, 11, Muted, true).alignment = TextAlignmentOptions.Center;
-                Image(choice, "Lock", "Lock", 78, -8, 14, 14, Muted);
-            }
+            ConfigureTechniqueChoices(techniques, data);
             Set(data, "techniqueIcon", Image(techniques, "SelectedIcon", "Might", 24, -216, 54, 54, Gold));
             Set(data, "techniqueName", Text(techniques, "Name", "", 94, -213, 354, 54, 32, Paper, true));
             Set(data, "techniqueDescription", Text(techniques, "Description", "", 24, -286, 424, 104, 21, Paper));
@@ -194,6 +185,32 @@ namespace ContractSlayers.Editor
             var status = ((TMP_Text)data.FindProperty("recordStatus").objectReferenceValue).rectTransform;
             Place(status, 16, -838, 1052, 40);
             Place((RectTransform)root.Find("StatusPlate"), 0, -792, 1084, 96);
+        }
+
+        public static void ConfigureHeathTechnique(UiUpgradeView view)
+        {
+            var data = new SerializedObject(view);
+            var root = ((GameObject)data.FindProperty("recordPanel").objectReferenceValue).transform.Find("TechniqueDossier");
+            ConfigureTechniqueChoices(root, data);
+            data.FindProperty("abilityIcons").arraySize = 5;
+            data.FindProperty("abilityIcons").GetArrayElementAtIndex(4).objectReferenceValue = Sprite("Fang");
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void ConfigureTechniqueChoices(Transform techniques, SerializedObject data)
+        {
+            var choices = data.FindProperty("recordTechniques"); choices.arraySize = 5;
+            string[] glyphs = { "Might", "Breath", "Challenge", "AshSword", "Fang" };
+            for (int i = 0; i < 5; i++)
+            {
+                var choice = Choice(techniques, "JournalTechnique" + i, glyphs[i], 24 + i * 86, -58, 80, 128, choices.GetArrayElementAtIndex(i));
+                choice.GetComponent<UnityEngine.UI.Image>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Surface.png");
+                choice.Find("Frame").GetComponent<UnityEngine.UI.Image>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Frame.png");
+                Image(choice, "Icon", glyphs[i], 22, -10, 36, 36, Gold);
+                Text(choice, "Caption", i == 3 ? "Réplica" : i == 4 ? "Zarpazo" : CampaignRules.AbilityName((ActiveAbility)i), 6, -58, 68, 26, 13, Paper, true).alignment = TextAlignmentOptions.Center;
+                Text(choice, "State", "", 8, -92, 64, 22, 10, Muted, true).alignment = TextAlignmentOptions.Center;
+                Image(choice, "Lock", "Lock", 60, -8, 14, 14, Muted);
+            }
         }
 
         private static void Status(Transform root, SerializedObject data, string field, float width)

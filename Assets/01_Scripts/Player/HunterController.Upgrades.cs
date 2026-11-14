@@ -7,15 +7,20 @@ namespace ContractSlayers
     {
         [Networked] public TreeAllocation Tree { get; private set; }
         [Networked] public NetworkBool AshSword { get; private set; }
+        [Networked] public NetworkBool HeathAmulet { get; private set; }
         [Networked] private int LastParryTick { get; set; }
         [Networked] private NetworkBool HasRecentParry { get; set; }
+        [Networked] private int LastEvasionTick { get; set; }
+        [Networked] private NetworkBool HasRecentEvasion { get; set; }
+        [Networked] private int ReactiveCharge { get; set; }
         [Networked] private int ReactiveUntilTick { get; set; }
         [Networked] private NetworkBool ReactiveParry { get; set; }
         [Networked] private int NextEvasionRestoreTick { get; set; }
 
         private bool ReactiveHit => Runner.Tick.Raw < ReactiveUntilTick;
         private bool ReplicaHit => EquippedAbility == ActiveAbility.Replica && AbilityState.IsActive(Runner.Tick.Raw);
-        public float TechniqueBaseCooldown => EquippedAbility == ActiveAbility.Impulso ? 25 : EquippedAbility == ActiveAbility.Replica ? 26 : EquippedAbility == ActiveAbility.Aliento ? 30 : 35;
+        private bool ZarpazoHit => EquippedAbility == ActiveAbility.Zarpazo && AbilityState.IsActive(Runner.Tick.Raw);
+        public float TechniqueBaseCooldown => CampaignRules.AbilityCooldown(EquippedAbility);
         public float TechniqueCooldown => TechniqueBaseCooldown * UpgradeTreeRules.Cooldown(Tree);
         public float SwordPosture(float basis) => UpgradeTreeRules.Posture(Tree, basis, Action == HunterAction.Heavy, ReplicaHit);
 
@@ -31,7 +36,8 @@ namespace ContractSlayers
             {
                 var state = AbilityState;
                 if (!state.TryActivate(EquippedAbility, Action, Runner.Tick.Raw, Runner.DeltaTime, Tree,
-                    HasRecentParry && Runner.Tick.Raw - LastParryTick <= CombatRules.Ticks(2, Runner.DeltaTime), Stamina < MaxStamina)) return;
+                    HasRecentParry && Runner.Tick.Raw - LastParryTick <= CombatRules.Ticks(2, Runner.DeltaTime), Stamina < MaxStamina,
+                    HasRecentEvasion && Runner.Tick.Raw - LastEvasionTick <= CombatRules.Ticks(2, Runner.DeltaTime))) return;
                 AbilityState = state;
                 if (EquippedAbility == ActiveAbility.Aliento) Stamina = Mathf.Min(MaxStamina, Stamina + 30 * UpgradeTreeRules.Magnitude(Tree));
                 else if (EquippedAbility == ActiveAbility.Desafio && HasStateAuthority && trial != null && trial.Boss != null && trial.Boss.ParticipantCount > 1)
@@ -45,11 +51,16 @@ namespace ContractSlayers
             if (outcome != DamageOutcome.Parried && outcome != DamageOutcome.Evaded) return;
             ReactiveUntilTick = Runner.Tick.Raw + CombatRules.Ticks(2, Runner.DeltaTime);
             ReactiveParry = outcome == DamageOutcome.Parried;
+            ReactiveCharge = 0;
             if (ReactiveParry) { LastParryTick = Runner.Tick.Raw; HasRecentParry = true; }
-            else if (Tree.Rank(14) > 0 && Runner.Tick.Raw >= NextEvasionRestoreTick)
+            else
             {
-                Stamina = Mathf.Min(MaxStamina, Stamina + 6);
-                NextEvasionRestoreTick = Runner.Tick.Raw + CombatRules.Ticks(4, Runner.DeltaTime);
+                LastEvasionTick = Runner.Tick.Raw; HasRecentEvasion = true;
+                if (Tree.Rank(14) > 0 && Runner.Tick.Raw >= NextEvasionRestoreTick)
+                {
+                    Stamina = Mathf.Min(MaxStamina, Stamina + 6);
+                    NextEvasionRestoreTick = Runner.Tick.Raw + CombatRules.Ticks(4, Runner.DeltaTime);
+                }
             }
         }
     }

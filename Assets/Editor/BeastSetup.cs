@@ -20,6 +20,36 @@ namespace ContractSlayers.Editor
         public const string BossPath = "Assets/09_Data/Bosses/HeathFang.asset";
         private const string ArtPath = "Assets/05_Art/Characters/HeathFang";
 
+        [MenuItem("Contract Slayers/Adapt v0.2 Phase 4A Data")]
+        public static void AdaptPhase4A()
+        {
+            Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Phase 4A adaptation requires Edit Mode.");
+            var boss = AssetDatabase.LoadAssetAtPath<BossDefinition>(BossPath);
+            var data = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(DataPath);
+            Require(boss != null && data != null && AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) != null,
+                "Adapt the existing heath encounter; do not replace its authored assets.");
+            boss.MaxHealth = 2650; boss.MaxPosture = 165;
+            data.TransitionDuration = 1.2f; data.SequencePause = 0;
+            data.Charge.Damage = 30; data.Charge.Timing.Windup = .78f; data.Charge.Timing.Recovery = 1.30f; data.ChargeLinkRecovery = .65f;
+            data.Bites[0].Damage = 15; data.Bites[0].Timing.Windup = .48f; data.Bites[0].Timing.Recovery = 0;
+            data.Bites[1].Damage = 19; data.Bites[1].Timing.Windup = .40f - data.Bites[0].Timing.Active; data.Bites[1].Timing.Recovery = .95f;
+            data.Tail.Damage = 23; data.Tail.Timing.Windup = .66f; data.Tail.Timing.Recovery = 1.10f;
+            data.Leap.Damage = 33; data.Leap.Timing.Windup = .90f; data.Leap.Timing.Recovery = 1.45f; data.LeapFlightSeconds = .60f;
+            EditorUtility.SetDirty(boss); EditorUtility.SetDirty(data);
+            CampaignSetup.Apply();
+            var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
+            try
+            {
+                var view = root.GetComponentInChildren<UiUpgradeView>(true);
+                UiSmithSetup.ConfigureHeathOption(view);
+                UiJournalSetup.ConfigureHeathTechnique(view);
+                PrefabUtility.SaveAsPrefabAsset(root, ExpeditionSetup.SystemsPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+            AssetDatabase.SaveAssets();
+            Debug.Log("Phase4A data adapted: original heath arena/model/animation retained; five contracts, Heath balance and UI options saved. No runner or personal profile used.");
+        }
+
         [MenuItem("Contract Slayers/Configure Phase 9 Heath Encounter")]
         public static void Apply()
         {
@@ -47,7 +77,7 @@ namespace ContractSlayers.Editor
                 finally { EditorSceneManager.CloseScene(staging, true); SceneManager.SetActiveScene(previous); }
             }
             CreateArena();
-            for (int difficulty = 0; difficulty < 2; difficulty++)
+            for (int difficulty = 0; difficulty < 1; difficulty++)
             {
                 string path = "Assets/09_Data/Contracts/" + CampaignRules.ContractId(2, difficulty) + ".asset";
                 var contract = AssetDatabase.LoadAssetAtPath<ContractDefinition>(path);

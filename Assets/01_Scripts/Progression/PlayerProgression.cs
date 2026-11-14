@@ -87,6 +87,8 @@ namespace ContractSlayers
                             { hunt.NoDamageWins++; GrantAchievement(candidate, recorded, "no-damage", 1); }
                             if (reward.BossId == CampaignRules.BossIds[0] && reward.Metrics.ThrustParries >= 2)
                                 GrantAchievement(candidate, recorded, "perfect-guard", 0);
+                            if (reward.BossId == CampaignRules.BossIds[1] && reward.Metrics.ChargeCounterattacks >= 2)
+                                GrantAchievement(candidate, recorded, "trajectory-hunter", 0);
                         }
                     }
                 }
@@ -167,6 +169,24 @@ namespace ContractSlayers
             if (Profile.AshSwordEquipped == ash) return true;
             var candidate = Profile.Copy(); candidate.AshSwordEquipped = ash;
             return Commit(candidate, "Espada equipada; rango conservado.");
+        }
+
+        public bool TryCraftHeathAmulet()
+        {
+            if (!CanSave) return false;
+            if (Profile.HeathAmuletOwned) { Message = "Variante ya fabricada; sin cargo."; return true; }
+            if (!Profile.Recipes.Contains(CampaignRules.BossIds[1]) || Profile.Coins < 140 || Profile.Fangs < 2)
+            { Message = "Requiere receta, 140 monedas y 2 Colmillos endurecidos."; return false; }
+            var candidate = Profile.Copy(); candidate.Coins -= 140; candidate.Fangs -= 2; candidate.HeathAmuletOwned = true;
+            return Commit(candidate, "Amuleto del brezal fabricado y guardado.");
+        }
+
+        public bool TryEquipAmulet(bool heath)
+        {
+            if (!CanSave || heath && !Profile.HeathAmuletOwned) { Message = "Variante no disponible."; return false; }
+            if (Profile.HeathAmuletEquipped == heath) return true;
+            var candidate = Profile.Copy(); candidate.HeathAmuletEquipped = heath;
+            return Commit(candidate, "Amuleto equipado y guardado.");
         }
 
         public bool TryEquipAbility(ActiveAbility ability)

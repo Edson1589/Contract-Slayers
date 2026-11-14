@@ -137,8 +137,7 @@ namespace ContractSlayers
                     (boss.AshPresent ? (boss.AshVisuallyActive ? "\nCENIZA ACTIVA · SAL DE LA FRANJA" : "\n¡CENIZA! · ABANDONA LA FRANJA") : "") +
                     (boss.Target != null && boss.Target.IsValid ? "\nOBJETIVO: Cazador " + boss.Target.InputAuthority.PlayerId : "") : "";
                 if (bossReady) statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") +
-                    (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · {session.Contract.Difficulty} · Intento {session.AttemptNumber}\n" +
-                    "Condición: " + EncounterConditionRules.Name(session.Condition);
+                    (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · Intento {session.AttemptNumber}\nEncuentro único";
             }
         }
 

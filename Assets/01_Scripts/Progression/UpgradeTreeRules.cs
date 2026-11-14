@@ -60,15 +60,18 @@ namespace ContractSlayers
         public static float Magnitude(TreeAllocation tree) => 1 + .03f * tree.Rank(16) + .04f * tree.Rank(19);
         public static float Cooldown(TreeAllocation tree) => Mathf.Max(.9f, 1 - .05f * tree.Rank(15));
         public static float UsageExtension(TreeAllocation tree) => .5f * tree.Rank(18);
-        public static float Damage(TreeAllocation tree, int sword, HunterAction action, bool reactive, bool ash, bool parry, bool impulso)
+        public static float Damage(TreeAllocation tree, int sword, HunterAction action, bool reactive, bool ash, bool parry, bool impulso, bool heath = false, bool zarpazo = false)
         {
             float bonus = .04f * sword + (CombatRules.IsLight(action) ? .03f * tree.Rank(0) : action == HunterAction.Heavy ? .04f * tree.Rank(1) : 0);
             if (action == HunterAction.Light3) bonus += .08f * tree.Rank(3);
             if (reactive) bonus += .08f * tree.Rank(4);
             if (ash) bonus += parry ? .06f : -.02f;
             if (impulso) bonus += .20f * Magnitude(tree);
+            if (heath && reactive && !parry) bonus += .08f;
+            if (zarpazo) bonus += .18f * Magnitude(tree);
             return 1 + Mathf.Min(.30f, bonus);
         }
+        public static float DodgeCostMultiplier(TreeAllocation tree, bool heath) => Mathf.Clamp(1 - .10f * tree.Rank(13) + (heath ? .05f : 0), .90f, 1.05f);
         public static float Posture(TreeAllocation tree, float basis, bool heavy, bool replica) =>
             basis * (1 + Mathf.Min(.35f, heavy ? .07f * tree.Rank(2) : 0)) + (replica ? 16 * Magnitude(tree) : 0);
         public static float Block(TreeAllocation tree, int shield, bool challenge) =>

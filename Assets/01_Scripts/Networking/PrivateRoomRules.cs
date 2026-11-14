@@ -21,6 +21,7 @@ namespace ContractSlayers
         public int CreditedPm;
         public TreeAllocation Tree;
         public NetworkBool AshSword;
+        public NetworkBool HeathAmulet;
         public int Experience;
         public int HealthPoints;
         public int StaminaPoints;
@@ -37,7 +38,7 @@ namespace ContractSlayers
     {
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        public const string Protocol = "CS03B:1";
+        public const string Protocol = "CS04A:1";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {
@@ -57,6 +58,7 @@ namespace ContractSlayers
             Guid.TryParseExact(member.ProfileId.ToString(), "N", out _) && member.Experience == 0 &&
             member.HealthPoints == 0 && member.StaminaPoints == 0 && member.SpeedPoints == 0 &&
             UpgradeTreeRules.Valid(member.Tree, member.CreditedPm) && (!member.AshSword || (member.Seals & 1) != 0) &&
+            (!member.HeathAmulet || (member.Seals & 2) != 0) &&
             CampaignRules.ValidProgress(member.NormalVictories, member.DifficultVictories, member.Seals) &&
             CampaignRules.AbilityUnlocked(member.Ability, member.NormalVictories);
         public static bool Eligible(RoomMember member, int boss, int difficulty) => ValidLoadout(member) &&
@@ -66,6 +68,7 @@ namespace ContractSlayers
             ProfileId = profile.ProfileId, Introduction = profile.TutorialCompleted || profile.TutorialSkipped,
             SwordRank = profile.SwordRank, ShieldRank = profile.ShieldRank,
             Tree = profile.Tree, CreditedPm = profile.CreditedPm, AshSword = profile.AshSwordEquipped,
+            HeathAmulet = profile.HeathAmuletEquipped,
             Ability = CampaignRules.Ability(profile.EquippedAbility), NormalVictories = CampaignRules.VictoryMask(profile, 0),
             DifficultVictories = CampaignRules.VictoryMask(profile, 1), Seals = CampaignRules.SealMask(profile)
         };

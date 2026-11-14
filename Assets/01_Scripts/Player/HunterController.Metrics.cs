@@ -31,7 +31,11 @@ namespace ContractSlayers
             var metrics = Metrics;
             if (outcome == DamageOutcome.Parried)
             { metrics.Parries++; metrics.LastParrySequence = boss.SequenceId; if (boss.ActionPattern == BossPattern.Thrust) metrics.ThrustParries++; }
-            if (outcome == DamageOutcome.Evaded) { metrics.Evasions++; metrics.LastEvasionSequence = boss.SequenceId; }
+            if (outcome == DamageOutcome.Evaded)
+            {
+                metrics.Evasions++; metrics.LastEvasionSequence = boss.SequenceId;
+                if (boss.IsBeast && boss.Pattern == BossPattern.Charge) ReactiveCharge = boss.SequenceId * 2 + boss.Step;
+            }
             Metrics = metrics;
             RecordContribution(0, posture);
         }

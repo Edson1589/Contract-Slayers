@@ -93,7 +93,7 @@ namespace ContractSlayers
             if (!HasStateAuthority) return;
             transform.SetPositionAndRotation(SpawnPosition, SpawnRotation);
             ParticipantCount = 1;
-            if (IsAshGuardian) { Difficulty = 0; SelectedCondition = EncounterCondition.None; }
+            Difficulty = 0; SelectedCondition = EncounterCondition.None;
             RecentDamage.Clear();
             Challenge = default;
             Health = MaxHealth;
@@ -155,7 +155,7 @@ namespace ContractSlayers
                 return;
             }
             if (!Pause.ExpiredOrNotRunning(Runner)) return;
-            if (IsAshGuardian) SelectTarget();
+            if (IsAshGuardian || IsBeast) SelectTarget();
             ApplyChallengeAtBoundary();
             if (!LivingTarget()) SelectTarget();
             if (!LivingTarget()) { State = BossState.Idle; return; }
@@ -241,7 +241,7 @@ namespace ContractSlayers
         public void ConfigureDifficulty(int difficulty)
         {
             if (!HasStateAuthority || Result != AttemptPhase.Preparation || difficulty < 0 || difficulty > 2) return;
-            Difficulty = IsAshGuardian ? 0 : difficulty; Health = MaxHealth;
+            Difficulty = 0; Health = MaxHealth;
         }
         public void RequestChallenge(HunterController hunter)
         {
@@ -345,12 +345,12 @@ namespace ContractSlayers
                         CombatRules.Ticks(definition.RecentDamageMemory, Runner.DeltaTime))) });
                 }
             }
-            // Finish Ash Guardian after this tick's impacts, preserving simultaneous life loss and victory priority.
-            if (Health <= 0) { if (!IsAshGuardian) Finish(AttemptPhase.Victory); return; }
+            // Finish adapted encounters after this tick's impacts, preserving simultaneous life loss and victory priority.
+            if (Health <= 0) { if (!IsAshGuardian && !IsBeast) Finish(AttemptPhase.Victory); return; }
             QueueFuryThresholds();
             if (BossRules.ShouldTransition(Health, MaxHealth, Phase))
             {
-                if (IsAshGuardian && State == BossState.Staggered)
+                if ((IsAshGuardian || IsBeast) && State == BossState.Staggered)
                 {
                     if (!TransitionPending)
                     {

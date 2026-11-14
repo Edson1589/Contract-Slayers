@@ -35,7 +35,7 @@ namespace ContractSlayers
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 5;
+        public const int CurrentVersion = 6;
         public const string ImpulsoId = "impulso";
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
@@ -51,6 +51,7 @@ namespace ContractSlayers
         public List<HuntRecord> Hunts = new List<HuntRecord>();
         public TreeAllocation Tree;
         public bool AshSwordOwned, AshSwordEquipped;
+        public bool HeathAmuletOwned, HeathAmuletEquipped;
         // Legacy fields remain serialized for migration; XP and allocations no longer drive gameplay.
         public int Coins;
         public int Iron;
@@ -81,11 +82,12 @@ namespace ContractSlayers
                 GuildFragments < 0 || CryptSteel < 0 || RuinShards < 0 || ArchivedIron < 0 || ArchivedCores < 0 || CreditedPm < 0 ||
                 !UpgradeTreeRules.Valid(Tree, CreditedPm) || AshSwordEquipped && !AshSwordOwned ||
                 AshSwordOwned && (Recipes == null || !Recipes.Contains(CampaignRules.BossIds[0])) ||
+                HeathAmuletEquipped && !HeathAmuletOwned || HeathAmuletOwned && (Recipes == null || !Recipes.Contains(CampaignRules.BossIds[1])) ||
                 SwordRank < 0 || SwordRank > 3 || ShieldRank < 0 || ShieldRank > 3 || Rewards == null ||
                 !ValidIds(UnlockedAbilities) || !ValidIds(Victories) || !ValidIds(UnlockedContracts) || !ValidIds(LegendarySeals) ||
                 !ValidIds(Seals) || !ValidIds(Recipes) || !ValidIds(Techniques) || !ValidIds(Achievements) || Hunts == null ||
                 !Seals.All(id => CampaignRules.BossIds.Contains(id)) || !UnlockedAbilities.Contains(ImpulsoId) ||
-                !UnlockedAbilities.Contains(EquippedAbility) || !UnlockedAbilities.All(id => id == "impulso" || id == "aliento" || id == "desafio" || id == "replica-de-ceniza") ||
+                !UnlockedAbilities.Contains(EquippedAbility) || !UnlockedAbilities.All(id => Enum.GetValues(typeof(ActiveAbility)).Cast<ActiveAbility>().Any(a => CampaignRules.AbilityId(a) == id)) ||
                 !CampaignRules.AbilityUnlocked(CampaignRules.Ability(EquippedAbility), CampaignRules.VictoryMask(this, 0)) ||
                 !Victories.All(id => CampaignRules.TryContract(id, out _, out int difficulty) && difficulty == 0) ||
                 !UnlockedContracts.All(id => CampaignRules.Eligible(this, id)) ||
@@ -104,7 +106,7 @@ namespace ContractSlayers
 
         internal static PlayerProfile Migrate(PlayerProfile legacy)
         {
-            if (legacy.Version == 4)
+            if (legacy.Version == 4 || legacy.Version == 5)
             {
                 legacy.Version = CurrentVersion;
                 if (!legacy.IsValid()) return null;

@@ -14,12 +14,12 @@ namespace ContractSlayers
             return true;
         }
         public bool TryActivate(ActiveAbility ability, HunterAction action, int tick, float deltaTime,
-            TreeAllocation tree = default, bool recentParry = false, bool missingStamina = true)
+            TreeAllocation tree = default, bool recentParry = false, bool missingStamina = true, bool recentEvasion = false)
         {
-            if (action != HunterAction.Ready || tick < ReadyTick || ability < ActiveAbility.Aliento || ability > ActiveAbility.Replica ||
-                ability == ActiveAbility.Replica && !recentParry || ability == ActiveAbility.Aliento && !missingStamina) return false;
-            ReadyTick = tick + CombatRules.Ticks((ability == ActiveAbility.Replica ? 26 : ability == ActiveAbility.Aliento ? 30 : 35) * UpgradeTreeRules.Cooldown(tree), deltaTime);
-            ExpiresTick = ability == ActiveAbility.Replica ? tick + CombatRules.Ticks(4 + UpgradeTreeRules.UsageExtension(tree), deltaTime) :
+            if (action != HunterAction.Ready || tick < ReadyTick || ability < ActiveAbility.Aliento || ability > ActiveAbility.Zarpazo ||
+                ability == ActiveAbility.Replica && !recentParry || ability == ActiveAbility.Zarpazo && !recentEvasion || ability == ActiveAbility.Aliento && !missingStamina) return false;
+            ReadyTick = tick + CombatRules.Ticks(CampaignRules.AbilityCooldown(ability) * UpgradeTreeRules.Cooldown(tree), deltaTime);
+            ExpiresTick = ability == ActiveAbility.Replica || ability == ActiveAbility.Zarpazo ? tick + CombatRules.Ticks(4 + UpgradeTreeRules.UsageExtension(tree), deltaTime) :
                 ability == ActiveAbility.Desafio ? tick + CombatRules.Ticks(5, deltaTime) : 0;
             return true;
         }
