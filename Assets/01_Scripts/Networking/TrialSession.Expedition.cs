@@ -104,7 +104,15 @@ namespace ContractSlayers
         public void ConfirmPreparation()
         {
             if (!IsRefuge || Busy) return;
-            if (IsOnline) { SendLocalProfile(); Room.RPC_Ready(Progression.Revision, Room.ProposalRevision, Contract.Id); }
+            if (IsOnline)
+            {
+                if (!LocalProfileSynchronized)
+                {
+                    Status = "Sincronizando configuración. Vuelve a confirmar cuando termine.";
+                    return;
+                }
+                Room.RPC_Ready(Progression.Revision, Room.ProposalRevision, Contract.Id);
+            }
             else if (Progression.CanSave && CampaignRules.Eligible(Progression.Profile, Contract.Id)) Preparation.Confirm();
         }
 
@@ -122,7 +130,7 @@ namespace ContractSlayers
             if (!IsRefuge || Busy || !IsHost) return;
             if (!Contract.IsAvailable || !CampaignRules.Eligible(Progression.Profile, Contract.Id) ||
                 !EncounterConditionRules.Compatible(Contract.BossNumber, Contract.DifficultyIndex, Condition)) return;
-            if (IsOnline) { if (Room == null || !Room.StartTravel(false)) return; }
+            if (IsOnline) { if (!PartyReady || !Room.StartTravel(false)) return; }
             else { if (!Preparation.TryStart()) return; contract = Preparation.Selected; }
             await Travel(Contract.ArenaScenePath);
         }

@@ -56,6 +56,8 @@ namespace ContractSlayers
         private void ClearReady()
         {
             foreach (var player in Players()) Members.Set(player, PrivateRoomRules.ClearReady(Members[player]));
+            // Reject confirmations sent before any roster, contract or loadout change.
+            ProposalRevision++;
             Revision++;
         }
         public void Propose(string id)
@@ -64,7 +66,6 @@ namespace ContractSlayers
             ContractId = id;
             var contract = session.FindContract(id);
             Condition = EncounterCondition.None;
-            ProposalRevision++;
             Proposed = true;
             ClearReady();
         }
@@ -74,7 +75,7 @@ namespace ContractSlayers
             if (condition != EncounterCondition.None) return false;
             if (!HasStateAuthority || !InRefuge || Travelling || !Proposed || session == null || !session.Contract.IsAvailable ||
                 !EncounterConditionRules.Compatible(session.Contract.BossNumber, session.Contract.DifficultyIndex, condition)) return false;
-            if (Condition != condition) { Condition = condition; ProposalRevision++; ClearReady(); }
+            if (Condition != condition) { Condition = condition; ClearReady(); }
             return true;
         }
 
@@ -102,7 +103,7 @@ namespace ContractSlayers
         public void RPC_Ready(int revision, int proposalRevision, string contractId, RpcInfo info = default)
         {
             if (!InRefuge || Travelling || !Proposed || !Members.TryGet(info.Source, out var member) ||
-                !member.ProfileReceived || !member.CanSave || revision != member.ProfileRevision || proposalRevision != ProposalRevision ||
+                !PrivateRoomRules.CanConfirm(member, revision, proposalRevision, ProposalRevision) ||
                 contractId != ContractId.ToString() || session == null || !EncounterConditionRules.Compatible(session.Contract.BossNumber, session.Contract.DifficultyIndex, Condition) ||
                 !PrivateRoomRules.Eligible(member, session.Contract.BossNumber, session.Contract.DifficultyIndex) || !session.Contract.IsAvailable) return;
             member.Ready = true; Members.Set(info.Source, member); Revision++;

@@ -35,7 +35,7 @@ namespace ContractSlayers
     {
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        public const string Protocol = "CS02B:1";
+        public const string Protocol = "CS03A:1";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {
@@ -78,6 +78,8 @@ namespace ContractSlayers
             return proposed && count > 0 && count <= Capacity;
         }
         public static RoomMember ClearReady(RoomMember member) { member.Ready = false; return member; }
+        public static bool CanConfirm(RoomMember member, int profileRevision, int requestedRevision, int roomRevision) =>
+            member.ProfileReceived && member.CanSave && member.ProfileRevision == profileRevision && requestedRevision == roomRevision;
         public static bool CanPay(RoomMember member, bool victory) => victory && member.Participant && member.RewardEligible;
         public static bool FreshInput(int sequence, int previous) => unchecked(sequence - previous) > 0;
     }

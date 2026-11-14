@@ -48,9 +48,10 @@ namespace ContractSlayers
         public int SequenceId => SequenceNumber;
         public float AttemptSeconds => Result == AttemptPhase.Preparation ? 0 :
             Mathf.Max(0, (AttemptFinished ? AttemptEndedTick : Runner.Tick.Raw) - AttemptStartedTick) * Runner.DeltaTime;
-        public override float MaxHealth => definition.Boss.MaxHealth * (IsAshGuardian ? 1 : CampaignRules.BossHealthMultiplier(Difficulty)) * ParticipantScale;
+        public override float MaxHealth => CooperationRules.ScaledStat(definition.Boss.MaxHealth *
+            (IsAshGuardian ? 1 : CampaignRules.BossHealthMultiplier(Difficulty)), ParticipantCount);
         public override float OutgoingDamageMultiplier => IsAshGuardian ? 1 : CampaignRules.BossDamageMultiplier(Difficulty);
-        public float MaxPosture => definition.Boss.MaxPosture * ParticipantScale;
+        public float MaxPosture => CooperationRules.ScaledStat(definition.Boss.MaxPosture, ParticipantCount);
         public AttackDefinition Attack => definition.Attack(Pattern, Step);
         public BossPattern ActionPattern => definition.ActionPattern(Pattern, Step);
         public bool IsExecutioner => definition.Variant == BossVariant.Executioner;

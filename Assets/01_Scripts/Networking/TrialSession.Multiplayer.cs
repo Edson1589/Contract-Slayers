@@ -16,7 +16,10 @@ namespace ContractSlayers
         public bool IsHost => !IsOnline || (runner != null && runner.IsServer);
         public string RoomCode { get; private set; } = "";
         public bool ContractProposed => IsOnline ? Room != null && Room.Proposed : Preparation.Selected != null;
-        public bool PartyReady => IsOnline ? Room != null && Room.AllReady : Preparation.Ready;
+        public bool PartyReady => IsOnline ? LocalProfileSynchronized && Room.AllReady : Preparation.Ready;
+        private bool LocalProfileSynchronized => Room != null && Room.Object.IsValid && runner != null && Progression != null &&
+            Room.Members.TryGet(runner.LocalPlayer, out var member) && member.ProfileReceived && member.CanSave &&
+            Progression.CanSave && member.ProfileRevision == Progression.Revision;
         public bool PaymentsSaved => !IsOnline || Room != null && Room.AllPaymentsSaved;
         private int sentProfileRevision = -1;
         private int sentSceneGeneration = -1;
@@ -48,7 +51,7 @@ namespace ContractSlayers
                 var result = await runner.StartGame(new StartGameArgs
                 {
                     GameMode = host ? GameMode.Host : GameMode.Client,
-                    SessionName = "CS02B-" + code, PlayerCount = PrivateRoomRules.Capacity,
+                    SessionName = "CS03A-" + code, PlayerCount = PrivateRoomRules.Capacity,
                     IsOpen = true, IsVisible = false, EnableClientSessionCreation = false,
                     ConnectionToken = Encoding.UTF8.GetBytes(PrivateRoomRules.Protocol),
                     SceneManager = runner.gameObject.AddComponent<TrialSceneManager>(),

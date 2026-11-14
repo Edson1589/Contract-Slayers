@@ -10,6 +10,49 @@ namespace ContractSlayers.Editor
 {
     public static class CooperationChecks
     {
+        [MenuItem("Contract Slayers/Validate v0.2 Phase 3A (Edit Mode)")]
+        public static void ValidatePhase3A()
+        {
+            Check(!EditorApplication.isPlayingOrWillChangePlaymode, "Phase 3A checks require Edit Mode.");
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            bool dirty = scene.isDirty;
+            MultiplayerSetup.Run();
+            CheckReadinessAndAccess();
+            CheckCooperation();
+            CheckTargetingAndTiming();
+            Check(PrivateRoomRules.Protocol == "CS03A:1", "Peers must share the v0.2 phase 3A readiness protocol.");
+            Check(!NetworkProjectConfig.Global.NetworkConditions.Enabled, "Checks must not enable simulated latency.");
+            Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0 &&
+                UnityEngine.SceneManagement.SceneManager.GetActiveScene() == scene && scene.isDirty == dirty,
+                "Checks must preserve the scene and never start a runner.");
+            Debug.Log("Phase3A: PASS - room codes/capacity, personal access, stale readiness rejection, rounded scaling, target reservation, downed/rescue boundaries and registered room/UI references. Edit Mode only; no gameplay peers or personal saves used.");
+        }
+
+        private static void CheckReadinessAndAccess()
+        {
+            var member = PrivateRoomRules.Loadout(new PlayerProfile { TutorialSkipped = true });
+            member.ProfileReceived = true; member.CanSave = true; member.Ready = true; member.ProfileRevision = 4;
+            Check(PrivateRoomRules.CanConfirm(member, 4, 7, 7), "The synchronized profile may confirm the current group configuration.");
+            Check(!PrivateRoomRules.CanConfirm(member, 3, 7, 7) && !PrivateRoomRules.CanConfirm(member, 5, 7, 7),
+                "Neither an old nor an unacknowledged local profile may confirm.");
+            Check(!PrivateRoomRules.CanConfirm(member, 4, 7, 8),
+                "A delayed ready request must fail after another member's loadout, join, leave or contract invalidates the group revision.");
+            Check(!PrivateRoomRules.CanDepart(new[] { member, PrivateRoomRules.ClearReady(member) }, true),
+                "Invalidation must block departure until everybody confirms again.");
+            member.CanSave = false;
+            Check(!PrivateRoomRules.CanConfirm(member, 4, 7, 7), "An unavailable personal profile cannot confirm.");
+            member.CanSave = true; member.ProfileReceived = false;
+            Check(!PrivateRoomRules.CanConfirm(member, 4, 7, 7), "A missing personal profile cannot confirm.");
+            member.ProfileReceived = true;
+            Check(PrivateRoomRules.Eligible(member, 1, 0) && !PrivateRoomRules.Eligible(member, 2, 0),
+                "Skipping introduction opens Guardian, but host progress cannot grant another hunter a seal.");
+            member.Introduction = false;
+            Check(!PrivateRoomRules.Eligible(member, 1, 0), "Every profile must complete or skip its own introduction.");
+            member.Introduction = true; member.Seals = 1; member.NormalVictories = 1;
+            Check(PrivateRoomRules.Eligible(member, 2, 0) && !PrivateRoomRules.Eligible(member, 5, 0),
+                "Personal seals open intermediate contracts without bypassing Sovereign access.");
+        }
+
         [MenuItem("Contract Slayers/Configure Phase 7 Cooperation HUD")]
         public static void Apply()
         {
@@ -86,7 +129,7 @@ namespace ContractSlayers.Editor
             CheckPrototypeReferences(hunterPrefab);
             var definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             Check(definition.RecentDamageMemory > 0 && definition.RecentDamageWeight > 0, "Targeting must consider both distance and recent damage.");
-            Check(PrivateRoomRules.Protocol == "CS13:1", "Earlier executables must not join the phase 13 legendary protocol.");
+            Check(PrivateRoomRules.Protocol == "CS03A:1", "Earlier executables must not join the v0.2 phase 3A protocol.");
             var conditions = NetworkProjectConfig.Global.NetworkConditions;
             Check(!conditions.Enabled, "Do not leave simulated network degradation enabled after authoring.");
             foreach (double delay in new[] { 0.080, 0.115, 0.150 })
@@ -117,7 +160,9 @@ namespace ContractSlayers.Editor
                 coop.Expire(expiry - 1);
                 Check(coop.Life == HunterLifeState.Downed && coop.TryRescue(expiry - 1) && coop.RescueUsed, "A first rescue before expiry must succeed.");
                 Check(!coop.TryRescue(expiry - 1), "Duplicate rescue completion must have no effect.");
-                Check(Mathf.Approximately(100 * CooperationRules.RescueHealthFraction, 35), "Rescue must restore 35% maximum health.");
+                Check(CooperationRules.RescueHealth(100) == 35 && CooperationRules.RescueHealth(106) == 37 &&
+                    CooperationRules.RescueHealth(112) == 39 && CooperationRules.RescueHealth(110) == 39,
+                    "Rescue restores 35% of the current maximum, with applied healing rounded half up.");
                 coop.Fall(4, expiry + 10, delta);
                 Check(coop.Life == HunterLifeState.Spectating && !coop.TryRescue(expiry + 11), "A second fall cannot be rescued.");
                 var timeout = new HunterCooperation(); timeout.Fall(2, start, delta);
@@ -174,7 +219,14 @@ namespace ContractSlayers.Editor
         {
             float[] scales = { 1, 1.7f, 2.4f, 3.1f };
             for (int count = 1; count <= 4; count++)
+            {
                 Check(Mathf.Approximately(CooperationRules.ParticipantScale(count), scales[count - 1]), "Health and posture must share the exact fixed group multiplier.");
+                Check(CooperationRules.ScaledStat(2400, count) == new[] { 2400, 4080, 5760, 7440 }[count - 1] &&
+                    CooperationRules.ScaledStat(160, count) == new[] { 160, 272, 384, 496 }[count - 1],
+                    "Guardian health/posture must use the initial party count.");
+            }
+            Check(CooperationRules.ScaledStat(165, 2) == 281 && CooperationRules.ScaledStat(165, 4) == 512,
+                "Fractional scaled thresholds round half up, not to even or down.");
             float near = CooperationRules.TargetScore(2, 24, 0, 1000, 4);
             float far = CooperationRules.TargetScore(10, 24, 0, 1000, 4);
             float attacker = CooperationRules.TargetScore(10, 24, 200, 1000, 4);
@@ -186,6 +238,16 @@ namespace ContractSlayers.Editor
             var timing = new ActionTiming { Windup = 0.7f, Active = 0.18f, Recovery = 0.5f };
             Check(CombatRules.Window(timing, CombatRules.Ticks(timing.Windup, 0.01f) - 1, 0.01f) == ActionWindow.Windup,
                 "Visual warnings must remain visible before the impact boundary.");
+            var reserved = PlayerRef.FromIndex(1);
+            var challenge = new ChallengeState();
+            challenge.Request(reserved);
+            Check(challenge.Pending && challenge.Player == reserved && challenge.ExpiresTick == 0,
+                "Desafio queues a target without starting its timer during the committed attack.");
+            Check(challenge.AtBoundary(100, .05f, true) && !challenge.Pending && challenge.ExpiresTick == 200 &&
+                !challenge.AtBoundary(200, .05f, true), "The reservation starts at the next sequence and expires after five seconds.");
+            challenge.Request(reserved);
+            Check(!challenge.AtBoundary(100, .05f, false) && challenge.Player == PlayerRef.None && !challenge.Pending,
+                "A fallen or disconnected reserved target must be discarded at the boundary.");
         }
         private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     }

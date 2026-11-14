@@ -47,6 +47,10 @@ namespace ContractSlayers
         public const float RescueSeconds = 3;
         public const float RescueHealthFraction = 0.35f;
         public static float ParticipantScale(int participants) => 1f + 0.7f * (Mathf.Clamp(participants, 1, 4) - 1);
+        // Multiply integer tenths first so 165 * 3.10 stays 511.5 instead of 511.49997 before rounding.
+        public static float ScaledStat(float value, int participants) =>
+            CombatRules.RoundApplied(value * (10 + 7 * (Mathf.Clamp(participants, 1, 4) - 1)) / 10f);
+        public static float RescueHealth(float maximum) => CombatRules.RoundApplied(maximum * RescueHealthFraction);
         public static float RecentDamage(float amount, int lastTick, int tick, int memoryTicks) =>
             Mathf.Max(0, amount) * Mathf.Clamp01(1f - (float)Mathf.Max(0, tick - lastTick) / Mathf.Max(1, memoryTicks));
         public static float TargetScore(float distance, float detectionRange, float damage, float baseHealth, float damageWeight) =>
