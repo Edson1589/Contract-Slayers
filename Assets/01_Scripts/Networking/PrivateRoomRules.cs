@@ -22,6 +22,9 @@ namespace ContractSlayers
         public TreeAllocation Tree;
         public NetworkBool AshSword;
         public NetworkBool HeathAmulet;
+        public NetworkBool MonolithShield;
+        public NetworkBool CryptGauntlets;
+        public int GauntletsRank;
         public int Experience;
         public int HealthPoints;
         public int StaminaPoints;
@@ -38,7 +41,7 @@ namespace ContractSlayers
     {
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        public const string Protocol = "CS04A:1";
+        public const string Protocol = "CS04B:1";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {
@@ -59,6 +62,8 @@ namespace ContractSlayers
             member.HealthPoints == 0 && member.StaminaPoints == 0 && member.SpeedPoints == 0 &&
             UpgradeTreeRules.Valid(member.Tree, member.CreditedPm) && (!member.AshSword || (member.Seals & 1) != 0) &&
             (!member.HeathAmulet || (member.Seals & 2) != 0) &&
+            (!member.MonolithShield || (member.Seals & 4) != 0) && (!member.CryptGauntlets || (member.Seals & 8) != 0) &&
+            member.GauntletsRank >= 0 && member.GauntletsRank <= 2 &&
             CampaignRules.ValidProgress(member.NormalVictories, member.DifficultVictories, member.Seals) &&
             CampaignRules.AbilityUnlocked(member.Ability, member.NormalVictories);
         public static bool Eligible(RoomMember member, int boss, int difficulty) => ValidLoadout(member) &&
@@ -69,6 +74,7 @@ namespace ContractSlayers
             SwordRank = profile.SwordRank, ShieldRank = profile.ShieldRank,
             Tree = profile.Tree, CreditedPm = profile.CreditedPm, AshSword = profile.AshSwordEquipped,
             HeathAmulet = profile.HeathAmuletEquipped,
+            MonolithShield = profile.MonolithShieldEquipped, CryptGauntlets = profile.CryptGauntletsEquipped, GauntletsRank = profile.GauntletsRank,
             Ability = CampaignRules.Ability(profile.EquippedAbility), NormalVictories = CampaignRules.VictoryMask(profile, 0),
             DifficultVictories = CampaignRules.VictoryMask(profile, 1), Seals = CampaignRules.SealMask(profile)
         };

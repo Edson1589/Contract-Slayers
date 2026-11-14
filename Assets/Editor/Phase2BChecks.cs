@@ -91,8 +91,9 @@ namespace ContractSlayers.Editor
             Check(!breath.TryActivate(ActiveAbility.Aliento, HunterAction.Ready, 100, .01f, default, false, false) && breath.ReadyTick == 0, "Full stamina rejects Aliento without a cooldown.");
             var impulso = new ImpulsoState();
             Check(impulso.TryActivate(true, HunterAction.Ready, 100, .01f, full) && impulso.ReadyTick == 2350 && impulso.ExpiresTick == 650, "Impulso uses the same confirmed tree.");
-            var challenge = new ChallengeState(); challenge.Request(PlayerRef.FromIndex(0), UpgradeTreeRules.UsageExtension(full));
-            Check(challenge.AtBoundary(1000, .01f, true) && challenge.ExpiresTick == 1550, "H4 extends the group reservation from its sequence boundary.");
+            var challenge = new ChallengeState(); challenge.Request(PlayerRef.FromIndex(0), 1000, .01f, UpgradeTreeRules.UsageExtension(full));
+            Check(challenge.ExpiresTick == 1550 && challenge.AtBoundary(1549, .01f, true) && !challenge.AtBoundary(1549, .01f, true),
+                "H4 extends the activation deadline and the next sequence consumes the reservation once.");
             var member = PrivateRoomRules.Loadout(new PlayerProfile { CreditedPm = 30, Tree = thirty });
             Check(PrivateRoomRules.ValidLoadout(member), "Confirmed tree crosses the shared loadout boundary.");
             member.CreditedPm = 29; Check(!PrivateRoomRules.ValidLoadout(member), "Authority rejects an unearned tree.");

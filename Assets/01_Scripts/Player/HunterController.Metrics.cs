@@ -25,7 +25,7 @@ namespace ContractSlayers
             Metrics = metrics;
         }
 
-        internal void RecordDefense(DamageOutcome outcome, BossController boss, float posture)
+        internal void RecordDefense(DamageOutcome outcome, BossController boss, float posture, AttackDefinition attack)
         {
             if (!Recording || boss != trial.Boss) return;
             var metrics = Metrics;
@@ -35,6 +35,10 @@ namespace ContractSlayers
             {
                 metrics.Evasions++; metrics.LastEvasionSequence = boss.SequenceId;
                 if (boss.IsBeast && boss.Pattern == BossPattern.Charge) ReactiveCharge = boss.SequenceId * 2 + boss.Step;
+                if (boss.Definition.IsMonolith && boss.Pattern == BossPattern.Stomp && boss.Phase == 2)
+                    metrics.EvadeWave(boss.SequenceId, boss.Step, ActionStartedTick);
+                if (boss.IsExecutioner && boss.Pattern == BossPattern.Execution && boss.Step == 0 && boss.Phase == 2 && attack == boss.Attack)
+                    metrics.CryptEvasionSequence = boss.SequenceId;
             }
             Metrics = metrics;
             RecordContribution(0, posture);
@@ -44,6 +48,12 @@ namespace ContractSlayers
         {
             if (!Recording) return;
             var metrics = Metrics; metrics.CoreHits++; metrics.LastCoreSequence = trial.Boss.SequenceId; Metrics = metrics;
+        }
+
+        internal void RecordCryptRecovery(int sequence)
+        {
+            if (!Recording) return;
+            var metrics = Metrics; metrics.PunishCrypt(sequence); Metrics = metrics;
         }
     }
 }

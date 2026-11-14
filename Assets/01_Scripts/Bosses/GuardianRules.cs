@@ -6,15 +6,15 @@ namespace ContractSlayers
     {
         public static BossPattern Pattern(int sequence, int phase, int difficulty)
         {
-            if (phase == 2 && sequence % 4 == 3) return BossPattern.DoubleSlam;
-            return ((sequence + (difficulty == 1 ? 2 : 0)) % 3) switch
-            { 0 => BossPattern.Punch, 1 => BossPattern.Sweep, _ => BossPattern.Stomp };
+            return (sequence % 4) switch
+            { 0 => BossPattern.Punch, 1 => BossPattern.Sweep, 2 => BossPattern.Stomp, _ => BossPattern.DoubleSlam };
         }
 
-        public static float WaveRadius(BossCombatDefinition data, int elapsed, float delta)
+        public static float WaveRadius(BossCombatDefinition data, int elapsed, float delta, int step = 0)
         {
-            int start = CombatRules.Ticks(data.Stomp.Timing.Windup, delta);
-            int duration = CombatRules.Ticks(data.Stomp.Timing.Active, delta);
+            var timing = data.Attack(BossPattern.Stomp, step).Timing;
+            int start = CombatRules.Ticks(timing.Windup, delta);
+            int duration = CombatRules.Ticks(timing.Active, delta);
             // The first active tick sweeps the first segment; the last reaches the authored outer radius.
             return Mathf.Lerp(data.WaveStartRadius, data.Stomp.Range, Mathf.Clamp01((float)(elapsed - start + 1) / Mathf.Max(1, duration)));
         }

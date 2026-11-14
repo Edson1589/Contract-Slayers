@@ -31,7 +31,7 @@ namespace ContractSlayers
             if (state == BossState.PhaseTransition) return "FASE II · DOS ONDAS · NÚCLEO";
             if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
             if (state == BossState.Dead) return "CENTINELA DERROTADO";
-            if (GuardianRules.CoreOpen(state, pattern, step, count)) return "[<>] NÚCLEO ABIERTO · ATACA DE FRENTE";
+            if (GuardianRules.CoreOpen(state, pattern, step, count)) return "[<>] NÚCLEO ABIERTO · CONTRAATACA";
             if (state == BossState.Recovery) return step + 1 < count ? "PAUSA · PREPARA EL SIGUIENTE IMPACTO" : "RECUPERACIÓN · CONTRAATACA";
             if (state == BossState.Attacking) return pattern == BossPattern.Stomp ? $"[O] ONDA {step + 1}/{count} · ATRAVIESA EL FRENTE" : "¡IMPACTO!";
             if (state != BossState.Preparation) return "";
@@ -40,7 +40,7 @@ namespace ContractSlayers
                 BossPattern.Punch => "[V] PUÑETAZO LENTO · SAL DEL FRENTE",
                 BossPattern.Sweep => "[—] BARRIDO AMPLIO · REPOSICIÓNATE",
                 BossPattern.Stomp => $"[O] PISOTÓN {step + 1}/{count} · ESQUIVA LA ONDA",
-                BossPattern.DoubleSlam => $"[OO] DOBLE BRAZO {step + 1}/{count} · SAL DEL CÍRCULO",
+                BossPattern.DoubleSlam => $"[X] DOBLE MARTILLO {step + 1}/{count} · IMBLOQUEABLE",
                 _ => ""
             };
         }
@@ -69,14 +69,14 @@ namespace ContractSlayers
             var timing = boss.Attack.Timing;
             float seconds = elapsed * boss.Runner.DeltaTime;
             ApplyPose(state, boss.ActionPattern, boss.Step, Mathf.Clamp01(seconds / timing.Windup),
-                Mathf.Clamp01((seconds - timing.Windup) / timing.Active), boss.CoreVisuallyExposed, seconds);
+                Mathf.Clamp01((seconds - timing.Windup) / timing.Active), boss.CoreVisuallyExposed || state == BossState.PhaseTransition, seconds);
             DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, elapsed, boss.Runner.DeltaTime, boss.Step);
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
             if (lastState != state || lastTick != boss.StartedTick)
             {
-                var sound = state == BossState.Preparation ? (boss.ActionPattern == BossPattern.Stomp ? waveCue : windupCue) :
+                var sound = state == BossState.Preparation ? (boss.ActionPattern == BossPattern.Stomp ? waveCue : boss.ActionPattern == BossPattern.DoubleSlam ? breakCue : windupCue) :
                     state == BossState.Attacking ? impactCue : state == BossState.Staggered || state == BossState.PhaseTransition ||
                     state == BossState.Dead || boss.CoreVisuallyExposed ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
@@ -105,6 +105,7 @@ namespace ContractSlayers
             float walk = state == BossState.Approach ? Mathf.Sin(seconds * 7) * 18 : 0;
             leftLeg.localRotation = Quaternion.Euler(walk, 0, 0);
             rightLeg.localRotation = Quaternion.Euler(pattern == BossPattern.Stomp && preparing ? -65 * preparation : -walk, 0, 0);
+            if (state == BossState.PhaseTransition) leftArm.localRotation = rightArm.localRotation = Quaternion.Euler(90, 0, 0);
             coreCover.localScale = new Vector3(exposed ? .2f : 1, 1, 1);
             properties ??= new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", exposed ? new Color(.3f, 1, 1) : new Color(.75f, .3f, .08f));
@@ -125,7 +126,7 @@ namespace ContractSlayers
             Vector3 center = slam ? impact : origin;
             if (wave || slam)
             {
-                float radius = wave && state == BossState.Attacking ? GuardianRules.WaveRadius(boss.Definition, elapsed, delta) : attack.Range;
+                float radius = wave && state == BossState.Attacking ? GuardianRules.WaveRadius(boss.Definition, elapsed, delta, step) : attack.Range;
                 Circle(warning, center, radius + (wave && state == BossState.Attacking ? boss.Definition.WaveThickness * .5f : 0));
                 if (innerFront.enabled) Circle(innerFront, center, Mathf.Max(0, radius - boss.Definition.WaveThickness * .5f));
             }

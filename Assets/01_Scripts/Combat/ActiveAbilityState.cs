@@ -16,11 +16,12 @@ namespace ContractSlayers
         public bool TryActivate(ActiveAbility ability, HunterAction action, int tick, float deltaTime,
             TreeAllocation tree = default, bool recentParry = false, bool missingStamina = true, bool recentEvasion = false)
         {
-            if (action != HunterAction.Ready || tick < ReadyTick || ability < ActiveAbility.Aliento || ability > ActiveAbility.Zarpazo ||
+            if (action != HunterAction.Ready || tick < ReadyTick || ability < ActiveAbility.Aliento || ability > ActiveAbility.Corte ||
                 ability == ActiveAbility.Replica && !recentParry || ability == ActiveAbility.Zarpazo && !recentEvasion || ability == ActiveAbility.Aliento && !missingStamina) return false;
             ReadyTick = tick + CombatRules.Ticks(CampaignRules.AbilityCooldown(ability) * UpgradeTreeRules.Cooldown(tree), deltaTime);
             ExpiresTick = ability == ActiveAbility.Replica || ability == ActiveAbility.Zarpazo ? tick + CombatRules.Ticks(4 + UpgradeTreeRules.UsageExtension(tree), deltaTime) :
-                ability == ActiveAbility.Desafio ? tick + CombatRules.Ticks(5, deltaTime) : 0;
+                ability == ActiveAbility.Corte ? tick + CombatRules.Ticks(5 + UpgradeTreeRules.UsageExtension(tree), deltaTime) :
+                ability == ActiveAbility.Desafio || ability == ActiveAbility.Bastion ? tick + CombatRules.Ticks(5, deltaTime) : 0;
             return true;
         }
     }
@@ -31,12 +32,13 @@ namespace ContractSlayers
         public NetworkBool Pending;
         public int ExpiresTick;
         public float UsageExtension;
-        public void Request(PlayerRef player, float usageExtension = 0) { Player = player; Pending = true; UsageExtension = usageExtension; }
+        public void Request(PlayerRef player, int tick, float deltaTime, float usageExtension = 0)
+        { Player = player; Pending = true; UsageExtension = usageExtension; ExpiresTick = tick + CombatRules.Ticks(5 + usageExtension, deltaTime); }
         public bool AtBoundary(int tick, float deltaTime, bool valid)
         {
-            if (!valid) { this = default; return false; }
-            if (Pending) { Pending = false; ExpiresTick = tick + CombatRules.Ticks(5 + UsageExtension, deltaTime); }
-            return tick < ExpiresTick;
+            bool reserved = valid && Pending && tick < ExpiresTick;
+            this = default;
+            return reserved;
         }
     }
 }

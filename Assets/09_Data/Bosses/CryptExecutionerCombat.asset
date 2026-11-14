@@ -15,29 +15,49 @@ MonoBehaviour:
   Boss: {fileID: 11400000, guid: ea8d06c0514349b4aa84e3a0c629ada8, type: 2}
   Family: 0
   Variant: 1
+  FuryExhaustion: 4
+  TerrainWarning: 4
+  TerrainDuration: 3
+  TerrainMasks: 0900000006000000030000000c000000
+  TerrainDamage:
+    Timing:
+      Windup: 0.22
+      Active: 0.12
+      Recovery: 0.35
+      AllowDodgeCancel: 1
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 20
+    BlockCost: 30
+    PostureContribution: 0
+    Range: 2.4
+    Arc: 110
+    Parryable: 1
+    Unblockable: 1
+    IsArea: 1
   DifficultRecoveryMultiplier: 0.8
   DetectionRange: 60
   MoveSpeed: 2.4
   TurnSpeed: 160
   PreferredDistance: 2.7
-  SequencePause: 0.9
+  SequencePause: 0
   RecentDamageMemory: 8
   RecentDamageWeight: 4
-  TransitionDuration: 2.5
+  TransitionDuration: 1.2
   PostureBreakDuration: 3
   HeavyPostureMultiplier: 1
   ParryPostureMultiplier: 1
-  VulnerableDamageMultiplier: 1.25
+  VulnerableDamageMultiplier: 1
   Combo:
   - Timing:
-      Windup: 0.9
+      Windup: 0.56
       Active: 0.2
-      Recovery: 1.7
+      Recovery: 0.85
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 24
-    BlockCost: 28
+    Damage: 22
+    BlockCost: 30
     PostureContribution: 0
     Range: 4
     Arc: 140
@@ -76,38 +96,54 @@ MonoBehaviour:
     IsArea: 0
   Thrust:
     Timing:
-      Windup: 0.75
+      Windup: 0.72
       Active: 0.18
-      Recovery: 1.6
+      Recovery: 1.05
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 29
-    BlockCost: 28
+    Damage: 26
+    BlockCost: 30
     PostureContribution: 0
     Range: 4.8
     Arc: 32
     Parryable: 1
     Unblockable: 0
     IsArea: 0
-  Overhead:
+  LegendaryTripleOpener:
     Timing:
-      Windup: 2.2
-      Active: 0.24
-      Recovery: 2.6
+      Windup: 1.1
+      Active: 0.18
+      Recovery: 0.35
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 42
+    Damage: 18
     BlockCost: 28
+    PostureContribution: 0
+    Range: 3.3
+    Arc: 120
+    Parryable: 0
+    Unblockable: 0
+    IsArea: 0
+  Overhead:
+    Timing:
+      Windup: 1.35
+      Active: 0.24
+      Recovery: 1.45
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 37
+    BlockCost: 30
     PostureContribution: 0
     Range: 5
     Arc: 42
     Parryable: 0
     Unblockable: 1
     IsArea: 0
-  AshWarning: 1
-  AshDuration: 3.2
+  AshWarning: 1.35
+  AshDuration: 2.2
   AshSize: {x: 2.2, y: 9}
   AshDamage:
     Timing:
@@ -117,7 +153,7 @@ MonoBehaviour:
       AllowDodgeCancel: 1
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 20
+    Damage: 14
     BlockCost: 20
     PostureContribution: 0
     Range: 2.4
@@ -246,17 +282,17 @@ MonoBehaviour:
     IsArea: 0
   Sweep:
     Timing:
-      Windup: 1.15
+      Windup: 0.7
       Active: 0.25
-      Recovery: 2.3
+      Recovery: 1.75
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 30
-    BlockCost: 34
+    Damage: 25
+    BlockCost: 30
     PostureContribution: 0
     Range: 5.5
-    Arc: 220
+    Arc: 180
     Parryable: 0
     Unblockable: 0
     IsArea: 0
@@ -295,12 +331,28 @@ MonoBehaviour:
   WaveStartRadius: 1.2
   WaveThickness: 0.65
   PulseLinkRecovery: 0.6
+  SecondPulse:
+    Timing:
+      Windup: 0.22
+      Active: 0.12
+      Recovery: 0.35
+      AllowDodgeCancel: 1
+      DodgeCancelFrom: 0.5
+    StaminaCost: 12
+    Damage: 20
+    BlockCost: 30
+    PostureContribution: 5
+    Range: 2.4
+    Arc: 110
+    Parryable: 1
+    Unblockable: 0
+    IsArea: 0
   SlamOffset: {x: 2.6, y: 3}
   SlamLinkRecovery: 0.6
-  CoreDamageMultiplier: 1.5
+  CoreDamageMultiplier: 1
   CoreArc: 120
   CoreReach: 4.8
-  ExecutionLinkRecovery: 0.75
+  ExecutionLinkRecovery: 0
   SecondPunch:
     Timing:
       Windup: 1.05

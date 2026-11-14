@@ -105,19 +105,20 @@ namespace ContractSlayers.Editor
 
         private static void PreserveExecutioner()
         {
-            // Boss IV inherits Boss I's prefab but retains its existing axe and procedural presentation.
+            // Boss IV shares Boss I's rig while retaining its axe and delayed combat presentation.
             if (AssetDatabase.LoadAssetAtPath<GameObject>(FinalBossSetup.ExecutionerPrefab) == null) return;
             var prefab = PrefabUtility.LoadPrefabContents(FinalBossSetup.ExecutionerPrefab);
             try
             {
                 var body = prefab.transform.Find("VisualRoot");
-                body.Find("RiggedModel").gameObject.SetActive(false);
-                foreach (var renderer in body.GetComponentsInChildren<MeshRenderer>(true)) renderer.enabled = true;
-                TrialSetup.Set(prefab.GetComponent<BossVisuals>(), "animator", (Animator)null);
+                body.Find("RiggedModel").gameObject.SetActive(true);
+                foreach (var renderer in body.GetComponentsInChildren<MeshRenderer>(true)) renderer.enabled = false;
+                TrialSetup.Set(prefab.GetComponent<BossVisuals>(), "animator", body.Find("RiggedModel").GetComponent<Animator>());
                 PrefabUtility.RemoveUnusedOverrides(new[] { prefab }, InteractionMode.AutomatedAction);
                 PrefabUtility.SaveAsPrefabAsset(prefab, FinalBossSetup.ExecutionerPrefab);
             }
             finally { PrefabUtility.UnloadPrefabContents(prefab); }
+            Phase4BSetup.AdaptExecutionerRig();
         }
 
         private static Material Material(string name, string textures, string label, string packedPath)

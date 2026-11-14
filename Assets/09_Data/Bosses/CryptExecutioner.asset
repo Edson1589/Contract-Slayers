@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: CryptExecutioner
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossDefinition
   DisplayName: Verdugo de la Cripta
-  MaxHealth: 1150
-  MaxPosture: 125
+  MaxHealth: 2850
+  MaxPosture: 175

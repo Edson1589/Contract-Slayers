@@ -58,9 +58,8 @@ namespace ContractSlayers
             EquippedAbility == ActiveAbility.Desafio && trial != null && trial.Boss != null && trial.Boss.ParticipantCount > 1 ?
                 (trial.Boss.Challenge.Player == Object.InputAuthority && !ChallengePending ? Mathf.Max(0, trial.Boss.Challenge.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime : 0) :
                 Mathf.Max(0, AbilityState.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime;
-        public float BlockCostMultiplier => UpgradeTreeRules.Block(Tree, ShieldRank,
-            EquippedAbility == ActiveAbility.Desafio && AbilityState.IsActive(Runner.Tick.Raw) &&
-                (trial == null || trial.Boss == null || trial.Boss.ParticipantCount == 1));
+        private bool SoloChallengeActive => EquippedAbility == ActiveAbility.Desafio && AbilityState.IsActive(Runner.Tick.Raw) &&
+            (trial == null || trial.Boss == null || trial.Boss.ParticipantCount == 1);
         public override float OutgoingDamageMultiplier => UpgradeTreeRules.Damage(Tree, SwordRank, Action, ReactiveHit,
             AshSword, ReactiveHit && ReactiveParry, Impulso.CanBoost(Action, Runner.Tick.Raw), HeathAmulet, ZarpazoHit);
         public bool ImpulsoActive => Impulso.IsActive(Runner.Tick.Raw);
@@ -269,7 +268,9 @@ namespace ContractSlayers
             IsInvulnerable, Action == HunterAction.Block, CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
             IsParrying, Stamina, combat.BlockDamageMultiplier,
             CombatRules.RoundApplied(combat.ParryPostureContribution * (1 + Mathf.Min(.35f, .12f * Tree.Rank(9)))),
-            BlockCostMultiplier, UpgradeTreeRules.Mitigation(Tree));
+            UpgradeTreeRules.Block(Tree, ShieldRank, SoloChallengeActive,
+                MonolithShield, source.GetComponentInParent<BossController>() is BossController boss && boss.ActionPattern == BossPattern.Stomp && !attack.Unblockable),
+            UpgradeTreeRules.Mitigation(Tree, EquippedAbility == ActiveAbility.Bastion && AbilityState.IsActive(Runner.Tick.Raw)));
 
         public override void OnAttackResolved(HitResolution result)
         {
@@ -278,7 +279,7 @@ namespace ContractSlayers
             { var metrics = Metrics; metrics.CounterCharge(ReactiveCharge); Metrics = metrics; }
             ReactiveUntilTick = 0;
             ReactiveCharge = 0;
-            if (ReplicaHit || ZarpazoHit) { var technique = AbilityState; technique.TryConsumeReplica(Runner.Tick.Raw); AbilityState = technique; }
+            if (ReplicaHit || ZarpazoHit || CorteHit) { var technique = AbilityState; technique.TryConsumeReplica(Runner.Tick.Raw); AbilityState = technique; }
             var ability = Impulso;
             ability.ConfirmHit(Action, Runner.Tick.Raw);
             Impulso = ability;
@@ -369,6 +370,7 @@ namespace ContractSlayers
             SwordRank = member.SwordRank;
             ShieldRank = member.ShieldRank;
             Tree = member.Tree; AshSword = member.AshSword; HeathAmulet = member.HeathAmulet;
+            MonolithShield = member.MonolithShield; CryptGauntlets = member.CryptGauntlets; GauntletsRank = member.GauntletsRank;
             HealthPoints = member.HealthPoints; StaminaPoints = member.StaminaPoints; SpeedPoints = member.SpeedPoints;
             EquippedAbility = member.Ability;
             ImpulsoEquipped = member.Ability == ActiveAbility.Impulso;

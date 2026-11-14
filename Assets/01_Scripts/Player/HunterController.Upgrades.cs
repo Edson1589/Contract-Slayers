@@ -8,6 +8,9 @@ namespace ContractSlayers
         [Networked] public TreeAllocation Tree { get; private set; }
         [Networked] public NetworkBool AshSword { get; private set; }
         [Networked] public NetworkBool HeathAmulet { get; private set; }
+        [Networked] public NetworkBool MonolithShield { get; private set; }
+        [Networked] public NetworkBool CryptGauntlets { get; private set; }
+        [Networked] public int GauntletsRank { get; private set; }
         [Networked] private int LastParryTick { get; set; }
         [Networked] private NetworkBool HasRecentParry { get; set; }
         [Networked] private int LastEvasionTick { get; set; }
@@ -22,7 +25,9 @@ namespace ContractSlayers
         private bool ZarpazoHit => EquippedAbility == ActiveAbility.Zarpazo && AbilityState.IsActive(Runner.Tick.Raw);
         public float TechniqueBaseCooldown => CampaignRules.AbilityCooldown(EquippedAbility);
         public float TechniqueCooldown => TechniqueBaseCooldown * UpgradeTreeRules.Cooldown(Tree);
-        public float SwordPosture(float basis) => UpgradeTreeRules.Posture(Tree, basis, Action == HunterAction.Heavy, ReplicaHit);
+        private bool CorteHit => EquippedAbility == ActiveAbility.Corte && AbilityState.IsActive(Runner.Tick.Raw) && Action == HunterAction.Heavy;
+        public float SwordPosture(float basis, bool finalRecovery = false) => UpgradeTreeRules.Posture(Tree, basis, Action == HunterAction.Heavy, ReplicaHit,
+            CorteHit, CryptGauntlets, finalRecovery, GauntletsRank);
 
         private void ActivateTechnique()
         {

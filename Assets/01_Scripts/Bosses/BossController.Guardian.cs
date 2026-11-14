@@ -22,8 +22,8 @@ namespace ContractSlayers
             if (ActionPattern == BossPattern.Stomp)
             {
                 ashHitbox.transform.SetPositionAndRotation(MotionOrigin, MotionRotation);
-                ashHitbox.ResolveRing(Attack, GuardianRules.WaveRadius(definition, ElapsedTicks - 1, Runner.DeltaTime),
-                    GuardianRules.WaveRadius(definition, ElapsedTicks, Runner.DeltaTime), definition.WaveThickness);
+                ashHitbox.ResolveRing(Attack, GuardianRules.WaveRadius(definition, ElapsedTicks - 1, Runner.DeltaTime, Step),
+                    GuardianRules.WaveRadius(definition, ElapsedTicks, Runner.DeltaTime, Step), definition.WaveThickness);
             }
             else if (ActionPattern == BossPattern.DoubleSlam)
             {

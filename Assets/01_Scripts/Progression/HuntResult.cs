@@ -19,6 +19,22 @@ namespace ContractSlayers
         public int Parries, ThrustParries, Evasions, CoreHits;
         public int LastParrySequence, LastEvasionSequence, LastCoreSequence;
         public int ChargeCounterattacks, LastCounteredCharge;
+        public int WaveSequence, WavePulseMask, FirstWaveDodgeTick, PairedWaves;
+        public int CryptEvasionSequence, CryptPunishes;
+
+        public void EvadeWave(int sequence, int pulse, int dodgeTick)
+        {
+            if (sequence <= 0 || pulse < 0 || pulse > 1) return;
+            if (WaveSequence != sequence) { WaveSequence = sequence; WavePulseMask = 0; FirstWaveDodgeTick = 0; }
+            if (pulse == 0) { FirstWaveDodgeTick = dodgeTick; WavePulseMask |= 1; }
+            else if (WavePulseMask == 1 && dodgeTick != FirstWaveDodgeTick) { WavePulseMask = 3; PairedWaves++; }
+        }
+
+        public void PunishCrypt(int sequence)
+        {
+            if (sequence <= 0 || CryptEvasionSequence != sequence) return;
+            CryptPunishes++; CryptEvasionSequence = 0;
+        }
 
         public void CounterCharge(int charge)
         {
@@ -42,7 +58,9 @@ namespace ContractSlayers
             Flasks >= 0 && Falls >= 0 && Rescues >= 0 && Contributions >= 0 && Parries >= 0 && ThrustParries >= 0 &&
             ThrustParries <= Parries && Evasions >= 0 && CoreHits >= 0 && ChargeCounterattacks >= 0 && ChargeCounterattacks <= Evasions &&
             LastCounteredCharge >= 0 && (ChargeCounterattacks == 0) == (LastCounteredCharge == 0) && Phases >= 0 && Phases <= 7 &&
-            PhaseContributions >= 0 && (PhaseContributions & ~Phases) == 0 && LastContributionTick >= FirstContributionTick;
+            PhaseContributions >= 0 && (PhaseContributions & ~Phases) == 0 && LastContributionTick >= FirstContributionTick &&
+            WaveSequence >= 0 && (WavePulseMask == 0 || WavePulseMask == 1 || WavePulseMask == 3) && PairedWaves >= 0 &&
+            PairedWaves <= Evasions / 2 && CryptEvasionSequence >= 0 && CryptPunishes >= 0 && CryptPunishes <= Evasions;
         private static bool Finite(float value) => HunterResourceRules.IsFinite(value) && value >= 0;
     }
 

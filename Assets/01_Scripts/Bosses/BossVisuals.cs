@@ -12,6 +12,8 @@ namespace ContractSlayers
         [SerializeField] private LineRenderer attackLine;
         [SerializeField] private LineRenderer ashLine;
         [SerializeField] private Transform ashSurface;
+        [SerializeField] private LineRenderer secondAshLine;
+        [SerializeField] private Transform secondAshSurface;
         [SerializeField] private TMP_Text cue;
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip normalCue;
@@ -138,6 +140,7 @@ namespace ContractSlayers
             if (boss.Health < previousHealth) hitTime = clock;
             previousHealth = boss.Health;
             string name = AnimationName(state, boss.ActionPattern, boss.Step, boss.Difficulty == 2 && boss.StrikeCount == 3);
+            if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Sweep && boss.InSequence) name = "Slash2";
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
             float time = boss.InSequence ? BeastVisuals.AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
                 boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 4) :
@@ -146,6 +149,8 @@ namespace ContractSlayers
                 Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed / 1.2f : 1 / 3f), 1);
             if (boss.IsAshGuardian && boss.Pattern == BossPattern.Combo && boss.Step == 2 && state == BossState.Preparation)
                 time = .4f * Mathf.Clamp01(elapsed / .15f);
+            if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Overhead && state == BossState.Preparation)
+                time = .4f * Mathf.Clamp01(elapsed / .55f);
             float turn = Mathf.DeltaAngle(previousFacing.eulerAngles.y, transform.eulerAngles.y);
             previousFacing = transform.rotation;
             // Only free states can flinch or celebrate; never hide a committed strike or its warning.
@@ -232,19 +237,27 @@ namespace ContractSlayers
 
         public void DrawAsh(bool present, bool active, Vector3 position, Quaternion rotation)
         {
-            ashLine.enabled = present;
-            ashSurface.gameObject.SetActive(active);
+            var offset = boss.IsExecutioner ? rotation * Vector3.right * 2.5f : Vector3.zero;
+            DrawStrip(ashLine, ashSurface, present, active, position - offset, rotation);
+            if (secondAshLine != null && secondAshSurface != null)
+                DrawStrip(secondAshLine, secondAshSurface, present && boss.IsExecutioner, active && boss.IsExecutioner, position + offset, rotation);
+        }
+
+        private void DrawStrip(LineRenderer line, Transform surface, bool present, bool active, Vector3 position, Quaternion rotation)
+        {
+            line.enabled = present;
+            surface.gameObject.SetActive(active);
             if (!present) return;
             var size = boss.Definition.AshSize;
             var center = position + Vector3.up * 0.04f;
-            ashSurface.SetPositionAndRotation(center, rotation);
-            ashSurface.localScale = new Vector3(size.x, 0.015f, size.y);
-            ashLine.positionCount = 5;
+            surface.SetPositionAndRotation(center, rotation);
+            surface.localScale = new Vector3(size.x, 0.015f, size.y);
+            line.positionCount = 5;
             var corners = new[] { new Vector3(-size.x, 0, -size.y), new Vector3(-size.x, 0, size.y),
                 new Vector3(size.x, 0, size.y), new Vector3(size.x, 0, -size.y), new Vector3(-size.x, 0, -size.y) };
-            for (int i = 0; i < corners.Length; i++) ashLine.SetPosition(i, center + rotation * (corners[i] * 0.5f));
+            for (int i = 0; i < corners.Length; i++) line.SetPosition(i, center + rotation * (corners[i] * 0.5f));
             properties ??= new MaterialPropertyBlock(); properties.SetColor("_BaseColor", active ? new Color(1, 0.25f, 0.08f) : new Color(1, 0.8f, 0.3f));
-            ashLine.SetPropertyBlock(properties);
+            line.SetPropertyBlock(properties);
         }
     }
 }

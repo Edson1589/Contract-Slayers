@@ -72,10 +72,11 @@ namespace ContractSlayers
             return 1 + Mathf.Min(.30f, bonus);
         }
         public static float DodgeCostMultiplier(TreeAllocation tree, bool heath) => Mathf.Clamp(1 - .10f * tree.Rank(13) + (heath ? .05f : 0), .90f, 1.05f);
-        public static float Posture(TreeAllocation tree, float basis, bool heavy, bool replica) =>
-            basis * (1 + Mathf.Min(.35f, heavy ? .07f * tree.Rank(2) : 0)) + (replica ? 16 * Magnitude(tree) : 0);
-        public static float Block(TreeAllocation tree, int shield, bool challenge) =>
-            Mathf.Max(.65f, (1 - .05f * shield - .05f * tree.Rank(7)) * (challenge ? 1 - .20f * Magnitude(tree) : 1));
-        public static float Mitigation(TreeAllocation tree) => Mathf.Min(.12f, .02f * tree.Rank(6));
+        public static float Posture(TreeAllocation tree, float basis, bool heavy, bool replica, bool corte = false, bool crypt = false, bool finalRecovery = false, int gauntlets = 0) =>
+            basis * (1 + Mathf.Min(.35f, heavy ? .07f * tree.Rank(2) + .03f * gauntlets + (crypt ? (finalRecovery ? .08f : -.03f) : 0) : 0)) +
+            (replica ? 16 * Magnitude(tree) : corte && heavy ? 18 * Magnitude(tree) : 0);
+        public static float Block(TreeAllocation tree, int shield, bool challenge, bool monolith = false, bool wave = false) =>
+            Mathf.Max(.65f, (1 - .05f * shield - .05f * tree.Rank(7) + (monolith ? (wave ? -.08f : .04f) : 0)) * (challenge ? 1 - .20f * Magnitude(tree) : 1));
+        public static float Mitigation(TreeAllocation tree, bool bastion = false) => Mathf.Min(.12f, .02f * tree.Rank(6) + (bastion ? .08f * Magnitude(tree) : 0));
     }
 }

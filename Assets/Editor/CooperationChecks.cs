@@ -20,7 +20,7 @@ namespace ContractSlayers.Editor
             CheckReadinessAndAccess();
             CheckCooperation();
             CheckTargetingAndTiming();
-            Check(PrivateRoomRules.Protocol == "CS04A:1", "Peers must share the current v0.2 readiness/result/loadout protocol.");
+            Check(PrivateRoomRules.Protocol == "CS04B:1", "Peers must share the current v0.2 readiness/result/loadout protocol.");
             Check(!NetworkProjectConfig.Global.NetworkConditions.Enabled, "Checks must not enable simulated latency.");
             Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0 &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene() == scene && scene.isDirty == dirty,
@@ -129,7 +129,7 @@ namespace ContractSlayers.Editor
             CheckPrototypeReferences(hunterPrefab);
             var definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             Check(definition.RecentDamageMemory > 0 && definition.RecentDamageWeight > 0, "Targeting must consider both distance and recent damage.");
-            Check(PrivateRoomRules.Protocol == "CS04A:1", "Earlier executables must not join the current v0.2 protocol.");
+            Check(PrivateRoomRules.Protocol == "CS04B:1", "Earlier executables must not join the current v0.2 protocol.");
             var conditions = NetworkProjectConfig.Global.NetworkConditions;
             Check(!conditions.Enabled, "Do not leave simulated network degradation enabled after authoring.");
             foreach (double delay in new[] { 0.080, 0.115, 0.150 })
@@ -240,12 +240,12 @@ namespace ContractSlayers.Editor
                 "Visual warnings must remain visible before the impact boundary.");
             var reserved = PlayerRef.FromIndex(1);
             var challenge = new ChallengeState();
-            challenge.Request(reserved);
-            Check(challenge.Pending && challenge.Player == reserved && challenge.ExpiresTick == 0,
-                "Desafio queues a target without starting its timer during the committed attack.");
-            Check(challenge.AtBoundary(100, .05f, true) && !challenge.Pending && challenge.ExpiresTick == 200 &&
-                !challenge.AtBoundary(200, .05f, true), "The reservation starts at the next sequence and expires after five seconds.");
-            challenge.Request(reserved);
+            challenge.Request(reserved, 50, .05f);
+            Check(challenge.Pending && challenge.Player == reserved && challenge.ExpiresTick == 150,
+                "Desafio starts its five-second deadline at activation without redirecting the committed attack.");
+            Check(challenge.AtBoundary(100, .05f, true) && !challenge.Pending &&
+                !challenge.AtBoundary(101, .05f, true), "The reservation is consumed by exactly one sequence.");
+            challenge.Request(reserved, 50, .05f);
             Check(!challenge.AtBoundary(100, .05f, false) && challenge.Player == PlayerRef.None && !challenge.Pending,
                 "A fallen or disconnected reserved target must be discarded at the boundary.");
         }

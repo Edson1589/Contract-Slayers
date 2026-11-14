@@ -193,6 +193,15 @@ namespace ContractSlayers
             if (Progression.TryEquipAbility(ability)) RefreshLoadout();
         }
 
+        public void CraftBossPiece(int boss)
+        {
+            if (IsRefuge && !Busy && Progression != null && Progression.TryCraftBossPiece(boss)) RefreshLoadout();
+        }
+        public void EquipBossPiece(int boss, bool special)
+        {
+            if (IsRefuge && !Busy && Progression != null && Progression.TryEquipBossPiece(boss, special)) RefreshLoadout();
+        }
+
         private void RefreshLoadout()
         {
             Preparation.ResetReady();

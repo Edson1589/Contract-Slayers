@@ -28,13 +28,15 @@ namespace ContractSlayers.Editor
             Require(UiUpgradeView.SmithAvailability(profile, EquipmentSlot.Sword, true).StartsWith("Recursos reunidos") &&
                 UiUpgradeView.SmithAvailability(profile, EquipmentSlot.Sword, false).StartsWith("Guardado bloqueado"), "Available funds cannot bypass a blocked save.");
             foreach (var size in new[] { new Vector2(1920, 1080), new Vector2(1024, 768), new Vector2(2560, 1080) })
-                foreach (Fixture fixture in Enum.GetValues(typeof(Fixture))) { Preview(fixture, size); Preview(fixture, size, amulet: true); }
+                foreach (Fixture fixture in Enum.GetValues(typeof(Fixture)))
+                    for (int variant = 0; variant < 4; variant++) Preview(fixture, size, variant: variant);
             Require(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Preview must preserve the user's scene.");
             Debug.Log("Smithy UI: PASS - five profile states at three resolutions, resource hints, original actions, ownership, rank/craft caps, save blocking, decoration and text bounds. No Play Mode, peers or personal profile used.");
         }
 
-        public static void Preview(Fixture fixture, Vector2 resolution, string capturePath = null, bool amulet = false)
+        public static void Preview(Fixture fixture, Vector2 resolution, string capturePath = null, bool amulet = false, int variant = 0)
         {
+            if (amulet) variant = 1;
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Smithy preview requires Edit Mode.");
             var scene = EditorSceneManager.NewPreviewScene();
             string directory = Path.Combine(Path.GetTempPath(), "cs-smith-preview-" + Guid.NewGuid().ToString("N"));
@@ -49,16 +51,16 @@ namespace ContractSlayers.Editor
                 if (fixture != Fixture.Locked && fixture != Fixture.Blocked)
                 {
                     profile.TutorialSkipped = true; profile.Seals.Add(CampaignRules.BossIds[0]);
-                    if (amulet) profile.Seals.Add(CampaignRules.BossIds[1]);
+                    if (variant > 0) profile.Seals.Add(CampaignRules.BossIds[variant]);
                     CampaignRules.Synchronize(profile);
-                    profile.Coins = 1000; profile.GuildFragments = 10; profile.Iron = profile.Fangs = 4; profile.CreditedPm = 2;
+                    profile.Coins = 1000; profile.GuildFragments = 10; profile.Iron = profile.Fangs = profile.Cores = profile.CryptSteel = 4; profile.CreditedPm = 2;
                 }
                 if (fixture == Fixture.Owned || fixture == Fixture.Equipped)
-                { profile.AshSwordOwned = true; profile.HeathAmuletOwned = amulet; profile.SwordRank = 2; profile.ShieldRank = 1; }
+                { profile.AshSwordOwned = true; profile.HeathAmuletOwned = variant == 1; profile.MonolithShieldOwned = variant == 2; profile.CryptGauntletsOwned = variant == 3; profile.SwordRank = 2; profile.ShieldRank = 1; }
                 if (fixture == Fixture.Equipped)
                 {
                     profile.AshSwordEquipped = true; profile.SwordRank = profile.ShieldRank = 3;
-                    profile.HeathAmuletEquipped = amulet;
+                    profile.HeathAmuletEquipped = variant == 1; profile.MonolithShieldEquipped = variant == 2; profile.CryptGauntletsEquipped = variant == 3; profile.GauntletsRank = 2;
                     profile.Coins = profile.GuildFragments = profile.Iron = int.MaxValue;
                 }
                 string before = JsonUtility.ToJson(profile);
@@ -71,7 +73,7 @@ namespace ContractSlayers.Editor
                 var view = canvas.GetComponent<UiUpgradeView>(); var hud = canvas.GetComponent<ExpeditionHud>();
                 typeof(ExpeditionHud).GetField("screen", Private).SetValue(hud, ExpeditionScreen.Smith);
                 typeof(ExpeditionHud).GetField("presentation", Private).SetValue(hud, view);
-                typeof(ExpeditionHud).GetProperty("SmithAmulet").SetValue(hud, amulet);
+                typeof(ExpeditionHud).GetProperty("SmithVariant").SetValue(hud, variant);
                 foreach (Transform child in canvas.transform) child.gameObject.SetActive(child.name == "ExpeditionMenu");
                 typeof(ExpeditionHud).GetMethod("RenderScreen", Private).Invoke(hud, null);
                 var menu = canvas.transform.Find("ExpeditionMenu"); menu.GetComponent<UiPanelMotion>().Advance(1);

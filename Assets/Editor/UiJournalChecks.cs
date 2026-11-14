@@ -35,7 +35,7 @@ namespace ContractSlayers.Editor
                     Preview(ExpeditionScreen.Attributes, fixture, size);
                 }
             Require(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Preserve the user's open scene.");
-            Debug.Log("Hunter journal: PASS - record/tree, four disposable profile states, three aspect ratios, all 20 nodes/five bosses/five implemented techniques, focus controls, text bounds, prerequisites, cap/save blocking, reset confirmation, unchanged profiles and shared-menu restoration. No Play Mode or peers.");
+            Debug.Log("Hunter journal: PASS - record/tree, four disposable profile states, three aspect ratios, all 20 nodes/five bosses/seven implemented techniques, focus controls, text bounds, prerequisites, cap/save blocking, reset confirmation, unchanged profiles and shared-menu restoration. No Play Mode or peers.");
         }
 
         public static void Preview(ExpeditionScreen screen, Fixture fixture, Vector2 resolution, string capturePath = null, int selected = 0, int selectedTechnique = 0)
@@ -130,6 +130,10 @@ namespace ContractSlayers.Editor
                     var bosses = (UiUpgradeView.JournalChoice[])typeof(UiUpgradeView).GetField("recordBosses", Private).GetValue(view);
                     var techniques = (UiUpgradeView.JournalChoice[])typeof(UiUpgradeView).GetField("recordTechniques", Private).GetValue(view);
                     foreach (var technique in techniques) UiSmithChecks.Inset((RectTransform)technique.Button.transform, technique.State.rectTransform, 8);
+                    var stateRect = (RectTransform)panel.Find("TechniqueDossier/State");
+                    var stateCorners = new Vector3[4]; var buttonCorners = new Vector3[4];
+                    stateRect.GetWorldCorners(stateCorners); ((RectTransform)controls[2].transform).GetWorldCorners(buttonCorners);
+                    Require(stateCorners[0].y >= buttonCorners[1].y + 4, "Technique status must remain above the action buttons.");
                     for (int i = 0; i < 5; i++)
                     {
                         bosses[i].Button.onClick.Invoke(); Require(hud.SelectedRecordBoss == i + 1, "Select every boss, including locked dossiers.");

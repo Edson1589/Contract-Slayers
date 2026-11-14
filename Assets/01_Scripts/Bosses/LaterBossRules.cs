@@ -14,9 +14,7 @@ namespace ContractSlayers
         public static BossPattern Sequence(BossVariant variant, int sequence, int phase, int difficulty)
         {
             if (variant == BossVariant.Executioner)
-                return difficulty == 1 ? (sequence % 4) switch
-                { 0 => BossPattern.Execution, 1 => BossPattern.Thrust, 2 => BossPattern.Combo, _ => BossPattern.Execution } :
-                    (sequence % 3) switch { 0 => BossPattern.Combo, 1 => BossPattern.Thrust, _ => BossPattern.Execution };
+                return (sequence % 3) switch { 0 => BossPattern.Combo, 1 => BossPattern.Thrust, _ => BossPattern.Execution };
             if (phase == 2) return (sequence + (difficulty == 1 ? 1 : 0)) % 2 == 0 ? BossPattern.RoyalWaveChain : BossPattern.RoyalAreaChain;
             return ((sequence + (difficulty == 1 ? 2 : 0)) % 3) switch
             { 0 => BossPattern.Sweep, 1 => BossPattern.FrontalPair, _ => BossPattern.Stomp };

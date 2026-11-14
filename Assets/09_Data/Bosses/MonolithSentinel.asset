@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: MonolithSentinel
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossDefinition
   DisplayName: Centinela del Monolito
-  MaxHealth: 1250
-  MaxPosture: 130
+  MaxHealth: 3000
+  MaxPosture: 200

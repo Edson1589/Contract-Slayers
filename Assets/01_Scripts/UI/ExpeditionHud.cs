@@ -40,11 +40,12 @@ namespace ContractSlayers
         private int contractIndex;
         private int treeNode;
         private int recordBoss = 1, selectedAbility;
-        public bool SmithAmulet { get; private set; }
+        public int SmithVariant { get; private set; }
+        public bool SmithAmulet { get => SmithVariant == 1; private set => SmithVariant = value ? 1 : 0; }
         public void BrowseSmithVariant()
         {
             if (screen != ExpeditionScreen.Smith || session.Busy) return;
-            SmithAmulet = !SmithAmulet;
+            SmithVariant = (SmithVariant + 1) % 4;
             feedback?.Play(UiSound.Click);
             RenderScreen();
         }
@@ -272,14 +273,16 @@ namespace ContractSlayers
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
                     body.text = SmithDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
-                    int nextSword = session.Progression.Profile.SwordRank + 1, nextShield = session.Progression.Profile.ShieldRank + 1;
+                    var secondSlot = SmithVariant == 3 ? EquipmentSlot.Gauntlets : EquipmentSlot.Shield;
+                    int nextSword = session.Progression.Profile.SwordRank + 1, nextShield = EquipmentRules.Rank(session.Progression.Profile, secondSlot) + 1;
                     Action(0, $"Confirmar espada R{nextSword}", () => session.BuyUpgrade(EquipmentSlot.Sword, nextSword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave, UiSound.Purchase);
-                    Action(1, $"Confirmar escudo R{nextShield}", () => session.BuyUpgrade(EquipmentSlot.Shield, nextShield), CanBuy(session.Progression.Profile, EquipmentSlot.Shield) && session.Progression.CanSave, UiSound.Purchase);
-                    bool variantOwned = SmithAmulet ? session.Progression.Profile.HeathAmuletOwned : session.Progression.Profile.AshSwordOwned;
-                    bool variantEquipped = SmithAmulet ? session.Progression.Profile.HeathAmuletEquipped : session.Progression.Profile.AshSwordEquipped;
-                    Action(2, SmithAmulet ? "Fabricar Amuleto del brezal" : "Fabricar Espada de ceniza", () => { if (SmithAmulet) session.CraftHeathAmulet(); else session.CraftAshSword(); }, !variantOwned && session.Progression.CanSave &&
-                        session.Progression.Profile.Recipes.Contains(CampaignRules.BossIds[SmithAmulet ? 1 : 0]) && session.Progression.Profile.Coins >= 140 && (SmithAmulet ? session.Progression.Profile.Fangs : session.Progression.Profile.Iron) >= 2, UiSound.Purchase);
-                    Action(3, variantEquipped ? "Equipar pieza del gremio" : "Equipar variante", () => { if (SmithAmulet) session.EquipAmulet(!variantEquipped); else session.EquipSword(!variantEquipped); }, session.Progression.CanSave && (variantEquipped || variantOwned), UiSound.Confirm);
+                    Action(1, $"Confirmar {(secondSlot == EquipmentSlot.Gauntlets ? "guanteletes" : "escudo")} R{nextShield}", () => session.BuyUpgrade(secondSlot, nextShield), CanBuy(session.Progression.Profile, secondSlot) && session.Progression.CanSave, UiSound.Purchase);
+                    int recipeBoss = SmithVariant + 1;
+                    bool variantOwned = EquipmentRules.PieceOwned(session.Progression.Profile, recipeBoss);
+                    bool variantEquipped = EquipmentRules.PieceEquipped(session.Progression.Profile, recipeBoss);
+                    Action(2, "Fabricar " + EquipmentRules.PieceNames[SmithVariant], () => session.CraftBossPiece(recipeBoss), !variantOwned && session.Progression.CanSave &&
+                        session.Progression.Profile.Recipes.Contains(CampaignRules.BossIds[SmithVariant]) && session.Progression.Profile.Coins >= 140 && EquipmentRules.Material(session.Progression.Profile, recipeBoss) >= 2, UiSound.Purchase);
+                    Action(3, variantEquipped ? "Equipar pieza del gremio" : "Equipar variante", () => session.EquipBossPiece(recipeBoss, !variantEquipped), session.Progression.CanSave && (variantEquipped || variantOwned), UiSound.Confirm);
                     Action(4, "Registro y árbol de PM", () => Show(ExpeditionScreen.Record));
                     break;
                 case ExpeditionScreen.Record:

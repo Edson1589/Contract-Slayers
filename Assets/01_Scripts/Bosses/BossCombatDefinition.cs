@@ -14,6 +14,8 @@ namespace ContractSlayers
         public BossFamily Family;
         public BossVariant Variant;
         public bool IsAshGuardian => Family == BossFamily.Humanoid && Variant == BossVariant.Standard;
+        public bool IsMonolith => Family == BossFamily.Guardian && Variant == BossVariant.Standard;
+        public bool IsPhase4B => IsMonolith || Variant == BossVariant.Executioner;
         [Header("Encounter conditions")]
         [Min(.1f)] public float FuryExhaustion = 4;
         [Min(.1f)] public float TerrainWarning = 4;
@@ -91,6 +93,7 @@ namespace ContractSlayers
         [Min(.1f)] public float WaveStartRadius = 1.2f;
         [Min(.1f)] public float WaveThickness = .65f;
         [Min(.1f)] public float PulseLinkRecovery = .6f;
+        public AttackDefinition SecondPulse = new AttackDefinition();
         public Vector2 SlamOffset = new Vector2(2.6f, 3);
         [Min(.1f)] public float SlamLinkRecovery = .6f;
         [Min(1)] public float CoreDamageMultiplier = 1.5f;
@@ -104,7 +107,8 @@ namespace ContractSlayers
         [Min(.1f)] public float RoyalCoreRecovery = 4.5f;
 
         public BossPattern ActionPattern(BossPattern pattern, int step) => LaterBossRules.ActionPattern(pattern, step);
-        public AttackDefinition Attack(BossPattern pattern, int step) => pattern == BossPattern.FrontalPair && step == 1 ? SecondPunch : ActionPattern(pattern, step) switch
+        public AttackDefinition Attack(BossPattern pattern, int step) => IsMonolith && pattern == BossPattern.Stomp && step == 1 ? SecondPulse :
+            pattern == BossPattern.FrontalPair && step == 1 ? SecondPunch : ActionPattern(pattern, step) switch
         {
             BossPattern.Punch => Punch, BossPattern.Sweep => Sweep, BossPattern.Stomp => Stomp, BossPattern.DoubleSlam => DoubleSlam,
             BossPattern.Charge => Charge, BossPattern.Bite => Bites[step], BossPattern.Tail => Tail, BossPattern.Leap => Leap,
@@ -116,13 +120,14 @@ namespace ContractSlayers
             LaterBossRules.IsRoyalChain(pattern) ? 3 :
             pattern == BossPattern.Execution ? (phase == 2 ? 2 : 1) :
             pattern == BossPattern.FrontalPair || pattern == BossPattern.DoubleSlam ? 2 :
-            pattern == BossPattern.Combo && Variant == BossVariant.Executioner ? (difficulty == 1 ? 2 : 1) :
+            pattern == BossPattern.Combo && Variant == BossVariant.Executioner ? 1 :
             pattern == BossPattern.Stomp && Variant == BossVariant.Sovereign ? 1 :
             pattern == BossPattern.Stomp || pattern == BossPattern.Charge ? (phase == 2 ? 2 : 1) :
             pattern == BossPattern.Bite ? (difficulty == 1 ? 3 : 2) :
             pattern == BossPattern.Combo && difficulty == 1 ? 3 : StrikeCount(pattern, phase);
         public float Recovery(BossPattern pattern, int step, int phase, int difficulty, int strikeCount = 0) =>
             IsAshGuardian ? BossRules.AshRecovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
+            IsMonolith && pattern == BossPattern.Stomp ? (phase == 2 ? (step == 0 ? 0 : 1.45f) : 1.25f) :
             Family == BossFamily.Quadruped ? BeastRules.Recovery(this, pattern, step, phase) :
             (LaterBossRules.IsRoyalChain(pattern) ? (step == 2 ? RoyalCoreRecovery : RoyalLinkRecovery) :
                 pattern == BossPattern.Execution && step == 0 && phase == 2 ? ExecutionLinkRecovery :

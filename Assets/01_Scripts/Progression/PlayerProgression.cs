@@ -89,6 +89,10 @@ namespace ContractSlayers
                                 GrantAchievement(candidate, recorded, "perfect-guard", 0);
                             if (reward.BossId == CampaignRules.BossIds[1] && reward.Metrics.ChargeCounterattacks >= 2)
                                 GrantAchievement(candidate, recorded, "trajectory-hunter", 0);
+                            if (reward.BossId == CampaignRules.BossIds[2] && reward.Metrics.PairedWaves > 0)
+                                GrantAchievement(candidate, recorded, "between-waves", 0);
+                            if (reward.BossId == CampaignRules.BossIds[3] && reward.Metrics.CryptPunishes > 0)
+                                GrantAchievement(candidate, recorded, "crypt-step", 0);
                         }
                     }
                 }
@@ -187,6 +191,32 @@ namespace ContractSlayers
             if (Profile.HeathAmuletEquipped == heath) return true;
             var candidate = Profile.Copy(); candidate.HeathAmuletEquipped = heath;
             return Commit(candidate, "Amuleto equipado y guardado.");
+        }
+
+        public bool TryCraftBossPiece(int boss)
+        {
+            if (boss == 1) return TryCraftAshSword();
+            if (boss == 2) return TryCraftHeathAmulet();
+            if (!CanSave || boss < 3 || boss > 4) return false;
+            if (EquipmentRules.PieceOwned(Profile, boss)) { Message = "Variante ya fabricada; sin cargo."; return true; }
+            if (!Profile.Recipes.Contains(CampaignRules.BossIds[boss - 1]) || Profile.Coins < 140 || EquipmentRules.Material(Profile, boss) < 2)
+            { Message = "Requiere receta, 140 monedas y 2 " + HuntResultRules.Materials[boss - 1] + "."; return false; }
+            var candidate = Profile.Copy(); candidate.Coins -= 140;
+            if (boss == 3) { candidate.Cores -= 2; candidate.MonolithShieldOwned = true; }
+            else { candidate.CryptSteel -= 2; candidate.CryptGauntletsOwned = true; }
+            return Commit(candidate, EquipmentRules.PieceNames[boss - 1] + ": fabricación guardada.");
+        }
+
+        public bool TryEquipBossPiece(int boss, bool special)
+        {
+            if (boss == 1) return TryEquipSword(special);
+            if (boss == 2) return TryEquipAmulet(special);
+            if (!CanSave || boss < 3 || boss > 4 || special && !EquipmentRules.PieceOwned(Profile, boss)) return false;
+            if (EquipmentRules.PieceEquipped(Profile, boss) == special) return true;
+            var candidate = Profile.Copy();
+            if (boss == 3) candidate.MonolithShieldEquipped = special;
+            else candidate.CryptGauntletsEquipped = special;
+            return Commit(candidate, "Pieza equipada; rango conservado.");
         }
 
         public bool TryEquipAbility(ActiveAbility ability)
