@@ -16,6 +16,7 @@ namespace ContractSlayers
         public float Seconds;
         public bool Eligible;
         public bool FeatEligible;
+        public HuntEligibilityFailure EligibilityFailures;
         public string GrantedAchievements;
         public long ConfirmedAt;
         public int GuildFragments, CryptSteel, RuinShards, GrantedPm;

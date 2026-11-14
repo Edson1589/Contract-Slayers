@@ -92,6 +92,7 @@ namespace ContractSlayers
             loadout.SceneGeneration = member.SceneGeneration;
             member = loadout;
             member.Ready = false; member.Participant = false; member.RewardEligible = false; member.Saved = false;
+            member.FeatEligible = false; member.EligibilityFailures = HuntEligibilityFailure.None;
             Members.Set(info.Source, member);
             ClearReady();
             if (Runner.TryGetPlayerObject(info.Source, out var obj) && obj.TryGetComponent<HunterController>(out var hunter))
@@ -155,6 +156,7 @@ namespace ContractSlayers
                 var member = Members[player];
                 member.Participant = !refuge;
                 member.RewardEligible = false; member.Saved = false; member.Ready = false; member.SceneGeneration = -1;
+                member.FeatEligible = false; member.EligibilityFailures = HuntEligibilityFailure.None;
                 Members.Set(player, member);
             }
             Travelling = true; InRefuge = false; SceneGeneration++;
@@ -204,6 +206,17 @@ namespace ContractSlayers
         }
 
         internal void ConfirmResult() { if (HasStateAuthority) { ResultConfirmed = true; Revision++; } }
+
+        internal void RecordResult(PlayerRef player, RewardReceipt receipt)
+        {
+            if (!HasStateAuthority || !Members.TryGet(player, out var member) || !member.Participant ||
+                receipt.AttemptId != AttemptId.ToString() || receipt.OwnerId != member.ProfileId.ToString()) return;
+            member.RewardEligible = receipt.Result == AttemptPhase.Victory && receipt.Eligible;
+            member.FeatEligible = receipt.FeatEligible;
+            member.EligibilityFailures = receipt.EligibilityFailures;
+            Members.Set(player, member);
+            Revision++;
+        }
 
         [Rpc(RpcSources.StateAuthority, RpcTargets.All)]
         public void RPC_Result([RpcTarget] PlayerRef player, HuntResultMessage message)

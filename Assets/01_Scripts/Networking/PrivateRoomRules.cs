@@ -14,6 +14,8 @@ namespace ContractSlayers
         public NetworkBool Participant;
         public NetworkBool RewardEligible;
         public NetworkBool Saved;
+        public NetworkBool FeatEligible;
+        public HuntEligibilityFailure EligibilityFailures;
         public int SwordRank;
         public int ShieldRank;
         public int CreditedPm;
@@ -35,7 +37,7 @@ namespace ContractSlayers
     {
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        public const string Protocol = "CS03A:1";
+        public const string Protocol = "CS03B:1";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {

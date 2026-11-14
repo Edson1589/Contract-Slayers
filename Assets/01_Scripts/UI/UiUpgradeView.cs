@@ -188,7 +188,7 @@ namespace ContractSlayers
                 rewardIcons[0].sprite = equipmentIcons[4];
                 rewardIcons[1].sprite = materialIcons[Mathf.Clamp(session.Contract.BossNumber - 1, 0, materialIcons.Length - 1)];
                 description.text = session.ResultDescription;
-                if (session.IsOnline) description.text += session.PaymentsSaved ? "\nRegreso coordinado por el anfitrión." : "\nEsperando guardado de todos los pagos.";
+                if (session.IsOnline) description.text += "\n\n" + session.RoomDescription(false);
             }
             if (session.UsingTestProfile) description.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + description.text;
         }

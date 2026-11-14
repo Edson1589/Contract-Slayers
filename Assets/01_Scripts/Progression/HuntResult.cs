@@ -3,6 +3,13 @@ using Fusion;
 
 namespace ContractSlayers
 {
+    [Flags]
+    public enum HuntEligibilityFailure
+    {
+        None = 0, ContributionWindow = 1, BaseMinimum = 2, Presence = 4,
+        Falls = 8, PhaseContribution = 16, FeatMinimum = 32, Standing = 64
+    }
+
     [Serializable]
     public struct HuntMetrics : INetworkStruct
     {
@@ -48,13 +55,15 @@ namespace ContractSlayers
         public float Seconds;
         public NetworkBool Eligible;
         public NetworkBool FeatEligible;
+        public HuntEligibilityFailure EligibilityFailures;
         public long ConfirmedAt;
 
         public static HuntResultMessage From(RewardReceipt receipt) => new HuntResultMessage
         {
             Owner = receipt.OwnerId, Attempt = receipt.AttemptId, Boss = Array.IndexOf(CampaignRules.BossIds, receipt.BossId) + 1,
             GroupSize = receipt.InitialGroupSize, Result = receipt.Result, Metrics = receipt.Metrics, Seconds = receipt.Seconds,
-            Eligible = receipt.Eligible, FeatEligible = receipt.FeatEligible, ConfirmedAt = receipt.ConfirmedAt
+            Eligible = receipt.Eligible, FeatEligible = receipt.FeatEligible,
+            EligibilityFailures = receipt.EligibilityFailures, ConfirmedAt = receipt.ConfirmedAt
         };
         public RewardReceipt Receipt()
         {
@@ -62,6 +71,7 @@ namespace ContractSlayers
             var receipt = HuntResultRules.Create(Owner.ToString(), Attempt.ToString(), Boss, Result, Metrics, GroupSize, Seconds, Eligible);
             receipt.ConfirmedAt = ConfirmedAt;
             receipt.FeatEligible = FeatEligible;
+            receipt.EligibilityFailures = EligibilityFailures;
             return receipt;
         }
     }
@@ -70,13 +80,38 @@ namespace ContractSlayers
     {
         public static readonly int[] Coins = { 120, 150, 175, 200, 250 };
         public static readonly string[] Materials = { "Hierros de ceniza", "Colmillos endurecidos", "Núcleos de piedra", "Aceros de cripta", "Esquirlas de la ruina" };
-        public static bool Participated(HuntMetrics metrics, int size, float health, float posture, float delta) => size == 1 ||
-            metrics.Contributions >= 2 && metrics.LastContributionTick - metrics.FirstContributionTick >= CombatRules.Ticks(2, delta) &&
-            (metrics.Damage * 50 >= health || metrics.Posture * 20 >= posture || metrics.Rescues > 0);
+        private static bool MeetsCombatMinimum(HuntMetrics metrics, float health, float posture) =>
+            metrics.Damage * 50 >= health || metrics.Posture * 20 >= posture;
+        public static HuntEligibilityFailure ParticipationFailures(HuntMetrics metrics, int size, float health, float posture, float delta)
+        {
+            if (size == 1) return HuntEligibilityFailure.None;
+            var failures = HuntEligibilityFailure.None;
+            if (metrics.Contributions < 2 || metrics.LastContributionTick - metrics.FirstContributionTick < CombatRules.Ticks(2, delta))
+                failures |= HuntEligibilityFailure.ContributionWindow;
+            if (!MeetsCombatMinimum(metrics, health, posture) && metrics.Rescues <= 0)
+                failures |= HuntEligibilityFailure.BaseMinimum;
+            return failures;
+        }
+
+        public static bool Participated(HuntMetrics metrics, int size, float health, float posture, float delta) =>
+            ParticipationFailures(metrics, size, health, posture, delta) == HuntEligibilityFailure.None;
+
+        public static HuntEligibilityFailure FeatFailures(HuntMetrics metrics, int size, float health, float posture, int phases, bool standing, bool present)
+        {
+            var failures = HuntEligibilityFailure.None;
+            if (!present || metrics.Phases != phases) failures |= HuntEligibilityFailure.Presence;
+            if (!standing) failures |= HuntEligibilityFailure.Standing;
+            if (metrics.Falls != 0) failures |= HuntEligibilityFailure.Falls;
+            if (size > 1)
+            {
+                if ((metrics.PhaseContributions & phases) != phases) failures |= HuntEligibilityFailure.PhaseContribution;
+                if (!MeetsCombatMinimum(metrics, health, posture)) failures |= HuntEligibilityFailure.FeatMinimum;
+            }
+            return failures;
+        }
 
         public static bool QualifiedForFeats(HuntMetrics metrics, int size, float health, float posture, int phases, bool standing, bool present) =>
-            present && standing && metrics.Falls == 0 && metrics.Phases == phases && (size == 1 ||
-            (metrics.PhaseContributions & phases) == phases && (metrics.Damage * 50 >= health || metrics.Posture * 20 >= posture));
+            FeatFailures(metrics, size, health, posture, phases, standing, present) == HuntEligibilityFailure.None;
 
         public static RewardReceipt Create(string owner, string attempt, int boss, AttemptPhase result, HuntMetrics metrics,
             int size, float seconds, bool eligible)
@@ -97,6 +132,9 @@ namespace ContractSlayers
                 !CampaignRules.TryContract(receipt.ContractId, out int boss, out int difficulty) || difficulty != 0 ||
                 receipt.BossId != CampaignRules.BossIds[boss - 1] || receipt.InitialGroupSize < 1 || receipt.InitialGroupSize > 4 ||
                 !HunterResourceRules.IsFinite(receipt.Seconds) || receipt.Seconds < 0 || !receipt.Metrics.IsValid ||
+                ((int)receipt.EligibilityFailures & ~127) != 0 ||
+                receipt.Eligible && (receipt.EligibilityFailures & (HuntEligibilityFailure.ContributionWindow | HuntEligibilityFailure.BaseMinimum)) != 0 ||
+                receipt.FeatEligible && receipt.EligibilityFailures != HuntEligibilityFailure.None ||
                 receipt.FeatEligible && (!receipt.Eligible || receipt.Result != AttemptPhase.Victory || receipt.Metrics.Falls != 0) ||
                 receipt.ConfirmedAt <= 0 || receipt.Result != AttemptPhase.Victory && receipt.Result != AttemptPhase.Defeat &&
                 receipt.Result != AttemptPhase.Abandoned) return false;

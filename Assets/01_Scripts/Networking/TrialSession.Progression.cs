@@ -13,7 +13,7 @@ namespace ContractSlayers
         public RewardReceipt ConfirmedResult { get; private set; }
         public AttemptPhase DisplayedResult => ConfirmedResult?.Result ?? Boss?.Result ?? AttemptPhase.Preparation;
         public string ResultDescription => ConfirmedResult == null ? "RESULTADO SIN COMPROBANTE\nEsperando confirmación personal de la autoridad." :
-            ExpeditionHud.RewardDescription(AppliedReward, Status);
+            ExpeditionHud.RewardDescription(AppliedReward ?? ConfirmedResult, Status, AppliedReward != null);
         public bool TutorialSavePending => tutorialPending;
         public bool UsingTestProfile { get; private set; }
         private RewardReceipt attemptReward;
@@ -69,7 +69,6 @@ namespace ContractSlayers
         internal void ConfirmAttemptResult(BossController boss)
         {
             if (!IsExpedition || Progression == null || boss != Boss || !boss.HasStateAuthority || !boss.AttemptFinished) return;
-            if (IsOnline && Room != null) Room.ConfirmResult();
             foreach (var player in boss.Runner.ActivePlayers)
             {
                 if (!boss.Runner.TryGetPlayerObject(player, out var obj) || !obj.TryGetComponent<HunterController>(out var hunter)) continue;
@@ -84,9 +83,13 @@ namespace ContractSlayers
                     hunter.Metrics, boss.ParticipantCount, boss.AttemptSeconds, eligible);
                 receipt.FeatEligible = boss.Result == AttemptPhase.Victory && eligible && HuntResultRules.QualifiedForFeats(hunter.Metrics,
                     boss.ParticipantCount, boss.MaxHealth, boss.MaxPosture, (1 << boss.Phase) - 1, hunter.IsStanding, true);
-                if (IsOnline) Room.RPC_Result(player, HuntResultMessage.From(receipt));
+                receipt.EligibilityFailures = HuntResultRules.ParticipationFailures(hunter.Metrics, boss.ParticipantCount,
+                    boss.MaxHealth, boss.MaxPosture, boss.Runner.DeltaTime) | HuntResultRules.FeatFailures(hunter.Metrics,
+                    boss.ParticipantCount, boss.MaxHealth, boss.MaxPosture, (1 << boss.Phase) - 1, hunter.IsStanding, true);
+                if (IsOnline) { Room.RecordResult(player, receipt); Room.RPC_Result(player, HuntResultMessage.From(receipt)); }
                 else ReceiveResult(receipt);
             }
+            if (IsOnline && Room != null) Room.ConfirmResult();
         }
 
         internal void ReceiveResult(RewardReceipt receipt)

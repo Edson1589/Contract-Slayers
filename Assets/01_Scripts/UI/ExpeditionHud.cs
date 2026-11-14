@@ -41,6 +41,8 @@ namespace ContractSlayers
         private int treeNode;
         private int recordBoss = 1, selectedAbility;
         private bool confirmTreeReset;
+        private int resultPage = 1;
+        private TextOverflowModes defaultOverflow;
         private UiFeedback feedback;
         private UiUpgradeView presentation;
         public ExpeditionScreen Screen => screen;
@@ -51,6 +53,7 @@ namespace ContractSlayers
 
         private void Awake()
         {
+            defaultOverflow = body.overflowMode;
             feedback = GetComponent<UiFeedback>();
             presentation = GetComponent<UiUpgradeView>();
             input.MenuChanged += OnMenuChanged;
@@ -75,11 +78,12 @@ namespace ContractSlayers
         private void OnMenuChanged(bool open)
         {
             if (changing) return;
-            if (!session.IsRunning) Show(ExpeditionScreen.Main);
-            else if (IsFinished()) Show(ExpeditionScreen.Result);
+            if (IsFinished()) Show(ExpeditionScreen.Result);
+            else if (!session.IsRunning) Show(ExpeditionScreen.Main);
             else Show(open ? ExpeditionScreen.Pause : ExpeditionScreen.None);
         }
-        private bool IsFinished() => session.Boss != null && session.Boss.AttemptFinished;
+        private bool IsFinished() => session.Boss != null && session.Boss.AttemptFinished ||
+            !session.IsRunning && session.ConfirmedResult != null;
 
         public void ShowService(RefugeService service)
         {
@@ -90,6 +94,7 @@ namespace ContractSlayers
         public void Show(ExpeditionScreen value)
         {
             if (value == ExpeditionScreen.Conditions) value = ExpeditionScreen.Contracts;
+            if (screen != value) resultPage = 1;
             confirmTreeReset = false;
             screen = value;
             changing = true;
@@ -184,6 +189,8 @@ namespace ContractSlayers
             if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !session.Busy);
             ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -260 : -160);
             body.enableAutoSizing = true;
+            body.overflowMode = screen == ExpeditionScreen.Result ? TextOverflowModes.Page : defaultOverflow;
+            body.pageToDisplay = resultPage;
             body.fontSizeMax = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions || screen == ExpeditionScreen.Record ? 22 : 24;
             body.fontSizeMin = 18;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
@@ -318,15 +325,27 @@ namespace ContractSlayers
                     body.text = contract.DisplayName + "\n" + contract.ArenaDisplayName + "\n\n" +
                         session.ResultDescription +
                         "\n\n" + Wallet(session.Progression.Profile) + "\n\nReintentar restaura ambos combatientes.\nEl nuevo intento comienza al cruzar el umbral.";
-                    if (session.IsOnline) body.text += "\n" + (session.PaymentsSaved ? "Regreso coordinado por el anfitrión." : "Esperando guardado de pagos de los participantes.");
-                    Action(0, "Reintentar contrato", session.RetryExpedition, session.CanResetAttempt);
-                    Action(1, "Volver al refugio", session.ReturnToRefuge, session.IsHost && !session.PendingVictory && session.PaymentsSaved);
+                    if (session.IsOnline) body.text += "\n\n" + session.RoomDescription(false);
+                    if (session.IsRunning)
+                    {
+                        Action(0, "Reintentar contrato", session.RetryExpedition, session.CanResetAttempt);
+                        Action(1, "Volver al refugio", session.ReturnToRefuge, session.IsHost && !session.PendingVictory && session.PaymentsSaved);
+                    }
+                    else Action(0, "Volver al inicio", () => Show(ExpeditionScreen.Main), !session.PendingVictory);
                     if (session.PendingVictory) Action(2, "Reintentar guardado del resultado", session.RetryProfileSave);
                     if (session.IsOnline) Action(3, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
                     break;
             }
             if (session.UsingTestProfile) body.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + body.text;
             presentation?.RenderMenu(screen, session, contractIndex);
+            if (screen == ExpeditionScreen.Result)
+            {
+                body.ForceMeshUpdate();
+                int pages = Mathf.Max(1, body.textInfo.pageCount);
+                resultPage = Mathf.Clamp(resultPage, 1, pages);
+                body.pageToDisplay = resultPage;
+                if (pages > 1) Action(4, $"Más resultados ({resultPage}/{pages})", () => resultPage = resultPage % pages + 1);
+            }
             FocusMenu(UnityEngine.EventSystems.EventSystem.current);
         }
 
@@ -355,7 +374,9 @@ namespace ContractSlayers
             int revision = session.Room != null && session.Room.Object.IsValid ? session.Room.Revision : -1;
             if (roomRevision != revision || shownStatus != session.Status)
             { roomRevision = revision; shownStatus = session.Status; if (screen != ExpeditionScreen.None) RenderScreen(); }
-            if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options && screen != ExpeditionScreen.Join) Show(ExpeditionScreen.Main);
+            if (!session.IsRunning && session.PendingVictory && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
+            else if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options && screen != ExpeditionScreen.Join &&
+                !(screen == ExpeditionScreen.Result && IsFinished())) Show(IsFinished() ? ExpeditionScreen.Result : ExpeditionScreen.Main);
             else if (ready && (screen == ExpeditionScreen.Main || screen == ExpeditionScreen.Join)) Show(session.IsOnline ? ExpeditionScreen.Room : ExpeditionScreen.None);
             if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
             else if (!IsFinished() && screen == ExpeditionScreen.Result) Show(ExpeditionScreen.None);
@@ -401,17 +422,49 @@ namespace ContractSlayers
             for (int i = 0; i < 5; i++) text += "\n" + (profile.Seals.Contains(CampaignRules.BossIds[i]) ? "[X] " : "[ ] ") + CampaignRules.SealNames[i];
             return text + "\n" + (profile.SupremeGuild ? "TÍTULO: Gremio Supremo" : "Gremio Supremo: reúne los cinco sellos.");
         }
-        public static string RewardDescription(RewardReceipt receipt, string message) => receipt == null ?
+        public static string RewardDescription(RewardReceipt receipt, string message, bool saved = true) => receipt == null ?
             "GUARDADO PENDIENTE\n" + message + "\nReintenta guardar antes de salir." :
-            $"RESULTADO GUARDADO · {receipt.Seconds:0.0} s\n" + (receipt.Result == AttemptPhase.Victory ? receipt.Eligible ?
-            $"+{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio\n+2 {HuntResultRules.Materials[Array.IndexOf(CampaignRules.BossIds, receipt.BossId)]} · +{receipt.GrantedPm} PM" :
-            "VICTORIA SIN PARTICIPACIÓN · Sin pago ni desbloqueos.\nSe requieren dos aportes separados por 2 s y daño 2%, postura 5% o un rescate." :
+            $"{(saved ? "RESULTADO GUARDADO" : "RESULTADO CONFIRMADO · GUARDADO PENDIENTE")} · {receipt.Seconds:0.0} s\n" + (receipt.Result == AttemptPhase.Victory ? receipt.Eligible ?
+            $"+{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio\n+2 {HuntResultRules.Materials[Array.IndexOf(CampaignRules.BossIds, receipt.BossId)]}" +
+                (saved ? $" · +{receipt.GrantedPm} PM" : "\nPM y logros pendientes de acreditar.") :
+            "VICTORIA SIN PARTICIPACIÓN · Sin pago ni desbloqueos.\n" + EligibilityDescription(receipt.EligibilityFailures, false) :
             receipt.Result == AttemptPhase.Defeat ? "DERROTA · Sin pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones." :
             "ABANDONO · Sin pago, victoria ni derrota.") +
             (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nPrimera victoria: " + CampaignRules.SealNames[Array.IndexOf(CampaignRules.BossIds, receipt.GrantedSeal)]) +
             (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nReceta y técnica desbloqueadas.") +
             (string.IsNullOrEmpty(receipt.GrantedAchievements) ? "" : "\nLogros: " + AchievementNames(receipt.GrantedAchievements)) +
-            (receipt.GrantedSupremeGuild ? "\nTítulo obtenido: Gremio Supremo" : "");
+            (receipt.GrantedSupremeGuild ? "\nTítulo obtenido: Gremio Supremo" : "") +
+            (receipt.Result == AttemptPhase.Victory && receipt.Eligible && !receipt.FeatEligible ?
+                "\nSin hazañas: " + EligibilityDescription(receipt.EligibilityFailures, true) : "") +
+            (saved ? "" : "\n" + message + "\nReintenta guardar antes de salir.");
+
+        public static string EligibilityDescription(HuntEligibilityFailure failures, bool feats)
+        {
+            string text = "";
+            if (!feats)
+            {
+                if ((failures & HuntEligibilityFailure.ContributionWindow) != 0) text += "Faltan dos aportes separados por al menos 2 s. ";
+                if ((failures & HuntEligibilityFailure.BaseMinimum) != 0) text += "Falta daño 2%, postura 5% o un rescate completo. ";
+            }
+            else
+            {
+                if ((failures & HuntEligibilityFailure.Presence) != 0) text += "Falta presencia desde el inicio. ";
+                if ((failures & HuntEligibilityFailure.Falls) != 0) text += "Hubo derribos. ";
+                if ((failures & HuntEligibilityFailure.Standing) != 0) text += "No terminó en pie. ";
+                if ((failures & HuntEligibilityFailure.PhaseContribution) != 0) text += "Falta aporte en cada fase. ";
+                if ((failures & HuntEligibilityFailure.FeatMinimum) != 0) text += "Falta daño 2% o postura 5%; rescatar no sustituye este mínimo. ";
+            }
+            return text.Length > 0 ? text.TrimEnd() : feats ? "No cumple presencia, cero derribos y aportes requeridos." :
+                "Se requieren dos aportes separados por 2 s y daño 2%, postura 5% o un rescate.";
+        }
+
+        public static string MemberResultDescription(RoomMember member, AttemptPhase result) =>
+            (result == AttemptPhase.Victory ? member.RewardEligible ? "Pago personal completo" :
+                "Sin pago · " + EligibilityDescription(member.EligibilityFailures, false) :
+                result == AttemptPhase.Defeat ? "Derrota · Sin pago" : "Abandono · Sin pago ni contadores") +
+            (result == AttemptPhase.Victory && member.RewardEligible && !member.FeatEligible ?
+                " · Sin hazañas: " + EligibilityDescription(member.EligibilityFailures, true) : "") +
+            (member.Saved ? " · GUARDADO" : " · GUARDADO PENDIENTE");
         public static string AchievementNames(string ids) => ids.Replace("first-victory", "Primera victoria").Replace("three-victories", "Tres victorias")
             .Replace("ten-victories", "Diez victorias").Replace("no-healing", "Sin curaciones").Replace("no-damage", "Sin recibir daño").Replace("perfect-guard", "Guardia perfecta").Replace(",", ", ");
         public static string PracticeInstruction(PracticeStep step) => step switch

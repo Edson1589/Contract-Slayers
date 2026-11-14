@@ -119,7 +119,7 @@ namespace ContractSlayers
             Room = null; IsOnline = false; RoomCode = ""; sceneLoading = false; onlineLockTarget = null;
             contract = FindContract(PlayerProfile.InitialContractId) ?? contract;
             sentProfileRevision = -1; sentSceneGeneration = -1;
-            AppliedReward = null; attemptReward = null; settlementObserved = null;
+            attemptReward = null; settlementObserved = null;
             if (input != null) input.ClearPending();
             PracticeActive = false;
             practiceRequested = false;
@@ -260,7 +260,7 @@ namespace ContractSlayers
             if (source != runner || !IsOnline) return;
             sceneLoading = true; SceneContext = null; Hunter = null; Boss = null; Dummy = null; Emitter = null;
             onlineLockTarget = null; CurrentInteraction = null;
-            AppliedReward = null; attemptReward = null; settlementObserved = null;
+            attemptReward = null; settlementObserved = null;
             hunterCamera.Bind(null); input.ClearPending(); input.SetUiCapture(true);
             if (!source.IsServer) Status = "Viajando con el anfitrión...";
         }
