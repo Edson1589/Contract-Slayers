@@ -196,24 +196,25 @@ namespace ContractSlayers.Editor
             Place((RectTransform)root.Find("Name"), 94, -286, 354, 54);
             Place((RectTransform)root.Find("Description"), 24, -350, 424, 80);
             Place((RectTransform)root.Find("State"), 24, -434, 424, 44);
-            data.FindProperty("abilityIcons").arraySize = 7;
+            data.FindProperty("abilityIcons").arraySize = 8;
             data.FindProperty("abilityIcons").GetArrayElementAtIndex(4).objectReferenceValue = Sprite("Fang");
             data.FindProperty("abilityIcons").GetArrayElementAtIndex(5).objectReferenceValue = Sprite("Shield");
             data.FindProperty("abilityIcons").GetArrayElementAtIndex(6).objectReferenceValue = Sprite("Sword");
+            data.FindProperty("abilityIcons").GetArrayElementAtIndex(7).objectReferenceValue = Sprite("Crown");
             data.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void ConfigureTechniqueChoices(Transform techniques, SerializedObject data)
         {
-            var choices = data.FindProperty("recordTechniques"); choices.arraySize = 7;
-            string[] glyphs = { "Might", "Breath", "Challenge", "AshSword", "Fang", "Shield", "Sword" };
-            for (int i = 0; i < 7; i++)
+            var choices = data.FindProperty("recordTechniques"); choices.arraySize = 8;
+            string[] glyphs = { "Might", "Breath", "Challenge", "AshSword", "Fang", "Shield", "Sword", "Crown" };
+            for (int i = 0; i < 8; i++)
             {
-                var choice = Choice(techniques, "JournalTechnique" + i, glyphs[i], 24 + i % 4 * 86, -58 - i / 4 * 114, 80, 106, choices.GetArrayElementAtIndex(i));
+                var choice = Choice(techniques, "JournalTechnique" + i, glyphs[i], 24 + i % 4 * 106, -58 - i / 4 * 114, 80, 106, choices.GetArrayElementAtIndex(i));
                 choice.GetComponent<UnityEngine.UI.Image>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Surface.png");
                 choice.Find("Frame").GetComponent<UnityEngine.UI.Image>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Frame.png");
                 Image(choice, "Icon", glyphs[i], 22, -10, 36, 36, Gold);
-                Text(choice, "Caption", i == 3 ? "Réplica" : i == 4 ? "Zarpazo" : i == 5 ? "Bastión" : i == 6 ? "Corte" : CampaignRules.AbilityName((ActiveAbility)i), 6, -52, 68, 22, 13, Paper, true).alignment = TextAlignmentOptions.Center;
+                Text(choice, "Caption", i == 3 ? "Réplica" : i == 4 ? "Zarpazo" : i == 5 ? "Bastión" : i == 6 ? "Corte" : i == 7 ? "Juramento" : CampaignRules.AbilityName((ActiveAbility)i), 6, -52, 68, 22, 13, Paper, true).alignment = TextAlignmentOptions.Center;
                 Text(choice, "State", "", 8, -78, 64, 20, 10, Muted, true).alignment = TextAlignmentOptions.Center;
                 Image(choice, "Lock", "Lock", 60, -8, 14, 14, Muted);
             }

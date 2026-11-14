@@ -20,7 +20,7 @@ namespace ContractSlayers.Editor
             CheckReadinessAndAccess();
             CheckCooperation();
             CheckTargetingAndTiming();
-            Check(PrivateRoomRules.Protocol == "CS04B:1", "Peers must share the current v0.2 readiness/result/loadout protocol.");
+            Check(PrivateRoomRules.Protocol == "CS04C:1", "Peers must share the current v0.2 readiness/result/loadout protocol.");
             Check(!NetworkProjectConfig.Global.NetworkConditions.Enabled, "Checks must not enable simulated latency.");
             Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0 &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene() == scene && scene.isDirty == dirty,
@@ -129,7 +129,7 @@ namespace ContractSlayers.Editor
             CheckPrototypeReferences(hunterPrefab);
             var definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             Check(definition.RecentDamageMemory > 0 && definition.RecentDamageWeight > 0, "Targeting must consider both distance and recent damage.");
-            Check(PrivateRoomRules.Protocol == "CS04B:1", "Earlier executables must not join the current v0.2 protocol.");
+            Check(PrivateRoomRules.Protocol == "CS04C:1", "Earlier executables must not join the current v0.2 protocol.");
             var conditions = NetworkProjectConfig.Global.NetworkConditions;
             Check(!conditions.Enabled, "Do not leave simulated network degradation enabled after authoring.");
             foreach (double delay in new[] { 0.080, 0.115, 0.150 })

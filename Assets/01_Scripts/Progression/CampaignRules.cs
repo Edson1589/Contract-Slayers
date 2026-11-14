@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace ContractSlayers
 {
-    public enum ActiveAbility { Impulso, Aliento, Desafio, Replica, Zarpazo, Bastion, Corte }
+    public enum ActiveAbility { Impulso, Aliento, Desafio, Replica, Zarpazo, Bastion, Corte, Juramento }
 
     public static class CampaignRules
     {
@@ -20,12 +20,12 @@ namespace ContractSlayers
             boss = 0; difficulty = -1; return false;
         }
         public static string AbilityId(ActiveAbility ability) => ability switch
-        { ActiveAbility.Impulso => "impulso", ActiveAbility.Aliento => "aliento", ActiveAbility.Desafio => "desafio", ActiveAbility.Replica => "replica-de-ceniza", ActiveAbility.Zarpazo => "zarpazo-de-brezal", ActiveAbility.Bastion => "bastion-del-monolito", ActiveAbility.Corte => "corte-de-la-cripta", _ => "" };
-        public static string AbilityName(ActiveAbility ability) => ability == ActiveAbility.Bastion ? "Bastión del Monolito" : ability == ActiveAbility.Corte ? "Corte de la Cripta" : ability == ActiveAbility.Zarpazo ? "Zarpazo de Brezal" : ability == ActiveAbility.Replica ? "Réplica de Ceniza" : ability == ActiveAbility.Desafio ? "Desafío" : ability.ToString();
-        public static ActiveAbility Ability(string id) => id == "bastion-del-monolito" ? ActiveAbility.Bastion : id == "corte-de-la-cripta" ? ActiveAbility.Corte : id == "zarpazo-de-brezal" ? ActiveAbility.Zarpazo : id == "replica-de-ceniza" ? ActiveAbility.Replica : id == "aliento" ? ActiveAbility.Aliento : id == "desafio" ? ActiveAbility.Desafio : ActiveAbility.Impulso;
-        public static bool AbilityUnlocked(ActiveAbility ability, int normals) => ability == ActiveAbility.Impulso ||
+        { ActiveAbility.Impulso => "impulso", ActiveAbility.Aliento => "aliento", ActiveAbility.Desafio => "desafio", ActiveAbility.Replica => "replica-de-ceniza", ActiveAbility.Zarpazo => "zarpazo-de-brezal", ActiveAbility.Bastion => "bastion-del-monolito", ActiveAbility.Corte => "corte-de-la-cripta", ActiveAbility.Juramento => "juramento-de-la-ruina", _ => "" };
+        public static string AbilityName(ActiveAbility ability) => ability == ActiveAbility.Juramento ? "Juramento de la Ruina" : ability == ActiveAbility.Bastion ? "Bastión del Monolito" : ability == ActiveAbility.Corte ? "Corte de la Cripta" : ability == ActiveAbility.Zarpazo ? "Zarpazo de Brezal" : ability == ActiveAbility.Replica ? "Réplica de Ceniza" : ability == ActiveAbility.Desafio ? "Desafío" : ability.ToString();
+        public static ActiveAbility Ability(string id) => id == "juramento-de-la-ruina" ? ActiveAbility.Juramento : id == "bastion-del-monolito" ? ActiveAbility.Bastion : id == "corte-de-la-cripta" ? ActiveAbility.Corte : id == "zarpazo-de-brezal" ? ActiveAbility.Zarpazo : id == "replica-de-ceniza" ? ActiveAbility.Replica : id == "aliento" ? ActiveAbility.Aliento : id == "desafio" ? ActiveAbility.Desafio : ActiveAbility.Impulso;
+        public static bool AbilityUnlocked(ActiveAbility ability, int normals) => ability == ActiveAbility.Juramento && (normals & 16) != 0 || ability == ActiveAbility.Impulso ||
             (ability == ActiveAbility.Aliento || ability == ActiveAbility.Zarpazo) && (normals & 2) != 0 || (ability == ActiveAbility.Desafio || ability == ActiveAbility.Bastion) && (normals & 4) != 0 || ability == ActiveAbility.Corte && (normals & 8) != 0 || ability == ActiveAbility.Replica && (normals & 1) != 0;
-        public static float AbilityCooldown(ActiveAbility ability) => ability == ActiveAbility.Corte ? 32 : ability == ActiveAbility.Impulso ? 25 : ability == ActiveAbility.Replica ? 26 : ability == ActiveAbility.Zarpazo ? 24 : ability == ActiveAbility.Aliento ? 30 : 35;
+        public static float AbilityCooldown(ActiveAbility ability) => ability == ActiveAbility.Juramento ? 40 : ability == ActiveAbility.Corte ? 32 : ability == ActiveAbility.Impulso ? 25 : ability == ActiveAbility.Replica ? 26 : ability == ActiveAbility.Zarpazo ? 24 : ability == ActiveAbility.Aliento ? 30 : 35;
         public static int VictoryMask(PlayerProfile profile, int difficulty)
         {
             if (difficulty != 0) return 0;

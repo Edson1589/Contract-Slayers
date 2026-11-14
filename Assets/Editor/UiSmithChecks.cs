@@ -29,7 +29,7 @@ namespace ContractSlayers.Editor
                 UiUpgradeView.SmithAvailability(profile, EquipmentSlot.Sword, false).StartsWith("Guardado bloqueado"), "Available funds cannot bypass a blocked save.");
             foreach (var size in new[] { new Vector2(1920, 1080), new Vector2(1024, 768), new Vector2(2560, 1080) })
                 foreach (Fixture fixture in Enum.GetValues(typeof(Fixture)))
-                    for (int variant = 0; variant < 4; variant++) Preview(fixture, size, variant: variant);
+                    for (int variant = 0; variant < 5; variant++) Preview(fixture, size, variant: variant);
             Require(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Preview must preserve the user's scene.");
             Debug.Log("Smithy UI: PASS - five profile states at three resolutions, resource hints, original actions, ownership, rank/craft caps, save blocking, decoration and text bounds. No Play Mode, peers or personal profile used.");
         }
@@ -53,14 +53,14 @@ namespace ContractSlayers.Editor
                     profile.TutorialSkipped = true; profile.Seals.Add(CampaignRules.BossIds[0]);
                     if (variant > 0) profile.Seals.Add(CampaignRules.BossIds[variant]);
                     CampaignRules.Synchronize(profile);
-                    profile.Coins = 1000; profile.GuildFragments = 10; profile.Iron = profile.Fangs = profile.Cores = profile.CryptSteel = 4; profile.CreditedPm = 2;
+                    profile.RuinShards = 4; profile.Coins = 1000; profile.GuildFragments = 10; profile.Iron = profile.Fangs = profile.Cores = profile.CryptSteel = 4; profile.CreditedPm = 2;
                 }
                 if (fixture == Fixture.Owned || fixture == Fixture.Equipped)
-                { profile.AshSwordOwned = true; profile.HeathAmuletOwned = variant == 1; profile.MonolithShieldOwned = variant == 2; profile.CryptGauntletsOwned = variant == 3; profile.SwordRank = 2; profile.ShieldRank = 1; }
+                { profile.AshSwordOwned = true; profile.HeathAmuletOwned = variant == 1; profile.MonolithShieldOwned = variant == 2; profile.CryptGauntletsOwned = variant == 3; profile.RuinArmorOwned = variant == 4; profile.SwordRank = 2; profile.ShieldRank = 1; }
                 if (fixture == Fixture.Equipped)
                 {
                     profile.AshSwordEquipped = true; profile.SwordRank = profile.ShieldRank = 3;
-                    profile.HeathAmuletEquipped = variant == 1; profile.MonolithShieldEquipped = variant == 2; profile.CryptGauntletsEquipped = variant == 3; profile.GauntletsRank = 2;
+                    profile.HeathAmuletEquipped = variant == 1; profile.MonolithShieldEquipped = variant == 2; profile.CryptGauntletsEquipped = variant == 3; profile.GauntletsRank = profile.ArmorRank = profile.BootsRank = 2; profile.FlaskRank = 1;
                     profile.Coins = profile.GuildFragments = profile.Iron = int.MaxValue;
                 }
                 string before = JsonUtility.ToJson(profile);

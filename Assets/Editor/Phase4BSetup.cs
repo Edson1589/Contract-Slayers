@@ -43,9 +43,10 @@ namespace ContractSlayers.Editor
                 var view = root.GetComponentInChildren<UiUpgradeView>(true);
                 UiJournalSetup.ConfigureHeathTechnique(view);
                 var data = new SerializedObject(view);
-                var icons = data.FindProperty("abilityIcons"); icons.arraySize = 7;
+                var icons = data.FindProperty("abilityIcons"); icons.arraySize = 8;
                 icons.GetArrayElementAtIndex(5).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(UiIllustratedSetup.Art + "Shield.png");
                 icons.GetArrayElementAtIndex(6).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(UiIllustratedSetup.Art + "Sword.png");
+                icons.GetArrayElementAtIndex(7).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(UiIllustratedSetup.Art + "Crown.png");
                 data.ApplyModifiedPropertiesWithoutUndo();
                 PrefabUtility.SaveAsPrefabAsset(root, ExpeditionSetup.SystemsPath);
             }

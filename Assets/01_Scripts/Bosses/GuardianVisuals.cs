@@ -45,19 +45,19 @@ namespace ContractSlayers
             };
         }
 
-        public static string SovereignCue(BossState state, BossPattern sequence, int step)
+        public static string SovereignCue(BossState state, BossPattern sequence, int step, int phase = 2)
         {
-            if (state == BossState.PhaseTransition) return "FASE II · TRES ACCIONES · RESERVA RESISTENCIA";
+            if (state == BossState.PhaseTransition) return phase == 3 ? "FASE III · DOS CADENAS · BUSCA LA APERTURA" : "FASE II · BARRIDO / PULSO / COLAPSO";
             if (state == BossState.Dead) return "SOBERANO DERROTADO";
             if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
             bool chain = LaterBossRules.IsRoyalChain(sequence);
-            if (chain && state == BossState.Recovery && step == 2) return "[<>] NÚCLEO REAL ABIERTO · CONTRAATACA";
-            int count = chain ? 3 : sequence == BossPattern.FrontalPair ? 2 : 1;
+            int count = LaterBossRules.Strikes(sequence);
+            if (chain && state == BossState.Recovery && step == count - 1) return "[<>] NÚCLEO REAL ABIERTO · CONTRAATACA";
             if (state == BossState.Recovery) return step + 1 < count ? $"PAUSA {step + 1}/{count} · AÚN NO TERMINA" : "RECUPERACIÓN · CONTRAATACA";
             if (state != BossState.Preparation && state != BossState.Attacking) return "";
             var action = LaterBossRules.ActionPattern(sequence, step);
-            string name = action == BossPattern.Stomp ? "[O] ONDA" : action == BossPattern.DoubleSlam ? "[OO] ÁREA" :
-                action == BossPattern.Punch ? "[V] IMPACTO FRONTAL" : "[—] BARRIDO PESADO";
+            string name = action == BossPattern.Stomp ? "[O] PULSO · IMBLOQUEABLE" : action == BossPattern.DoubleSlam ? "[X] COLAPSO · CORREDOR LATERAL" :
+                action == BossPattern.Punch ? (step == 1 ? "[!] SEGUNDO IMPACTO · IMBLOQUEABLE" : "[V] IMPACTO FRONTAL") : "[—] BARRIDO DE TRONO";
             return $"{name} {step + 1}/{count}" + (state == BossState.Attacking ? " · ¡IMPACTO!" : chain ? " · RESERVA UNA ESQUIVA" : " · PREPÁRATE");
         }
 
@@ -101,14 +101,27 @@ namespace ContractSlayers
                 var pose = Quaternion.Euler(preparing ? 150 * preparation : attacking ? Mathf.Lerp(150, 0, impact) : exposed ? -15 : 0,
                     (step == 0 ? -25 : 25) * swing, 0);
                 leftArm.localRotation = rightArm.localRotation = pose;
+                if (boss.IsSovereign)
+                {
+                    leftArm.localRotation = Quaternion.Euler(-30 * swing, 0, -100 * swing);
+                    rightArm.localRotation = Quaternion.Euler(-30 * swing, 0, 100 * swing);
+                }
+            }
+            if (boss.IsSovereign && pattern == BossPattern.Punch)
+                leftArm.localRotation = rightArm.localRotation = Quaternion.Euler(preparing ? 120 * preparation : attacking ? Mathf.Lerp(120, -30, impact) : 0, 0, 0);
+            if (boss.IsSovereign && pattern == BossPattern.Stomp)
+            {
+                leftArm.localRotation = Quaternion.Euler(0, 0, -55 * swing);
+                rightArm.localRotation = Quaternion.Euler(0, 0, 55 * swing);
             }
             float walk = state == BossState.Approach ? Mathf.Sin(seconds * 7) * 18 : 0;
             leftLeg.localRotation = Quaternion.Euler(walk, 0, 0);
             rightLeg.localRotation = Quaternion.Euler(pattern == BossPattern.Stomp && preparing ? -65 * preparation : -walk, 0, 0);
             if (state == BossState.PhaseTransition) leftArm.localRotation = rightArm.localRotation = Quaternion.Euler(90, 0, 0);
-            coreCover.localScale = new Vector3(exposed ? .2f : 1, 1, 1);
+            bool channeling = boss.IsSovereign && pattern == BossPattern.Stomp && (preparing || attacking);
+            coreCover.localScale = new Vector3(exposed || channeling ? .2f : 1, 1, 1);
             properties ??= new MaterialPropertyBlock();
-            properties.SetColor("_BaseColor", exposed ? new Color(.3f, 1, 1) : new Color(.75f, .3f, .08f));
+            properties.SetColor("_BaseColor", exposed ? new Color(.3f, 1, 1) : channeling ? new Color(1, .85f, .25f) : new Color(.75f, .3f, .08f));
             core.SetPropertyBlock(properties);
         }
 
@@ -123,6 +136,13 @@ namespace ContractSlayers
             bool wave = pattern == BossPattern.Stomp, slam = pattern == BossPattern.DoubleSlam;
             Color color = state == BossState.Attacking ? new Color(1, .3f, .08f) : new Color(1, .85f, .25f);
             SetColor(warning, color); SetColor(innerFront, color);
+            if (boss.IsSovereign && slam)
+            {
+                innerFront.enabled = true;
+                CollapseSector(warning, origin, rotation, attack.Range, 0);
+                CollapseSector(innerFront, origin, rotation, attack.Range, 180);
+                return;
+            }
             Vector3 center = slam ? impact : origin;
             if (wave || slam)
             {
@@ -137,6 +157,14 @@ namespace ContractSlayers
                     Vector3.forward * attack.Range + Vector3.up * .08f);
                 warning.SetPosition(34, center + Vector3.up * .08f);
             }
+        }
+
+        private static void CollapseSector(LineRenderer line, Vector3 origin, Quaternion rotation, float radius, float turn)
+        {
+            float arc = Mathf.Acos(LaterBossRules.CorridorHalfWidth / radius) * Mathf.Rad2Deg;
+            line.positionCount = 34;
+            for (int i = 0; i <= 32; i++) line.SetPosition(i, origin + rotation * Quaternion.Euler(0, turn - arc + 2 * arc * i / 32, 0) * Vector3.forward * radius + Vector3.up * .08f);
+            line.SetPosition(33, line.GetPosition(0));
         }
 
         private void SetColor(LineRenderer line, Color color)

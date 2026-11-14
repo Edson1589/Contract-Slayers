@@ -12,7 +12,7 @@ namespace ContractSlayers
         {
             MotionOrigin = transform.position;
             MotionRotation = transform.rotation;
-            MotionDestination = ActionPattern == BossPattern.DoubleSlam ? GuardianRules.SlamCenter(MotionOrigin, MotionRotation, definition.SlamOffset, Step) : MotionOrigin;
+            MotionDestination = ActionPattern == BossPattern.DoubleSlam && !IsSovereign ? GuardianRules.SlamCenter(MotionOrigin, MotionRotation, definition.SlamOffset, Step) : MotionOrigin;
             ashHitbox.transform.SetPositionAndRotation(MotionDestination, MotionRotation);
             ashHitbox.BeginStrike();
         }
@@ -28,7 +28,8 @@ namespace ContractSlayers
             else if (ActionPattern == BossPattern.DoubleSlam)
             {
                 ashHitbox.transform.SetPositionAndRotation(MotionDestination, MotionRotation);
-                ashHitbox.Resolve(Attack);
+                if (!IsSovereign) ashHitbox.Resolve(Attack);
+                else if (ElapsedTicks == CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime)) ashHitbox.ResolveCollapse(Attack);
             }
             else hitbox.Resolve(Attack);
         }

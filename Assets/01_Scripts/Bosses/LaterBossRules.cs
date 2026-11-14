@@ -7,19 +7,36 @@ namespace ContractSlayers
         {
             BossPattern.Execution => step == 0 ? BossPattern.Overhead : BossPattern.Sweep,
             BossPattern.FrontalPair => BossPattern.Punch,
-            BossPattern.RoyalWaveChain => step == 1 ? BossPattern.DoubleSlam : BossPattern.Stomp,
-            BossPattern.RoyalAreaChain => step == 1 ? BossPattern.Stomp : BossPattern.DoubleSlam,
+            BossPattern.RoyalWaveChain => step == 0 ? BossPattern.Sweep : step == 1 ? BossPattern.Stomp : BossPattern.DoubleSlam,
+            BossPattern.RoyalAreaChain => step < 2 ? BossPattern.Punch : step == 2 ? BossPattern.DoubleSlam : BossPattern.Stomp,
             _ => pattern
         };
         public static BossPattern Sequence(BossVariant variant, int sequence, int phase, int difficulty)
         {
             if (variant == BossVariant.Executioner)
                 return (sequence % 3) switch { 0 => BossPattern.Combo, 1 => BossPattern.Thrust, _ => BossPattern.Execution };
-            if (phase == 2) return (sequence + (difficulty == 1 ? 1 : 0)) % 2 == 0 ? BossPattern.RoyalWaveChain : BossPattern.RoyalAreaChain;
-            return ((sequence + (difficulty == 1 ? 2 : 0)) % 3) switch
+            if (phase >= 3) return sequence % 2 == 0 ? BossPattern.RoyalWaveChain : BossPattern.RoyalAreaChain;
+            if (phase == 2 && sequence % 2 == 0) return BossPattern.RoyalWaveChain;
+            return (sequence % 3) switch
             { 0 => BossPattern.Sweep, 1 => BossPattern.FrontalPair, _ => BossPattern.Stomp };
         }
         public static bool CoreOpen(BossState state, BossPattern pattern, int step, int count) =>
-            IsRoyalChain(pattern) ? state == BossState.Recovery && step == 2 : GuardianRules.CoreOpen(state, pattern, step, count);
+            IsRoyalChain(pattern) ? state == BossState.Recovery && step == count - 1 : GuardianRules.CoreOpen(state, pattern, step, count);
+
+        public static int Strikes(BossPattern pattern) => pattern == BossPattern.RoyalAreaChain ? 4 :
+            pattern == BossPattern.RoyalWaveChain ? 3 : pattern == BossPattern.FrontalPair ? 2 : 1;
+        public static bool ShouldTransition(float health, float maximum, int phase) => health > 0 &&
+            (phase == 1 && health <= maximum * .55f || phase == 2 && health <= maximum * .20f);
+        public static float Recovery(BossCombatDefinition data, BossPattern pattern, int step) =>
+            step == 0 && (pattern == BossPattern.FrontalPair || pattern == BossPattern.RoyalAreaChain) ? 0 :
+            step + 1 < Strikes(pattern) ? data.RoyalLinkRecovery :
+            pattern == BossPattern.RoyalAreaChain ? 2.35f : pattern == BossPattern.RoyalWaveChain ? 2.20f : data.Attack(pattern, step).Timing.Recovery;
+        public const float CorridorHalfWidth = 2.5f;
+        public static bool InCollapse(UnityEngine.Vector3 point, UnityEngine.Vector3 origin, UnityEngine.Quaternion rotation, float radius)
+        {
+            var local = UnityEngine.Quaternion.Inverse(rotation) * (point - origin);
+            return UnityEngine.Mathf.Abs(local.y) <= 2 && local.x * local.x + local.z * local.z <= radius * radius &&
+                UnityEngine.Mathf.Abs(local.z) > CorridorHalfWidth;
+        }
     }
 }

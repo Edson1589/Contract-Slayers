@@ -13,5 +13,5 @@ MonoBehaviour:
   m_Name: RuinSovereign
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossDefinition
   DisplayName: Soberano de la Ruina
-  MaxHealth: 1500
-  MaxPosture: 150
+  MaxHealth: 3600
+  MaxPosture: 230

@@ -60,7 +60,7 @@ namespace ContractSlayers
         public static float Magnitude(TreeAllocation tree) => 1 + .03f * tree.Rank(16) + .04f * tree.Rank(19);
         public static float Cooldown(TreeAllocation tree) => Mathf.Max(.9f, 1 - .05f * tree.Rank(15));
         public static float UsageExtension(TreeAllocation tree) => .5f * tree.Rank(18);
-        public static float Damage(TreeAllocation tree, int sword, HunterAction action, bool reactive, bool ash, bool parry, bool impulso, bool heath = false, bool zarpazo = false)
+        public static float Damage(TreeAllocation tree, int sword, HunterAction action, bool reactive, bool ash, bool parry, bool impulso, bool heath = false, bool zarpazo = false, bool juramento = false)
         {
             float bonus = .04f * sword + (CombatRules.IsLight(action) ? .03f * tree.Rank(0) : action == HunterAction.Heavy ? .04f * tree.Rank(1) : 0);
             if (action == HunterAction.Light3) bonus += .08f * tree.Rank(3);
@@ -69,14 +69,18 @@ namespace ContractSlayers
             if (impulso) bonus += .20f * Magnitude(tree);
             if (heath && reactive && !parry) bonus += .08f;
             if (zarpazo) bonus += .18f * Magnitude(tree);
+            if (juramento) bonus += .15f * Magnitude(tree);
             return 1 + Mathf.Min(.30f, bonus);
         }
         public static float DodgeCostMultiplier(TreeAllocation tree, bool heath) => Mathf.Clamp(1 - .10f * tree.Rank(13) + (heath ? .05f : 0), .90f, 1.05f);
-        public static float Posture(TreeAllocation tree, float basis, bool heavy, bool replica, bool corte = false, bool crypt = false, bool finalRecovery = false, int gauntlets = 0) =>
-            basis * (1 + Mathf.Min(.35f, heavy ? .07f * tree.Rank(2) + .03f * gauntlets + (crypt ? (finalRecovery ? .08f : -.03f) : 0) : 0)) +
+        public static float Posture(TreeAllocation tree, float basis, bool heavy, bool replica, bool corte = false, bool crypt = false, bool finalRecovery = false, int gauntlets = 0, bool juramento = false) =>
+            basis * (1 + Mathf.Min(.35f, (heavy ? .07f * tree.Rank(2) + .03f * gauntlets + (crypt ? (finalRecovery ? .08f : -.03f) : 0) : 0) + (juramento ? .15f * Magnitude(tree) : 0))) +
             (replica ? 16 * Magnitude(tree) : corte && heavy ? 18 * Magnitude(tree) : 0);
         public static float Block(TreeAllocation tree, int shield, bool challenge, bool monolith = false, bool wave = false) =>
             Mathf.Max(.65f, (1 - .05f * shield - .05f * tree.Rank(7) + (monolith ? (wave ? -.08f : .04f) : 0)) * (challenge ? 1 - .20f * Magnitude(tree) : 1));
-        public static float Mitigation(TreeAllocation tree, bool bastion = false) => Mathf.Min(.12f, .02f * tree.Rank(6) + (bastion ? .08f * Magnitude(tree) : 0));
+        public static float Mitigation(TreeAllocation tree, bool bastion = false, int armor = 0, bool ruinArea = false) =>
+            Mathf.Min(.12f, .02f * tree.Rank(6) + .02f * Mathf.Clamp(armor, 0, 2) + (ruinArea ? .04f : 0) + (bastion ? .08f * Magnitude(tree) : 0));
+        public static float Speed(TreeAllocation tree, int boots, bool ruin) => 1 + Mathf.Min(.07f, .02f * tree.Rank(11) + .015f * Mathf.Clamp(boots, 0, 2) - (ruin ? .02f : 0));
+        public static float FlaskFraction(int rank) => .40f + .04f * Mathf.Clamp(rank, 0, 1);
     }
 }

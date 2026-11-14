@@ -178,12 +178,12 @@ namespace ContractSlayers
                 recordAchievements[i].State.text = earned ? "OBTENIDO" : i < 3 ? Mathf.Min(hunt.Victories, i == 0 ? 1 : i == 1 ? 3 : 10) + " / " + (i == 0 ? 1 : i == 1 ? 3 : 10) : "PENDIENTE";
                 recordAchievements[i].State.color = earned ? Gold : JournalMuted;
             }
-            string[] identityIds = { "perfect-guard", "trajectory-hunter", "between-waves", "crypt-step" };
-            string[] identityNames = { "GUARDIA PERFECTA", "CAZADOR DE TRAYECTORIAS", "ENTRE LAS ONDAS", "PASO DE CRIPTA" };
-            string[] identityHints = { "2 estocadas desviadas", "2 contraataques tras cargas distintas", "2 pulsos, misma secuencia, 2 esquivas", "Evadir descendente y golpear tras su barrido" };
-            bool identity = boss < 4 && profile.Achievements.Contains(id + ":" + identityIds[boss]);
-            recordIdentity.text = boss < 4 ? identityNames[boss] + " · " + (identity ? "OBTENIDO" : "PENDIENTE") +
-                "\n" + identityHints[boss] + " · victoria apta · 0 PM" : "EMBLEMA DE IDENTIDAD\nSin registro de emblema disponible para este jefe.";
+            string[] identityIds = { "perfect-guard", "trajectory-hunter", "between-waves", "crypt-step", "siege-end" };
+            string[] identityNames = { "GUARDIA PERFECTA", "CAZADOR DE TRAYECTORIAS", "ENTRE LAS ONDAS", "PASO DE CRIPTA", "FIN DEL ASEDIO" };
+            string[] identityHints = { "2 estocadas desviadas", "2 contraataques tras cargas distintas", "2 pulsos, misma secuencia, 2 esquivas", "Evadir descendente y golpear tras su barrido", "Golpear tras ambas cadenas de fase 3" };
+            bool identity = profile.Achievements.Contains(id + ":" + identityIds[boss]);
+            recordIdentity.text = identityNames[boss] + " · " + (identity ? "OBTENIDO" : "PENDIENTE") +
+                "\n" + identityHints[boss] + " · victoria apta · 0 PM";
             for (int i = 0; i < 4; i++) recordTimes[i].text = hunt.BestSeconds[i] > 0 ?
                 ((int)hunt.BestSeconds[i] / 60).ToString("00") + ":" + (hunt.BestSeconds[i] % 60).ToString("00.0") : "—";
             int[] materials = { profile.Iron, profile.Fangs, profile.Cores, profile.CryptSteel, profile.RuinShards };
@@ -207,9 +207,10 @@ namespace ContractSlayers
                 ActiveAbility.Desafio => "Grupo: reserva la próxima secuencia dentro de 5 s. Solo: coste de bloqueo ×0,80 durante 5 s. Enfriamiento: 35 s.",
                 ActiveAbility.Bastion => "+8 puntos de mitigación durante 5 s, hasta 12%. No permite bloquear imbloqueables. Enfriamiento: 35 s.",
                 ActiveAbility.Corte => "El próximo pesado conectado en 5 s añade 18 de postura base. Enfriamiento: 32 s.",
+                ActiveAbility.Juramento => "Primer golpe en recuperación final o ruptura durante 6 s: +15% daño y postura. Enfriamiento: 40 s.",
                 _ => "Tras un parry válido, prepara una réplica.\nTu siguiente golpe añade daño de postura."
             };
-            techniqueState.text = !owned ? "BLOQUEADA\nObtén el sello de " + (ability == ActiveAbility.Corte ? "Cripta." : ability == ActiveAbility.Aliento || ability == ActiveAbility.Zarpazo ? "Brezal." : ability == ActiveAbility.Desafio || ability == ActiveAbility.Bastion ? "Monolito." : "Ceniza.") :
+            techniqueState.text = !owned ? "BLOQUEADA\nObtén el sello de " + (ability == ActiveAbility.Juramento ? "Ruina." : ability == ActiveAbility.Corte ? "Cripta." : ability == ActiveAbility.Aliento || ability == ActiveAbility.Zarpazo ? "Brezal." : ability == ActiveAbility.Desafio || ability == ActiveAbility.Bastion ? "Monolito." : "Ceniza.") :
                 profile.EquippedAbility == CampaignRules.AbilityId(ability) ? "EQUIPADA · E\nUna técnica activa por cazador." : "DISPONIBLE\nPuedes equiparla en el refugio.";
             techniqueState.color = owned ? Gold : SmithWarning;
             recordStatus.text = JournalStatus(session) + (profile.SupremeGuild ? " · GREMIO SUPREMO" : "") +

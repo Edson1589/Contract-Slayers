@@ -45,7 +45,7 @@ namespace ContractSlayers
         public void BrowseSmithVariant()
         {
             if (screen != ExpeditionScreen.Smith || session.Busy) return;
-            SmithVariant = (SmithVariant + 1) % 4;
+            SmithVariant = (SmithVariant + 1) % 5;
             feedback?.Play(UiSound.Click);
             RenderScreen();
         }
@@ -273,10 +273,11 @@ namespace ContractSlayers
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
                     body.text = SmithDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
-                    var secondSlot = SmithVariant == 3 ? EquipmentSlot.Gauntlets : EquipmentSlot.Shield;
-                    int nextSword = session.Progression.Profile.SwordRank + 1, nextShield = EquipmentRules.Rank(session.Progression.Profile, secondSlot) + 1;
-                    Action(0, $"Confirmar espada R{nextSword}", () => session.BuyUpgrade(EquipmentSlot.Sword, nextSword), CanBuy(session.Progression.Profile, EquipmentSlot.Sword) && session.Progression.CanSave, UiSound.Purchase);
-                    Action(1, $"Confirmar {(secondSlot == EquipmentSlot.Gauntlets ? "guanteletes" : "escudo")} R{nextShield}", () => session.BuyUpgrade(secondSlot, nextShield), CanBuy(session.Progression.Profile, secondSlot) && session.Progression.CanSave, UiSound.Purchase);
+                    var firstSlot = EquipmentRules.SmithSlot(SmithVariant, 0);
+                    var secondSlot = EquipmentRules.SmithSlot(SmithVariant, 1);
+                    int nextSword = EquipmentRules.Rank(session.Progression.Profile, firstSlot) + 1, nextShield = EquipmentRules.Rank(session.Progression.Profile, secondSlot) + 1;
+                    Action(0, $"Confirmar {EquipmentRules.SlotName(firstSlot)} R{nextSword}", () => session.BuyUpgrade(firstSlot, nextSword), CanBuy(session.Progression.Profile, firstSlot) && session.Progression.CanSave, UiSound.Purchase);
+                    Action(1, $"Confirmar {EquipmentRules.SlotName(secondSlot)} R{nextShield}", () => session.BuyUpgrade(secondSlot, nextShield), CanBuy(session.Progression.Profile, secondSlot) && session.Progression.CanSave, UiSound.Purchase);
                     int recipeBoss = SmithVariant + 1;
                     bool variantOwned = EquipmentRules.PieceOwned(session.Progression.Profile, recipeBoss);
                     bool variantEquipped = EquipmentRules.PieceEquipped(session.Progression.Profile, recipeBoss);
@@ -402,9 +403,13 @@ namespace ContractSlayers
         public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot) => EquipmentRules.CanBuy(profile, slot);
         public static string SmithDescription(PlayerProfile profile) => Wallet(profile) +
             $"\n\nEspada R{profile.SwordRank}/3: +{profile.SwordRank * 4}% daño · Escudo R{profile.ShieldRank}/3: −{profile.ShieldRank * 5}% bloqueo" +
+            $"\nCoraza R{profile.ArmorRank}/2 · Botas R{profile.BootsRank}/2 · Guanteletes R{profile.GauntletsRank}/2" +
+            $"\nFrascos R{profile.FlaskRank}/1: {UpgradeTreeRules.FlaskFraction(profile.FlaskRank) * 100:0}% de vida · 3 cargas · Amuleto sin rangos" +
             "\n\nR1: 100 monedas + 1 fragmento\nR2: 220 monedas + 2 fragmentos\nR3: 360 monedas + 3 fragmentos" +
             "\nEspada de ceniza: receta + 140 monedas + 2 Hierros. +6% primer golpe tras parry (2 s), −2% otros golpes. Conserva rango." +
-            "\nAmuleto del brezal: receta + 140 monedas + 2 Colmillos. +8% primer golpe tras evasión (2 s), +5% coste base de esquiva.";
+            "\nAmuleto del brezal: receta + 140 monedas + 2 Colmillos. +8% primer golpe tras evasión (2 s), +5% coste base de esquiva." +
+            "\nEscudo monolítico: −8% bloqueo de ondas, +4% otros impactos. Guanteletes de cripta: +8% postura pesada en recuperación final, −3% fuera." +
+            "\nArmadura de la ruina: +4 puntos de mitigación ante áreas del jefe, −2% velocidad base. Cada receta: 140 monedas y 2 materiales exclusivos.";
         public static string TreeDescription(PlayerProfile profile, int selected)
         {
             int branch = selected / 5;
@@ -480,7 +485,7 @@ namespace ContractSlayers
                 " · Sin hazañas: " + EligibilityDescription(member.EligibilityFailures, true) : "") +
             (member.Saved ? " · GUARDADO" : " · GUARDADO PENDIENTE");
         public static string AchievementNames(string ids) => ids.Replace("first-victory", "Primera victoria").Replace("three-victories", "Tres victorias")
-            .Replace("ten-victories", "Diez victorias").Replace("no-healing", "Sin curaciones").Replace("no-damage", "Sin recibir daño").Replace("perfect-guard", "Guardia perfecta").Replace("trajectory-hunter", "Cazador de trayectorias").Replace(",", ", ");
+            .Replace("ten-victories", "Diez victorias").Replace("no-healing", "Sin curaciones").Replace("no-damage", "Sin recibir daño").Replace("perfect-guard", "Guardia perfecta").Replace("trajectory-hunter", "Cazador de trayectorias").Replace("between-waves", "Entre las ondas").Replace("crypt-step", "Paso de cripta").Replace("siege-end", "Fin del asedio").Replace(",", ", ");
         public static string PracticeInstruction(PracticeStep step) => step switch
         {
             PracticeStep.Movement => "1/5 · WASD: muévete al menos 1,5 m. Ratón: gira la cámara.",

@@ -35,7 +35,7 @@ namespace ContractSlayers.Editor
                     Preview(ExpeditionScreen.Attributes, fixture, size);
                 }
             Require(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Preserve the user's open scene.");
-            Debug.Log("Hunter journal: PASS - record/tree, four disposable profile states, three aspect ratios, all 20 nodes/five bosses/seven implemented techniques, focus controls, text bounds, prerequisites, cap/save blocking, reset confirmation, unchanged profiles and shared-menu restoration. No Play Mode or peers.");
+            Debug.Log("Hunter journal: PASS - record/tree, four disposable profile states, three aspect ratios, all 20 nodes/five bosses/eight implemented techniques, focus controls, text bounds, prerequisites, cap/save blocking, reset confirmation, unchanged profiles and shared-menu restoration. No Play Mode or peers.");
         }
 
         public static void Preview(ExpeditionScreen screen, Fixture fixture, Vector2 resolution, string capturePath = null, int selected = 0, int selectedTechnique = 0)

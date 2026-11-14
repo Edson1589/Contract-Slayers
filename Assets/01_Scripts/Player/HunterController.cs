@@ -49,7 +49,7 @@ namespace ContractSlayers
         public override CombatTeam Team => CombatTeam.Hunters;
         public override float MaxHealth => definition.MaxHealth * (1 + Mathf.Min(.12f, .06f * Tree.Rank(5)));
         public float MaxStamina => definition.MaxStamina * (1 + Mathf.Min(.10f, .05f * Tree.Rank(10)));
-        public float MoveSpeedMultiplier => 1 + Mathf.Min(.07f, .02f * Tree.Rank(11));
+        public float MoveSpeedMultiplier => UpgradeTreeRules.Speed(Tree, BootsRank, RuinArmor);
         public float AbilityCooldownSeconds => EquippedAbility == ActiveAbility.Impulso ? ImpulsoCooldownSeconds :
             Mathf.Max(0, AbilityState.ReadyTick - Runner.Tick.Raw) * Runner.DeltaTime;
         public bool ChallengePending => EquippedAbility == ActiveAbility.Desafio && trial != null && trial.Boss != null &&
@@ -133,7 +133,7 @@ namespace ContractSlayers
             {
                 float health = Health;
                 int charges = HealingCharges;
-                if (CombatRules.TryApplyFlask(ref health, ref charges, MaxHealth, combat.HealingFraction))
+                if (CombatRules.TryApplyFlask(ref health, ref charges, MaxHealth, UpgradeTreeRules.FlaskFraction(FlaskRank)))
                 {
                     RecordHealing(health - Health, true);
                     Health = health;
@@ -270,7 +270,8 @@ namespace ContractSlayers
             CombatRules.RoundApplied(combat.ParryPostureContribution * (1 + Mathf.Min(.35f, .12f * Tree.Rank(9)))),
             UpgradeTreeRules.Block(Tree, ShieldRank, SoloChallengeActive,
                 MonolithShield, source.GetComponentInParent<BossController>() is BossController boss && boss.ActionPattern == BossPattern.Stomp && !attack.Unblockable),
-            UpgradeTreeRules.Mitigation(Tree, EquippedAbility == ActiveAbility.Bastion && AbilityState.IsActive(Runner.Tick.Raw)));
+            UpgradeTreeRules.Mitigation(Tree, EquippedAbility == ActiveAbility.Bastion && AbilityState.IsActive(Runner.Tick.Raw), ArmorRank,
+                RuinArmor && attack.IsArea && source.GetComponentInParent<BossController>() != null));
 
         public override void OnAttackResolved(HitResolution result)
         {
@@ -371,6 +372,7 @@ namespace ContractSlayers
             ShieldRank = member.ShieldRank;
             Tree = member.Tree; AshSword = member.AshSword; HeathAmulet = member.HeathAmulet;
             MonolithShield = member.MonolithShield; CryptGauntlets = member.CryptGauntlets; GauntletsRank = member.GauntletsRank;
+            ArmorRank = member.ArmorRank; BootsRank = member.BootsRank; FlaskRank = member.FlaskRank; RuinArmor = member.RuinArmor;
             HealthPoints = member.HealthPoints; StaminaPoints = member.StaminaPoints; SpeedPoints = member.SpeedPoints;
             EquippedAbility = member.Ability;
             ImpulsoEquipped = member.Ability == ActiveAbility.Impulso;

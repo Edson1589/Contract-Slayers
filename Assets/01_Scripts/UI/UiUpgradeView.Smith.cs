@@ -48,22 +48,23 @@ namespace ContractSlayers
             }
             for (int i = 0; i < 2; i++)
             {
-                var slot = i == 1 && hud.SmithVariant == 3 ? EquipmentSlot.Gauntlets : (EquipmentSlot)i;
-                bool gauntlets = slot == EquipmentSlot.Gauntlets;
+                var slot = EquipmentRules.SmithSlot(hud.SmithVariant, i);
                 int limit = EquipmentRules.MaxRank(slot);
                 int rank = EquipmentRules.Rank(profile, slot), next = rank + 1;
                 bool maximum = rank >= EquipmentRules.MaxRank(slot);
                 var card = smithCards[i];
                 smithRanks[i].text = "RANGO " + rank + " / " + limit;
                 var cardRoot = smith.transform.Find("Equipment" + i);
-                cardRoot.Find("Name").GetComponent<TMP_Text>().text = i == 0 ? "ESPADA" : gauntlets ? "GUANTELETES" : "ESCUDO";
-                cardRoot.Find("Effect").GetComponent<TMP_Text>().text = i == 0 ? "DAÑO BASE DE ESPADA" : gauntlets ? "POSTURA DE PESADOS" : "COSTE DE BLOQUEO";
-                cardRoot.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = equipmentIcons[gauntlets || i == 0 ? 0 : 1];
-                float current = gauntlets ? rank * 3 : i == 0 ? (EquipmentRules.DamageMultiplier(rank) - 1) * 100 : (1 - EquipmentRules.BlockCostMultiplier(rank)) * 100;
-                float upgraded = gauntlets ? Mathf.Min(next, limit) * 3 : i == 0 ? (EquipmentRules.DamageMultiplier(Mathf.Min(next, limit)) - 1) * 100 : (1 - EquipmentRules.BlockCostMultiplier(Mathf.Min(next, limit))) * 100;
-                string sign = i == 0 || gauntlets ? "+" : "−";
-                smithBonuses[i].text = sign + $"{current:0}%";
-                card.Next.text = maximum ? "Has alcanzado el máximo de esta ranura." : "SIGUIENTE RANGO\n" + sign + $"{upgraded:0}% " + (gauntlets ? "postura de pesados" : i == 0 ? "daño base" : "coste de bloqueo");
+                cardRoot.Find("Name").GetComponent<TMP_Text>().text = EquipmentRules.SlotName(slot).ToUpperInvariant();
+                string effect = slot switch { EquipmentSlot.Sword => "DAÑO BASE DE ESPADA", EquipmentSlot.Shield => "COSTE DE BLOQUEO",
+                    EquipmentSlot.Gauntlets => "POSTURA DE PESADOS", EquipmentSlot.Armor => "MITIGACIÓN GENERAL", EquipmentSlot.Boots => "VELOCIDAD BASE", _ => "CURACIÓN · TRES CARGAS" };
+                cardRoot.Find("Effect").GetComponent<TMP_Text>().text = effect;
+                var icon = slot == EquipmentSlot.Flasks ? equipmentIcons[2] : slot == EquipmentSlot.Boots ? abilityIcons[(int)ActiveAbility.Aliento] : equipmentIcons[slot == EquipmentSlot.Shield || slot == EquipmentSlot.Armor ? 1 : 0];
+                cardRoot.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = icon; actionIcons[i].sprite = icon;
+                float current = SmithBonus(slot, rank), upgraded = SmithBonus(slot, Mathf.Min(next, limit));
+                string sign = slot == EquipmentSlot.Shield ? "−" : slot == EquipmentSlot.Flasks ? "" : "+";
+                smithBonuses[i].text = sign + $"{current:0.#}%";
+                card.Next.text = maximum ? "Has alcanzado el máximo de esta ranura." : "SIGUIENTE RANGO\n" + sign + $"{upgraded:0.#}% " + effect.ToLowerInvariant();
                 card.CostCoins.text = maximum ? "COMPLETO" : EquipmentRules.Coins(next) + " MONEDAS";
                 card.CostFragments.text = maximum ? "—" : next + (next == 1 ? " FRAGMENTO" : " FRAGMENTOS");
                 card.CostCoins.color = maximum || profile.Coins >= EquipmentRules.Coins(next) ? Paper : SmithWarning;
@@ -78,12 +79,12 @@ namespace ContractSlayers
             bool owned = EquipmentRules.PieceOwned(profile, boss), equipped = EquipmentRules.PieceEquipped(profile, boss);
             int material = EquipmentRules.Material(profile, boss);
             string piece = EquipmentRules.PieceNames[variant];
-            string[] categories = { "ESPADAS", "AMULETOS", "ESCUDOS", "GUANTELETES" };
-            string[] benefits = { "+6%", "+8%", "−8%", "+8%" };
-            string[] benefitHints = { "Primer golpe tras parry · 2 s", "Primer golpe tras evasión · 2 s", "Coste de bloqueo de ondas", "Postura pesada en recuperación final" };
-            string[] tradeoffs = { "−2%", "+5%", "+4%", "−3%" };
-            string[] tradeoffHints = { "Otros golpes de espada", "Coste base de esquiva", "Bloqueo de otros impactos", "Postura pesada fuera de recuperación" };
-            var pieceIcon = variant == 0 ? recordTechniques[(int)ActiveAbility.Replica].Icon.sprite : variant == 2 ? equipmentIcons[1] : variant == 3 ? equipmentIcons[0] : materialIcons[1];
+            string[] categories = { "ESPADAS", "AMULETOS", "ESCUDOS", "GUANTELETES", "ARMADURAS" };
+            string[] benefits = { "+6%", "+8%", "−8%", "+8%", "+4 pt" };
+            string[] benefitHints = { "Primer golpe tras parry · 2 s", "Primer golpe tras evasión · 2 s", "Coste de bloqueo de ondas", "Postura pesada en recuperación final", "Mitigación ante áreas del jefe" };
+            string[] tradeoffs = { "−2%", "+5%", "+4%", "−3%", "−2%" };
+            string[] tradeoffHints = { "Otros golpes de espada", "Coste base de esquiva", "Bloqueo de otros impactos", "Postura pesada fuera de recuperación", "Velocidad base al andar y correr" };
+            var pieceIcon = variant == 0 ? recordTechniques[(int)ActiveAbility.Replica].Icon.sprite : variant == 2 || variant == 4 ? equipmentIcons[1] : variant == 3 ? equipmentIcons[0] : materialIcons[1];
             var materialBadge = smith.transform.Find("Wallet/Resource3");
             materialBadge.Find("Caption").GetComponent<TMP_Text>().text = HuntResultRules.Materials[variant].ToUpperInvariant();
             materialBadge.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = materialIcons[variant];
@@ -98,10 +99,10 @@ namespace ContractSlayers
             smithAshFrame.transform.Find("Tradeoff/Caption").GetComponent<TMP_Text>().text = tradeoffHints[variant];
             smithAshFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = pieceIcon;
             smithAshFrame.transform.Find("IronIcon").GetComponent<UnityEngine.UI.Image>().sprite = materialIcons[variant];
-            smithGuildFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = amulet ? experienceSymbol : variant == 2 ? equipmentIcons[1] : equipmentIcons[0];
+            smithGuildFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = amulet ? experienceSymbol : variant == 2 || variant == 4 ? equipmentIcons[1] : equipmentIcons[0];
             actionIcons[2].sprite = smithAshFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite;
             actionIcons[3].sprite = smithGuildFrame.transform.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite;
-            smithVariantNext.GetComponentInChildren<TMP_Text>(true).text = "Ver " + categories[(variant + 1) % 4].ToLowerInvariant();
+            smithVariantNext.GetComponentInChildren<TMP_Text>(true).text = "Ver " + categories[(variant + 1) % 5].ToLowerInvariant();
             smithAshFrame.transform.Find("RecipeLock").gameObject.SetActive(!recipe);
             smithRecipeState.text = owned ? "FABRICADA" : recipe ? "RECETA DESBLOQUEADA" : "RECETA BLOQUEADA";
             smithRecipeState.color = recipe ? Gold : SmithWarning;
@@ -127,9 +128,17 @@ namespace ContractSlayers
             {
                 var feedback = actionIcons[i].transform.parent.GetComponent<UiControlFeedback>();
                 if (feedback != null) feedback.BlockedMessage = !session.Progression.CanSave ? smithMessage.text :
-                    i < 2 ? SmithAvailability(profile, i == 1 && variant == 3 ? EquipmentSlot.Gauntlets : (EquipmentSlot)i, true) : smithRecipeHint.text;
+                    i < 2 ? SmithAvailability(profile, EquipmentRules.SmithSlot(variant, i), true) : smithRecipeHint.text;
             }
         }
+
+
+        private static float SmithBonus(EquipmentSlot slot, int rank) => slot switch
+        { EquipmentSlot.Sword => (EquipmentRules.DamageMultiplier(rank) - 1) * 100,
+            EquipmentSlot.Shield => (1 - EquipmentRules.BlockCostMultiplier(rank)) * 100,
+            EquipmentSlot.Armor => UpgradeTreeRules.Mitigation(default, armor: rank) * 100,
+            EquipmentSlot.Boots => (UpgradeTreeRules.Speed(default, rank, false) - 1) * 100,
+            EquipmentSlot.Flasks => UpgradeTreeRules.FlaskFraction(rank) * 100, _ => rank * 3 };
 
         private void SetSmithButton(int index, string caption) => actionIcons[index].transform.parent.GetComponentInChildren<TMP_Text>().text = caption;
     }

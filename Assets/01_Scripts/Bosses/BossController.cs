@@ -58,6 +58,8 @@ namespace ContractSlayers
         public bool IsSovereign => definition.Variant == BossVariant.Sovereign;
         public bool IsBeast => definition.Family == BossFamily.Quadruped;
         public bool IsPhase4B => definition.IsPhase4B;
+        public bool IsAdapted => IsAshGuardian || IsBeast || IsPhase4B || IsSovereign;
+        private bool NeedsPhaseTransition(float health) => IsSovereign ? LaterBossRules.ShouldTransition(health, MaxHealth, Phase) : BossRules.ShouldTransition(health, MaxHealth, Phase);
         public bool InFinalRecovery => State == BossState.Recovery && Step == StrikeCount - 1;
         public int StrikeCount => IsAshGuardian ? definition.Strikes(Pattern, Phase, 0, ComboNumber) :
             ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge ? 2 :
@@ -67,7 +69,7 @@ namespace ContractSlayers
             ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge && Step == 0 ? definition.ChargeLinkRecovery :
             definition.Recovery(Pattern, Step, Phase, Difficulty));
         public string Cue => IsExecutioner ? BossVisuals.ExecutionerCue(VisualState, Pattern, Step, StrikeCount) :
-            IsSovereign ? GuardianVisuals.SovereignCue(VisualState, Pattern, Step) :
+            IsSovereign ? GuardianVisuals.SovereignCue(VisualState, Pattern, Step, Phase) :
             IsGuardian ? GuardianVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
             IsBeast ? BeastVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
             BossVisuals.Cue(VisualState, Pattern, Step, Phase, StrikeCount);
@@ -136,6 +138,7 @@ namespace ContractSlayers
                 float duration = State == BossState.Staggered ? definition.PostureBreakDuration : definition.TransitionDuration;
                 if (ElapsedTicks >= CombatRules.Ticks(duration, Runner.DeltaTime))
                 {
+                    if (State == BossState.PhaseTransition && NeedsPhaseTransition(Health)) { StartPhaseTransition(); return; }
                     Posture = 0;
                     Target = null;
                     Enter(BossState.Idle);
@@ -170,7 +173,7 @@ namespace ContractSlayers
             }
             if (!Pause.ExpiredOrNotRunning(Runner)) return;
             if (IsExecutioner && AshPresent) return;
-            if (IsAshGuardian || IsBeast || IsPhase4B) SelectTarget();
+            if (IsAdapted) SelectTarget();
             ApplyChallengeAtBoundary();
             if (!LivingTarget()) SelectTarget();
             if (!LivingTarget()) { State = BossState.Idle; return; }
@@ -343,11 +346,11 @@ namespace ContractSlayers
                 definition.CoreDamageMultiplier : 1;
             float damage = attack.Damage * multiplier * EncounterConditionRules.IncomingDamageMultiplier(Fury.Stage);
             var hunter = source.GetComponentInParent<HunterController>();
-            float posture = CombatRules.RoundApplied((hunter != null ? hunter.SwordPosture(attack.PostureContribution, InFinalRecovery) : attack.PostureContribution) * definition.HeavyPostureMultiplier);
-            if (IsAshGuardian || IsPhase4B)
+            float posture = CombatRules.RoundApplied((hunter != null ? hunter.SwordPosture(attack.PostureContribution, InFinalRecovery, State == BossState.Staggered) : attack.PostureContribution) * definition.HeavyPostureMultiplier);
+            if (IsAshGuardian || IsPhase4B || IsSovereign)
             {
-                float remaining = Health - CombatRules.RoundApplied(damage * (source.GetComponentInParent<Combatant>()?.OutgoingDamageMultiplier ?? 1));
-                posture = remaining <= 0 || BossRules.ShouldTransition(remaining, MaxHealth, Phase) ? 0 :
+                float remaining = Health - CombatRules.RoundApplied(damage * (source.GetComponentInParent<Combatant>()?.DamageMultiplierAgainst(this) ?? 1));
+                posture = remaining <= 0 || NeedsPhaseTransition(remaining) ? 0 :
                     BossRules.EffectivePosture(Posture, posture, MaxPosture, State);
             }
             return new HitResolution(DamageOutcome.Hit, damage, postureContribution: posture);
@@ -356,11 +359,14 @@ namespace ContractSlayers
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
             var attacker = source.GetComponentInParent<HunterController>();
-            attacker?.RecordContribution(result.Damage, Health <= 0 || IsExhausted || BossRules.ShouldTransition(Health, MaxHealth, Phase) ? 0 :
+            if (result.Damage > 0) attacker?.ConsumeJuramento(InFinalRecovery || State == BossState.Staggered);
+            attacker?.RecordContribution(result.Damage, Health <= 0 || IsExhausted || NeedsPhaseTransition(Health) ? 0 :
                 BossRules.EffectivePosture(Posture, result.PostureContribution, MaxPosture, State));
             if (result.Damage > 0 && CoreExposed) attacker?.RecordCoreHit();
             if (result.Damage > 0 && IsExecutioner && Pattern == BossPattern.Execution && Step == 1 && InFinalRecovery)
                 attacker?.RecordCryptRecovery(SequenceId);
+            if (result.Damage > 0 && IsSovereign && Phase == 3 && InFinalRecovery && LaterBossRules.IsRoyalChain(Pattern))
+                attacker?.RecordRoyalRecovery(Pattern);
             if (result.Damage > 0 && attacker != null && attacker.Runner == Runner)
             {
                 var player = attacker.Object.InputAuthority;
@@ -373,11 +379,11 @@ namespace ContractSlayers
                 }
             }
             // Finish adapted encounters after this tick's impacts, preserving simultaneous life loss and victory priority.
-            if (Health <= 0) { if (!IsAshGuardian && !IsBeast && !IsPhase4B) Finish(AttemptPhase.Victory); return; }
+            if (Health <= 0) { if (!IsAdapted) Finish(AttemptPhase.Victory); return; }
             QueueFuryThresholds();
-            if (BossRules.ShouldTransition(Health, MaxHealth, Phase))
+            if (NeedsPhaseTransition(Health))
             {
-                if ((IsAshGuardian || IsBeast || IsPhase4B) && State == BossState.Staggered)
+                if (IsAdapted && State == BossState.Staggered)
                 {
                     if (!TransitionPending)
                     {
@@ -410,7 +416,8 @@ namespace ContractSlayers
 
         private void StartPhaseTransition()
         {
-            Phase = 2; Posture = 0; TransitionPending = false; TransitionAfterTick = 0;
+            Phase++; Posture = 0; TransitionPending = false; TransitionAfterTick = 0;
+            if (IsSovereign) SequenceNumber = 0;
             if (IsAshGuardian) ComboNumber = 0;
             CancelHazard(); hitbox.BeginStrike(); Target = null; Pause = TickTimer.None;
             Enter(BossState.PhaseTransition);

@@ -11,6 +11,7 @@ namespace ContractSlayers
         public abstract CombatTeam Team { get; }
         public abstract float MaxHealth { get; }
         public virtual float OutgoingDamageMultiplier => 1f;
+        public virtual float DamageMultiplierAgainst(Combatant target) => OutgoingDamageMultiplier;
         public Vector3 AimPoint => transform.position + Vector3.up;
         public bool HasFeedback => !FeedbackTimer.ExpiredOrNotRunning(Runner);
 
@@ -20,7 +21,7 @@ namespace ContractSlayers
                 source.Runner == Runner, source.Team, Team, Health) || !HunterResourceRules.IsFinite(attack.Damage) ||
                 !HunterResourceRules.IsFinite(attack.BlockCost) || attack.Damage < 0 || attack.BlockCost < 0)
                 return new HitResolution(DamageOutcome.Rejected);
-            float multiplier = source.GetComponentInParent<Combatant>()?.OutgoingDamageMultiplier ?? 1f;
+            float multiplier = source.GetComponentInParent<Combatant>()?.DamageMultiplierAgainst(this) ?? 1f;
             if (!HunterResourceRules.IsFinite(multiplier) || multiplier < 0) return new HitResolution(DamageOutcome.Rejected);
             var resolved = ResolveHit(source, attack);
             var result = new HitResolution(resolved.Outcome, Mathf.Min(Health, CombatRules.RoundApplied(resolved.Damage * multiplier)),

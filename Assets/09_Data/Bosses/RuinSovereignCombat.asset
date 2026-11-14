@@ -15,19 +15,39 @@ MonoBehaviour:
   Boss: {fileID: 11400000, guid: 14e9950d2ead52a46a0abbb7f16bff2a, type: 2}
   Family: 2
   Variant: 2
+  FuryExhaustion: 4
+  TerrainWarning: 4
+  TerrainDuration: 3
+  TerrainMasks: 0900000006000000030000000c000000
+  TerrainDamage:
+    Timing:
+      Windup: 0.22
+      Active: 0.12
+      Recovery: 0.35
+      AllowDodgeCancel: 1
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 20
+    BlockCost: 30
+    PostureContribution: 0
+    Range: 2.4
+    Arc: 110
+    Parryable: 1
+    Unblockable: 1
+    IsArea: 1
   DifficultRecoveryMultiplier: 0.8
   DetectionRange: 60
   MoveSpeed: 1.8
   TurnSpeed: 100
   PreferredDistance: 3.4
-  SequencePause: 1.1
+  SequencePause: 0
   RecentDamageMemory: 8
   RecentDamageWeight: 4
-  TransitionDuration: 2.5
+  TransitionDuration: 1.2
   PostureBreakDuration: 3
   HeavyPostureMultiplier: 1
   ParryPostureMultiplier: 1
-  VulnerableDamageMultiplier: 1.25
+  VulnerableDamageMultiplier: 1
   Combo:
   - Timing:
       Windup: 0.7
@@ -88,6 +108,22 @@ MonoBehaviour:
     Range: 4.2
     Arc: 30
     Parryable: 1
+    Unblockable: 0
+    IsArea: 0
+  LegendaryTripleOpener:
+    Timing:
+      Windup: 1.1
+      Active: 0.18
+      Recovery: 0.35
+      AllowDodgeCancel: 0
+      DodgeCancelFrom: 0.5
+    StaminaCost: 0
+    Damage: 18
+    BlockCost: 28
+    PostureContribution: 0
+    Range: 3.3
+    Arc: 120
+    Parryable: 0
     Unblockable: 0
     IsArea: 0
   Overhead:
@@ -230,14 +266,14 @@ MonoBehaviour:
   BodyHalfLength: 0
   Punch:
     Timing:
-      Windup: 1.25
-      Active: 0.22
-      Recovery: 1.7
+      Windup: 0.86
+      Active: 0.18
+      Recovery: 0
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 33
-    BlockCost: 36
+    Damage: 25
+    BlockCost: 30
     PostureContribution: 0
     Range: 5
     Arc: 70
@@ -246,14 +282,14 @@ MonoBehaviour:
     IsArea: 0
   Sweep:
     Timing:
-      Windup: 1.7
-      Active: 0.3
-      Recovery: 2.2
+      Windup: 0.74
+      Active: 0.2
+      Recovery: 0.95
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 34
-    BlockCost: 28
+    Damage: 28
+    BlockCost: 30
     PostureContribution: 0
     Range: 6.2
     Arc: 240
@@ -262,32 +298,32 @@ MonoBehaviour:
     IsArea: 0
   Stomp:
     Timing:
-      Windup: 1.9
-      Active: 1.8
-      Recovery: 2.1
+      Windup: 1.05
+      Active: 0.65
+      Recovery: 1.35
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 32
-    BlockCost: 65
+    Damage: 27
+    BlockCost: 30
     PostureContribution: 0
     Range: 17
     Arc: 360
     Parryable: 0
-    Unblockable: 0
+    Unblockable: 1
     IsArea: 1
   DoubleSlam:
     Timing:
-      Windup: 1.55
-      Active: 0.24
-      Recovery: 2
+      Windup: 1.1
+      Active: 0.02
+      Recovery: 2.2
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
     Damage: 40
-    BlockCost: 50
+    BlockCost: 30
     PostureContribution: 0
-    Range: 2.8
+    Range: 7.5
     Arc: 360
     Parryable: 0
     Unblockable: 1
@@ -295,28 +331,44 @@ MonoBehaviour:
   WaveStartRadius: 1.4
   WaveThickness: 0.7
   PulseLinkRecovery: 0.6
+  SecondPulse:
+    Timing:
+      Windup: 0.22
+      Active: 0.12
+      Recovery: 0.35
+      AllowDodgeCancel: 1
+      DodgeCancelFrom: 0.5
+    StaminaCost: 12
+    Damage: 20
+    BlockCost: 30
+    PostureContribution: 5
+    Range: 2.4
+    Arc: 110
+    Parryable: 1
+    Unblockable: 0
+    IsArea: 0
   SlamOffset: {x: 3.1, y: 3.6}
   SlamLinkRecovery: 0.6
-  CoreDamageMultiplier: 1.5
+  CoreDamageMultiplier: 1
   CoreArc: 120
   CoreReach: 5.2
   ExecutionLinkRecovery: 0.75
   SecondPunch:
     Timing:
-      Windup: 1.05
-      Active: 0.22
-      Recovery: 2
+      Windup: 0.44
+      Active: 0.18
+      Recovery: 1.45
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
-    Damage: 38
-    BlockCost: 36
+    Damage: 33
+    BlockCost: 30
     PostureContribution: 0
     Range: 5.2
     Arc: 75
     Parryable: 0
-    Unblockable: 0
+    Unblockable: 1
     IsArea: 0
-  PairLinkRecovery: 0.55
-  RoyalLinkRecovery: 0.85
-  RoyalCoreRecovery: 4.5
+  PairLinkRecovery: 0
+  RoyalLinkRecovery: 0.3
+  RoyalCoreRecovery: 2.2

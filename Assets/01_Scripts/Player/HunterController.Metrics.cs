@@ -55,5 +55,11 @@ namespace ContractSlayers
             if (!Recording) return;
             var metrics = Metrics; metrics.PunishCrypt(sequence); Metrics = metrics;
         }
+
+        internal void RecordRoyalRecovery(BossPattern pattern)
+        {
+            if (!Recording) return;
+            var metrics = Metrics; metrics.PunishRoyal(pattern); Metrics = metrics;
+        }
     }
 }

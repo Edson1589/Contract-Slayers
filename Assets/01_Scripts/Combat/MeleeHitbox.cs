@@ -44,6 +44,8 @@ namespace ContractSlayers
             ResolveTargets(attack, false, Vector2.zero, true, previous, current, thickness);
         }
 
+        public void ResolveCollapse(AttackDefinition attack) => ResolveTargets(attack, false, Vector2.zero, collapse: true);
+
         public bool AreaHasCover(PhysicsScene physics, Vector3 destination)
         {
             var sight = destination - Origin;
@@ -56,7 +58,7 @@ namespace ContractSlayers
         }
 
         private void ResolveTargets(AttackDefinition attack, bool box, Vector2 size, bool ring = false,
-            float previous = 0, float current = 0, float thickness = 0)
+            float previous = 0, float current = 0, float thickness = 0, bool collapse = false)
         {
             if (!HasStateAuthority || attack == null) return;
             var physics = Runner.GetPhysicsScene();
@@ -73,7 +75,8 @@ namespace ContractSlayers
                 for (int j = 0; j < HitCount; j++) if (HitTargets[j] == target.Object.Id) alreadyHit = true;
                 if (alreadyHit || HitCount >= HitTargets.Length) continue;
                 Vector3 point = overlaps[i].ClosestPoint(Origin);
-                if (ring ? !GuardianRules.InWave(target.transform.position, transform.position, previous, current, thickness) :
+                if (collapse ? !LaterBossRules.InCollapse(target.transform.position, transform.position, transform.rotation, attack.Range) :
+                    ring ? !GuardianRules.InWave(target.transform.position, transform.position, previous, current, thickness) :
                     box ? !BossRules.InsideAsh(target.transform.position, transform.position, transform.rotation, size) :
                     (point - Origin).sqrMagnitude > attack.Range * attack.Range ||
                     !CombatRules.InArc(transform.forward, target.AimPoint - Origin, attack.IsArea ? 360 : attack.Arc)) continue;
@@ -86,7 +89,7 @@ namespace ContractSlayers
                 var result = target.ReceiveHit(this, attack);
                 var owner = GetComponentInParent<Combatant>();
                 float postureBefore = owner is BossController sourceBoss ? sourceBoss.Posture : 0;
-                if (result.Outcome == DamageOutcome.Parried && owner is BossController boss && (boss.IsAshGuardian || boss.IsPhase4B))
+                if (result.Outcome == DamageOutcome.Parried && owner is BossController boss && boss.IsAdapted)
                     result = new HitResolution(result.Outcome, result.Damage, result.StaminaCost,
                         boss.Health <= 0 ? 0 : BossRules.EffectivePosture(boss.Posture, result.PostureContribution, boss.MaxPosture, boss.State));
                 LastOutcome = result.Outcome;

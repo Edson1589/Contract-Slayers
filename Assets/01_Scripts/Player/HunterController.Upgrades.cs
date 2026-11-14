@@ -11,6 +11,10 @@ namespace ContractSlayers
         [Networked] public NetworkBool MonolithShield { get; private set; }
         [Networked] public NetworkBool CryptGauntlets { get; private set; }
         [Networked] public int GauntletsRank { get; private set; }
+        [Networked] public int ArmorRank { get; private set; }
+        [Networked] public int BootsRank { get; private set; }
+        [Networked] public int FlaskRank { get; private set; }
+        [Networked] public NetworkBool RuinArmor { get; private set; }
         [Networked] private int LastParryTick { get; set; }
         [Networked] private NetworkBool HasRecentParry { get; set; }
         [Networked] private int LastEvasionTick { get; set; }
@@ -26,8 +30,17 @@ namespace ContractSlayers
         public float TechniqueBaseCooldown => CampaignRules.AbilityCooldown(EquippedAbility);
         public float TechniqueCooldown => TechniqueBaseCooldown * UpgradeTreeRules.Cooldown(Tree);
         private bool CorteHit => EquippedAbility == ActiveAbility.Corte && AbilityState.IsActive(Runner.Tick.Raw) && Action == HunterAction.Heavy;
-        public float SwordPosture(float basis, bool finalRecovery = false) => UpgradeTreeRules.Posture(Tree, basis, Action == HunterAction.Heavy, ReplicaHit,
-            CorteHit, CryptGauntlets, finalRecovery, GauntletsRank);
+        public bool JuramentoHit(bool opening) => opening && EquippedAbility == ActiveAbility.Juramento && AbilityState.IsActive(Runner.Tick.Raw);
+        public float SwordPosture(float basis, bool finalRecovery = false, bool staggered = false) => UpgradeTreeRules.Posture(Tree, basis, Action == HunterAction.Heavy, ReplicaHit,
+            CorteHit, CryptGauntlets, finalRecovery, GauntletsRank, JuramentoHit(finalRecovery || staggered));
+        public override float DamageMultiplierAgainst(Combatant target) => UpgradeTreeRules.Damage(Tree, SwordRank, Action, ReactiveHit,
+            AshSword, ReactiveHit && ReactiveParry, Impulso.CanBoost(Action, Runner.Tick.Raw), HeathAmulet, ZarpazoHit,
+            target is BossController boss && JuramentoHit(boss.InFinalRecovery || boss.State == BossState.Staggered));
+        internal void ConsumeJuramento(bool opening)
+        {
+            if (!JuramentoHit(opening)) return;
+            var state = AbilityState; state.TryConsumeReplica(Runner.Tick.Raw); AbilityState = state;
+        }
 
         private void ActivateTechnique()
         {

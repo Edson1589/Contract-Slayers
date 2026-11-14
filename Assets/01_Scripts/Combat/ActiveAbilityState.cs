@@ -16,10 +16,10 @@ namespace ContractSlayers
         public bool TryActivate(ActiveAbility ability, HunterAction action, int tick, float deltaTime,
             TreeAllocation tree = default, bool recentParry = false, bool missingStamina = true, bool recentEvasion = false)
         {
-            if (action != HunterAction.Ready || tick < ReadyTick || ability < ActiveAbility.Aliento || ability > ActiveAbility.Corte ||
+            if (action != HunterAction.Ready || tick < ReadyTick || ability < ActiveAbility.Aliento || ability > ActiveAbility.Juramento ||
                 ability == ActiveAbility.Replica && !recentParry || ability == ActiveAbility.Zarpazo && !recentEvasion || ability == ActiveAbility.Aliento && !missingStamina) return false;
             ReadyTick = tick + CombatRules.Ticks(CampaignRules.AbilityCooldown(ability) * UpgradeTreeRules.Cooldown(tree), deltaTime);
-            ExpiresTick = ability == ActiveAbility.Replica || ability == ActiveAbility.Zarpazo ? tick + CombatRules.Ticks(4 + UpgradeTreeRules.UsageExtension(tree), deltaTime) :
+            ExpiresTick = ability == ActiveAbility.Juramento ? tick + CombatRules.Ticks(6 + UpgradeTreeRules.UsageExtension(tree), deltaTime) : ability == ActiveAbility.Replica || ability == ActiveAbility.Zarpazo ? tick + CombatRules.Ticks(4 + UpgradeTreeRules.UsageExtension(tree), deltaTime) :
                 ability == ActiveAbility.Corte ? tick + CombatRules.Ticks(5 + UpgradeTreeRules.UsageExtension(tree), deltaTime) :
                 ability == ActiveAbility.Desafio || ability == ActiveAbility.Bastion ? tick + CombatRules.Ticks(5, deltaTime) : 0;
             return true;

@@ -21,6 +21,13 @@ namespace ContractSlayers
         public int ChargeCounterattacks, LastCounteredCharge;
         public int WaveSequence, WavePulseMask, FirstWaveDodgeTick, PairedWaves;
         public int CryptEvasionSequence, CryptPunishes;
+        public int RoyalRecoveryMask;
+
+        public void PunishRoyal(BossPattern pattern)
+        {
+            if (pattern == BossPattern.RoyalWaveChain) RoyalRecoveryMask |= 1;
+            if (pattern == BossPattern.RoyalAreaChain) RoyalRecoveryMask |= 2;
+        }
 
         public void EvadeWave(int sequence, int pulse, int dodgeTick)
         {
@@ -60,7 +67,8 @@ namespace ContractSlayers
             LastCounteredCharge >= 0 && (ChargeCounterattacks == 0) == (LastCounteredCharge == 0) && Phases >= 0 && Phases <= 7 &&
             PhaseContributions >= 0 && (PhaseContributions & ~Phases) == 0 && LastContributionTick >= FirstContributionTick &&
             WaveSequence >= 0 && (WavePulseMask == 0 || WavePulseMask == 1 || WavePulseMask == 3) && PairedWaves >= 0 &&
-            PairedWaves <= Evasions / 2 && CryptEvasionSequence >= 0 && CryptPunishes >= 0 && CryptPunishes <= Evasions;
+            PairedWaves <= Evasions / 2 && CryptEvasionSequence >= 0 && CryptPunishes >= 0 && CryptPunishes <= Evasions &&
+            RoyalRecoveryMask >= 0 && RoyalRecoveryMask <= 3;
         private static bool Finite(float value) => HunterResourceRules.IsFinite(value) && value >= 0;
     }
 

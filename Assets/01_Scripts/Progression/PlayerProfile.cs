@@ -35,7 +35,7 @@ namespace ContractSlayers
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 7;
+        public const int CurrentVersion = 8;
         public const string ImpulsoId = "impulso";
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
@@ -54,6 +54,8 @@ namespace ContractSlayers
         public bool HeathAmuletOwned, HeathAmuletEquipped;
         public bool MonolithShieldOwned, MonolithShieldEquipped;
         public bool CryptGauntletsOwned, CryptGauntletsEquipped;
+        public bool RuinArmorOwned, RuinArmorEquipped;
+        public int ArmorRank, BootsRank, FlaskRank;
         public int GauntletsRank;
         // Legacy fields remain serialized for migration; XP and allocations no longer drive gameplay.
         public int Coins;
@@ -88,6 +90,8 @@ namespace ContractSlayers
                 HeathAmuletEquipped && !HeathAmuletOwned || HeathAmuletOwned && (Recipes == null || !Recipes.Contains(CampaignRules.BossIds[1])) ||
                 MonolithShieldEquipped && !MonolithShieldOwned || MonolithShieldOwned && (Recipes == null || !Recipes.Contains(CampaignRules.BossIds[2])) ||
                 CryptGauntletsEquipped && !CryptGauntletsOwned || CryptGauntletsOwned && (Recipes == null || !Recipes.Contains(CampaignRules.BossIds[3])) ||
+                RuinArmorEquipped && !RuinArmorOwned || RuinArmorOwned && (Recipes == null || !Recipes.Contains(CampaignRules.BossIds[4])) ||
+                ArmorRank < 0 || ArmorRank > 2 || BootsRank < 0 || BootsRank > 2 || FlaskRank < 0 || FlaskRank > 1 ||
                 GauntletsRank < 0 || GauntletsRank > 2 ||
                 SwordRank < 0 || SwordRank > 3 || ShieldRank < 0 || ShieldRank > 3 || Rewards == null ||
                 !ValidIds(UnlockedAbilities) || !ValidIds(Victories) || !ValidIds(UnlockedContracts) || !ValidIds(LegendarySeals) ||
@@ -112,7 +116,7 @@ namespace ContractSlayers
 
         internal static PlayerProfile Migrate(PlayerProfile legacy)
         {
-            if (legacy.Version == 4 || legacy.Version == 5 || legacy.Version == 6)
+            if (legacy.Version == 4 || legacy.Version == 5 || legacy.Version == 6 || legacy.Version == 7)
             {
                 legacy.Version = CurrentVersion;
                 if (!legacy.IsValid()) return null;
@@ -155,7 +159,7 @@ namespace ContractSlayers
             values.All(id => !string.IsNullOrWhiteSpace(id)) && values.Distinct(StringComparer.Ordinal).Count() == values.Count;
     }
 
-    public enum EquipmentSlot { Sword, Shield, Gauntlets }
+    public enum EquipmentSlot { Sword, Shield, Gauntlets, Armor, Boots, Amulet, Flasks }
 
     public static class EquipmentRules
     {
@@ -165,16 +169,23 @@ namespace ContractSlayers
         public static float BlockCostMultiplier(int rank) => 1f - 0.05f * Mathf.Clamp(rank, 0, 3);
         public static int Coins(int nextRank) => nextRank == 1 ? 100 : nextRank == 2 ? 220 : nextRank == 3 ? 360 : 0;
         public static int Rank(PlayerProfile p, EquipmentSlot slot) => slot switch
-        { EquipmentSlot.Sword => p.SwordRank, EquipmentSlot.Shield => p.ShieldRank, EquipmentSlot.Gauntlets => p.GauntletsRank, _ => 0 };
-        public static int MaxRank(EquipmentSlot slot) => slot == EquipmentSlot.Sword || slot == EquipmentSlot.Shield ? 3 : slot == EquipmentSlot.Gauntlets ? 2 : 0;
-        public static readonly string[] PieceNames = { "Espada de ceniza", "Amuleto del brezal", "Escudo monolítico", "Guanteletes de cripta" };
-        public static readonly string[] GuildNames = { "Espada del gremio", "Insignia del gremio", "Escudo del gremio", "Guantes del gremio" };
+        { EquipmentSlot.Sword => p.SwordRank, EquipmentSlot.Shield => p.ShieldRank, EquipmentSlot.Gauntlets => p.GauntletsRank,
+            EquipmentSlot.Armor => p.ArmorRank, EquipmentSlot.Boots => p.BootsRank, EquipmentSlot.Flasks => p.FlaskRank, _ => 0 };
+        public static int MaxRank(EquipmentSlot slot) => slot == EquipmentSlot.Sword || slot == EquipmentSlot.Shield ? 3 :
+            slot == EquipmentSlot.Gauntlets || slot == EquipmentSlot.Armor || slot == EquipmentSlot.Boots ? 2 : slot == EquipmentSlot.Flasks ? 1 : 0;
+        public static readonly string[] PieceNames = { "Espada de ceniza", "Amuleto del brezal", "Escudo monolítico", "Guanteletes de cripta", "Armadura de la ruina" };
+        public static readonly string[] GuildNames = { "Espada del gremio", "Insignia del gremio", "Escudo del gremio", "Guantes del gremio", "Coraza del gremio" };
+        public static EquipmentSlot SmithSlot(int page, int card) => card == 0 ? (page == 1 ? EquipmentSlot.Flasks : EquipmentSlot.Sword) : page switch
+        { 1 => EquipmentSlot.Boots, 3 => EquipmentSlot.Gauntlets, 4 => EquipmentSlot.Armor, _ => EquipmentSlot.Shield };
+        public static string SlotName(EquipmentSlot slot) => slot switch
+        { EquipmentSlot.Sword => "Espada", EquipmentSlot.Shield => "Escudo", EquipmentSlot.Gauntlets => "Guanteletes",
+            EquipmentSlot.Armor => "Coraza", EquipmentSlot.Boots => "Botas", EquipmentSlot.Flasks => "Frascos", _ => "Amuleto" };
         public static bool PieceOwned(PlayerProfile p, int boss) => boss switch
-        { 1 => p.AshSwordOwned, 2 => p.HeathAmuletOwned, 3 => p.MonolithShieldOwned, 4 => p.CryptGauntletsOwned, _ => false };
+        { 1 => p.AshSwordOwned, 2 => p.HeathAmuletOwned, 3 => p.MonolithShieldOwned, 4 => p.CryptGauntletsOwned, 5 => p.RuinArmorOwned, _ => false };
         public static bool PieceEquipped(PlayerProfile p, int boss) => boss switch
-        { 1 => p.AshSwordEquipped, 2 => p.HeathAmuletEquipped, 3 => p.MonolithShieldEquipped, 4 => p.CryptGauntletsEquipped, _ => false };
+        { 1 => p.AshSwordEquipped, 2 => p.HeathAmuletEquipped, 3 => p.MonolithShieldEquipped, 4 => p.CryptGauntletsEquipped, 5 => p.RuinArmorEquipped, _ => false };
         public static int Material(PlayerProfile p, int boss) => boss switch
-        { 1 => p.Iron, 2 => p.Fangs, 3 => p.Cores, 4 => p.CryptSteel, _ => 0 };
+        { 1 => p.Iron, 2 => p.Fangs, 3 => p.Cores, 4 => p.CryptSteel, 5 => p.RuinShards, _ => 0 };
         public static void SetRank(PlayerProfile p, EquipmentSlot slot, int rank)
         {
             switch (slot)
@@ -182,6 +193,9 @@ namespace ContractSlayers
                 case EquipmentSlot.Sword: p.SwordRank = rank; break;
                 case EquipmentSlot.Shield: p.ShieldRank = rank; break;
                 case EquipmentSlot.Gauntlets: p.GauntletsRank = rank; break;
+                case EquipmentSlot.Armor: p.ArmorRank = rank; break;
+                case EquipmentSlot.Boots: p.BootsRank = rank; break;
+                case EquipmentSlot.Flasks: p.FlaskRank = rank; break;
             }
         }
         public static bool CanBuy(PlayerProfile profile, EquipmentSlot slot)

@@ -61,7 +61,7 @@ namespace ContractSlayers.Editor
                 var expected = new[] { .01f.ToString("0.00"), 1f.ToString("0.00"), "0%", "50%", "100%", "25%" };
                 for (int i = 0; i < expected.Length; i++)
                     Require(((TMP_Text)values.GetArrayElementAtIndex(i).objectReferenceValue).text == expected[i], "Setting readout must match the actual option.");
-                Require(data.FindProperty("materialIcons").arraySize == 5 && data.FindProperty("abilityIcons").arraySize == 7 &&
+                Require(data.FindProperty("materialIcons").arraySize == 5 && data.FindProperty("abilityIcons").arraySize == 8 &&
                     data.FindProperty("walletValues").arraySize == 8, "Every material, technique and wallet resource must have a distinct binding.");
                 for (int i = 0; i < 3; i++)
                 {
