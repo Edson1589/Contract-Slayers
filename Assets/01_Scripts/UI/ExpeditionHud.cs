@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
@@ -51,9 +52,13 @@ namespace ContractSlayers
         }
         private bool confirmTreeReset;
         private int resultPage = 1;
+        private int renderedActions;
         private TextOverflowModes defaultOverflow;
         private UiFeedback feedback;
         private UiUpgradeView presentation;
+        private UnityEngine.UI.Toggle motionToggle;
+        private UiSurfaceEffect interactionEffect, practiceEffect;
+        private string previousInteraction, previousPractice;
         public ExpeditionScreen Screen => screen;
         public int SelectedTreeNode => treeNode;
         public int SelectedRecordBoss => recordBoss;
@@ -103,7 +108,13 @@ namespace ContractSlayers
         public void Show(ExpeditionScreen value)
         {
             if (value == ExpeditionScreen.Conditions) value = ExpeditionScreen.Contracts;
-            if (screen != value) resultPage = 1;
+            if (screen != value)
+            {
+                resultPage = 1;
+                var events = UnityEngine.EventSystems.EventSystem.current;
+                var selected = events != null ? events.currentSelectedGameObject : null;
+                if (selected != null && selected.transform.IsChildOf(panel.transform)) events.SetSelectedGameObject(null);
+            }
             confirmTreeReset = false;
             screen = value;
             changing = true;
@@ -161,6 +172,7 @@ namespace ContractSlayers
         private void Action(int index, string label, Action callback, bool enabled = true, UiSound cue = UiSound.Click)
         {
             var button = actions[index];
+            renderedActions |= 1 << index;
             button.gameObject.SetActive(true);
             button.GetComponentInChildren<TMP_Text>().text = label;
             button.interactable = enabled && !session.Busy;
@@ -184,18 +196,33 @@ namespace ContractSlayers
                 {
                     bool saved = previousProfile != session.Progression.Profile;
                     feedback?.Notify(saved ? cue : UiSound.Error, session.Progression.Message);
-                    presentation?.Pulse(!saved);
+                    presentation?.Pulse(!saved, cue);
                 }
             });
         }
 
         private void RenderScreen()
         {
+            bool busy = session.Busy;
+            Effect style = busy ? Effect.Steel : screen switch
+            {
+                ExpeditionScreen.Main => Effect.Embers,
+                ExpeditionScreen.Contracts => Effect.Parchment,
+                ExpeditionScreen.Smith => Effect.Forge,
+                ExpeditionScreen.Record => Effect.Ink,
+                ExpeditionScreen.Attributes => Effect.Runes,
+                ExpeditionScreen.Join or ExpeditionScreen.Room => Effect.Frost,
+                ExpeditionScreen.Pause => Effect.Smoke,
+                ExpeditionScreen.Training => Effect.Practice,
+                ExpeditionScreen.Result => session.DisplayedResult == AttemptPhase.Victory ? Effect.Triumph : Effect.Ash,
+                _ => Effect.Steel
+            };
             if (panel.TryGetComponent<UiPanelMotion>(out var motion))
-                motion.SetVisible(screen != ExpeditionScreen.None || session.Busy, (int)screen);
-            else panel.SetActive(screen != ExpeditionScreen.None || session.Busy);
-            optionsPanel.SetActive(screen == ExpeditionScreen.Options && !session.Busy);
-            if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !session.Busy);
+                motion.SetVisible(screen != ExpeditionScreen.None || busy, (int)screen + (busy ? 100 : 0), style,
+                    style == Effect.Parchment || style == Effect.Ink ? UiSound.Contract : style == Effect.Forge ? UiSound.Click : UiSound.Open);
+            else panel.SetActive(screen != ExpeditionScreen.None || busy);
+            optionsPanel.SetActive(screen == ExpeditionScreen.Options && !busy);
+            if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !busy);
             ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -260 : -160);
             body.enableAutoSizing = true;
             body.overflowMode = screen == ExpeditionScreen.Result ? TextOverflowModes.Page : defaultOverflow;
@@ -203,9 +230,16 @@ namespace ContractSlayers
             body.fontSizeMax = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions || screen == ExpeditionScreen.Record ? 22 : 24;
             body.fontSizeMin = 18;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
-            foreach (var button in actions) { button.gameObject.SetActive(false); button.onClick.RemoveAllListeners(); }
-            back.gameObject.SetActive(screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Result && screen != ExpeditionScreen.None && !session.Busy);
-            if (session.Busy) { title.text = "PREPARANDO EXPEDICIÓN"; body.text = session.Status; presentation?.RenderMenu(screen, session, contractIndex); return; }
+            renderedActions = 0;
+            back.gameObject.SetActive(screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Result && screen != ExpeditionScreen.None && !busy);
+            if (busy)
+            {
+                HideUnusedActions();
+                title.text = "PREPARANDO EXPEDICIÓN";
+                body.text = session.Status;
+                presentation?.RenderMenu(screen, session, contractIndex);
+                return;
+            }
             var contract = session.Contract;
             switch (screen)
             {
@@ -331,6 +365,7 @@ namespace ContractSlayers
                     effects.SetValueWithoutNotify(session.Options.EffectsVolume);
                     if (interfaceVolume != null) interfaceVolume.SetValueWithoutNotify(session.Options.InterfaceVolume);
                     invert.SetIsOnWithoutNotify(session.Options.InvertY);
+                    ConfigureMotionToggle();
                     break;
                 case ExpeditionScreen.Result:
                     bool victory = session.DisplayedResult == AttemptPhase.Victory;
@@ -350,6 +385,7 @@ namespace ContractSlayers
                     break;
             }
             if (session.UsingTestProfile) body.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + body.text;
+            if (screen != ExpeditionScreen.Result) HideUnusedActions();
             presentation?.RenderMenu(screen, session, contractIndex);
             if (screen == ExpeditionScreen.Result)
             {
@@ -358,8 +394,35 @@ namespace ContractSlayers
                 resultPage = Mathf.Clamp(resultPage, 1, pages);
                 body.pageToDisplay = resultPage;
                 if (pages > 1) Action(4, $"Más resultados ({resultPage}/{pages})", () => resultPage = resultPage % pages + 1);
+                HideUnusedActions();
             }
             FocusMenu(UnityEngine.EventSystems.EventSystem.current);
+        }
+
+        private void HideUnusedActions()
+        {
+            for (int i = 0; i < actions.Length; i++)
+            {
+                if ((renderedActions & (1 << i)) != 0) continue;
+                actions[i].gameObject.SetActive(false);
+                actions[i].onClick.RemoveAllListeners();
+            }
+        }
+
+        private void ConfigureMotionToggle()
+        {
+            if (motionToggle == null)
+            {
+                motionToggle = Instantiate(invert, invert.transform.parent);
+                motionToggle.name = "ReducedMotion";
+                motionToggle.onValueChanged = new UnityEngine.UI.Toggle.ToggleEvent();
+                motionToggle.onValueChanged.AddListener(UiFeedback.SetReducedMotion);
+                var rect = (RectTransform)motionToggle.transform;
+                rect.anchorMin += Vector2.right * .42f;
+                rect.anchorMax += Vector2.right * .42f;
+                rect.Find("Label").GetComponent<TMP_Text>().text = "Reducir movimiento";
+            }
+            motionToggle.SetIsOnWithoutNotify(UiFeedback.ReducedMotion);
         }
 
         private void Emit(TrainingAttack attack) { Show(ExpeditionScreen.None); session.StopPractice(); input.RequestTestAttack(attack); }
@@ -374,6 +437,11 @@ namespace ContractSlayers
                 ready && !session.IsRefuge && session.Boss != null && !session.Boss.EncounterEnabled ? "ZONA SEGURA · Cruza el arco para iniciar el contrato." : "";
             if (ready && session.IsOnline && !session.IsRefuge && session.Boss != null && session.Boss.EncounterEnabled && !IsFinished())
                 practiceHint.text = session.Hunter.CooperationHint();
+            string practiceKey = practiceHint.text;
+            if (ready && session.Hunter.IsDowned) practiceKey = "Downed";
+            else if (ready && session.Hunter.IsRescuing) practiceKey = "Rescuing";
+            UpdateHintEffect(interactionHint, screen == ExpeditionScreen.None ? interactionHint.text : "", ref previousInteraction, ref interactionEffect);
+            UpdateHintEffect(practiceHint, screen == ExpeditionScreen.None ? practiceKey : "", ref previousPractice, ref practiceEffect);
             if (wasBusy != session.Busy) { wasBusy = session.Busy; RenderScreen(); }
             input.SetUiCapture(screen != ExpeditionScreen.None || session.Busy);
             if (session.Busy) return;
@@ -396,6 +464,15 @@ namespace ContractSlayers
             if (ready && session.IsRefuge && !session.IsOnline && !session.PracticeOffered)
             { session.PracticeOffered = true; Show(ExpeditionScreen.Training); }
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
+        }
+
+        private static void UpdateHintEffect(TMP_Text label, string key, ref string previous, ref UiSurfaceEffect effect)
+        {
+            if (previous == key) return;
+            previous = key;
+            if (string.IsNullOrEmpty(key)) { if (effect != null) effect.enabled = false; return; }
+            if (effect == null) effect = UiSurfaceEffect.Attach(label.rectTransform, "PromptGlint");
+            effect.Play(Effect.Shine, UiPalette.Gold);
         }
 
         public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · Fragmentos de gremio: {profile.GuildFragments} · PM: {profile.AvailablePoints}/{profile.CreditedPm}" +

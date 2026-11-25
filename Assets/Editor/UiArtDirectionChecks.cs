@@ -95,7 +95,15 @@ namespace ContractSlayers.Editor
                 hunter.Find("HealthValue").GetComponent<TMP_Text>().text = "68 / 100";
                 hunter.Find("StaminaValue").GetComponent<TMP_Text>().text = "42 / 100";
                 hunter.Find("CombatStatus").GetComponent<TMP_Text>().text = "";
-                hunter.Find("HealthBar").GetComponent<UnityEngine.UI.Slider>().value = .68f;
+                var healthBar = hunter.Find("HealthBar").GetComponent<UnityEngine.UI.Slider>();
+                var healthFeedback = healthBar.GetComponent<UiBarFeedback>();
+                healthBar.value = .88f;
+                healthFeedback.Advance(.02f, 1);
+                healthBar.value = .68f;
+                healthFeedback.Advance(.05f, 1.2f);
+                var impact = healthBar.GetComponentInChildren<UiSurfaceEffect>();
+                Require(impact != null && !impact.raycastTarget, "HUD damage must draw a local, non-interactive accent at the bar.");
+                impact.Advance(.10f);
                 hunter.Find("StaminaBar").GetComponent<UnityEngine.UI.Slider>().value = .42f;
                 var boss = canvas.transform.Find("BossCard");
                 boss.Find("BossPosture").gameObject.SetActive(true); boss.Find("BossCue").gameObject.SetActive(true);

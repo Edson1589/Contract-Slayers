@@ -14,12 +14,20 @@ namespace ContractSlayers.Editor
         public static void Run()
         {
             Check(!EditorApplication.isPlayingOrWillChangePlaymode, "Edit-mode checks only.");
-            CheckAssets();
-            CheckFeedback();
-            CheckControls();
-            CheckBurst();
-            UiThemeChecks.Run();
-            Debug.Log("UI feedback edit-mode checks passed: licensed non-silent clips, three bounded 2D voices, volume binding, cue throttling, receipt deduplication, notification lifetime, bounded particles and unchanged click ownership. No sounds, gameplay or peers were run.");
+            var motionPreference = typeof(UiFeedback).GetField("reducedMotion", BindingFlags.Static | BindingFlags.NonPublic);
+            var original = motionPreference.GetValue(null);
+            try
+            {
+                motionPreference.SetValue(null, false);
+                CheckAssets();
+                CheckFeedback();
+                CheckControls();
+                CheckBurst();
+                CheckSurfaceEffects(motionPreference);
+                UiThemeChecks.Run();
+            }
+            finally { motionPreference.SetValue(null, original); }
+            Debug.Log("UI feedback edit-mode checks passed: local audio bindings and throttling, receipt deduplication, focus and press, screen VFX lifetime, bounded geometry and reduced motion.");
         }
 
         private static void CheckAssets()
@@ -121,6 +129,7 @@ namespace ContractSlayers.Editor
             try
             {
                 var burst = obj.GetComponent<UiBurstGraphic>(); burst.Emit(UiFeedback.Gold); burst.Advance(.1f);
+                Check(burst.TryGetComponent<CanvasRenderer>(out _), "Existing bursts must get a renderer on first use.");
                 using (var mesh = new UnityEngine.UI.VertexHelper())
                 {
                     typeof(UiBurstGraphic).GetMethod("OnPopulateMesh", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Invoke(burst, new object[] { mesh });
@@ -130,6 +139,64 @@ namespace ContractSlayers.Editor
                 Check(!burst.enabled && burst.Progress == 1, "Particles must stop updating after their short lifetime.");
             }
             finally { UnityEngine.Object.DestroyImmediate(obj); }
+        }
+
+        private static void CheckSurfaceEffects(FieldInfo motionPreference)
+        {
+            var obj = new GameObject("SurfaceEffectCheck", typeof(RectTransform), typeof(Canvas), typeof(UiPanelMotion));
+            try
+            {
+                var rect = (RectTransform)obj.transform;
+                obj.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                rect.sizeDelta = new Vector2(800, 450);
+                var motion = obj.GetComponent<UiPanelMotion>();
+                motion.SetVisible(true, 1, UiSurfaceEffect.Style.Embers);
+                var effect = obj.GetComponentInChildren<UiSurfaceEffect>();
+                Check(effect != null && !effect.raycastTarget && effect.rectTransform.anchorMin == Vector2.zero &&
+                    effect.rectTransform.anchorMax == Vector2.one, "Panel VFX must follow layout without capturing input.");
+                float firstPosition = InspectMesh(effect, out int firstCount);
+                Check(firstCount > 100 && firstCount <= 220, "Embers need one bounded mesh.");
+                Canvas.ForceUpdateCanvases();
+                Check(effect.TryGetComponent<CanvasRenderer>(out var renderer) && renderer.GetMesh()?.vertexCount == firstCount,
+                    "The geometry must reach the active CanvasRenderer.");
+                effect.Advance(.2f);
+                motion.SetVisible(true, 1, UiSurfaceEffect.Style.Embers);
+                float movingPosition = InspectMesh(effect, out int movingCount);
+                Check(movingCount == firstCount && movingPosition != firstPosition &&
+                    obj.GetComponentsInChildren<UiSurfaceEffect>().Length == 1, "A refresh must preserve the running atmosphere.");
+                motion.SetVisible(true, 2, UiSurfaceEffect.Style.Runes);
+                InspectMesh(effect, out int runeCount);
+                Check(runeCount > 0 && runeCount != firstCount, "A new screen must select its own presentation on the shared layer.");
+                motionPreference.SetValue(null, true);
+                try
+                {
+                    effect.Advance(.05f);
+                    InspectMesh(effect, out int reducedCount);
+                    Check(reducedCount == 0, "Reduced motion must hide already-running ambient effects.");
+                    effect.Play(UiSurfaceEffect.Style.Pulse, UiPalette.Gold);
+                    float restingPosition = InspectMesh(effect, out int restingCount);
+                    effect.Advance(.15f);
+                    float fadedPosition = InspectMesh(effect, out int fadedCount);
+                    Check(restingCount > 0 && restingCount == fadedCount && restingPosition == fadedPosition,
+                        "Reduced motion must keep a stationary local accent.");
+                }
+                finally { motionPreference.SetValue(null, false); }
+                effect.Advance(1);
+                Check(!effect.enabled, "One-shot VFX must stop updating when the accent expires.");
+            }
+            finally { UiArtDirectionChecks.ReleasePreview(obj); UnityEngine.Object.DestroyImmediate(obj); }
+        }
+
+        private static float InspectMesh(UiSurfaceEffect effect, out int vertexCount)
+        {
+            using var mesh = new UnityEngine.UI.VertexHelper();
+            typeof(UiSurfaceEffect).GetMethod("OnPopulateMesh", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                .Invoke(effect, new object[] { mesh });
+            vertexCount = mesh.currentVertCount;
+            if (vertexCount == 0) return 0;
+            var vertex = new UnityEngine.UIVertex();
+            mesh.PopulateUIVertex(ref vertex, vertexCount - 1);
+            return vertex.position.y;
         }
 
         private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }

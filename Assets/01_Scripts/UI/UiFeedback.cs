@@ -28,9 +28,27 @@ namespace ContractSlayers
         private HunterLifeState life;
         private bool abilityCooling;
         private bool watchingConnection;
+        private const string ReducedMotionKey = "ContractSlayers.Ui.ReducedMotion";
+        private static bool? reducedMotion;
+        public static bool ReducedMotion
+        {
+            get
+            {
+                if (!reducedMotion.HasValue) reducedMotion = PlayerPrefs.GetInt(ReducedMotionKey) != 0;
+                return reducedMotion.Value;
+            }
+        }
         public static readonly Color Gold = UiPalette.Gold;
         public static readonly Color Red = new Color(.82f, .30f, .32f);
         public float Volume => session != null ? Mathf.Clamp01(session.Options.InterfaceVolume) : .75f;
+
+        public static void SetReducedMotion(bool value)
+        {
+            if (ReducedMotion == value) return;
+            reducedMotion = value;
+            PlayerPrefs.SetInt(ReducedMotionKey, value ? 1 : 0);
+            PlayerPrefs.Save();
+        }
 
         public bool AcceptSound(UiSound cue, float time)
         {
@@ -64,16 +82,17 @@ namespace ContractSlayers
             Play(cue);
             if (notification == null) return;
             notificationText.text = message;
-            notificationAccent.color = cue == UiSound.Error ? Red : Gold;
+            notificationAccent.color = cue == UiSound.Error || cue == UiSound.Locked ? Red :
+                cue == UiSound.Notice ? UiSurfaceEffect.Accent(UiSurfaceEffect.Style.Frost) : Gold;
             noticeTween?.Kill();
             notification.gameObject.SetActive(true);
             notification.alpha = 0;
-            notification.transform.localScale = Vector3.one * .99f;
+            notification.transform.localScale = Vector3.one * (ReducedMotion ? 1 : .99f);
             noticeTween = DOTween.Sequence().SetUpdate(true).SetTarget(this).SetAutoKill(false).Pause();
             noticeTween.Append(notification.DOFade(1, .15f))
                 .Join(notification.transform.DOScale(1, .15f).SetEase(Ease.OutCubic))
                 .AppendInterval(2.15f).Append(notification.DOFade(0, .3f));
-            notificationBurst.Emit(notificationAccent.color);
+            notificationBurst.Emit(notificationAccent.color, cue);
         }
 
         public bool ShowReward(RewardReceipt receipt)

@@ -78,17 +78,7 @@ namespace ContractSlayers.Editor
             SetArray(feedback, "clips", ClipNames.Select(name => AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + name + ".ogg")).ToArray());
             CreateNotification(root, feedback);
             foreach (var control in canvas.GetComponentsInChildren<UnityEngine.UI.Selectable>(true))
-            {
-                var effect = control.GetComponent<UiControlFeedback>() ?? control.gameObject.AddComponent<UiControlFeedback>();
-                var glow = Image(control.transform, "InteractionGlow", "Surface", new Color(UiFeedback.Gold.r, UiFeedback.Gold.g, UiFeedback.Gold.b, 0));
-                Stretch(glow.rectTransform, new Vector2(3, 3), new Vector2(-3, -3));
-                TrialSetup.Set(effect, "glow", glow);
-                var burst = Burst(control.transform, "InteractionSparks");
-                burst.rectTransform.anchorMin = burst.rectTransform.anchorMax = new Vector2(0, .5f);
-                burst.rectTransform.anchoredPosition = new Vector2(28, 0); burst.rectTransform.sizeDelta = new Vector2(120, 64);
-                TrialSetup.Set(effect, "burst", burst);
-                if (control.name == "Close" || control.name == "Resume" || control.name == "StopSession") effect.Cue = UiSound.Cancel;
-            }
+                StyleControl(control);
             foreach (var bar in canvas.GetComponentsInChildren<UiBarFeedback>(true))
             {
                 var flash = Image(bar.transform, "ResourceFlash", "Surface", new Color(1, .7f, .6f, 0));
@@ -106,6 +96,20 @@ namespace ContractSlayers.Editor
             var expedition = canvas.GetComponent<ExpeditionHud>();
             if (expedition != null) ConfigureVolume(root, expedition);
             root.Find("InterfaceNotification").SetAsLastSibling();
+        }
+
+        public static void StyleControl(UnityEngine.UI.Selectable control)
+        {
+            var effect = control.GetComponent<UiControlFeedback>() ?? control.gameObject.AddComponent<UiControlFeedback>();
+            var glow = Image(control.transform, "InteractionGlow", "Surface", new Color(UiFeedback.Gold.r, UiFeedback.Gold.g, UiFeedback.Gold.b, 0));
+            Stretch(glow.rectTransform, new Vector2(3, 3), new Vector2(-3, -3));
+            TrialSetup.Set(effect, "glow", glow);
+            var burst = Burst(control.transform, "InteractionSparks");
+            burst.rectTransform.anchorMin = burst.rectTransform.anchorMax = new Vector2(0, .5f);
+            burst.rectTransform.anchoredPosition = new Vector2(28, 0);
+            burst.rectTransform.sizeDelta = new Vector2(120, 64);
+            TrialSetup.Set(effect, "burst", burst);
+            if (control.name == "Close" || control.name == "Resume" || control.name == "StopSession") effect.Cue = UiSound.Cancel;
         }
 
         private static void ConfigureVolume(Transform root, ExpeditionHud hud)
@@ -165,6 +169,7 @@ namespace ContractSlayers.Editor
         private static UiBurstGraphic Burst(Transform parent, string name)
         {
             var rect = Child(parent, name);
+            if (!rect.TryGetComponent<CanvasRenderer>(out _)) rect.gameObject.AddComponent<CanvasRenderer>();
             var graphic = rect.GetComponent<UiBurstGraphic>() ?? rect.gameObject.AddComponent<UiBurstGraphic>();
             graphic.raycastTarget = false; graphic.enabled = false;
             return graphic;

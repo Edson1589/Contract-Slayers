@@ -16,6 +16,7 @@ namespace ContractSlayers
         private bool hovered;
         private bool selected;
         private bool pressed;
+        private float submitPress;
         private float flash;
         private Color tint;
         private Tween scaleTween;
@@ -28,14 +29,15 @@ namespace ContractSlayers
             control = GetComponent<UnityEngine.UI.Selectable>();
             feedback = GetComponentInParent<UiFeedback>();
             hovered = selected = pressed = false;
-            flash = 0; tint = UiFeedback.Gold;
+            flash = submitPress = 0;
+            tint = UiFeedback.Gold;
             targetScale = transform.localScale = Vector3.one;
             if (glow != null) glow.color = Color.clear;
         }
 
-        public void OnPointerEnter(PointerEventData data) { hovered = true; feedback?.Play(UiSound.Hover); }
+        public void OnPointerEnter(PointerEventData data) { hovered = true; if (control != null && control.IsInteractable()) feedback?.Play(UiSound.Hover); }
         public void OnPointerExit(PointerEventData data) { hovered = false; pressed = false; }
-        public void OnSelect(BaseEventData data) { selected = true; feedback?.Play(UiSound.Hover); }
+        public void OnSelect(BaseEventData data) { selected = true; if (control != null && control.IsInteractable()) feedback?.Play(UiSound.Hover); }
         public void OnDeselect(BaseEventData data) { selected = pressed = false; }
         public void OnPointerDown(PointerEventData data)
         {
@@ -51,15 +53,22 @@ namespace ContractSlayers
         public void OnSubmit(BaseEventData data)
         {
             // The original submit may already have spent resources and disabled this button.
-            if (flash <= 0) Pulse(false);
-            feedback?.Play(cue);
+            if (control != null && control.IsInteractable())
+            {
+                submitPress = .10f;
+                if (flash <= 0) Pulse(false);
+                feedback?.Play(cue);
+            }
+            else if (flash <= 0) Pulse(true);
         }
 
-        public void Pulse(bool error)
+        public void Pulse(bool error) => Pulse(error, cue);
+
+        public void Pulse(bool error, UiSound sound)
         {
-            tint = error ? UiFeedback.Red : UiFeedback.Gold;
+            tint = error ? UiFeedback.Red : sound == UiSound.Contract ? UiPalette.Paper : UiFeedback.Gold;
             flash = .3f;
-            burst?.Emit(tint);
+            burst?.Emit(tint, error ? UiSound.Locked : sound);
         }
 
         private void LateUpdate() => Advance(Time.unscaledDeltaTime);
@@ -68,7 +77,11 @@ namespace ContractSlayers
         {
             flash = Mathf.Max(0, flash - Mathf.Max(0, seconds));
             bool enabled = control != null && control.IsInteractable();
-            var target = Vector3.one * (pressed && enabled && control is UnityEngine.UI.Button ? .98f : 1);
+            bool buttonMotion = enabled && control is UnityEngine.UI.Button && !UiFeedback.ReducedMotion;
+            float scale = buttonMotion && (pressed || submitPress > 0) ? .98f :
+                buttonMotion && (hovered || selected) ? 1.012f : 1;
+            submitPress = Mathf.Max(0, submitPress - Mathf.Max(0, seconds));
+            var target = Vector3.one * scale;
             if (target != targetScale)
             {
                 scaleTween?.Kill(); targetScale = target;

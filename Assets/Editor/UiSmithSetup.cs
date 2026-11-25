@@ -125,6 +125,7 @@ namespace ContractSlayers.Editor
             var button = image.GetComponent<UnityEngine.UI.Button>() ?? image.gameObject.AddComponent<UnityEngine.UI.Button>();
             button.targetGraphic = image; button.colors = UiPalette.ButtonColors(false);
             Text(image.transform, "Caption", "Ver amuletos", 12, -4, 346, 32, 20, Paper, true).alignment = TextAlignmentOptions.Center;
+            UiFeedbackSetup.StyleControl(button);
             Set(data, "smithVariantNext", button);
             data.ApplyModifiedPropertiesWithoutUndo();
         }

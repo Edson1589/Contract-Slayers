@@ -2,6 +2,7 @@ using System;
 using DG.Tweening;
 using TMPro;
 using UnityEngine;
+using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
@@ -19,6 +20,9 @@ namespace ContractSlayers
             public GameObject Root;
             public TMP_Text Name, State;
             public UnityEngine.UI.Image Health;
+            [NonSerialized] public HunterController Observed;
+            [NonSerialized] public HunterLifeState Life;
+            [NonSerialized] public UiSurfaceEffect StatusEffect;
         }
 
         [SerializeField] private RectTransform menu, actionList;
@@ -49,6 +53,15 @@ namespace ContractSlayers
         private ExpeditionScreen lastScreen = (ExpeditionScreen)(-1);
         private Tween rewardReveal;
         private string viewedContract;
+        private int viewedNode = -1, viewedBoss = -1, viewedTechnique = -1, viewedSmith = -1;
+        private UiSurfaceEffect dossierEffect, treeEffect, recordEffect, techniqueEffect, smithEffect, resultEffect;
+        private UiSurfaceEffect abilityEffect, flaskEffect, phaseEffect, lifeEffect;
+        private HunterController observedHunter;
+        private BossController observedBoss;
+        private HunterLifeState previousLife;
+        private ActiveAbility previousAbility;
+        private bool wasCooling;
+        private int previousCharges;
         private ExpeditionHud hud;
         private static readonly Color Gold = UiPalette.Gold;
         private static readonly Color Paper = UiPalette.Paper;
@@ -61,6 +74,7 @@ namespace ContractSlayers
             {
                 int slot = i;
                 posters[i].Button.onClick.AddListener(() => hud.BrowseContract(posterIndices[slot]));
+                if (posters[i].Button.TryGetComponent<UiControlFeedback>(out var feedback)) feedback.Cue = UiSound.Contract;
             }
             BindJournalControls();
             if (smithVariantNext != null) smithVariantNext.onClick.AddListener(hud.BrowseSmithVariant);
@@ -152,12 +166,15 @@ namespace ContractSlayers
             gallery.transform.Find("Plate").gameObject.SetActive(!main);
             gallery.transform.Find("GuildMark").gameObject.SetActive(false);
             galleryCaption.gameObject.SetActive(!main);
-            if (screen != lastScreen)
+            bool entering = screen != lastScreen && !session.Busy;
+            if (entering)
             {
                 lastScreen = screen;
+                viewedContract = null;
+                viewedNode = viewedBoss = viewedTechnique = viewedSmith = -1;
                 rewardReveal?.Kill(); rewardReveal = null;
                 rewards.transform.localScale = Vector3.one;
-                if (tiles)
+                if (tiles && !UiFeedback.ReducedMotion)
                 {
                     rewards.transform.localScale = Vector3.one * .98f;
                     rewardReveal = rewards.transform.DOScale(1, .24f).SetEase(Ease.OutCubic).SetUpdate(true).SetTarget(this).SetAutoKill(false).Pause();
@@ -181,7 +198,11 @@ namespace ContractSlayers
             {
                 bool victory = session.DisplayedResult == AttemptPhase.Victory;
                 var receipt = session.AppliedReward;
+                resultSeal.sprite = victory ? journalCheck : furySymbol;
                 resultSeal.color = victory ? Gold : new Color(.65f, .25f, .28f);
+                if (entering)
+                    Flash(ref resultEffect, resultSeal.rectTransform, victory ? Effect.Triumph : Effect.Pulse,
+                        victory ? UiSurfaceEffect.Accent(Effect.Triumph) : UiFeedback.Red);
                 galleryCaption.text = session.Contract.Boss.DisplayName;
                 SetRewards(new[] { receipt == null ? "—\nMONEDAS" : $"+{receipt.Coins}\nMONEDAS",
                     receipt == null ? "—\nMATERIALES" : $"+{receipt.Iron + receipt.Fangs + receipt.Cores + receipt.CryptSteel + receipt.RuinShards}\n" + MaterialLabels[session.Contract.BossNumber - 1],
@@ -259,6 +280,7 @@ namespace ContractSlayers
             {
                 viewedContract = viewed.Id;
                 detailText.GetComponentInParent<UnityEngine.UI.ScrollRect>().content.anchoredPosition = Vector2.zero;
+                Flash(ref dossierEffect, detailPortrait.rectTransform, Effect.Shine, Gold);
             }
             detailName.text = viewed.Boss.DisplayName;
             detailText.text = viewed.ArenaDisplayName + "\n" + BossDescription(viewed.BossNumber) +
@@ -286,6 +308,12 @@ namespace ContractSlayers
         public static float CooldownFraction(ActiveAbility ability, float seconds) =>
             Mathf.Clamp01(seconds / CampaignRules.AbilityCooldown(ability));
 
+        private static void Flash(ref UiSurfaceEffect effect, RectTransform target, Effect style, Color tint, float position = .5f)
+        {
+            if (effect == null) effect = UiSurfaceEffect.Attach(target, "StateEffect");
+            effect.Play(style, tint, position: position);
+        }
+
         public void RenderCombat(TrialSession session)
         {
             var hunter = session.Hunter;
@@ -299,14 +327,40 @@ namespace ContractSlayers
             bool practicing = ready && session.IsRefuge && (session.PracticeActive ||
                 session.Emitter != null && session.Emitter.Object != null && session.Emitter.Object.IsValid && session.Emitter.Mode != TrainingAttack.None);
             bossCard.SetActive(!menuOpen && (fighting || practicing || !session.IsExpedition));
-            if (!ready) { foreach (var ally in allies) ally.Root.SetActive(false); return; }
+            if (!ready)
+            {
+                observedHunter = null;
+                observedBoss = null;
+                foreach (var ally in allies) { ally.Observed = null; ally.Root.SetActive(false); }
+                return;
+            }
             if (!session.IsExpedition) return; // Retain the diagnostic trial text and test controls.
             healthValue.text = $"{hunter.Health:0} / {hunter.MaxHealth:0}";
             staminaValue.text = $"{hunter.Stamina:0} / {hunter.MaxStamina:0}";
             combatStatus.text = hunter.IsDowned ? $"DERRIBADO · {hunter.DownedSeconds:0.0}s" : hunter.IsSpectating ? "ESPECTADOR" : "";
             for (int i = 0; i < flasks.Length; i++) flasks[i].color = i < hunter.HealingCharges ? Paper : new Color(.4f, .4f, .4f, .35f);
             abilityIcon.sprite = abilityIcons[Mathf.Clamp((int)hunter.EquippedAbility, 0, abilityIcons.Length - 1)];
+            bool cooling = hunter.AbilityCooldownSeconds > 0;
             cooldown.fillAmount = Mathf.Clamp01(hunter.AbilityCooldownSeconds / hunter.TechniqueCooldown);
+            if (!menuOpen && observedHunter == hunter)
+            {
+                if (previousAbility == hunter.EquippedAbility && wasCooling && !cooling && hunter.IsStanding)
+                    Flash(ref abilityEffect, abilityIcon.rectTransform, Effect.Pulse, UiSurfaceEffect.Accent(Effect.Runes));
+                if (hunter.HealingCharges != previousCharges && flasks.Length > 0)
+                {
+                    int changed = Mathf.Clamp(Mathf.Min(previousCharges, hunter.HealingCharges), 0, flasks.Length - 1);
+                    if (flaskEffect != null && flaskEffect.rectTransform.parent != flasks[changed].transform)
+                        flaskEffect.rectTransform.SetParent(flasks[changed].transform, false);
+                    Flash(ref flaskEffect, flasks[changed].rectTransform, Effect.Pulse, UiSurfaceEffect.Accent(Effect.Frost));
+                }
+                if (previousLife != hunter.Cooperation.Life)
+                    Flash(ref lifeEffect, combatStatus.rectTransform, Effect.Shine, hunter.IsStanding ? Gold : UiFeedback.Red);
+            }
+            observedHunter = hunter;
+            previousAbility = hunter.EquippedAbility;
+            previousLife = hunter.Cooperation.Life;
+            previousCharges = hunter.HealingCharges;
+            wasCooling = cooling;
             abilityText.text = CampaignRules.AbilityName(hunter.EquippedAbility) + (hunter.ChallengePending ? " · PENDIENTE" :
                 hunter.AbilityActiveSeconds > 0 ? $" · ACTIVO {hunter.AbilityActiveSeconds:0}s" : hunter.AbilityCooldownSeconds > 0 ? $" · {hunter.AbilityCooldownSeconds:0}s" : " · E");
             if (!hunter.IsSpectating) lockStatus.text = session.IsRefuge ? "" : lockStatus.text == "OBJETIVO FIJADO" ? "OBJETIVO FIJADO" : "";
@@ -321,9 +375,16 @@ namespace ContractSlayers
                 conditionIcon.sprite = state == 1 ? furySymbol : state == 2 ? abilityIcons[1] : state == 3 ? terrainSymbol : state == 4 ? postureSymbol : phaseOne;
                 conditionText.text = boss.ConditionCue;
                 conditionIcon.gameObject.SetActive(state != 0 || session.Condition != EncounterCondition.None);
-                if (state != previousState || boss.Phase != previousPhase)
-                { previousState = state; previousPhase = boss.Phase; pulseUntil = Time.unscaledTime + .45f; }
-                float scale = 1 + .16f * Mathf.Clamp01((pulseUntil - Time.unscaledTime) / .45f);
+                if (observedBoss == boss && (state != previousState || boss.Phase != previousPhase) && !menuOpen)
+                {
+                    pulseUntil = Time.unscaledTime + .45f;
+                    Flash(ref phaseEffect, phaseIcon.rectTransform, Effect.Pulse,
+                        state == 1 || state == 3 ? UiFeedback.Red : Gold);
+                }
+                observedBoss = boss;
+                previousState = state;
+                previousPhase = boss.Phase;
+                float scale = UiFeedback.ReducedMotion ? 1 : 1 + .12f * Mathf.Clamp01((pulseUntil - Time.unscaledTime) / .45f);
                 phaseIcon.transform.localScale = conditionIcon.transform.localScale = Vector3.one * scale;
             }
             else if (practicing)
@@ -334,7 +395,9 @@ namespace ContractSlayers
                 bossName.text = newline >= 0 ? bossName.text.Substring(0, newline) : bossName.text;
                 phaseText.text = "PRÁCTICA"; phaseIcon.sprite = phaseOne;
                 conditionText.text = ""; conditionIcon.gameObject.SetActive(false);
+                phaseIcon.transform.localScale = Vector3.one;
             }
+            if (!fighting) { observedBoss = null; pulseUntil = 0; }
             allyText.gameObject.SetActive(false);
             int row = 0;
             if (session.IsOnline && !session.IsRefuge)
@@ -347,8 +410,13 @@ namespace ContractSlayers
                         view.Health.fillAmount = ally.MaxHealth > 0 ? Mathf.Clamp01(ally.Health / ally.MaxHealth) : 0;
                         float rescue = ally.Rescuer != null && ally.Rescuer.IsValid ? ally.Rescuer.GetComponent<HunterController>().RescueProgress : 0;
                         view.State.text = ally.IsDowned ? $"DERRIBADO {ally.DownedSeconds:0}s · AUXILIO {rescue * 100:0}%" : ally.IsSpectating ? "ESPECTADOR" : "EN PIE";
+                        var life = ally.Cooperation.Life;
+                        if (!menuOpen && view.Observed == ally && view.Life != life)
+                            Flash(ref view.StatusEffect, view.State.rectTransform, Effect.Shine, ally.IsStanding ? Gold : UiFeedback.Red);
+                        view.Observed = ally;
+                        view.Life = life;
                     }
-            for (; row < allies.Length; row++) allies[row].Root.SetActive(false);
+            for (; row < allies.Length; row++) { allies[row].Observed = null; allies[row].Root.SetActive(false); }
         }
 
         private void LateUpdate()

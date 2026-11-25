@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
@@ -130,6 +131,11 @@ namespace ContractSlayers
             int next = profile.Tree.Rank(selected) + 1;
             bool maximum = next > UpgradeTreeRules.MaxRank(selected);
             treeDetailIcon.sprite = choice.Icon.sprite;
+            if (viewedNode != selected)
+            {
+                viewedNode = selected;
+                Flash(ref treeEffect, treeDetailIcon.rectTransform, Effect.Pulse, UiSurfaceEffect.Accent(Effect.Runes));
+            }
             treeDetailBranch.text = UpgradeTreeRules.Branches[selected / 5].ToUpperInvariant() + "  /  " + UpgradeTreeRules.Ids[selected];
             treeDetailName.text = UpgradeTreeRules.Names[selected];
             treeDetailEffect.text = UpgradeTreeRules.Effects[selected] + "\n<color=#A5ADB5>por rango</color>";
@@ -158,6 +164,11 @@ namespace ContractSlayers
             recordSummary[1].text = profile.Seals.Count + " <size=20>/ 5</size>";
             recordSummary[2].text = profile.Coins.ToString(); recordSummary[3].text = profile.GuildFragments.ToString();
             recordPortrait.sprite = portraits[boss + 1];
+            if (viewedBoss != boss)
+            {
+                viewedBoss = boss;
+                Flash(ref recordEffect, recordPortrait.rectTransform, Effect.Shine, Paper);
+            }
             recordName.text = CampaignRules.BossNames[boss];
             bool sealedBoss = profile.Seals.Contains(id);
             recordSeal.color = sealedBoss ? Gold : JournalLocked;
@@ -198,6 +209,11 @@ namespace ContractSlayers
             var ability = (ActiveAbility)technique;
             bool owned = profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(ability));
             techniqueIcon.sprite = recordTechniques[technique].Icon.sprite;
+            if (viewedTechnique != technique)
+            {
+                viewedTechnique = technique;
+                Flash(ref techniqueEffect, techniqueIcon.rectTransform, Effect.Pulse, owned ? Gold : JournalMuted);
+            }
             techniqueName.text = CampaignRules.AbilityName(ability);
             techniqueDescription.text = ability switch
             {

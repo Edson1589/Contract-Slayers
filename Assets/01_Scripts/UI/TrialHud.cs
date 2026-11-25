@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
@@ -36,6 +37,9 @@ namespace ContractSlayers
         [SerializeField] private TMP_Text cooperativeText;
         [SerializeField] private GameObject cooperativePanel;
         private UiUpgradeView presentation;
+        private UiSurfaceEffect phaseEffect;
+        private BossController observedBoss;
+        private int previousPhase;
 
         private void Awake()
         {
@@ -59,11 +63,11 @@ namespace ContractSlayers
             ShowMenu(input.MenuOpen);
         }
 
-        private void ShowMenu(bool open) => SetPanel(menu, open);
+        private void ShowMenu(bool open) => SetPanel(menu, open, Effect.Practice);
 
-        private static void SetPanel(GameObject panel, bool open)
+        private static void SetPanel(GameObject panel, bool open, Effect effect)
         {
-            if (panel.TryGetComponent<UiPanelMotion>(out var motion)) motion.SetVisible(open, open ? 1 : 0);
+            if (panel.TryGetComponent<UiPanelMotion>(out var motion)) motion.SetVisible(open, (int)effect, effect);
             else panel.SetActive(open);
         }
 
@@ -74,14 +78,15 @@ namespace ContractSlayers
             var boss = session.Boss;
             bool bossReady = boss != null && boss.Object != null && boss.Object.IsValid;
             bool finished = bossReady && (boss.Result == AttemptPhase.Victory || boss.Result == AttemptPhase.Defeat);
-            SetPanel(resultPanel, finished && !session.IsExpedition);
+            SetPanel(resultPanel, finished && !session.IsExpedition,
+                finished && boss.Result == AttemptPhase.Victory ? Effect.Triumph : Effect.Ash);
             resultText.text = finished && boss.Result == AttemptPhase.Victory ? "VICTORIA\nGuardián de Ceniza derrotado" :
                 "DERROTA\nObserva la preparación. Castiga la recuperación.";
             retryButton.interactable = ready && !session.Busy;
             if (!session.IsExpedition)
             {
                 input.SetUiCapture(finished);
-                SetPanel(menu, input.MenuOpen && !finished);
+                ShowMenu(input.MenuOpen && !finished);
             }
             healthBar.value = ready ? hunter.Health / hunter.MaxHealth : 0f;
             staminaBar.value = ready ? hunter.Stamina / hunter.MaxStamina : 0f;
@@ -138,6 +143,17 @@ namespace ContractSlayers
                     (boss.Target != null && boss.Target.IsValid ? "\nOBJETIVO: Cazador " + boss.Target.InputAuthority.PlayerId : "") : "";
                 if (bossReady) statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") +
                     (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · Intento {session.AttemptNumber}\nEncuentro único";
+                if (!session.IsExpedition && bossReady)
+                {
+                    if (observedBoss == boss && previousPhase != boss.Phase)
+                    {
+                        if (phaseEffect == null) phaseEffect = UiSurfaceEffect.Attach(bossCueText.rectTransform, "PhaseGlint");
+                        phaseEffect.Play(Effect.Shine, UiPalette.Gold);
+                    }
+                    observedBoss = boss;
+                    previousPhase = boss.Phase;
+                }
+                else observedBoss = null;
             }
         }
 

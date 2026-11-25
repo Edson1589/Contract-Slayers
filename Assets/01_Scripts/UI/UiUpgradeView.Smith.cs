@@ -1,6 +1,7 @@
 using System;
 using TMPro;
 using UnityEngine;
+using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
@@ -63,7 +64,7 @@ namespace ContractSlayers
                 cardRoot.Find("Icon").GetComponent<UnityEngine.UI.Image>().sprite = icon; actionIcons[i].sprite = icon;
                 float current = SmithBonus(slot, rank), upgraded = SmithBonus(slot, Mathf.Min(next, limit));
                 string sign = slot == EquipmentSlot.Shield ? "−" : slot == EquipmentSlot.Flasks ? "" : "+";
-                smithBonuses[i].text = sign + $"{current:0.#}%";
+                smithBonuses[i].text = (Mathf.Approximately(current, 0) ? "" : sign) + $"{current:0.#}%";
                 card.Next.text = maximum ? "Has alcanzado el máximo de esta ranura." : "SIGUIENTE RANGO\n" + sign + $"{upgraded:0.#}% " + effect.ToLowerInvariant();
                 card.CostCoins.text = maximum ? "COMPLETO" : EquipmentRules.Coins(next) + " MONEDAS";
                 card.CostFragments.text = maximum ? "—" : next + (next == 1 ? " FRAGMENTO" : " FRAGMENTOS");
@@ -110,6 +111,11 @@ namespace ContractSlayers
             smithAshState.text = !owned ? "POR FABRICAR" : equipped ? "EQUIPADA" : "EN TU EQUIPO";
             smithGuildFrame.color = equipped ? new Color(.23f, .26f, .29f) : Gold;
             smithAshFrame.color = equipped ? Gold : new Color(.23f, .26f, .29f);
+            if (viewedSmith != variant)
+            {
+                viewedSmith = variant;
+                Flash(ref smithEffect, smithAshFrame.rectTransform, Effect.Shine, UiSurfaceEffect.Accent(Effect.Forge));
+            }
             smithCraftCoins.text = owned ? "PAGO ÚNICO" : "140 MONEDAS";
             smithCraftIron.text = owned ? "YA FABRICADA" : "2 " + HuntResultRules.Materials[variant].ToUpperInvariant();
             smithCraftCoins.color = owned || profile.Coins >= 140 ? Paper : SmithWarning;

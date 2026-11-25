@@ -12,8 +12,9 @@ namespace ContractSlayers
         private int contentKey = int.MinValue;
         private UiFeedback feedback;
         private Tween transition;
+        private UiSurfaceEffect atmosphere;
 
-        public void SetVisible(bool value, int key)
+        public void SetVisible(bool value, int key, UiSurfaceEffect.Style effect = UiSurfaceEffect.Style.Steel, UiSound openCue = UiSound.Open)
         {
             if (group == null) group = GetComponent<CanvasGroup>();
             if (feedback == null) feedback = GetComponentInParent<UiFeedback>();
@@ -25,7 +26,20 @@ namespace ContractSlayers
             group.interactable = group.blocksRaycasts = value;
             if (value) gameObject.SetActive(true);
             if (opening) progress = 0;
-            if (opening) feedback?.Play(UiSound.Open);
+            if (opening)
+            {
+                if (effect != UiSurfaceEffect.Style.None)
+                {
+                    if (atmosphere == null) atmosphere = UiSurfaceEffect.Attach((RectTransform)transform, "PanelAtmosphere");
+                    var surface = effect == UiSurfaceEffect.Style.Embers ? transform.Find("InnerSurface") : null;
+                    if (surface != null) atmosphere.transform.SetSiblingIndex(surface.GetSiblingIndex() + 1);
+                    else atmosphere.transform.SetAsLastSibling();
+                    bool continuous = effect != UiSurfaceEffect.Style.Triumph && effect != UiSurfaceEffect.Style.Ash;
+                    atmosphere.Play(effect, UiSurfaceEffect.Accent(effect), continuous);
+                }
+                else if (atmosphere != null) atmosphere.enabled = false;
+                feedback?.Play(openCue);
+            }
             else if (closing) feedback?.Play(UiSound.Close);
             if (opening || closing)
             {
@@ -50,7 +64,7 @@ namespace ContractSlayers
         private void Apply()
         {
             group.alpha = progress;
-            transform.localScale = Vector3.one * Mathf.Lerp(0.992f, 1, progress);
+            transform.localScale = Vector3.one * (UiFeedback.ReducedMotion ? 1 : Mathf.Lerp(.992f, 1, progress));
         }
 
         private void OnDisable()

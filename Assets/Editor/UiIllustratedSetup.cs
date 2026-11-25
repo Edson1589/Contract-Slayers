@@ -662,6 +662,8 @@ namespace ContractSlayers.Editor
                 foreach (Transform child in canvas.transform) child.gameObject.SetActive(child.name == "ExpeditionMenu");
                 typeof(ExpeditionHud).GetMethod("RenderScreen", flags).Invoke(hud, null);
                 var menu = canvas.transform.Find("ExpeditionMenu"); menu.GetComponent<UiPanelMotion>().Advance(1);
+                Require(menu.GetComponentsInChildren<UiSurfaceEffect>(true).All(effect => !effect.raycastTarget) &&
+                    menu.Find("PanelAtmosphere") != null, "Menu VFX must use one non-interactive atmosphere layer.");
                 canvas.renderMode = RenderMode.WorldSpace; canvas.worldCamera = preview.camera;
                 canvas.GetComponent<UnityEngine.UI.CanvasScaler>().enabled = false;
                 var rect = (RectTransform)canvas.transform;
@@ -694,7 +696,8 @@ namespace ContractSlayers.Editor
                         UiSmithChecks.Inset(options, (RectTransform)slider.transform, 16);
                         Require(slider.handleRect.rect.height == 44, "Options handles must not stretch between rows.");
                     }
-                    CheckRegions(options, new[] { "Slider0", "Slider1", "Slider2", "Slider3", "Slider4", "InterfaceVolume", "InvertY" });
+                    CheckRegions(options, new[] { "Slider0", "Slider1", "Slider2", "Slider3", "Slider4", "InterfaceVolume", "InvertY", "ReducedMotion" });
+                    UiSmithChecks.Inset(options, (RectTransform)options.Find("ReducedMotion"), 16);
                 }
                 if (screen == ExpeditionScreen.Smith)
                 {
@@ -724,6 +727,7 @@ namespace ContractSlayers.Editor
                     captureCamera.overrideSceneCullingMask = UnityEditor.SceneManagement.EditorSceneManager.GetSceneCullingMask(canvas.gameObject.scene);
                     captureCamera.clearFlags = CameraClearFlags.SolidColor; captureCamera.backgroundColor = new Color(.035f, .043f, .055f);
                     canvas.worldCamera = captureCamera;
+                    foreach (var effect in menu.GetComponentsInChildren<UiSurfaceEffect>()) effect.Advance(.26f);
                     foreach (var graphic in menu.GetComponentsInChildren<UnityEngine.UI.Graphic>()) graphic.SetAllDirty();
                     Canvas.ForceUpdateCanvases();
                     UiSmithChecks.Capture(captureCamera, resolution, capturePath);
