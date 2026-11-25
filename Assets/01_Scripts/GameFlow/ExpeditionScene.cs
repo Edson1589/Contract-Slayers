@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 
 namespace ContractSlayers
 {
-    public enum RefugeService { Contracts, Smith, Record, Training }
+    public enum RefugeService { Contracts, Smith, Record, Training, Preparation }
     public enum PracticeStep { Movement, TargetLock, LightHit, Dodge, Heal, Complete }
 
     public sealed class ExpeditionScene : MonoBehaviour

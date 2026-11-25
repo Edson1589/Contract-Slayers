@@ -5,7 +5,7 @@ using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
-    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room, Attributes, Conditions }
+    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room, Attributes, Conditions, Preparation }
 
     public sealed class ExpeditionHud : MonoBehaviour
     {
@@ -102,8 +102,15 @@ namespace ContractSlayers
         public void ShowService(RefugeService service)
         {
             if (!session.IsRefuge || session.Busy || screen != ExpeditionScreen.None) return;
-            Show(service == RefugeService.Contracts ? ExpeditionScreen.Contracts : service == RefugeService.Smith ? ExpeditionScreen.Smith :
-                service == RefugeService.Record ? ExpeditionScreen.Record : ExpeditionScreen.Training);
+            Show(service switch
+            {
+                RefugeService.Contracts => ExpeditionScreen.Contracts,
+                RefugeService.Smith => ExpeditionScreen.Smith,
+                RefugeService.Record => ExpeditionScreen.Record,
+                RefugeService.Training => ExpeditionScreen.Training,
+                RefugeService.Preparation => ExpeditionScreen.Preparation,
+                _ => ExpeditionScreen.None
+            });
         }
         public void Show(ExpeditionScreen value)
         {
@@ -207,7 +214,7 @@ namespace ContractSlayers
             Effect style = busy ? Effect.Steel : screen switch
             {
                 ExpeditionScreen.Main => Effect.Embers,
-                ExpeditionScreen.Contracts => Effect.Parchment,
+                ExpeditionScreen.Contracts or ExpeditionScreen.Preparation => Effect.Parchment,
                 ExpeditionScreen.Smith => Effect.Forge,
                 ExpeditionScreen.Record => Effect.Ink,
                 ExpeditionScreen.Attributes => Effect.Runes,
@@ -344,6 +351,14 @@ namespace ContractSlayers
                     Action(3, confirmTreeReset ? "Confirmar reinicio gratuito" : "Reasignar todos los PM", () =>
                     { if (confirmTreeReset) { session.ResetTree(); confirmTreeReset = false; } else confirmTreeReset = true; }, session.Progression.CanSave, UiSound.Click);
                     Action(4, "Volver al Registro", () => Show(ExpeditionScreen.Record));
+                    break;
+                case ExpeditionScreen.Preparation:
+                    title.text = "MESA DE PREPARACIÓN";
+                    body.text = "Ajusta tu equipo, tus Puntos de Mejora y tu técnica antes de confirmar la expedición.";
+                    Action(0, "Equipo y herrería", () => Show(ExpeditionScreen.Smith));
+                    Action(1, "Árbol de Puntos de Mejora", () => Show(ExpeditionScreen.Attributes));
+                    Action(2, "Registro y técnicas", () => Show(ExpeditionScreen.Record));
+                    Action(3, "Contratos y expedición", () => Show(ExpeditionScreen.Contracts));
                     break;
                 case ExpeditionScreen.Training:
                     title.text = "PRÁCTICA DEL CAZADOR";
