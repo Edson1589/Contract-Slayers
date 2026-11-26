@@ -7,6 +7,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace ContractSlayers.Editor
 {
@@ -62,26 +63,62 @@ namespace ContractSlayers.Editor
                 for (int i = 0; i < expected.Length; i++)
                     Require(((TMP_Text)values.GetArrayElementAtIndex(i).objectReferenceValue).text == expected[i], "Setting readout must match the actual option.");
                 Require(data.FindProperty("materialIcons").arraySize == 5 && data.FindProperty("abilityIcons").arraySize == 8 &&
-                    data.FindProperty("walletValues").arraySize == 8, "Every material, technique and wallet resource must have a distinct binding.");
+                    (view.HasGuildPresentation ? data.FindProperty("techniqueGlyphs").arraySize == 8 && data.FindProperty("nodeGlyphs").arraySize == 20 :
+                        data.FindProperty("walletValues").arraySize == 8), "Materials, techniques and improvement nodes require distinct bindings.");
                 for (int i = 0; i < 3; i++)
                 {
                     var health = canvas.transform.Find("CooperativePanel/Ally" + i + "/Health").GetComponent<UnityEngine.UI.Image>();
                     Require(health.type == UnityEngine.UI.Image.Type.Filled && health.fillMethod == UnityEngine.UI.Image.FillMethod.Horizontal,
                         "Ally life must render the actual fraction, including downed/spectator zero life.");
                 }
+                CheckHudPrompts(canvas.transform, view);
             }
             finally { ReleasePreview(root); EditorSceneManager.ClosePreviewScene(preview); }
             Require(DG.Tweening.DOTween.TotalActiveTweens() == tweens, "Fixtures must release their owned tweens.");
             Require(SceneManager.GetActiveScene() == active && active.isDirty == dirty, "Checks must preserve the user's open scene.");
             Require(!Fusion.NetworkRunner.Instances.Any(), "Checks must not create peers.");
-            Debug.Log("Unified UI checks: PASS - focus entry/preservation/recovery, settings values, five materials/seven implemented techniques/eight resources, unchanged editor scene. No Play Mode or peers.");
+            Debug.Log("Unified UI checks: PASS - focus, settings, resource bindings, station and field prompts, unchanged editor scene. No Play Mode or peers.");
         }
 
-        public static void PreviewHud(Vector2 resolution, string path)
+        private static void CheckHudPrompts(Transform canvas, UiUpgradeView view)
+        {
+            var station = canvas.Find("InteractionHint").GetComponent<TMP_Text>();
+            var field = canvas.Find("PracticeHint").GetComponent<TMP_Text>();
+            view.RenderInteractionPrompt(station, "Tablón de contratos", RefugeService.Contracts);
+            var plaque = station.transform.Find("InteractionPrompt");
+            var title = plaque.Find("Title").GetComponent<TMP_Text>();
+            var glyph = plaque.Find("StationGlyph").GetComponent<Image>();
+            var contractIcon = glyph.sprite;
+            Require(plaque.gameObject.activeSelf && title.text == "Tablón de contratos" &&
+                plaque.Find("Keycap/Key").GetComponent<TMP_Text>().text == "F", "Station prompts must have a separate keycap and action label.");
+            view.RenderInteractionPrompt(station, "Herrería", RefugeService.Smith);
+            Require(glyph.sprite != null && glyph.sprite != contractIcon && title.text == "Herrería", "Changing stations must update the label and emblem.");
+            view.RenderFieldPrompt(field, "DERRIBADO · 18s", "Downed", UiPalette.Warning);
+            var notice = field.transform.Find("FieldPrompt");
+            view.RenderFieldPrompt(field, "DERRIBADO · 17s", "Downed", UiPalette.Warning);
+            Require(notice.gameObject.activeSelf && notice.Find("Title").GetComponent<TMP_Text>().text == "DERRIBADO · 17s" &&
+                notice.Find("Accent").GetComponent<Image>().color == UiPalette.Warning, "Warning prompts must update their countdown and carry the warning accent.");
+            Require(plaque.GetComponentsInChildren<Graphic>(true).Concat(notice.GetComponentsInChildren<Graphic>(true)).All(graphic => !graphic.raycastTarget),
+                "Prompt decorations must never consume pointer input.");
+            view.RenderFieldPrompt(field, null, null, UiPalette.Gold);
+            view.RenderInteractionPrompt(station, null, default);
+            Require(!plaque.gameObject.activeSelf && !notice.gameObject.activeSelf, "Empty prompts must hide their full surface.");
+            view.RenderInteractionPrompt(station, "Mesa de preparación", RefugeService.Preparation);
+            Require(plaque.gameObject.activeSelf && station.transform.Find("InteractionPrompt") == plaque && title.text == "Mesa de preparación",
+                "Reopening a prompt must reuse the same plaque.");
+            view.RenderRefugeControls(true);
+            var controls = canvas.Find("ControlsBand/Bindings");
+            Require(controls.GetComponentsInChildren<TMP_Text>().Length == 8 &&
+                controls.GetComponentsInChildren<Graphic>().All(graphic => !graphic.raycastTarget), "The refuge band must render four passive control pairs.");
+        }
+
+        public static void PreviewHud(Vector2 resolution, string path, bool refuge = false)
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "HUD preview requires Edit Mode.");
+            var active = SceneManager.GetActiveScene();
             var scene = EditorSceneManager.NewPreviewScene();
             GameObject root = null;
+            RawImage backdrop = null;
             try
             {
                 root = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath), scene);
@@ -111,7 +148,7 @@ namespace ContractSlayers.Editor
                 boss.Find("BossCue").GetComponent<TMP_Text>().text = "[O] IMPACTO · SAL DE LA FRANJA";
                 boss.Find("DummyHealth").GetComponent<UnityEngine.UI.Slider>().value = .6f;
                 boss.Find("BossPosture").GetComponent<UnityEngine.UI.Slider>().value = .55f;
-                canvas.transform.Find("InteractionHint").GetComponent<TMP_Text>().text = "F · AUXILIAR CAZADOR";
+                var view = canvas.GetComponent<UiUpgradeView>();
                 var coop = canvas.transform.Find("CooperativePanel"); coop.Find("CooperativeStatus").gameObject.SetActive(false);
                 for (int i = 0; i < 3; i++)
                 {
@@ -119,6 +156,20 @@ namespace ContractSlayers.Editor
                     ally.Find("Name").GetComponent<TMP_Text>().text = "CAZADOR " + (i + 2);
                     ally.Find("State").GetComponent<TMP_Text>().text = i == 1 ? "DERRIBADO 18s · AUXILIO 40%" : i == 2 ? "ESPECTADOR" : "EN PIE";
                     ally.Find("Health").GetComponent<UnityEngine.UI.Image>().fillAmount = i == 0 ? .8f : 0;
+                }
+                var field = canvas.transform.Find("PracticeHint").GetComponent<TMP_Text>();
+                if (refuge)
+                {
+                    boss.gameObject.SetActive(false);
+                    coop.gameObject.SetActive(false);
+                    view.RenderRefugeControls(true);
+                    view.RenderInteractionPrompt(canvas.transform.Find("InteractionHint").GetComponent<TMP_Text>(), "Tablón de contratos", RefugeService.Contracts);
+                    view.RenderFieldPrompt(field, "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador.", "SavePending", UiPalette.Warning);
+                    backdrop = UiPresentationChecks.PreviewRefuge(active, canvas, resolution);
+                }
+                else
+                {
+                    view.RenderFieldPrompt(field, "DERRIBADO · 18s · Espera el auxilio de un aliado.", "Downed", UiPalette.Warning);
                 }
                 var cameraObject = new GameObject("HudPreviewCamera", typeof(Camera)); SceneManager.MoveGameObjectToScene(cameraObject, scene);
                 var capture = cameraObject.GetComponent<Camera>(); capture.enabled = false;
@@ -136,7 +187,12 @@ namespace ContractSlayers.Editor
                 { text.ForceMeshUpdate(); Require(!text.isTextOverflowing, "HUD text overflows: " + text.name); }
                 UiSmithChecks.Capture(capture, resolution, path);
             }
-            finally { ReleasePreview(root); EditorSceneManager.ClosePreviewScene(scene); }
+            finally
+            {
+                if (backdrop != null) RenderTexture.ReleaseTemporary((RenderTexture)backdrop.texture);
+                ReleasePreview(root);
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
         }
 
         private static void Require(bool condition, string message)

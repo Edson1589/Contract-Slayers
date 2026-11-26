@@ -10,6 +10,12 @@ namespace ContractSlayers
         public static readonly Color Paper = Hex("EFE8DA");
         public static readonly Color Muted = Hex("ADB4BD");
         public static readonly Color Blood = Hex("702F39");
+        public static readonly Color ParchmentInk = Hex("2C2018");
+        public static readonly Color Verdigris = Hex("9FC39C");
+        public static readonly Color Copper = Hex("D28F65");
+        public static readonly Color SteelBlue = Hex("82AFD0");
+        public static readonly Color Violet = Hex("BA9ADB");
+        public static readonly Color Warning = Hex("E3A49D");
 
         public static UnityEngine.UI.ColorBlock ButtonColors(bool primary)
         {

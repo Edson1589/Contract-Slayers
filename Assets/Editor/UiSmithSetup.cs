@@ -15,6 +15,7 @@ namespace ContractSlayers.Editor
         [MenuItem("Contract Slayers/UI/Apply Smithy Presentation")]
         public static void Apply()
         {
+            if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationSetup.BindArt(); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Smithy setup requires Edit Mode.");
             UiIllustratedSetup.CreateSmithArt();
             var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
@@ -116,6 +117,7 @@ namespace ContractSlayers.Editor
 
         public static void ConfigureHeathOption(UiUpgradeView view)
         {
+            if (view.HasGuildPresentation) return;
             var data = new SerializedObject(view);
             var smith = ((GameObject)data.FindProperty("smith").objectReferenceValue).transform;
             Text(smith, "VariantHeading", "02  /  ESPADAS", 800, -122, 410, 32, 21, Gold, true);

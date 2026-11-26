@@ -16,6 +16,7 @@ namespace ContractSlayers.Editor
         [MenuItem("Contract Slayers/UI/Apply Unified Art Direction")]
         public static void Apply()
         {
+            if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationSetup.BindArt(); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Art direction requires Edit Mode.");
             for (int i = 0; i < SceneManager.sceneCount; i++)
                 Require(!SceneManager.GetSceneAt(i).isDirty, "Save open scenes before applying art direction.");

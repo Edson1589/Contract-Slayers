@@ -18,6 +18,7 @@ namespace ContractSlayers.Editor
         [MenuItem("Contract Slayers/UI/Validate Smithy Presentation (Edit Mode)")]
         public static void Run()
         {
+            if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationChecks.Run(ExpeditionScreen.Smith); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Smithy checks require Edit Mode.");
             var scene = SceneManager.GetActiveScene(); bool dirty = scene.isDirty;
             var profile = new PlayerProfile();

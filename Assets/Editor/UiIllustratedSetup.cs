@@ -16,6 +16,7 @@ namespace ContractSlayers.Editor
         [MenuItem("Contract Slayers/UI/Apply Menu Spacing")]
         public static void ApplyMenuSpacing()
         {
+            if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationSetup.BindArt(); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Menu spacing requires Edit Mode.");
             var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
             try
@@ -46,6 +47,7 @@ namespace ContractSlayers.Editor
         [MenuItem("Contract Slayers/UI/Apply Illustrated Upgrade")]
         public static void Apply()
         {
+            if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationSetup.BindArt(); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Edit mode only.");
             for (int i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
                 Require(!UnityEngine.SceneManagement.SceneManager.GetSceneAt(i).isDirty, "Save open scenes before upgrading UI.");
@@ -70,6 +72,7 @@ namespace ContractSlayers.Editor
 
         public static void Style(Canvas canvas)
         {
+            if (canvas.GetComponent<UiUpgradeView>() is UiUpgradeView themed && themed.HasGuildPresentation) return;
             var root = canvas.transform;
             var view = canvas.GetComponent<UiUpgradeView>() ?? canvas.gameObject.AddComponent<UiUpgradeView>();
             var menu = root.Find("ExpeditionMenu");
@@ -367,7 +370,7 @@ namespace ContractSlayers.Editor
                     skin.enabled = false;
                 }
                 var renderers = model.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled && r.gameObject.activeInHierarchy &&
-                    r.GetComponent<TMP_Text>() == null && r.name != "AshSurface" && !r.name.StartsWith("SectorLabel")).ToArray();
+                    r.GetComponent<TMP_Text>() == null && r.name != "AshSurface" && r.name != "StateCue" && !r.name.StartsWith("SectorLabel")).ToArray();
                 Require(renderers.Length > 0, "Portrait has no mesh: " + name);
                 foreach (var r in model.GetComponentsInChildren<Renderer>(true)) if (!renderers.Contains(r)) r.enabled = false;
                 var bounds = renderers[0].bounds; foreach (var r in renderers) bounds.Encapsulate(r.bounds);
@@ -561,6 +564,7 @@ namespace ContractSlayers.Editor
         [MenuItem("Contract Slayers/UI/Validate Illustrated Upgrade (Edit Mode)")]
         public static void Check()
         {
+            if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationChecks.Run(); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Edit mode only.");
             Require(UiUpgradeView.CooldownFraction(ActiveAbility.Impulso, 25) == 1 && UiUpgradeView.CooldownFraction(ActiveAbility.Aliento, 15) == .5f &&
                 UiUpgradeView.CooldownFraction(ActiveAbility.Desafio, 0) == 0 && UiUpgradeView.CooldownFraction(ActiveAbility.Impulso, -1) == 0,
@@ -675,7 +679,14 @@ namespace ContractSlayers.Editor
                 foreach (var fitter in menu.GetComponentsInChildren<UnityEngine.UI.ContentSizeFitter>())
                     UnityEngine.UI.LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)fitter.transform);
                 Canvas.ForceUpdateCanvases();
-                if (screen == ExpeditionScreen.Contracts)
+                if (view.HasGuildPresentation)
+                {
+                    Require(menu.Find("ScreenContent/" + screen) != null, "The redesigned page must render.");
+                    var studio = typeof(UiUpgradeView).GetField("previewStage", flags).GetValue(view);
+                    if (studio != null)
+                        studio.GetType().GetMethod("Draw", flags).Invoke(studio, new object[] { 8f, true });
+                }
+                else if (screen == ExpeditionScreen.Contracts)
                 {
                     hud.BrowseContract(contractIndex);
                     Require(session.Contract.Id == contractBefore && profileBefore == JsonUtility.ToJson(progression.Profile), "Browsing must not propose a contract or change a profile.");
@@ -683,12 +694,12 @@ namespace ContractSlayers.Editor
                     var values = new SerializedObject(view).FindProperty("walletValues");
                     Require(((TMP_Text)values.GetArrayElementAtIndex(0).objectReferenceValue).text == progression.Profile.Coins.ToString(), "Wallet must show the current balance, not expected payment.");
                 }
-                if (screen == ExpeditionScreen.Main)
+                if (!view.HasGuildPresentation && screen == ExpeditionScreen.Main)
                 {
                     CheckRegions((RectTransform)menu.Find("IllustratedGallery"), new[] { "Portrait", "Caption" });
                     CheckRegions((RectTransform)menu, new[] { "Title", "Description", "Actions", "IllustratedGallery" });
                 }
-                if (screen == ExpeditionScreen.Options)
+                if (!view.HasGuildPresentation && screen == ExpeditionScreen.Options)
                 {
                     var options = (RectTransform)menu.Find("Options");
                     foreach (var slider in options.GetComponentsInChildren<UnityEngine.UI.Slider>())
@@ -699,7 +710,7 @@ namespace ContractSlayers.Editor
                     CheckRegions(options, new[] { "Slider0", "Slider1", "Slider2", "Slider3", "Slider4", "InterfaceVolume", "InvertY", "ReducedMotion" });
                     UiSmithChecks.Inset(options, (RectTransform)options.Find("ReducedMotion"), 16);
                 }
-                if (screen == ExpeditionScreen.Smith)
+                if (!view.HasGuildPresentation && screen == ExpeditionScreen.Smith)
                 {
                     Require(!menu.Find("Description").gameObject.activeSelf && !menu.Find("IllustratedGallery").gameObject.activeSelf, "Smith must use its dedicated resource and recipe panels.");
                     CheckRegions((RectTransform)menu.Find("SmithPanel"), new[] { "Wallet", "Equipment0", "Equipment1", "Variants", "StatusPlate" });
@@ -735,6 +746,8 @@ namespace ContractSlayers.Editor
             }
             finally
             {
+                if (root != null && root.GetComponentInChildren<UiUpgradeView>(true) is UiUpgradeView view)
+                    typeof(UiUpgradeView).GetMethod("ReleasePreviews", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(view, null);
                 UiArtDirectionChecks.ReleasePreview(root);
                 preview.Cleanup();
                 string absolute = Path.GetFullPath(fixture);

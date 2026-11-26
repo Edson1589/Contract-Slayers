@@ -61,6 +61,7 @@ namespace ContractSlayers
 
         public static UiSurfaceEffect Attach(RectTransform target, string name)
         {
+            if (target.Find(name) is Transform existing && existing.TryGetComponent<UiSurfaceEffect>(out var reused)) return reused;
             var layer = new GameObject(name, typeof(RectTransform), typeof(UiSurfaceEffect));
             layer.layer = target.gameObject.layer;
             var effect = layer.GetComponent<UiSurfaceEffect>();

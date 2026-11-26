@@ -10,11 +10,13 @@ namespace ContractSlayers.Editor
         private static readonly Color Gold = UiPalette.Gold, Paper = UiPalette.Paper, Muted = UiPalette.Muted, Steel = UiPalette.Steel;
         private static TMP_FontAsset Heading => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/07_UI/Fonts/Oswald SDF.asset");
         private static TMP_FontAsset Body => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
-        private static readonly string[] NodeIcons = { "Sword", "Might", "Shield", "Sword", "AshSword", "Shield", "Challenge", "Shield", "Breath", "Challenge", "Flask", "Breath", "Breath", "Fang", "Breath", "Experience", "Might", "Flask", "Ring", "Experience" };
+        internal static readonly string[] NodeIcons = { "Sword", "Might", "Shield", "Sword", "AshSword", "Shield", "Challenge", "Shield", "Breath", "Challenge", "Flask", "Breath", "Breath", "Fang", "Breath", "Experience", "Might", "Flask", "Ring", "Experience" };
+        internal static readonly string[] TechniqueIcons = { "Might", "Breath", "Challenge", "AshSword", "Fang", "Shield", "Sword", "Crown" };
 
         [MenuItem("Contract Slayers/UI/Apply Hunter Journal Presentation")]
         public static void Apply()
         {
+            if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationSetup.BindArt(); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Journal styling requires Edit Mode.");
             UiIllustratedSetup.CreateJournalArt();
             var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
@@ -189,6 +191,7 @@ namespace ContractSlayers.Editor
 
         public static void ConfigureHeathTechnique(UiUpgradeView view)
         {
+            if (view.HasGuildPresentation) return;
             var data = new SerializedObject(view);
             var root = ((GameObject)data.FindProperty("recordPanel").objectReferenceValue).transform.Find("TechniqueDossier");
             ConfigureTechniqueChoices(root, data);
@@ -207,7 +210,7 @@ namespace ContractSlayers.Editor
         private static void ConfigureTechniqueChoices(Transform techniques, SerializedObject data)
         {
             var choices = data.FindProperty("recordTechniques"); choices.arraySize = 8;
-            string[] glyphs = { "Might", "Breath", "Challenge", "AshSword", "Fang", "Shield", "Sword", "Crown" };
+            var glyphs = TechniqueIcons;
             for (int i = 0; i < 8; i++)
             {
                 var choice = Choice(techniques, "JournalTechnique" + i, glyphs[i], 24 + i % 4 * 106, -58 - i / 4 * 114, 80, 106, choices.GetArrayElementAtIndex(i));

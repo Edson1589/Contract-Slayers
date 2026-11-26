@@ -29,7 +29,7 @@ namespace ContractSlayers.Editor
                 CheckPersonalResults(directory);
                 CheckClosure(Path.Combine(directory, "closure.json"));
                 CheckPresentation();
-                CheckResultPages(Path.Combine(directory, "ui.json"));
+                CheckResultScroll(Path.Combine(directory, "ui.json"));
                 Check(Marshal.SizeOf(typeof(HuntResultMessage)) + 32 <= RpcAttribute.MaxPayloadSize &&
                     Marshal.SizeOf(typeof(RoomMember)) + 32 <= RpcAttribute.MaxPayloadSize, "Result and loadout must fit Fusion RPCs.");
                 CooperationChecks.ValidatePhase3A();
@@ -197,7 +197,7 @@ namespace ContractSlayers.Editor
                 "Retain the existing ally and rescue HUD.");
         }
 
-        private static void CheckResultPages(string path)
+        private static void CheckResultScroll(string path)
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             var preview = EditorSceneManager.NewPreviewScene();
@@ -211,6 +211,11 @@ namespace ContractSlayers.Editor
                 var receipt = Receipt(progression.Profile, Guid.NewGuid().ToString("N"), Contributor(4, 1f / 60));
                 typeof(TrialSession).GetProperty(nameof(TrialSession.ConfirmedResult)).SetValue(session, receipt);
                 var canvas = root.GetComponentInChildren<Canvas>(true);
+                canvas.renderMode = RenderMode.WorldSpace;
+                canvas.GetComponent<UnityEngine.UI.CanvasScaler>().enabled = false;
+                var canvasRect = (RectTransform)canvas.transform;
+                canvasRect.sizeDelta = new Vector2(1920, 1080);
+                canvasRect.localScale = Vector3.one;
                 var hud = canvas.GetComponent<ExpeditionHud>();
                 var view = canvas.GetComponent<UiUpgradeView>();
                 typeof(ExpeditionHud).GetField("screen", flags).SetValue(hud, ExpeditionScreen.Result);
@@ -219,20 +224,24 @@ namespace ContractSlayers.Editor
                 foreach (Transform child in canvas.transform) child.gameObject.SetActive(child.name == "ExpeditionMenu");
                 var member = new RoomMember { Participant = true, EligibilityFailures = HuntEligibilityFailure.ContributionWindow | HuntEligibilityFailure.BaseMinimum };
                 typeof(TrialSession).GetProperty(nameof(TrialSession.Status)).SetValue(session,
-                    string.Join("\n", Enumerable.Range(1, 4).Select(i => "Cazador " + i + ": " + ExpeditionHud.MemberResultDescription(member, AttemptPhase.Victory))));
+                    string.Join("\n\n", Enumerable.Range(1, 4).Select(i => "Cazador " + i + "\n" +
+                        ExpeditionHud.MemberResultDescription(member, AttemptPhase.Victory) + "\n" +
+                        ExpeditionHud.EligibilityDescription(member.EligibilityFailures, true))));
                 typeof(ExpeditionHud).GetMethod("RenderScreen", flags).Invoke(hud, null);
-                var label = (TMP_Text)typeof(ExpeditionHud).GetField("body", flags).GetValue(hud);
+                canvas.transform.Find("ExpeditionMenu").GetComponent<UiPanelMotion>().Advance(1);
+                var details = canvas.transform.Find("ExpeditionMenu/ScreenContent/Result/Receipt/Details");
+                var log = details.GetComponent<UnityEngine.UI.ScrollRect>();
+                var label = log.content.GetComponentInChildren<TMP_Text>();
                 var buttons = (UnityEngine.UI.Button[])typeof(ExpeditionHud).GetField("actions", flags).GetValue(hud);
-                Check(label.overflowMode == TextOverflowModes.Page && label.textInfo.pageCount > 1 && buttons[4].gameObject.activeSelf,
-                    "Four personal result explanations must expose additional pages, not truncate text.");
-                int pages = label.textInfo.pageCount;
-                for (int page = 1; page <= pages; page++)
-                {
-                    Check(label.pageToDisplay == page, "The existing action must visit every result page.");
-                    buttons[4].onClick.Invoke();
-                }
-                Check(label.pageToDisplay == 1 && !buttons[0].interactable && buttons[2].interactable,
-                    "Pagination wraps, leaving the pending-save action accessible after room closure.");
+                Canvas.ForceUpdateCanvases();
+                Check(label.text.Contains("Cazador 4") && log.content.rect.height > log.viewport.rect.height &&
+                    log.viewport.GetComponent<UnityEngine.UI.RectMask2D>() != null && log.verticalScrollbar != null,
+                    "Four personal result explanations must be accessible in the scrolling receipt.");
+                log.verticalNormalizedPosition = 0;
+                Check(!buttons[0].interactable && buttons[2].interactable,
+                    "Pending-save action stays accessible after room closure.");
+                Check(log.verticalNormalizedPosition < .01f,
+                    "The final result detail must be reachable. Scroll position: " + log.verticalNormalizedPosition);
                 Check((bool)typeof(ExpeditionHud).GetMethod("IsFinished", flags).Invoke(hud, null), "A received result stays visible without a runner or boss.");
             }
             finally { UiArtDirectionChecks.ReleasePreview(root); EditorSceneManager.ClosePreviewScene(preview); }

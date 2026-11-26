@@ -18,6 +18,12 @@ namespace ContractSlayers.Editor
         [MenuItem("Contract Slayers/UI/Validate Hunter Journal (Edit Mode)")]
         public static void Run()
         {
+            if (UiPresentationSetup.UsesGuildPresentation())
+            {
+                UiPresentationChecks.Run(ExpeditionScreen.Record);
+                UiPresentationChecks.Run(ExpeditionScreen.Attributes);
+                return;
+            }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Journal checks require Edit Mode.");
             var scene = SceneManager.GetActiveScene(); bool dirty = scene.isDirty;
             var profile = new PlayerProfile();

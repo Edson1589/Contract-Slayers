@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
-    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room, Attributes, Conditions, Preparation }
+    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room, Attributes, Conditions, Preparation, Help, Inventory, ContractDetails }
 
     public sealed class ExpeditionHud : MonoBehaviour
     {
@@ -30,7 +31,7 @@ namespace ContractSlayers
         [SerializeField] private GameObject[] gameplayHud;
         [SerializeField] private TMP_InputField roomCodeInput;
         private ExpeditionScreen screen;
-        private ExpeditionScreen optionsReturn;
+        private readonly Stack<ExpeditionScreen> menuHistory = new();
         private bool changing;
         private bool wasBusy;
         private bool wasReady;
@@ -51,19 +52,17 @@ namespace ContractSlayers
             RenderScreen();
         }
         private bool confirmTreeReset;
-        private int resultPage = 1;
         private int renderedActions;
         private TextOverflowModes defaultOverflow;
         private UiFeedback feedback;
         private UiUpgradeView presentation;
         private UnityEngine.UI.Toggle motionToggle;
-        private UiSurfaceEffect interactionEffect, practiceEffect;
-        private string previousInteraction, previousPractice;
         public ExpeditionScreen Screen => screen;
         public int SelectedTreeNode => treeNode;
         public int SelectedRecordBoss => recordBoss;
         public int SelectedTechnique => selectedAbility;
         public bool ConfirmingTreeReset => confirmTreeReset;
+        internal bool HasParentPage => menuHistory.Count > 0 || screen == ExpeditionScreen.Join;
 
         private void Awake()
         {
@@ -80,7 +79,18 @@ namespace ContractSlayers
             if (interfaceVolume != null) interfaceVolume.onValueChanged.AddListener(value =>
             { session.Options.InterfaceVolume = value; presentation?.RenderOptions(session.Options); feedback?.Play(UiSound.Click); });
             invert.onValueChanged.AddListener(value => { session.Options.InvertY = value; ApplyOptions(); });
-            back.onClick.AddListener(() => Show(screen == ExpeditionScreen.Options ? optionsReturn : ExpeditionScreen.None));
+            roomCodeInput.characterLimit = 6;
+            roomCodeInput.onValidateInput += (_, _, character) =>
+            {
+                char letter = char.ToUpperInvariant(character);
+                return PrivateRoomRules.Alphabet.IndexOf(letter) >= 0 ? letter : '\0';
+            };
+            roomCodeInput.onValueChanged.AddListener(value =>
+            {
+                roomCodeInput.SetTextWithoutNotify(PrivateRoomRules.NormalizeCode(value));
+                if (screen == ExpeditionScreen.Join && !session.Busy) RenderScreen();
+            });
+            back.onClick.AddListener(GoBack);
             Show(ExpeditionScreen.Main);
         }
 
@@ -114,10 +124,28 @@ namespace ContractSlayers
         }
         public void Show(ExpeditionScreen value)
         {
+            menuHistory.Clear();
+            ShowScreen(value);
+        }
+
+        internal void OpenPage(ExpeditionScreen value)
+        {
+            if (screen == value || session.Busy) return;
+            menuHistory.Push(screen);
+            ShowScreen(value);
+        }
+
+        internal void GoBack()
+        {
+            ShowScreen(menuHistory.Count > 0 ? menuHistory.Pop() :
+                screen == ExpeditionScreen.Join || !session.IsRunning ? ExpeditionScreen.Main : ExpeditionScreen.None);
+        }
+
+        private void ShowScreen(ExpeditionScreen value)
+        {
             if (value == ExpeditionScreen.Conditions) value = ExpeditionScreen.Contracts;
             if (screen != value)
             {
-                resultPage = 1;
                 var events = UnityEngine.EventSystems.EventSystem.current;
                 var selected = events != null ? events.currentSelectedGameObject : null;
                 if (selected != null && selected.transform.IsChildOf(panel.transform)) events.SetSelectedGameObject(null);
@@ -132,15 +160,16 @@ namespace ContractSlayers
             RenderScreen();
         }
 
-        private void OpenOptions() { optionsReturn = screen; Show(ExpeditionScreen.Options); }
+        private void OpenOptions() => OpenPage(ExpeditionScreen.Options);
+        internal void RefreshMenu() => RenderScreen();
         private void FocusMenu(UnityEngine.EventSystems.EventSystem events)
         {
             if (events == null || screen == ExpeditionScreen.None || session.Busy) return;
             var current = events.currentSelectedGameObject;
             if (current != null && current.activeInHierarchy && current.transform.IsChildOf(panel.transform) &&
                 current.TryGetComponent<UnityEngine.UI.Selectable>(out var selected) && selected.IsInteractable()) return;
-            UnityEngine.UI.Selectable first = screen == ExpeditionScreen.Options ? horizontal :
-                screen == ExpeditionScreen.Join ? roomCodeInput : null;
+            UnityEngine.UI.Selectable first = presentation?.PreferredFocus(screen) ??
+                (screen == ExpeditionScreen.Join ? roomCodeInput : screen == ExpeditionScreen.Options && horizontal.gameObject.activeInHierarchy ? horizontal : null);
             if (first == null)
                 foreach (var action in actions)
                     if (action.gameObject.activeInHierarchy && action.IsInteractable()) { first = action; break; }
@@ -174,7 +203,7 @@ namespace ContractSlayers
             if (screen != ExpeditionScreen.Contracts || session.Busy || index < 0 || index >= session.Contracts.Length) return;
             contractIndex = index;
             feedback?.Play(UiSound.Contract);
-            RenderScreen();
+            OpenPage(ExpeditionScreen.ContractDetails);
         }
         private void Action(int index, string label, Action callback, bool enabled = true, UiSound cue = UiSound.Click)
         {
@@ -184,7 +213,7 @@ namespace ContractSlayers
             button.GetComponentInChildren<TMP_Text>().text = label;
             button.interactable = enabled && !session.Busy;
             bool profileAction = cue == UiSound.Purchase || cue == UiSound.Confirm &&
-                (screen == ExpeditionScreen.Record || screen == ExpeditionScreen.Attributes);
+                (screen == ExpeditionScreen.Record || screen == ExpeditionScreen.Attributes || screen == ExpeditionScreen.Smith);
             var presentation = button.GetComponent<UiControlFeedback>();
             if (presentation != null)
             {
@@ -204,6 +233,7 @@ namespace ContractSlayers
                     bool saved = previousProfile != session.Progression.Profile;
                     feedback?.Notify(saved ? cue : UiSound.Error, session.Progression.Message);
                     presentation?.Pulse(!saved, cue);
+                    if (saved && screen == ExpeditionScreen.Smith) this.presentation?.PlayForgeAccent();
                 }
             });
         }
@@ -214,9 +244,9 @@ namespace ContractSlayers
             Effect style = busy ? Effect.Steel : screen switch
             {
                 ExpeditionScreen.Main => Effect.Embers,
-                ExpeditionScreen.Contracts or ExpeditionScreen.Preparation => Effect.Parchment,
+                ExpeditionScreen.Contracts or ExpeditionScreen.ContractDetails or ExpeditionScreen.Preparation => Effect.Parchment,
                 ExpeditionScreen.Smith => Effect.Forge,
-                ExpeditionScreen.Record => Effect.Ink,
+                ExpeditionScreen.Record or ExpeditionScreen.Inventory => Effect.Ink,
                 ExpeditionScreen.Attributes => Effect.Runes,
                 ExpeditionScreen.Join or ExpeditionScreen.Room => Effect.Frost,
                 ExpeditionScreen.Pause => Effect.Smoke,
@@ -230,10 +260,8 @@ namespace ContractSlayers
             else panel.SetActive(screen != ExpeditionScreen.None || busy);
             optionsPanel.SetActive(screen == ExpeditionScreen.Options && !busy);
             if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !busy);
-            ((RectTransform)actions[0].transform.parent).anchoredPosition = new Vector2(-35, screen == ExpeditionScreen.Join ? -260 : -160);
             body.enableAutoSizing = true;
-            body.overflowMode = screen == ExpeditionScreen.Result ? TextOverflowModes.Page : defaultOverflow;
-            body.pageToDisplay = resultPage;
+            body.overflowMode = defaultOverflow;
             body.fontSizeMax = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions || screen == ExpeditionScreen.Record ? 22 : 24;
             body.fontSizeMin = 18;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
@@ -256,22 +284,22 @@ namespace ContractSlayers
                     if (session.Progression != null) body.text += "\n\n" + session.Progression.Message;
                     Action(0, "Jugar solo", () => { session.StartSession(); feedback?.WatchConnection(); });
                     Action(1, "Crear sala privada", () => { session.CreatePrivateRoom(); feedback?.WatchConnection(); });
-                    Action(2, "Unirse mediante código", () => Show(ExpeditionScreen.Join));
+                    Action(2, "Unirse mediante código", () => OpenPage(ExpeditionScreen.Join));
                     Action(3, "Opciones", OpenOptions);
                     Action(4, session.PendingVictory ? "Reintentar guardado pendiente" : "Salir",
                         session.PendingVictory ? session.RetryProfileSave : session.QuitApplication);
                     break;
                 case ExpeditionScreen.Join:
                     title.text = "UNIRSE A SALA PRIVADA";
-                    body.text = "Pide al anfitrión el código de seis caracteres.\nAmbos equipos deben usar la misma versión del juego y región.\n\n" + session.Status;
-                    Action(0, "Conectar", () => { session.JoinPrivateRoom(roomCodeInput.text); feedback?.WatchConnection(); });
-                    Action(1, "Volver al menú", () => Show(ExpeditionScreen.Main));
+                    body.text = "Introduce el código de seis caracteres del anfitrión. Ambos deben usar la misma versión y región.";
+                    string code = PrivateRoomRules.NormalizeCode(roomCodeInput.text);
+                    Action(0, "Conectar", () => { session.JoinPrivateRoom(code); feedback?.WatchConnection(); }, PrivateRoomRules.ValidCode(code));
                     break;
                 case ExpeditionScreen.Room:
                     title.text = "SALA PRIVADA";
                     body.text = session.RoomDescription() + "\n\n" + contract.DisplayName + "\n" + session.ConditionDescription + "\nPago individual: " + session.ExpectedReward +
                         "\n\n" + (session.PartyReady ? "TODOS LISTOS" : "El anfitrión propone y todos confirman.") + "\n\n" + session.Status;
-                    Action(0, "Tablón de contratos", () => Show(ExpeditionScreen.Contracts), session.IsRefuge);
+                    Action(0, "Tablón de contratos", () => OpenPage(ExpeditionScreen.Contracts), session.IsRefuge);
                     Action(1, "Confirmar preparación", session.ConfirmPreparation, session.IsRefuge && session.ContractProposed, UiSound.Confirm);
                     Action(2, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.IsRefuge && session.PartyReady);
                     Action(3, "Continuar", () => Show(ExpeditionScreen.None));
@@ -279,12 +307,12 @@ namespace ContractSlayers
                     break;
                 case ExpeditionScreen.Pause:
                     title.text = "EXPEDICIÓN";
-                    body.text = "La simulación continúa con el menú abierto.\n\nWASD: mover · Ratón: cámara · Central: fijar\nLMB: ligero · Shift+LMB: pesado\nEspacio: esquiva · RMB: bloqueo/parry\nQ: curación · E: habilidad equipada\nF: interactuar · Esc: cerrar\n\n" + session.Status;
+                    body.text = "La simulación continúa con el menú abierto.";
                     Action(0, "Continuar", () => Show(ExpeditionScreen.None));
                     Action(1, "Opciones", OpenOptions);
                     if (session.IsRefuge)
                     {
-                        Action(2, "Práctica inicial", () => Show(ExpeditionScreen.Training));
+                        Action(2, "Práctica inicial", () => OpenPage(ExpeditionScreen.Training));
                         Action(3, "Restaurar cazador y entrenamiento", input.RequestReset);
                     }
                     else
@@ -292,73 +320,73 @@ namespace ContractSlayers
                         Action(2, "Abandonar contrato", session.AbandonAttempt, session.IsHost && session.PaymentsSaved);
                         Action(3, "Reintentar desde la zona segura", session.RetryExpedition, session.CanResetAttempt);
                     }
-                    if (session.IsOnline) Action(4, "Sala / participantes / salir", () => Show(ExpeditionScreen.Room));
+                    if (session.IsOnline) Action(4, "Sala y participantes", () => OpenPage(ExpeditionScreen.Room));
                     break;
                 case ExpeditionScreen.Contracts:
-                    var viewed = session.Contracts.Length > 0 ? session.Contracts[contractIndex % session.Contracts.Length] : contract;
                     title.text = "TABLÓN DE CONTRATOS";
-                    body.text = $"FICHA {contractIndex + 1}/{session.Contracts.Length} · {viewed.DisplayName}\nArena: {viewed.ArenaDisplayName}\nAcceso: {CampaignRules.Requirements(viewed.BossNumber, 0)}\n" +
-                        (CampaignRules.Eligible(session.Progression.Profile, viewed.Id) ? "Requisitos personales cumplidos." : "BLOQUEADO: faltan requisitos personales.") +
-                        (viewed.IsAvailable ? "\nEncuentro disponible." : "\nEncuentro pendiente de implementación.") +
-                        (session.Progression.Profile.Seals.Contains(CampaignRules.BossIds[viewed.BossNumber - 1]) ? "\nCOMPLETADO · Repetible" : "") +
-                        $"\nPAGO: {viewed.ExpectedReward}\n\nPROPUESTA: {contract.DisplayName}\n" +
-                        session.ConditionDescription + "\nPago individual: " + session.ExpectedReward + "\n" +
-                        (session.PartyReady ? "LISTOS PARA PARTIR" : "Falta confirmar preparación.") + "\n" +
-                        (session.IsOnline ? session.RoomDescription(false) : Wallet(session.Progression.Profile));
-                    Action(0, "Ficha anterior", () => contractIndex = (contractIndex + session.Contracts.Length - 1) % session.Contracts.Length, session.Contracts.Length > 0, UiSound.Contract);
-                    Action(1, "Ficha siguiente", () => contractIndex = (contractIndex + 1) % session.Contracts.Length, session.Contracts.Length > 0, UiSound.Contract);
-                    Action(2, "Proponer esta ficha", () => session.SelectContract(viewed.Id), session.IsHost && session.IsRefuge, UiSound.Contract);
+                    break;
+                case ExpeditionScreen.ContractDetails:
+                    var viewed = session.Contracts.Length > 0 ? session.Contracts[contractIndex % session.Contracts.Length] : contract;
+                    title.text = viewed.Boss.DisplayName;
+                    Action(2, "Proponer contrato", () => session.SelectContract(viewed.Id), session.IsHost && session.IsRefuge &&
+                        viewed.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, viewed.Id), UiSound.Contract);
                     Action(3, "Confirmar propuesta", session.ConfirmPreparation, session.ContractProposed && contract.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, contract.Id), UiSound.Confirm);
                     Action(4, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.PartyReady && contract.IsAvailable && session.Progression.CanSave);
                     break;
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
-                    body.text = SmithDescription(session.Progression.Profile) + "\n\n" + session.Progression.Message;
-                    var firstSlot = EquipmentRules.SmithSlot(SmithVariant, 0);
-                    var secondSlot = EquipmentRules.SmithSlot(SmithVariant, 1);
-                    int nextSword = EquipmentRules.Rank(session.Progression.Profile, firstSlot) + 1, nextShield = EquipmentRules.Rank(session.Progression.Profile, secondSlot) + 1;
-                    Action(0, $"Confirmar {EquipmentRules.SlotName(firstSlot)} R{nextSword}", () => session.BuyUpgrade(firstSlot, nextSword), CanBuy(session.Progression.Profile, firstSlot) && session.Progression.CanSave, UiSound.Purchase);
-                    Action(1, $"Confirmar {EquipmentRules.SlotName(secondSlot)} R{nextShield}", () => session.BuyUpgrade(secondSlot, nextShield), CanBuy(session.Progression.Profile, secondSlot) && session.Progression.CanSave, UiSound.Purchase);
-                    int recipeBoss = SmithVariant + 1;
-                    bool variantOwned = EquipmentRules.PieceOwned(session.Progression.Profile, recipeBoss);
-                    bool variantEquipped = EquipmentRules.PieceEquipped(session.Progression.Profile, recipeBoss);
-                    Action(2, "Fabricar " + EquipmentRules.PieceNames[SmithVariant], () => session.CraftBossPiece(recipeBoss), !variantOwned && session.Progression.CanSave &&
-                        session.Progression.Profile.Recipes.Contains(CampaignRules.BossIds[SmithVariant]) && session.Progression.Profile.Coins >= 140 && EquipmentRules.Material(session.Progression.Profile, recipeBoss) >= 2, UiSound.Purchase);
-                    Action(3, variantEquipped ? "Equipar pieza del gremio" : "Equipar variante", () => session.EquipBossPiece(recipeBoss, !variantEquipped), session.Progression.CanSave && (variantEquipped || variantOwned), UiSound.Confirm);
-                    Action(4, "Registro y árbol de PM", () => Show(ExpeditionScreen.Record));
+                    var item = presentation.SelectedSmithItem;
+                    var profile = session.Progression.Profile;
+                    int nextRank = EquipmentRules.Rank(profile, item.Slot) + 1;
+                    int boss = item.Recipe;
+                    if (EquipmentRules.MaxRank(item.Slot) > 0)
+                        Action(0, nextRank > EquipmentRules.MaxRank(item.Slot) ? "Rango máximo" : $"Mejorar a rango {nextRank}",
+                            () => session.BuyUpgrade(item.Slot, nextRank), CanBuy(profile, item.Slot) && session.Progression.CanSave, UiSound.Purchase);
+                    if (boss > 0)
+                    {
+                        bool owned = EquipmentRules.PieceOwned(profile, boss);
+                        bool equipped = EquipmentRules.PieceEquipped(profile, boss);
+                        if (item.Variant)
+                            Action(2, owned ? "Pieza fabricada" : "Fabricar", () => session.CraftBossPiece(boss), !owned && session.Progression.CanSave &&
+                                profile.Recipes.Contains(CampaignRules.BossIds[boss - 1]) && profile.Coins >= 140 && EquipmentRules.Material(profile, boss) >= 2, UiSound.Purchase);
+                        Action(3, item.Variant ? equipped ? "Variante equipada" : "Equipar variante" : "Equipar pieza del gremio",
+                            () => session.EquipBossPiece(boss, item.Variant), session.Progression.CanSave && (item.Variant ? owned && !equipped : equipped), UiSound.Confirm);
+                    }
+                    Action(4, "Inventario de recursos", () => OpenPage(ExpeditionScreen.Inventory));
                     break;
                 case ExpeditionScreen.Record:
                     title.text = "REGISTRO DEL CAZADOR";
-                    body.text = RecordDescription(session.Progression.Profile, recordBoss) + "\n\n" + session.Progression.Message;
-                    Action(0, "Jefe anterior", () => recordBoss = (recordBoss + 3) % 5 + 1);
-                    Action(1, "Jefe siguiente", () => recordBoss = recordBoss % 5 + 1);
-                    Action(2, "Ver técnica: " + CampaignRules.AbilityName((ActiveAbility)selectedAbility), () => selectedAbility = (selectedAbility + 1) % Enum.GetValues(typeof(ActiveAbility)).Length);
                     var chosenAbility = (ActiveAbility)selectedAbility;
-                    Action(3, "Equipar " + CampaignRules.AbilityName(chosenAbility), () => session.EquipAbility(chosenAbility), session.Progression.CanSave &&
-                        session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(chosenAbility)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(chosenAbility), UiSound.Confirm);
-                    Action(4, "Árbol de Puntos de Mejora", () => Show(ExpeditionScreen.Attributes));
+                    if (presentation.TechniqueTab)
+                        Action(3, "Equipar " + CampaignRules.AbilityName(chosenAbility), () => session.EquipAbility(chosenAbility), session.Progression.CanSave &&
+                            session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(chosenAbility)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(chosenAbility), UiSound.Confirm);
+                    Action(4, "Árbol de Puntos de Mejora", () => OpenPage(ExpeditionScreen.Attributes));
                     break;
                 case ExpeditionScreen.Attributes:
                     title.text = "ÁRBOL DE PUNTOS DE MEJORA";
                     body.text = TreeDescription(session.Progression.Profile, treeNode) + "\n\n" + session.Progression.Message +
                         (confirmTreeReset ? "\n¿Confirmar reinicio completo gratuito?" : "");
-                    Action(0, "Nodo anterior", () => { treeNode = (treeNode + 19) % 20; confirmTreeReset = false; });
-                    Action(1, "Nodo siguiente", () => { treeNode = (treeNode + 1) % 20; confirmTreeReset = false; });
                     int selectedNode = treeNode, rankToBuy = session.Progression.Profile.Tree.Rank(treeNode) + 1;
                     var proposedTree = session.Progression.Profile.Tree; proposedTree.Set(treeNode, rankToBuy);
                     Action(2, $"Confirmar {UpgradeTreeRules.Ids[treeNode]} R{rankToBuy}", () => session.BuyNode(selectedNode, rankToBuy),
-                        session.Progression.CanSave && rankToBuy <= UpgradeTreeRules.MaxRank(treeNode) && UpgradeTreeRules.Valid(proposedTree, session.Progression.Profile.CreditedPm), UiSound.Purchase);
+                        session.Progression.CanSave && rankToBuy <= UpgradeTreeRules.MaxRank(treeNode) && UpgradeTreeRules.Valid(proposedTree, session.Progression.Profile.CreditedPm), UiSound.Confirm);
                     Action(3, confirmTreeReset ? "Confirmar reinicio gratuito" : "Reasignar todos los PM", () =>
                     { if (confirmTreeReset) { session.ResetTree(); confirmTreeReset = false; } else confirmTreeReset = true; }, session.Progression.CanSave, UiSound.Click);
-                    Action(4, "Volver al Registro", () => Show(ExpeditionScreen.Record));
                     break;
                 case ExpeditionScreen.Preparation:
                     title.text = "MESA DE PREPARACIÓN";
                     body.text = "Ajusta tu equipo, tus Puntos de Mejora y tu técnica antes de confirmar la expedición.";
-                    Action(0, "Equipo y herrería", () => Show(ExpeditionScreen.Smith));
-                    Action(1, "Árbol de Puntos de Mejora", () => Show(ExpeditionScreen.Attributes));
-                    Action(2, "Registro y técnicas", () => Show(ExpeditionScreen.Record));
-                    Action(3, "Contratos y expedición", () => Show(ExpeditionScreen.Contracts));
+                    Action(0, "Herrería", () => OpenPage(ExpeditionScreen.Smith));
+                    Action(1, "Árbol de Puntos de Mejora", () => OpenPage(ExpeditionScreen.Attributes));
+                    Action(2, "Técnicas", () => { presentation.OpenTechniques(); OpenPage(ExpeditionScreen.Record); });
+                    Action(3, "Tablón de contratos", () => OpenPage(ExpeditionScreen.Contracts));
+                    Action(4, "Inventario de recursos", () => OpenPage(ExpeditionScreen.Inventory));
+                    break;
+                case ExpeditionScreen.Help:
+                    title.text = "CONTROLES DEL CAZADOR";
+                    break;
+                case ExpeditionScreen.Inventory:
+                    title.text = "INVENTARIO DE RECURSOS";
                     break;
                 case ExpeditionScreen.Training:
                     title.text = "PRÁCTICA DEL CAZADOR";
@@ -400,17 +428,8 @@ namespace ContractSlayers
                     break;
             }
             if (session.UsingTestProfile) body.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + body.text;
-            if (screen != ExpeditionScreen.Result) HideUnusedActions();
+            HideUnusedActions();
             presentation?.RenderMenu(screen, session, contractIndex);
-            if (screen == ExpeditionScreen.Result)
-            {
-                body.ForceMeshUpdate();
-                int pages = Mathf.Max(1, body.textInfo.pageCount);
-                resultPage = Mathf.Clamp(resultPage, 1, pages);
-                body.pageToDisplay = resultPage;
-                if (pages > 1) Action(4, $"Más resultados ({resultPage}/{pages})", () => resultPage = resultPage % pages + 1);
-                HideUnusedActions();
-            }
             FocusMenu(UnityEngine.EventSystems.EventSystem.current);
         }
 
@@ -445,18 +464,7 @@ namespace ContractSlayers
         {
             bool ready = session.Hunter != null && session.Hunter.Object != null && session.Hunter.Object.IsValid;
             foreach (var element in gameplayHud) element.SetActive(ready);
-            interactionHint.text = ready && session.IsRefuge && screen == ExpeditionScreen.None && session.CurrentInteraction != null ?
-                "F · " + session.CurrentInteraction.DisplayName : "";
-            practiceHint.text = ready && session.TutorialSavePending ? "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador." :
-                ready && session.PracticeActive ? PracticeInstruction(session.PracticeStep) :
-                ready && !session.IsRefuge && session.Boss != null && !session.Boss.EncounterEnabled ? "ZONA SEGURA · Cruza el arco para iniciar el contrato." : "";
-            if (ready && session.IsOnline && !session.IsRefuge && session.Boss != null && session.Boss.EncounterEnabled && !IsFinished())
-                practiceHint.text = session.Hunter.CooperationHint();
-            string practiceKey = practiceHint.text;
-            if (ready && session.Hunter.IsDowned) practiceKey = "Downed";
-            else if (ready && session.Hunter.IsRescuing) practiceKey = "Rescuing";
-            UpdateHintEffect(interactionHint, screen == ExpeditionScreen.None ? interactionHint.text : "", ref previousInteraction, ref interactionEffect);
-            UpdateHintEffect(practiceHint, screen == ExpeditionScreen.None ? practiceKey : "", ref previousPractice, ref practiceEffect);
+            RenderHudPrompts(ready && !session.Busy && screen == ExpeditionScreen.None);
             if (wasBusy != session.Busy) { wasBusy = session.Busy; RenderScreen(); }
             input.SetUiCapture(screen != ExpeditionScreen.None || session.Busy);
             if (session.Busy) return;
@@ -471,7 +479,7 @@ namespace ContractSlayers
             if (roomRevision != revision || shownStatus != session.Status)
             { roomRevision = revision; shownStatus = session.Status; if (screen != ExpeditionScreen.None) RenderScreen(); }
             if (!session.IsRunning && session.PendingVictory && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
-            else if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options && screen != ExpeditionScreen.Join &&
+            else if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options && screen != ExpeditionScreen.Join && screen != ExpeditionScreen.Help &&
                 !(screen == ExpeditionScreen.Result && IsFinished())) Show(IsFinished() ? ExpeditionScreen.Result : ExpeditionScreen.Main);
             else if (ready && (screen == ExpeditionScreen.Main || screen == ExpeditionScreen.Join)) Show(session.IsOnline ? ExpeditionScreen.Room : ExpeditionScreen.None);
             if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
@@ -481,13 +489,35 @@ namespace ContractSlayers
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
         }
 
-        private static void UpdateHintEffect(TMP_Text label, string key, ref string previous, ref UiSurfaceEffect effect)
+        private void RenderHudPrompts(bool visible)
         {
-            if (previous == key) return;
-            previous = key;
-            if (string.IsNullOrEmpty(key)) { if (effect != null) effect.enabled = false; return; }
-            if (effect == null) effect = UiSurfaceEffect.Attach(label.rectTransform, "PromptGlint");
-            effect.Play(Effect.Shine, UiPalette.Gold);
+            var station = visible && session.IsRefuge ? session.CurrentInteraction : null;
+            presentation?.RenderInteractionPrompt(interactionHint, station != null ? station.DisplayName : null, station != null ? station.Service : default);
+            string hint = null, state = null;
+            Color accent = UiPalette.Gold;
+            if (visible && session.IsOnline && !session.IsRefuge && session.Boss != null && session.Boss.EncounterEnabled && !IsFinished())
+            {
+                var hunter = session.Hunter;
+                hint = hunter.CooperationHint();
+                state = hunter.IsDowned ? "Downed" : hunter.IsRescuing ? "Rescuing" : hunter.IsSpectating ? "Spectating" : "Cooperation";
+                accent = hunter.IsDowned ? UiPalette.Warning : UiPalette.SteelBlue;
+            }
+            else if (visible && session.TutorialSavePending)
+            {
+                state = "SavePending";
+                hint = "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador.";
+                accent = UiPalette.Warning;
+            }
+            else if (visible && session.PracticeActive)
+            {
+                hint = state = PracticeInstruction(session.PracticeStep);
+            }
+            else if (visible && !session.IsRefuge && session.Boss != null && !session.Boss.EncounterEnabled)
+            {
+                state = "SafeZone";
+                hint = "ZONA SEGURA · Cruza el arco para iniciar el contrato.";
+            }
+            presentation?.RenderFieldPrompt(practiceHint, hint, state, accent);
         }
 
         public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · Fragmentos de gremio: {profile.GuildFragments} · PM: {profile.AvailablePoints}/{profile.CreditedPm}" +
@@ -533,21 +563,37 @@ namespace ContractSlayers
             for (int i = 0; i < 5; i++) text += "\n" + (profile.Seals.Contains(CampaignRules.BossIds[i]) ? "[X] " : "[ ] ") + CampaignRules.SealNames[i];
             return text + "\n" + (profile.SupremeGuild ? "TÍTULO: Gremio Supremo" : "Gremio Supremo: reúne los cinco sellos.");
         }
-        public static string RewardDescription(RewardReceipt receipt, string message, bool saved = true) => receipt == null ?
-            "GUARDADO PENDIENTE\n" + message + "\nReintenta guardar antes de salir." :
-            $"{(saved ? "RESULTADO GUARDADO" : "RESULTADO CONFIRMADO · GUARDADO PENDIENTE")} · {receipt.Seconds:0.0} s\n" + (receipt.Result == AttemptPhase.Victory ? receipt.Eligible ?
-            $"+{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio\n+2 {HuntResultRules.Materials[Array.IndexOf(CampaignRules.BossIds, receipt.BossId)]}" +
-                (saved ? $" · +{receipt.GrantedPm} PM" : "\nPM y logros pendientes de acreditar.") :
-            "VICTORIA SIN PARTICIPACIÓN · Sin pago ni desbloqueos.\n" + EligibilityDescription(receipt.EligibilityFailures, false) :
-            receipt.Result == AttemptPhase.Defeat ? "DERROTA · Sin pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones." :
-            "ABANDONO · Sin pago, victoria ni derrota.") +
-            (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nPrimera victoria: " + CampaignRules.SealNames[Array.IndexOf(CampaignRules.BossIds, receipt.GrantedSeal)]) +
-            (string.IsNullOrEmpty(receipt.GrantedSeal) ? "" : "\nReceta y técnica desbloqueadas.") +
-            (string.IsNullOrEmpty(receipt.GrantedAchievements) ? "" : "\nLogros: " + AchievementNames(receipt.GrantedAchievements)) +
-            (receipt.GrantedSupremeGuild ? "\nTítulo obtenido: Gremio Supremo" : "") +
-            (receipt.Result == AttemptPhase.Victory && receipt.Eligible && !receipt.FeatEligible ?
-                "\nSin hazañas: " + EligibilityDescription(receipt.EligibilityFailures, true) : "") +
-            (saved ? "" : "\n" + message + "\nReintenta guardar antes de salir.");
+        public static string RewardDescription(RewardReceipt receipt, string message, bool saved = true, bool showTotals = true)
+        {
+            if (receipt == null) return "GUARDADO PENDIENTE\n" + message + "\nReintenta guardar antes de salir.";
+            string text = saved ? "RESULTADO GUARDADO" : "RESULTADO CONFIRMADO · GUARDADO PENDIENTE";
+            if (showTotals) text += $" · {receipt.Seconds:0.0} s";
+            if (receipt.Result == AttemptPhase.Victory)
+            {
+                if (!receipt.Eligible) text += "\nVICTORIA SIN PARTICIPACIÓN · Sin pago ni desbloqueos.\n" + EligibilityDescription(receipt.EligibilityFailures, false);
+                else
+                {
+                    if (showTotals)
+                    {
+                        int material = receipt.Iron + receipt.Fangs + receipt.Cores + receipt.CryptSteel + receipt.RuinShards;
+                        text += $"\n+{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio\n+{material} {HuntResultRules.Materials[Array.IndexOf(CampaignRules.BossIds, receipt.BossId)]}";
+                        if (saved) text += $" · +{receipt.GrantedPm} PM";
+                    }
+                    if (!saved) text += "\nPM y logros pendientes de acreditar.";
+                }
+            }
+            else text += receipt.Result == AttemptPhase.Defeat ?
+                "\nDERROTA · Sin pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones." :
+                "\nABANDONO · Sin pago, victoria ni derrota.";
+            if (!string.IsNullOrEmpty(receipt.GrantedSeal))
+                text += "\nPrimera victoria: " + CampaignRules.SealNames[Array.IndexOf(CampaignRules.BossIds, receipt.GrantedSeal)] + "\nReceta y técnica desbloqueadas.";
+            if (!string.IsNullOrEmpty(receipt.GrantedAchievements)) text += "\nLogros: " + AchievementNames(receipt.GrantedAchievements);
+            if (receipt.GrantedSupremeGuild) text += "\nTítulo obtenido: Gremio Supremo";
+            if (receipt.Result == AttemptPhase.Victory && receipt.Eligible && !receipt.FeatEligible)
+                text += "\nSin hazañas: " + EligibilityDescription(receipt.EligibilityFailures, true);
+            if (!saved) text += "\n" + message + "\nReintenta guardar antes de salir.";
+            return text;
+        }
 
         public static string EligibilityDescription(HuntEligibilityFailure failures, bool feats)
         {
