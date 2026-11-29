@@ -14,12 +14,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.CombatDefinition
   LightAttacks:
   - Timing:
-      Windup: 0.22
+      Windup: 0.18
       Active: 0.12
-      Recovery: 0.36
+      Recovery: 0.22
       AllowDodgeCancel: 1
       DodgeCancelFrom: 0.5
-    StaminaCost: 12
+    StaminaCost: 10
     Damage: 20
     BlockCost: 30
     PostureContribution: 6
@@ -29,12 +29,12 @@ MonoBehaviour:
     Unblockable: 0
     IsArea: 0
   - Timing:
-      Windup: 0.25
+      Windup: 0.21
       Active: 0.14
-      Recovery: 0.31
+      Recovery: 0.2
       AllowDodgeCancel: 1
       DodgeCancelFrom: 0.5
-    StaminaCost: 12
+    StaminaCost: 11
     Damage: 22
     BlockCost: 30
     PostureContribution: 7
@@ -44,9 +44,9 @@ MonoBehaviour:
     Unblockable: 0
     IsArea: 0
   - Timing:
-      Windup: 0.3
+      Windup: 0.27
       Active: 0.16
-      Recovery: 0.24
+      Recovery: 0.22
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 12
@@ -60,12 +60,12 @@ MonoBehaviour:
     IsArea: 0
   HeavyAttack:
     Timing:
-      Windup: 0.65
+      Windup: 0.57
       Active: 0.2
-      Recovery: 0.3
+      Recovery: 0.28
       AllowDodgeCancel: 1
       DodgeCancelFrom: 0.7
-    StaminaCost: 25
+    StaminaCost: 24
     Damage: 40
     BlockCost: 30
     PostureContribution: 22
@@ -74,15 +74,17 @@ MonoBehaviour:
     Parryable: 1
     Unblockable: 0
     IsArea: 0
-  ComboWindowFrom: 0.1
-  ComboWindowTo: 0.85
+  ComboWindowFrom: 0
+  ComboWindowTo: 1
+  FirstLightStepDistance: 0.5
+  DodgeBufferSeconds: 0.12
   Dodge:
     Windup: 0
     Active: 0.25
-    Recovery: 0.2
+    Recovery: 0.16
     AllowDodgeCancel: 0
     DodgeCancelFrom: 0.5
-  DodgeCost: 22
+  DodgeCost: 20
   DodgeSpeed: 9
   ParryWindow: 0.15
   ParryCost: 12
@@ -90,7 +92,7 @@ MonoBehaviour:
   BlockArc: 120
   BlockDamageMultiplier: 0.2
   BlockMoveMultiplier: 0.45
-  BlockReleaseRecovery: 0.12
+  BlockReleaseRecovery: 0.1
   GuardBreakDuration: 1
   Heal:
     Windup: 1.1

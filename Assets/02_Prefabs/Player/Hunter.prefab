@@ -200,6 +200,10 @@ MonoBehaviour:
   shieldPivot: {fileID: 4270795580300440643}
   actionRing: {fileID: 4529304878858110009}
   parryAudio: {fileID: 7727351892274145337}
+  lightImpact: {fileID: 8300000, guid: 24b065176535a5941a3be21603902bda, type: 3}
+  finisherImpact: {fileID: 8300000, guid: 4860e5c811a7caf4995e795435244033, type: 3}
+  heavyImpact: {fileID: 8300000, guid: 7bf631dc03b93ce4882263d853ced0b4, type: 3}
+  impactMaterial: {fileID: 2100000, guid: 6c0e72253f9a7dc4e816ac2ed57f4857, type: 2}
 --- !u!1 &2413254389607528949
 GameObject:
   m_ObjectHideFlags: 0

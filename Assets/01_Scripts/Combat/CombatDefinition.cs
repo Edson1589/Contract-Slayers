@@ -6,6 +6,7 @@ namespace ContractSlayers
     public enum HunterAction { Ready, Light1, Light2, Light3, Heavy, Dodge, Block, Heal, Staggered, Dead, BlockRecovery }
     public enum ActionWindow { None, Windup, Active, Recovery }
     public enum DamageOutcome { Rejected, Hit, Blocked, Parried, Evaded, GuardBroken }
+    public enum HunterImpact { Light, Finisher, Heavy, PostureBreak }
     public enum TrainingAttack { None, Normal, Parryable, Unblockable, Area }
     public enum CombatTeam { Hunters, Enemies }
 
@@ -39,19 +40,21 @@ namespace ContractSlayers
     {
         public AttackDefinition[] LightAttacks =
         {
-            new AttackDefinition { PostureContribution = 6f, Timing = new ActionTiming { Recovery = 0.36f } },
-            new AttackDefinition { Damage = 22f, PostureContribution = 7f, Timing = new ActionTiming { Windup = 0.25f, Active = 0.14f, Recovery = 0.31f } },
-            new AttackDefinition { Damage = 26f, PostureContribution = 9f, Timing = new ActionTiming { Windup = 0.3f, Active = 0.16f, Recovery = 0.24f, AllowDodgeCancel = false } }
+            new AttackDefinition { StaminaCost = 10f, PostureContribution = 6f, Timing = new ActionTiming { Windup = 0.18f, Recovery = 0.22f } },
+            new AttackDefinition { StaminaCost = 11f, Damage = 22f, PostureContribution = 7f, Timing = new ActionTiming { Windup = 0.21f, Active = 0.14f, Recovery = 0.20f } },
+            new AttackDefinition { Damage = 26f, PostureContribution = 9f, Timing = new ActionTiming { Windup = 0.27f, Active = 0.16f, Recovery = 0.22f, AllowDodgeCancel = false } }
         };
         public AttackDefinition HeavyAttack = new AttackDefinition
         {
-            StaminaCost = 25f, Damage = 40f, PostureContribution = 22f, Range = 2.7f,
-            Timing = new ActionTiming { Windup = 0.65f, Active = 0.2f, Recovery = 0.3f, DodgeCancelFrom = 0.7f }
+            StaminaCost = 24f, Damage = 40f, PostureContribution = 22f, Range = 2.7f,
+            Timing = new ActionTiming { Windup = 0.57f, Active = 0.2f, Recovery = 0.28f, DodgeCancelFrom = 0.7f }
         };
-        [Range(0, 1)] public float ComboWindowFrom = 0.1f;
-        [Range(0, 1)] public float ComboWindowTo = 0.85f;
-        public ActionTiming Dodge = new ActionTiming { Windup = 0, Active = 0.25f, Recovery = 0.2f, AllowDodgeCancel = false };
-        [Min(0)] public float DodgeCost = 22f;
+        [Range(0, 1)] public float ComboWindowFrom;
+        [Range(0, 1)] public float ComboWindowTo = 1f;
+        [Min(0)] public float FirstLightStepDistance = 0.5f;
+        [Min(0)] public float DodgeBufferSeconds = 0.12f;
+        public ActionTiming Dodge = new ActionTiming { Windup = 0, Active = 0.25f, Recovery = 0.16f, AllowDodgeCancel = false };
+        [Min(0)] public float DodgeCost = 20f;
         [Min(0.1f)] public float DodgeSpeed = 9f;
         [Min(0)] public float ParryWindow = 0.15f;
         [Min(0)] public float ParryCost = 12f;
@@ -59,7 +62,7 @@ namespace ContractSlayers
         [Range(1, 180)] public float BlockArc = 120f;
         [Range(0, 1)] public float BlockDamageMultiplier = 0.2f;
         [Range(0, 1)] public float BlockMoveMultiplier = 0.45f;
-        [Min(0)] public float BlockReleaseRecovery = 0.12f;
+        [Min(0)] public float BlockReleaseRecovery = 0.10f;
         [Min(0.01f)] public float GuardBreakDuration = 1f;
         public ActionTiming Heal = new ActionTiming { Windup = 1.1f, Active = 0.1f, Recovery = 0.4f, AllowDodgeCancel = false };
         [Min(0)] public int HealingCharges = 3;

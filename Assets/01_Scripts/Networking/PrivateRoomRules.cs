@@ -43,7 +43,8 @@ namespace ContractSlayers
     {
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        public const string Protocol = "CS04C:1";
+        public const string Protocol = "CS04C:3";
+        public const string SessionPrefix = "CS04C3-";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {

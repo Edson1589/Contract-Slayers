@@ -103,7 +103,8 @@ namespace ContractSlayers
             normalAttackButton.interactable = parryableAttackButton.interactable = unblockableAttackButton.interactable =
                 areaAttackButton.interactable = ready && session.Emitter != null && session.Emitter.Mode == TrainingAttack.None;
             combatText.text = ready ? $"CURAS  {hunter.HealingCharges}/{hunter.Combat.HealingCharges}\n{ActionName(hunter.Action)} · {WindowName(hunter.Window)}" +
-                (hunter.ComboWindowOpen ? " · ENCADENAR" : "") + (hunter.IsInvulnerable ? " · INVULNERABLE" : hunter.IsParrying ? " · PARRY" : "") +
+                (hunter.ComboWindowOpen ? hunter.Action == HunterAction.Light2 ? " · CLIC O SHIFT + CLIC" : " · ENCADENAR" : "") +
+                (hunter.IsInvulnerable ? " · INVULNERABLE" : hunter.IsParrying ? " · PARRY" : "") +
                 $"\n{(hunter.HasFeedback ? OutcomeName(hunter.LastOutcome) : OutcomeName(hunter.Hitbox.LastOutcome))}" +
                 (session.IsExpedition ? "\n" + AbilityStatus(hunter) : "") : "CURAS  —";
             if (ready && !hunter.IsStanding) combatText.text = $"CURAS  {hunter.HealingCharges}/{hunter.Combat.HealingCharges}\n" +

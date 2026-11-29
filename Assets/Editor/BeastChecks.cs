@@ -189,8 +189,8 @@ namespace ContractSlayers.Editor
                 Check(state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta, recentEvasion: true) && !state.TryConsumeReplica(state.ExpiresTick), "An expired technique cannot boost a later hit.");
             }
             var tree = new TreeAllocation(); tree.Set(13, 1);
-            Near(UpgradeTreeRules.DodgeCostMultiplier(default, true) * 22, 23.1f, "Amulet surcharge on base cost.");
-            Near(UpgradeTreeRules.DodgeCostMultiplier(tree, true) * 22, 20.9f, "Amulet and M4 sum on the same base.");
+            Near(UpgradeTreeRules.DodgeCostMultiplier(default, true), 1.05f, "Amulet surcharge on base cost.");
+            Near(UpgradeTreeRules.DodgeCostMultiplier(tree, true), 0.95f, "Amulet and M4 sum on the same base.");
             Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, false, false, false, true), 1.08f, "Amulet benefits the first evasion counterattack.");
             Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, false, true, false, true), 1, "Parry cannot trigger the amulet.");
             Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, false, false, false, false, true), 1, "Ordinary sword hit has no amulet bonus.");

@@ -6,13 +6,13 @@ namespace ContractSlayers
     public sealed class HunterDefinition : ScriptableObject
     {
         [Min(1)] public float MaxHealth = 100f;
-        [Min(1)] public float MaxStamina = 100f;
-        [Min(0)] public float StaminaRegeneration = 25f;
-        [Min(0)] public float RegenerationDelay = 0.8f;
-        [Min(0.1f)] public float WalkSpeed = 3f;
-        [Min(0.1f)] public float SprintSpeed = 5.5f;
-        [Min(0.1f)] public float SprintCostPerSecond = 12f;
-        [Min(1)] public float TurnSpeed = 540f;
+        [Min(1)] public float MaxStamina = 110f;
+        [Min(0)] public float StaminaRegeneration = 27f;
+        [Min(0)] public float RegenerationDelay = 0.50f;
+        [Min(0.1f)] public float WalkSpeed = 3.5f;
+        [Min(0.1f)] public float SprintSpeed = 6.1f;
+        [Min(0.1f)] public float SprintCostPerSecond = 11f;
+        [Min(1)] public float TurnSpeed = 600f;
         [Min(0.1f)] public float WalkAnimationSpeed = 3f;
         [Min(0.1f)] public float RescueRange = 3f;
     }

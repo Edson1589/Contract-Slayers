@@ -86,17 +86,27 @@ namespace ContractSlayers
                     obstacle.collider.GetComponentInParent<Combatant>() != target) continue;
                 // Mark evades and parries too: staying inside one active swing cannot hit again later.
                 HitTargets.Set(HitCount++, target.Object.Id);
-                var result = target.ReceiveHit(this, attack);
                 var owner = GetComponentInParent<Combatant>();
+                var bossTarget = target as BossController;
+                bool couldBreakPosture = bossTarget != null && bossTarget.State != BossState.Staggered;
+                var result = target.ReceiveHit(this, attack);
                 float postureBefore = owner is BossController sourceBoss ? sourceBoss.Posture : 0;
                 if (result.Outcome == DamageOutcome.Parried && owner is BossController boss && boss.IsAdapted)
                     result = new HitResolution(result.Outcome, result.Damage, result.StaminaCost,
                         boss.Health <= 0 ? 0 : BossRules.EffectivePosture(boss.Posture, result.PostureContribution, boss.MaxPosture, boss.State));
                 LastOutcome = result.Outcome;
                 LastPostureContribution = result.PostureContribution;
+                if (owner is HunterController hunter && result.Damage > 0)
+                    hunter.RecordImpact(point, couldBreakPosture && bossTarget.State == BossState.Staggered);
+                bool parryCouldBreak = result.Outcome == DamageOutcome.Parried && owner is BossController parriedBoss &&
+                    parriedBoss.State != BossState.Staggered;
                 owner?.OnAttackResolved(result);
                 if (owner is BossController attackingBoss && target is HunterController defendingHunter)
+                {
                     defendingHunter.RecordDefense(result.Outcome, attackingBoss, Mathf.Max(0, attackingBoss.Posture - postureBefore), attack);
+                    if (parryCouldBreak && attackingBoss.State == BossState.Staggered)
+                        defendingHunter.RecordImpact(attackingBoss.AimPoint, true);
+                }
                 if (StrikeId != strike) return;
             }
         }

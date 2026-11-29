@@ -51,7 +51,7 @@ namespace ContractSlayers
                 var result = await runner.StartGame(new StartGameArgs
                 {
                     GameMode = host ? GameMode.Host : GameMode.Client,
-                    SessionName = "CS04C-" + code, PlayerCount = PrivateRoomRules.Capacity,
+                    SessionName = PrivateRoomRules.SessionPrefix + code, PlayerCount = PrivateRoomRules.Capacity,
                     IsOpen = true, IsVisible = false, EnableClientSessionCreation = false,
                     ConnectionToken = Encoding.UTF8.GetBytes(PrivateRoomRules.Protocol),
                     SceneManager = runner.gameObject.AddComponent<TrialSceneManager>(),

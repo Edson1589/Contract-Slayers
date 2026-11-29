@@ -436,7 +436,7 @@ namespace ContractSlayers.Editor
             Set(hud, "healthBar", Bar("HealthBar", canvas.transform, topLeft, new Vector2(40, -40), new Vector2(420, 36), new Color(0.65f, 0.18f, 0.2f)));
             Set(hud, "staminaBar", Bar("StaminaBar", canvas.transform, topLeft, new Vector2(40, -90), new Vector2(420, 36), new Color(0.25f, 0.62f, 0.4f)));
             Set(hud, "healthText", Text("HealthValue", "VIDA  100 / 100", canvas.transform, topLeft, new Vector2(52, -43), new Vector2(400, 32)));
-            Set(hud, "staminaText", Text("StaminaValue", "RESISTENCIA  100 / 100", canvas.transform, topLeft, new Vector2(52, -93), new Vector2(400, 32)));
+            Set(hud, "staminaText", Text("StaminaValue", "RESISTENCIA  —", canvas.transform, topLeft, new Vector2(52, -93), new Vector2(400, 32)));
             Set(hud, "statusText", Text("SessionStatus", "Sesión individual", canvas.transform, topLeft, new Vector2(40, -140), new Vector2(850, 70), 20));
             Set(hud, "lockText", Text("LockStatus", "Botón central: fijar objetivo", canvas.transform, new Vector2(0.5f, 1), new Vector2(0, -40), new Vector2(420, 40)));
             Text("Controls", "WASD  Mover     Ratón  Cámara     Shift  Correr     Esc  Menú / Restaurar", canvas.transform,

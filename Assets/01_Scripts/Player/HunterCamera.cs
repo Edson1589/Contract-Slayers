@@ -21,6 +21,9 @@ namespace ContractSlayers
         public HunterController SpectatedHunter => hunter != null && hunter.IsSpectating ? viewedHunter : null;
         private float yaw;
         private float pitch = 15f;
+        private int lastImpactSequence = -1;
+        private float shakeStarted;
+        private float shakeStrength;
         public bool IsLocked { get; private set; }
         public float Yaw => pivot.eulerAngles.y;
         public float Sensitivity { get => sensitivity; set => sensitivity = Mathf.Clamp(value, 0.01f, 1f); }
@@ -33,6 +36,8 @@ namespace ContractSlayers
             if (localHunter != null && !localHunter.HasInputAuthority) return;
             hunter = localHunter;
             viewedHunter = localHunter;
+            lastImpactSequence = -1;
+            shakeStrength = 0;
             input.CombatBlocked = false;
             IsLocked = false;
             if (hunter == null) return;
@@ -84,9 +89,28 @@ namespace ContractSlayers
                 }
                 pivot.rotation = Quaternion.Slerp(pivot.rotation, Quaternion.Euler(pitch, yaw, 0f),
                     1f - Mathf.Exp(-rotationSmoothing * Time.deltaTime));
+                ApplyImpactShake();
             }
             // KCC renders in Fusion's Update; evaluate Cinemachine after the rendered target and local pivot.
             brain.ManualUpdate();
+        }
+
+        private void ApplyImpactShake()
+        {
+            bool newImpact = HunterCombatVisuals.AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence);
+            if (UiFeedback.ReducedMotion || viewedHunter != hunter || !hunter.IsStanding)
+            {
+                shakeStrength = 0;
+                return;
+            }
+            if (newImpact && hunter.Impact >= HunterImpact.Heavy)
+            {
+                shakeStarted = Time.unscaledTime;
+                shakeStrength = hunter.Impact == HunterImpact.PostureBreak ? 0.085f : 0.05f;
+            }
+            float progress = (Time.unscaledTime - shakeStarted) / 0.14f;
+            if (shakeStrength > 0 && progress < 1)
+                pivot.position += pivot.right * (Mathf.Sin(progress * 4 * Mathf.PI) * (1 - progress) * shakeStrength);
         }
     }
 }

@@ -23,10 +23,14 @@ namespace ContractSlayers.Editor
             Check(!prefab.GetComponentInChildren<Animator>().applyRootMotion && prefab.GetComponent<Rigidbody>().isKinematic,
                 "KCC must remain the root movement owner.");
             var definition = hunter.Definition;
-            Check(definition.MaxHealth == 100 && definition.MaxStamina == 100 && definition.StaminaRegeneration == 25 &&
-                definition.RegenerationDelay == 0.8f && definition.SprintCostPerSecond == 12, "Hunter base resources differ from GDD v0.2.");
+            Check(definition.MaxHealth == 100 && definition.MaxStamina == 110 && definition.StaminaRegeneration == 27 &&
+                definition.RegenerationDelay == 0.50f && definition.SprintCostPerSecond == 11 &&
+                definition.WalkSpeed == 3.5f && definition.SprintSpeed == 6.1f && definition.TurnSpeed == 600,
+                "Hunter mobility or stamina tuning is incorrect.");
             Run(hunter.Combat);
+            CheckStaminaBudget(definition, hunter.Combat);
             CheckParryAudio(prefab);
+            CheckImpactBindings(prefab);
             var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/10_Input/HunterControls.inputactions");
             foreach (var binding in new[] { ("LightAttack", "<Mouse>/leftButton"), ("LockTarget", "<Mouse>/middleButton"),
                 ("Dodge", "<Keyboard>/space"), ("Sprint", "<Keyboard>/shift"), ("Block", "<Mouse>/rightButton"),
@@ -39,27 +43,29 @@ namespace ContractSlayers.Editor
             }
             Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0,
                 "Edit-mode validation must not create a runner.");
-            Debug.Log("GDD v0.2 T007-T012 edit-mode checks passed: base resources, bindings, action windows, damage/posture, guard/parry, flasks and Impulso. Gameplay and camera readability remain manual.");
+            Debug.Log("Hunter edit-mode checks passed: resources, PC bindings, combo branches, dodge buffering, impact bindings, defense, flasks and Impulso. Gameplay and camera readability remain manual.");
         }
 
         public static void Run(CombatDefinition data)
         {
             Check(data.LightAttacks.Length == 3 && data.HeavyAttack.Damage == 40 && data.HeavyAttack.PostureContribution == 22 &&
-                data.HeavyAttack.StaminaCost == 25 && data.ParryCost == 12 && data.ParryPostureContribution == 35 &&
+                data.HeavyAttack.StaminaCost == 24 && data.DodgeCost == 20 && data.ParryCost == 12 && data.ParryPostureContribution == 35 &&
                 data.GuardBreakDuration == 1 && data.BlockArc == 120 && data.BlockDamageMultiplier == 0.2f &&
                 data.HealingCharges == 3 && data.HealingFraction == 0.4f && data.Heal.Windup == 1.1f,
-                "Combat baseline differs from GDD v0.2.");
+                "Hunter attack, defense or flask balance is incorrect.");
+            var lightDurations = new[] { 0.52f, 0.55f, 0.65f };
             for (int i = 0; i < 3; i++)
             {
                 var attack = data.LightAttacks[i];
                 Check(attack.Damage == new[] { 20, 22, 26 }[i] && attack.PostureContribution == new[] { 6, 7, 9 }[i] &&
-                    attack.StaminaCost == 12 && Mathf.Approximately(attack.Timing.Windup + attack.Timing.Active + attack.Timing.Recovery, 0.7f),
-                    "Light damage, posture, cost or duration differs from GDD v0.2.");
+                    attack.StaminaCost == 10 + i && Mathf.Approximately(attack.Timing.Windup + attack.Timing.Active + attack.Timing.Recovery, lightDurations[i]),
+                    "Light damage, posture, cost or duration differs from the current Hunter tuning.");
             }
-            Check(Mathf.Approximately(data.HeavyAttack.Timing.Windup + data.HeavyAttack.Timing.Active + data.HeavyAttack.Timing.Recovery, 1.15f),
-                "Heavy duration differs from the initial v0.2 balance.");
+            var heavy = data.HeavyAttack.Timing;
+            Check(Mathf.Approximately(heavy.Windup + heavy.Active + heavy.Recovery, 1.05f), "Heavy duration differs from the current Hunter tuning.");
+            Check(data.Dodge.Recovery == 0.16f && data.BlockReleaseRecovery == 0.10f, "Defensive recovery tuning is incorrect.");
             const float dt = 0.01f;
-            var light = new ActionTiming { Windup = 0.22f, Active = 0.12f, Recovery = 0.35f };
+            var light = data.LightAttacks[0].Timing;
             int active = CombatRules.Ticks(light.Windup, dt);
             int recovery = active + CombatRules.Ticks(light.Active, dt);
             Check(CombatRules.Window(light, active - 1, dt) == ActionWindow.Windup, "Attack became active too early.");
@@ -72,6 +78,7 @@ namespace ContractSlayers.Editor
             Check(!CombatRules.CanDodgeCancel(HunterAction.Light1, light, active, dt), "Attack impact cannot be dodge-cancelled.");
             Check(!CombatRules.CanDodgeCancel(HunterAction.Heavy, data.HeavyAttack.Timing, CombatRules.Ticks(data.HeavyAttack.Timing.Windup, dt), dt), "Heavy impact must remain committed.");
             Check(!CombatRules.CanDodgeCancel(HunterAction.Heal, data.Heal, 999, dt), "Healing must not allow free dodge cancellation.");
+            CheckComboAndDodge(data);
             Check(CombatRules.Ticks(data.Dodge.Active, dt) == 25 && CombatRules.Ticks(data.ParryWindow, dt) == 15, "Defense windows use the wrong simulation duration.");
             Check(CombatRules.InArc(Vector3.forward, Vector3.forward, data.BlockArc) && !CombatRules.InArc(Vector3.forward, Vector3.back, data.BlockArc), "Defense must remain frontal.");
             Check(CombatRules.InArc(Vector3.forward, Quaternion.Euler(0, 60, 0) * Vector3.forward, data.BlockArc) &&
@@ -97,13 +104,13 @@ namespace ContractSlayers.Editor
             var exact = Resolve(data, normal, false, true, true, false, 35);
             Check(exact.Outcome == DamageOutcome.GuardBroken && exact.Damage == normal.Damage,
                 "Exact depletion must break guard without shield reduction.");
-            float stamina = 11;
-            Check(!HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[0].StaminaCost) && stamina == 11, "Rejected action must not spend resources.");
+            float stamina = data.LightAttacks[0].StaminaCost - 1;
+            Check(!HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[0].StaminaCost) &&
+                stamina == data.LightAttacks[0].StaminaCost - 1, "Rejected action must not spend resources.");
+            stamina = 11;
             Check(!HunterResourceRules.TrySpend(ref stamina, data.ParryCost) && stamina == 11, "Unaffordable parry cannot spend stamina.");
             stamina = 12;
             Check(HunterResourceRules.TrySpend(ref stamina, data.ParryCost) && stamina == 0, "Parry must charge its cost on initiation.");
-            Check(HunterResourceRules.Regenerate(50, 100, 25, 0.4f) == 60 &&
-                HunterResourceRules.Regenerate(50, 100, 12.5f, 0.4f) == 55, "Held guard must halve regeneration.");
             Check(CombatRules.RoundApplied(3.5f) == 4 && CombatRules.RoundApplied(3.49f) == 3, "Applied values must round halves up.");
             float health = 100;
             int charges = 3;
@@ -116,6 +123,33 @@ namespace ContractSlayers.Editor
             health = 50; charges = 0;
             Check(!CombatRules.TryApplyFlask(ref health, ref charges, 100, 0.4f) && health == 50, "Empty flasks cannot restore health.");
             CheckImpulso();
+        }
+
+        private static void CheckStaminaBudget(HunterDefinition definition, CombatDefinition data)
+        {
+            float stamina = UpgradeTreeRules.MaxStamina(definition.MaxStamina, default);
+            Check(stamina == 110, "A hunter without invested PM must start with the full new base.");
+            for (int i = 0; i < 2; i++)
+            {
+                Check(HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[0].StaminaCost) &&
+                    HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[1].StaminaCost) &&
+                    HunterResourceRules.TrySpend(ref stamina, data.HeavyAttack.StaminaCost), "The full base pool must support two heavy finishers from the light chain.");
+            }
+            Check(HunterResourceRules.TrySpend(ref stamina, data.DodgeCost) && stamina == 0 &&
+                !HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[0].StaminaCost), "Two heavy finishers leave one dodge and then require recovery.");
+            float rate = definition.StaminaRegeneration;
+            Check(HunterResourceRules.Regenerate(0, definition.MaxStamina, rate, 1) == 27 &&
+                HunterResourceRules.Regenerate(0, definition.MaxStamina, rate * 0.5f, 1) == 13.5f &&
+                HunterResourceRules.Regenerate(109, definition.MaxStamina, rate, 1) == 110, "Recovery must halve under guard and stop at maximum.");
+            var tree = new TreeAllocation();
+            tree.Set(10, 1);
+            Check(Mathf.Approximately(UpgradeTreeRules.MaxStamina(definition.MaxStamina, tree), 115.5f), "Fondo rank 1 must scale the new base.");
+            tree.Set(10, 2);
+            tree.Set(13, 1);
+            Check(Mathf.Approximately(UpgradeTreeRules.MaxStamina(definition.MaxStamina, tree), 121f) &&
+                Mathf.Approximately(data.DodgeCost * UpgradeTreeRules.DodgeCostMultiplier(tree, false), 18f) &&
+                Mathf.Approximately(data.DodgeCost * UpgradeTreeRules.DodgeCostMultiplier(tree, true), 19f),
+                "Fondo, Paso medido and the amulet must scale the new base values.");
         }
 
         public static void CheckParryAudio(GameObject prefab)
@@ -134,6 +168,46 @@ namespace ContractSlayers.Editor
                     "Parry audio must ignore initial history, repeated frames and rewound snapshots while accepting consecutive successes.");
             }
             finally { UnityEngine.Object.DestroyImmediate(fixture); }
+        }
+
+        private static void CheckComboAndDodge(CombatDefinition data)
+        {
+            Check(data.FirstLightStepDistance == 0.5f && data.DodgeBufferSeconds == 0.12f, "Hunter step or dodge buffer tuning is incorrect.");
+            Check(CombatRules.ComboFollowUp(HunterAction.Light1, HunterAction.Ready, true, false) == HunterAction.Light2 &&
+                CombatRules.ComboFollowUp(HunterAction.Light1, HunterAction.Ready, false, true) == HunterAction.Ready &&
+                CombatRules.ComboFollowUp(HunterAction.Light2, HunterAction.Light3, true, true) == HunterAction.Heavy &&
+                CombatRules.ComboFollowUp(HunterAction.Light2, HunterAction.Heavy, true, false) == HunterAction.Light3,
+                "The first light must lead to light two, and the second light must honor the chosen finisher.");
+            foreach (int tickRate in new[] { 30, 60, 120 })
+            {
+                float dt = 1f / tickRate;
+                var light = data.LightAttacks[1].Timing;
+                int recovery = CombatRules.Ticks(light.Windup, dt) + CombatRules.Ticks(light.Active, dt);
+                int cancel = recovery + Mathf.CeilToInt(CombatRules.Ticks(light.Recovery, dt) * light.DodgeCancelFrom);
+                int bufferTicks = Mathf.FloorToInt(data.DodgeBufferSeconds / dt);
+                Check(!CombatRules.CanBufferDodge(HunterAction.Light2, light, cancel - bufferTicks - 1, dt, data.DodgeBufferSeconds) &&
+                    CombatRules.CanBufferDodge(HunterAction.Light2, light, cancel - bufferTicks, dt, data.DodgeBufferSeconds) &&
+                    !CombatRules.CanDodgeCancel(HunterAction.Light2, light, cancel - 1, dt) &&
+                    CombatRules.CanDodgeCancel(HunterAction.Light2, light, cancel, dt), "A buffered dodge must execute only at the allowed recovery tick.");
+                Check(!CombatRules.CanBufferDodge(HunterAction.Light3, data.LightAttacks[2].Timing, cancel - 1, dt, data.DodgeBufferSeconds),
+                    "The third light must remain committed.");
+                Check(CombatRules.CanChain(HunterAction.Light2, light, recovery, dt, data.ComboWindowFrom, data.ComboWindowTo) &&
+                    CombatRules.CanChain(HunterAction.Light2, light, CombatRules.TotalTicks(light, dt), dt, data.ComboWindowFrom, data.ComboWindowTo),
+                    "Follow-up input must be accepted from recovery start through the transition tick.");
+            }
+        }
+
+        private static void CheckImpactBindings(GameObject prefab)
+        {
+            var visuals = new SerializedObject(prefab.GetComponent<HunterCombatVisuals>());
+            var clips = new[] { "lightImpact", "finisherImpact", "heavyImpact" }
+                .Select(field => visuals.FindProperty(field).objectReferenceValue as AudioClip).ToArray();
+            Check(clips.All(clip => clip != null && clip.length > 0) && clips.Distinct().Count() == clips.Length &&
+                visuals.FindProperty("impactMaterial").objectReferenceValue is Material, "Hunter impact feedback requires distinct audio and a particle material.");
+            int sequence = -1;
+            Check(!HunterCombatVisuals.AcceptSequence(ref sequence, 2) && HunterCombatVisuals.AcceptSequence(ref sequence, 3) &&
+                !HunterCombatVisuals.AcceptSequence(ref sequence, 3) && !HunterCombatVisuals.AcceptSequence(ref sequence, 1),
+                "Confirmed feedback must ignore initial, repeated and rewound snapshots.");
         }
 
         public static void CheckImpulso()

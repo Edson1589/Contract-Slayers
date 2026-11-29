@@ -130,7 +130,7 @@ namespace ContractSlayers.Editor
                     child.gameObject.SetActive(new[] { "HunterCard", "BossCard", "CooperativePanel", "InteractionHint" }.Contains(child.name));
                 var hunter = canvas.transform.Find("HunterCard");
                 hunter.Find("HealthValue").GetComponent<TMP_Text>().text = "68 / 100";
-                hunter.Find("StaminaValue").GetComponent<TMP_Text>().text = "42 / 100";
+                hunter.Find("StaminaValue").GetComponent<TMP_Text>().text = "42 / 121";
                 hunter.Find("CombatStatus").GetComponent<TMP_Text>().text = "";
                 var healthBar = hunter.Find("HealthBar").GetComponent<UnityEngine.UI.Slider>();
                 var healthFeedback = healthBar.GetComponent<UiBarFeedback>();

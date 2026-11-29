@@ -19,9 +19,13 @@ namespace ContractSlayers
         [Networked] public int HealingCharges { get; private set; }
         [Networked] public int FlaskUses { get; private set; }
         [Networked] public int ParrySequence { get; private set; }
+        [Networked] public int ImpactSequence { get; private set; }
+        [Networked] public HunterImpact Impact { get; private set; }
+        [Networked] public Vector3 ImpactPoint { get; private set; }
         [Networked] private int ActionStartedTick { get; set; }
         [Networked] private int RecoveryTicks { get; set; }
-        [Networked] private NetworkBool ComboQueued { get; set; }
+        [Networked] private HunterAction QueuedAttack { get; set; }
+        [Networked] private NetworkBool DodgeQueued { get; set; }
         [Networked] private NetworkBool HealApplied { get; set; }
         [Networked] private NetworkBool ParryEligible { get; set; }
         [Networked] private Vector3 DodgeDirection { get; set; }
@@ -48,7 +52,7 @@ namespace ContractSlayers
         public MeleeHitbox Hitbox => hitbox;
         public override CombatTeam Team => CombatTeam.Hunters;
         public override float MaxHealth => definition.MaxHealth * (1 + Mathf.Min(.12f, .06f * Tree.Rank(5)));
-        public float MaxStamina => definition.MaxStamina * (1 + Mathf.Min(.10f, .05f * Tree.Rank(10)));
+        public float MaxStamina => UpgradeTreeRules.MaxStamina(definition.MaxStamina, Tree);
         public float MoveSpeedMultiplier => UpgradeTreeRules.Speed(Tree, BootsRank, RuinArmor);
         public float AbilityCooldownSeconds => EquippedAbility == ActiveAbility.Impulso ? ImpulsoCooldownSeconds :
             Mathf.Max(0, AbilityState.ReadyTick - Runner.Tick.Raw) * Runner.DeltaTime;
@@ -156,6 +160,8 @@ namespace ContractSlayers
                     definition.StaminaRegeneration * (1 + .06f * Tree.Rank(12)) * (Action == HunterAction.Block ? 0.5f : 1f), Runner.DeltaTime);
             var velocity = Vector3.zero;
             if (Action == HunterAction.Dodge && Window == ActionWindow.Active) velocity = DodgeDirection * combat.DodgeSpeed;
+            else if (Action == HunterAction.Light1 && Window == ActionWindow.Windup)
+                velocity = kcc.TransformDirection * (combat.FirstLightStepDistance / (CombatRules.Ticks(Timing.Windup, Runner.DeltaTime) * Runner.DeltaTime));
             else if (Action == HunterAction.Ready || Action == HunterAction.Block)
             {
                 velocity = direction * (IsSprinting ? definition.SprintSpeed : definition.WalkSpeed) * MoveSpeedMultiplier * (Action == HunterAction.Block ? combat.BlockMoveMultiplier : 1f);
@@ -177,18 +183,17 @@ namespace ContractSlayers
                 if (ActionElapsedTicks >= RecoveryTicks) Enter(HunterAction.Ready);
                 return;
             }
-            if (Timing != null && ActionElapsedTicks >= CombatRules.TotalTicks(Timing, Runner.DeltaTime))
-            {
-                var next = (HunterAction)((int)Action + 1);
-                bool chain = ComboQueued && CombatRules.IsLight(Action) && Action < HunterAction.Light3;
-                Enter(HunterAction.Ready);
-                if (chain) BeginAttack(next, direction, input.CameraYaw);
-                return;
-            }
+            var timing = Timing;
+            float delta = Runner.DeltaTime;
+            int elapsed = ActionElapsedTicks;
+            bool finished = timing != null && elapsed >= CombatRules.TotalTicks(timing, delta);
             bool dodge = input.Presses.IsSet(HunterButton.Dodge);
-            if (dodge && (Action == HunterAction.Ready || Action == HunterAction.Block ||
-                (Timing != null && CombatRules.CanDodgeCancel(Action, Timing, ActionElapsedTicks, Runner.DeltaTime))))
+            if (dodge && timing != null && CombatRules.CanBufferDodge(Action, timing, elapsed, delta, combat.DodgeBufferSeconds))
+                DodgeQueued = true;
+            if ((dodge || DodgeQueued) && (Action == HunterAction.Ready || Action == HunterAction.Block || finished ||
+                (timing != null && CombatRules.CanDodgeCancel(Action, timing, elapsed, delta))))
             {
+                DodgeQueued = false;
                 if (TrySpendStamina(combat.DodgeCost * UpgradeTreeRules.DodgeCostMultiplier(Tree, HeathAmulet)))
                 {
                     DodgeDirection = direction.sqrMagnitude > 0.001f ? direction.normalized : -kcc.TransformDirection;
@@ -196,8 +201,16 @@ namespace ContractSlayers
                     return;
                 }
             }
-            if (CombatRules.IsLight(Action) && input.Presses.IsSet(HunterButton.LightAttack) && !input.Presses.IsSet(HunterButton.HeavyAttack) &&
-                CombatRules.CanChain(Action, Timing, ActionElapsedTicks, Runner.DeltaTime, combat.ComboWindowFrom, combat.ComboWindowTo)) ComboQueued = true;
+            if (ComboWindowOpen)
+                QueuedAttack = CombatRules.ComboFollowUp(Action, QueuedAttack,
+                    input.Presses.IsSet(HunterButton.LightAttack), input.Presses.IsSet(HunterButton.HeavyAttack));
+            if (finished)
+            {
+                var next = QueuedAttack;
+                Enter(HunterAction.Ready);
+                if (next != HunterAction.Ready) BeginAttack(next, direction, input.CameraYaw);
+                return;
+            }
             if (Action == HunterAction.Block)
             {
                 if (input.Presses.IsSet(HunterButton.Block)) BeginBlock(input);
@@ -237,7 +250,8 @@ namespace ContractSlayers
         {
             Action = action;
             ActionStartedTick = Runner.Tick.Raw;
-            ComboQueued = false;
+            QueuedAttack = HunterAction.Ready;
+            DodgeQueued = false;
             ParryEligible = false;
             IsSprinting = false;
         }
@@ -284,6 +298,18 @@ namespace ContractSlayers
             var ability = Impulso;
             ability.ConfirmHit(Action, Runner.Tick.Raw);
             Impulso = ability;
+        }
+
+        internal void RecordImpact(Vector3 point, bool brokePosture)
+        {
+            ImpactPoint = point;
+            Impact = brokePosture ? HunterImpact.PostureBreak : Action switch
+            {
+                HunterAction.Heavy => HunterImpact.Heavy,
+                HunterAction.Light3 => HunterImpact.Finisher,
+                _ => HunterImpact.Light
+            };
+            ImpactSequence++;
         }
 
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)

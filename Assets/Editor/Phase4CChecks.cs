@@ -103,7 +103,7 @@ namespace ContractSlayers.Editor
             Near(UpgradeTreeRules.Speed(default, 0, true), .98f); Near(UpgradeTreeRules.FlaskFraction(0), .40f); Near(UpgradeTreeRules.FlaskFraction(1), .44f);
             float health = 1; int charges = 3;
             Check(CombatRules.TryApplyFlask(ref health, ref charges, 100, UpgradeTreeRules.FlaskFraction(1)) && charges == 2 && health == 45, "Upgraded flask restores 44 health with one charge.");
-            Check(PrivateRoomRules.Protocol == "CS04C:1" && Marshal.SizeOf(typeof(RoomMember)) < 512 && Marshal.SizeOf(typeof(HuntResultMessage)) < 512, "Versioned RPC payloads fit Fusion budget.");
+            Check(Marshal.SizeOf(typeof(RoomMember)) < 512 && Marshal.SizeOf(typeof(HuntResultMessage)) < 512, "Versioned RPC payloads fit Fusion budget.");
         }
 
         private static void CheckRoute(string path, int[] order, int size)

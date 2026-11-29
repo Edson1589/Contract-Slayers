@@ -25555,7 +25555,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: RESISTENCIA  100 / 100
+  m_text: "RESISTENCIA  \u2014"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d91269956faa9554d8df4c6d6a131fe6, type: 2}
   m_sharedMaterial: {fileID: -1701022479505804520, guid: d91269956faa9554d8df4c6d6a131fe6, type: 2}

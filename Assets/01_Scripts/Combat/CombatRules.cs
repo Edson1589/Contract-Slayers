@@ -42,9 +42,26 @@ namespace ContractSlayers
             action >= HunterAction.Light1 && action < HunterAction.Light3 && Window(timing, elapsed, delta) == ActionWindow.Recovery &&
             RecoveryProgress(timing, elapsed, delta) >= from && RecoveryProgress(timing, elapsed, delta) <= to;
 
+        public static HunterAction ComboFollowUp(HunterAction action, HunterAction queued, bool lightPressed, bool heavyPressed)
+        {
+            if (action == HunterAction.Light1) return lightPressed && !heavyPressed ? HunterAction.Light2 : queued;
+            if (action != HunterAction.Light2) return queued;
+            if (heavyPressed) return HunterAction.Heavy;
+            return lightPressed ? HunterAction.Light3 : queued;
+        }
+
+        private static int DodgeCancelTick(ActionTiming timing, float delta) => Ticks(timing.Windup, delta) +
+            Ticks(timing.Active, delta) + Mathf.CeilToInt(Ticks(timing.Recovery, delta) * timing.DodgeCancelFrom);
+
         public static bool CanDodgeCancel(HunterAction action, ActionTiming timing, int elapsed, float delta) =>
-            IsAttack(action) && timing.AllowDodgeCancel && Window(timing, elapsed, delta) == ActionWindow.Recovery &&
-            RecoveryProgress(timing, elapsed, delta) >= timing.DodgeCancelFrom;
+            IsAttack(action) && timing.AllowDodgeCancel && elapsed >= DodgeCancelTick(timing, delta);
+
+        public static bool CanBufferDodge(HunterAction action, ActionTiming timing, int elapsed, float delta, float bufferSeconds)
+        {
+            if (!IsAttack(action) || !timing.AllowDodgeCancel) return false;
+            int remaining = DodgeCancelTick(timing, delta) - elapsed;
+            return remaining > 0 && remaining <= Mathf.FloorToInt(bufferSeconds / delta + 0.00001f);
+        }
 
         public static bool InArc(Vector3 forward, Vector3 toSource, float arc)
         {
