@@ -27,8 +27,7 @@ namespace ContractSlayers
         private void ApproachBeastSequence()
         {
             Result = AttemptPhase.Combat;
-            bool challenge = Challenge.Pending || Runner.Tick.Raw < Challenge.ExpiresTick;
-            if (!challenge && RearHunter != null && RearHunter.IsValid &&
+            if (RearHunter != null && RearHunter.IsValid &&
                 Runner.Tick.Raw - RearStartedTick >= CombatRules.Ticks(definition.RearThreatSeconds, Runner.DeltaTime))
             {
                 Target = RearHunter;

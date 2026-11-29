@@ -25,6 +25,8 @@ namespace ContractSlayers
         public RefugeInteraction CurrentInteraction { get; private set; }
         public bool PracticeOffered { get; set; }
         public bool PracticeActive { get; private set; }
+        public ActiveAbility? TechniquePractice { get; private set; }
+        private ActiveAbility? techniquePracticeRequested;
         public bool PracticeCompleted => Progression != null && Progression.Profile.TutorialCompleted;
         public PracticeStep PracticeStep { get; private set; }
         public event Action<RefugeService> InteractionRequested;
@@ -192,6 +194,7 @@ namespace ContractSlayers
             hunterCamera.Bind(null);
             PracticeActive = false;
             practiceRequested = false;
+            TechniquePractice = techniquePracticeRequested = null;
             CurrentInteraction = null;
             if (IsOnline)
                 foreach (var player in runner.ActivePlayers)
@@ -239,12 +242,14 @@ namespace ContractSlayers
             Options.Apply(hunterCamera);
         }
 
-        public void ResolveExpeditionTick(HunterNetworkInput intent)
+        public void ResolveExpeditionTick(HunterNetworkInput intent, Vector3? movementOrigin = null)
         {
             if (!IsExpedition || Busy || Hunter == null || (!IsOnline && !Hunter.HasStateAuthority) || SceneContext == null) return;
             if (!SceneContext.IsRefuge)
             {
-                if (!IsOnline && !PendingVictory && Boss != null && !Boss.EncounterEnabled && SceneContext.IsAtThreshold(Hunter.transform.position) &&
+                if (!IsOnline && !PendingVictory && Boss != null && !Boss.EncounterEnabled &&
+                    (SceneContext.IsAtThreshold(Hunter.transform.position) ||
+                     (movementOrigin.HasValue && SceneContext.CrossesThreshold(movementOrigin.Value, Hunter.transform.position))) &&
                     Boss.BeginEncounter(Guid.NewGuid().ToString("N")))
                 {
                     CaptureAttemptReward(Boss.AttemptId.ToString());
@@ -270,12 +275,55 @@ namespace ContractSlayers
         public void RequestPractice()
         {
             if (!IsRefuge || IsOnline || busy || practiceRequested) return;
+            EndTechniquePractice();
             practiceRequested = true;
             input.RequestReset();
         }
         public void StopPractice() { PracticeActive = false; practiceRequested = false; }
+        public bool CanTryTechnique(ActiveAbility ability) => IsRefuge && !IsOnline && !Busy && Hunter != null &&
+            SceneContext != null && SceneContext.PracticeSpawn != null && CanResetAttempt && Progression != null &&
+            Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(ability));
+
+        public bool RequestTechniquePractice(ActiveAbility ability)
+        {
+            if (!CanTryTechnique(ability)) return false;
+            StopPractice();
+            techniquePracticeRequested = ability;
+            input.RequestReset();
+            return true;
+        }
+
+        public void EndTechniquePractice()
+        {
+            techniquePracticeRequested = null;
+            if (!TechniquePractice.HasValue) return;
+            TechniquePractice = null;
+            if (IsRefuge && !IsOnline && Progression != null && Hunter != null)
+            {
+                Hunter.ApplyProfileLoadout(Progression.Profile);
+                if (Emitter != null) Emitter.ResetEmitter();
+            }
+        }
+
         private void RestorePractice()
         {
+            if ((techniquePracticeRequested ?? TechniquePractice) is ActiveAbility technique && CanTryTechnique(technique))
+            {
+                techniquePracticeRequested = null;
+                TechniquePractice = technique;
+                var spawn = SceneContext.PracticeSpawn;
+                if (technique == ActiveAbility.Bastion && SceneContext.EmitterSpawn != null)
+                {
+                    var emitter = SceneContext.EmitterSpawn;
+                    Hunter.PlaceForPractice(emitter.position + 3 * emitter.forward + .15f * Vector3.up, emitter.eulerAngles.y + 180);
+                }
+                else Hunter.PlaceForPractice(spawn);
+                Hunter.PrepareTechniquePractice(technique);
+                hunterCamera.Bind(Hunter);
+                hunterCamera.SetLockTarget(SceneContext.TrainingFocus);
+                return;
+            }
+            EndTechniquePractice();
             if (!practiceRequested) { PracticeActive = false; return; }
             practiceRequested = false;
             PracticeActive = true;

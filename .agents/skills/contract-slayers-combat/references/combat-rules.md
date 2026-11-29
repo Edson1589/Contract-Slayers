@@ -24,26 +24,36 @@ Consume the flask and record use at its authoritative application point, even at
 
 Each damaging volume applies one impact per target, except separately announced pulses. There is no generic boss contact damage. All five encounters must be winnable solo with starting equipment, zero PM spent, and no boss-earned techniques.
 
+## Current Hunter tuning
+
+- Base stamina is 110. Regenerate 27/s after 0.50 s without spending and half that rate in held guard. Fondo rank 2 raises the current maximum to 121.
+- Light strikes cost 10/11/12 and take 0.52/0.55/0.65 s before tick quantization. Heavy costs 24 and takes 1.05 s. Light 1 advances 0.50 m during windup through Simple KCC if unobstructed.
+- Walk at 3.5 m/s and sprint at 6.1 m/s for 11 stamina per second. Dodge costs 20 before modifiers and recovers in 0.16 s after its 0.25 s invulnerability window. Guard release recovery is 0.10 s. Parry still costs 12, and block costs remain authored per impact.
+- Queue follow-ups in light recovery. Light 2 can lead into light 3 or a heavy at recovery end. Dodge takes priority once legal; a press within 0.12 s of an enabled recovery cancel is retained for that window only. Light 3 has no recovery cancel.
+- Confirmed impact effects read the simulated hit sequence and contact position. Strong local camera feedback is limited to heavy hits and posture breaks, and respects reduced motion.
+
 ## Posture and resolution order
 
 Posture accumulates without decay within a phase. Credit only effective contribution up to the scaled threshold. A break opens 3 s; ignore new posture contributions during the break. Reset posture at break end or phase change. Resolve boss death first, then a health-threshold transition, then posture break. A health threshold crossed during exposure enters transition after the impact action that crossed it ends. See the boss skill for ordered transitions and cleanup.
 
 ## Eight techniques
 
-| Technique / access | Base effect | Cooldown |
-| --- | --- | --- |
-| Impulso / initial | Next connecting heavy within 5 s gains +20% damage | 25 s |
-| Réplica de Ceniza / I | Requires a valid parry in the last 2 s; next sword hit within 4 s adds 16 base posture | 26 s |
-| Zarpazo de Brezal / II | Requires a valid evasion in the last 2 s; next sword hit within 4 s gains +18% damage | 24 s |
-| Aliento / II | Restores up to 30 stamina; requires stamina below maximum | 30 s |
-| Bastión del Monolito / III | +8 percentage points general mitigation for 5 s, subject to the 12% cap; unblockable rules remain | 35 s |
-| Desafío / III | In a group, reserves the next sequence's starting target for the activator within 5 s if still standing; solo, block cost ×0.80 for 5 s | 35 s |
-| Corte de la Cripta / IV | Next connecting heavy within 5 s adds 18 base posture | 32 s |
-| Juramento de la Ruina / V | For 6 s, first sword hit during final recovery or posture break gains +15% damage and +15% posture | 40 s |
+The approved November 29 technique redesign supersedes GDD v0.2 section 7.4 for these effects. Equip one technique in the refuge. Press E for a personal effect with the same rules in solo and co-op. The 0.2 s input buffer covers the end of locked animations. Cooldown starts on activation, even if an immediate strike misses.
 
-A valid evasion avoids with invulnerability an attack that would otherwise hit. Equipment, tree, and achievements recognize a counterattack as the first connecting sword hit within 2 s of its trigger. A hit consumes at most the most recent reactive window. An activated technique uses its own deadline. Misses do not satisfy a connecting-hit requirement.
+| Technique / access | Base effect | Cooldown | Potencia |
+| --- | --- | --- | --- |
+| Impulso / initial | +5 flat damage per connecting sword strike for 6 s | 25 s | +2 damage |
+| Aliento / initial | Zero stamina cost for actions for 5 s | 30 s | +1 s |
+| Brasa Vital / I | 6 life per second for four pulses. Effective restore counts as healing | 36 s | +2 life per pulse |
+| Zarpazo de Brezal / II | +2.5 m/s to walk/sprint speed for 5 s | 26 s | +1 s |
+| Bastión del Monolito / III | Absorb attack damage, including unblockables, for 3 s | 40 s | +0.5 s |
+| Paso de retorno / III | Step up to 4 m in the movement direction, mark the origin, and press E again within 4 s to return | 30 s | +1 s to return |
+| Corte de la Cripta / IV | Immediate frontal strike with 20 base damage and 32 posture | 28 s | +8 posture |
+| Juramento de la Ruina / V | For 6 s, sword waves extend reach by 2 m using the same strike identity | 34 s | +1 m |
 
-H2/H5 scale the listed main magnitude by up to 1.10: Impulso/Zarpazo damage percentage, Réplica/Corte flat posture, Aliento stamina, Bastión mitigation, both Juramento percentages, and Desafío's solo reduction. H4 extends follow-up hit deadlines and Desafío's group target reservation; it does not extend fixed buff durations without a defined usage window. H3 restores stamina after the main effect, capped at maximum. Flat technique posture is added after capping percentage posture on the original strike base. See [tree definitions](../../contract-slayers-progression/references/upgrade-tree.md).
+Ritmo subtracts 4 s from cooldown. It is exclusive with Potencia. Bastión absorption has its own outcome so it cannot grant parry or evasion credit. An independently executed dodge or parry still resolves normally. Reactive equipment, tree bonuses and feats continue to recognize the first connecting sword hit within 2 s of the validated trigger. See [PM rules](../../contract-slayers-progression/references/upgrade-tree.md).
+
+Paso de retorno uses forward facing when there is no movement input. The Simple KCC capsule limits the outward distance and validates the full return path. A failed return keeps the marker available until expiry. A successful return interrupts the current action except stagger and retains the cooldown started by the first press. Falling or resetting clears the marker.
 
 ## PC controls and presentation
 

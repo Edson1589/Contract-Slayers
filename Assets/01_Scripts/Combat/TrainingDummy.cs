@@ -7,10 +7,17 @@ namespace ContractSlayers
         [UnityEngine.SerializeField] private CombatDefinition definition;
         [UnityEngine.SerializeField] private UnityEngine.Renderer body;
         private UnityEngine.MaterialPropertyBlock properties;
+        [Networked] public float LastDamage { get; private set; }
+        [Networked] public float LastPosture { get; private set; }
         public override CombatTeam Team => CombatTeam.Enemies;
         public override float MaxHealth => definition.DummyHealth;
         public override void Spawned() { if (HasStateAuthority) Restore(); }
-        public void Restore() { if (HasStateAuthority) { Health = MaxHealth; ClearFeedback(); } }
+        public void Restore() { if (HasStateAuthority) { Health = MaxHealth; LastDamage = LastPosture = 0; ClearFeedback(); } }
+        protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
+        {
+            LastDamage = result.Damage;
+            LastPosture = result.PostureContribution;
+        }
         public override void Render()
         {
             properties ??= new UnityEngine.MaterialPropertyBlock();

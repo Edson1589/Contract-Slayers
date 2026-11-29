@@ -6,13 +6,13 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 
 | Boss | Personal access | Coins | Exclusive material: 2 per valid victory | First-victory technique unlocks / recipe |
 | --- | --- | --- | --- | --- |
-| I Guardián de Ceniza | Complete or skip introduction | 120 | Hierro de ceniza | Réplica de Ceniza / Espada de ceniza |
-| II Colmillo del Brezal | Sello de la Ceniza | 150 | Colmillo endurecido | Zarpazo de Brezal and Aliento / Amuleto del brezal |
-| III Centinela del Monolito | Sello de la Ceniza | 175 | Núcleo de piedra | Bastión del Monolito and Desafío / Escudo monolítico |
+| I Guardián de Ceniza | Complete or skip introduction | 120 | Hierro de ceniza | Brasa Vital / Espada de ceniza |
+| II Colmillo del Brezal | Sello de la Ceniza | 150 | Colmillo endurecido | Zarpazo de Brezal / Amuleto del brezal |
+| III Centinela del Monolito | Sello de la Ceniza | 175 | Núcleo de piedra | Bastión del Monolito and Paso de retorno / Escudo monolítico |
 | IV Verdugo de la Cripta | Sello de la Ceniza | 200 | Acero de cripta | Corte de la Cripta / Guanteletes de cripta |
 | V Soberano de la Ruina | Ceniza, Brezal, Monolito, and Cripta seals | 250 | Esquirla de la ruina | Juramento de la Ruina / Armadura de la ruina |
 
-Every valid victory also gives one fragmento de gremio. First victory gives the boss's personal seal, recipe access, technique unlocks, and the unique 2-PM achievement. Five seals give Gremio Supremo. II/III/IV open in parallel after I; their order is free. Open contracts stay repeatable. Each room member must qualify. Achievements, mastery, PM spending, and purchases never gate campaign access. There are five contracts, without difficulty tiers, mandatory conditions, XP, or levels.
+Impulso and Aliento are available on a fresh profile. Every valid victory also gives one fragmento de gremio. First victory gives the boss's personal seal, recipe access, technique unlocks, and the unique 2-PM achievement. Five seals give Gremio Supremo. II/III/IV open in parallel after I; their order is free. Open contracts stay repeatable. Each room member must qualify. Achievements, mastery, PM spending, and purchases never gate campaign access. There are five contracts, without difficulty tiers, mandatory conditions, XP, or levels.
 
 Payment is full per eligible profile, without loot splitting. Victory without participation grants no payment, victory count, or unlocks. Group defeat grants no resources and increments defeat only for present eligible participants. Abandonment/cancellation grants no payment, victory, or defeat unless a confirmed result receipt was already received. Retry is free.
 
@@ -59,16 +59,16 @@ Sum modifiers sharing a base; recompute from authored base values and the confir
 | Statistic | Rule |
 | --- | --- |
 | Outgoing damage / posture | Sum action bonuses on base; cap damage at +30% per impact and percentage posture at +35% per contribution |
-| Flat technique posture | Réplica/Corte add flat posture to the hit; calculate the percentage cap on the original base before adding flat posture |
-| Maximum health / stamina | 112 / 110 |
+| Technique additions | Impulso adds flat damage after sword modifiers. Corte supplies its own attack and posture |
+| Maximum health / stamina | 112 / 121 at the current 110 stamina base (+10% with Fondo rank 2) |
 | Walk and sprint speed | At most +7% base; do not change attack timing or defense windows |
 | General mitigation | At most 12%; apply to raw damage before shield absorbs 80% of the remainder |
-| Dodge cost | Sum adjustments on base 22; at most 10% reduction or 5% surcharge |
-| Block cost | Sum shield/tree/piece adjustments on that impact's base, then multiply by solo Desafío if active; total reduction at most 35% |
-| Technique cooldown | At least 90% of base |
+| Dodge cost | Sum adjustments on the current base of 20, with at most 10% reduction or 5% surcharge |
+| Block cost | Sum shield, tree, and piece adjustments on the impact base, with at most 35% reduction. Aliento removes stamina spending while active |
+| Technique cooldown | Defined per technique. Ritmo reduces cooldown by 4 s |
 | Flask | At most 44% maximum health and still three charges |
 
-Example from GDD: block base 40 with shield R3 gives 40 ×0.85 = 34; solo Desafío gives 34 ×0.80 = 27.2, above the floor 26. General mitigation 12% on raw damage 100 leaves 88; valid blocking leaves 17.6, rounded to 18 life damage. That residual damage invalidates a no-damage feat.
+Example from GDD: block base 40 with shield R3 gives 40 ×0.85 = 34. General mitigation 12% on raw damage 100 leaves 88; valid blocking leaves 17.6, rounded to 18 life damage. That residual damage invalidates a no-damage feat.
 
 ## Versioned local profile and migration
 
@@ -79,3 +79,5 @@ For existing formats, migrate a copy by schema version. Preserve identifiable co
 Historical wins do not grant retroactive resource payments, feats, or extra PM from old levels/allocations. Preserve uncertain data and old materials in backup unless equivalence is unambiguous; shared families are not evidence. Commit migration version and applied marker with the new state so repeating it is idempotent. If no usable prior profiles exist, use the new schema.
 
 Journal confirmed received receipts before applying them atomically with the profile and applied ID. Recover pending receipts at startup or from a valid backup. Never overwrite recoverable data on parse/write failure; surface confirmed result versus pending save. No cloud sync or client-claimed reconstruction of missing results.
+
+The v9 migration preserves equipped and unlocked technique IDs, grants starting Aliento, and refunds only the retired technique branch allocations.

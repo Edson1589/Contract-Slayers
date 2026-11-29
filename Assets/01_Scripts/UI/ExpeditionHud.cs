@@ -112,6 +112,7 @@ namespace ContractSlayers
         public void ShowService(RefugeService service)
         {
             if (!session.IsRefuge || session.Busy || screen != ExpeditionScreen.None) return;
+            session.EndTechniquePractice();
             Show(service switch
             {
                 RefugeService.Contracts => ExpeditionScreen.Contracts,
@@ -178,7 +179,7 @@ namespace ContractSlayers
         }
         public void BrowseTreeNode(int node)
         {
-            if (screen != ExpeditionScreen.Attributes || session.Busy || node < 0 || node >= 20) return;
+            if (screen != ExpeditionScreen.Attributes || session.Busy || node < 0 || node >= UpgradeTreeRules.Ids.Length) return;
             treeNode = node;
             confirmTreeReset = false;
             feedback?.Play(UiSound.Click);
@@ -191,6 +192,13 @@ namespace ContractSlayers
             feedback?.Play(UiSound.Click);
             RenderScreen();
         }
+        internal void TryTechnique(ActiveAbility technique)
+        {
+            if (!session.CanTryTechnique(technique)) return;
+            Show(ExpeditionScreen.None);
+            session.RequestTechniquePractice(technique);
+        }
+
         public void BrowseTechnique(int technique)
         {
             if (screen != ExpeditionScreen.Record || session.Busy || technique < 0 || technique >= Enum.GetValues(typeof(ActiveAbility)).Length) return;
@@ -314,6 +322,8 @@ namespace ContractSlayers
                     {
                         Action(2, "Práctica inicial", () => OpenPage(ExpeditionScreen.Training));
                         Action(3, "Restaurar cazador y entrenamiento", input.RequestReset);
+                        if (session.TechniquePractice.HasValue) Action(4, "Terminar prueba de técnica", () =>
+                        { session.EndTechniquePractice(); Show(ExpeditionScreen.None); input.RequestReset(); });
                     }
                     else
                     {
@@ -367,7 +377,10 @@ namespace ContractSlayers
                     body.text = TreeDescription(session.Progression.Profile, treeNode) + "\n\n" + session.Progression.Message +
                         (confirmTreeReset ? "\n¿Confirmar reinicio completo gratuito?" : "");
                     int selectedNode = treeNode, rankToBuy = session.Progression.Profile.Tree.Rank(treeNode) + 1;
-                    var proposedTree = session.Progression.Profile.Tree; proposedTree.Set(treeNode, rankToBuy);
+                    var proposedTree = session.Progression.Profile.Tree;
+                    int alternative = UpgradeTreeRules.TechniqueAlternative(treeNode);
+                    if (alternative >= 0) proposedTree.Set(alternative, 0);
+                    proposedTree.Set(treeNode, rankToBuy);
                     Action(2, $"Confirmar {UpgradeTreeRules.Ids[treeNode]} R{rankToBuy}", () => session.BuyNode(selectedNode, rankToBuy),
                         session.Progression.CanSave && rankToBuy <= UpgradeTreeRules.MaxRank(treeNode) && UpgradeTreeRules.Valid(proposedTree, session.Progression.Profile.CreditedPm), UiSound.Confirm);
                     Action(3, confirmTreeReset ? "Confirmar reinicio gratuito" : "Reasignar todos los PM", () =>
@@ -508,6 +521,19 @@ namespace ContractSlayers
                 hint = "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador.";
                 accent = UiPalette.Warning;
             }
+            else if (visible && session.TechniquePractice is ActiveAbility technique)
+            {
+                state = "TechniquePractice";
+                hint = technique switch
+                {
+                    ActiveAbility.Bastion => "E · Activa Bastión y espera el golpe del emisor. Esc · Menú.",
+                    ActiveAbility.Replica => "E · Activa Brasa Vital y observa cómo recuperas vida. Esc · Menú.",
+                    ActiveAbility.Corte => "Mira al muñeco y pulsa E. Esc · Terminar prueba.",
+                    ActiveAbility.ReturnStep => "E · Desplázate. Pulsa E de nuevo para volver a la marca.",
+                    _ => "E · " + CampaignRules.AbilityName(technique) + "   •   Esc · Terminar prueba"
+                };
+                accent = UiPalette.Violet;
+            }
             else if (visible && session.PracticeActive)
             {
                 hint = state = PracticeInstruction(session.PracticeStep);
@@ -536,9 +562,9 @@ namespace ContractSlayers
         {
             int branch = selected / 5;
             string text = $"PM ganados: {profile.CreditedPm} · Disponibles: {profile.AvailablePoints}\nInversión activa: {UpgradeTreeRules.Spent(profile.Tree)}/30 · Reinicio gratuito\n\n" + UpgradeTreeRules.Branches[branch];
-            for (int i = branch * 5; i < branch * 5 + 5; i++)
+            for (int i = branch * 5; i < Math.Min(branch * 5 + 5, UpgradeTreeRules.Ids.Length); i++)
                 text += $"\n{(i == selected ? ">" : " ")} {UpgradeTreeRules.Ids[i]} {UpgradeTreeRules.Names[i]} R{profile.Tree.Rank(i)}/{UpgradeTreeRules.MaxRank(i)} · {UpgradeTreeRules.Cost(i)} PM/rango";
-            return text + "\n\n" + UpgradeTreeRules.Effects[selected] + " por rango\nRequiere: " + UpgradeTreeRules.Requirement(selected);
+            return text + "\n\n" + UpgradeTreeRules.Effects[selected] + (branch == 3 ? "\nElige una mejora de técnica. Cambiarla es gratis." : " por rango\nRequiere: " + UpgradeTreeRules.Requirement(selected));
         }
         public static string RecordDescription(PlayerProfile profile, int boss = 1) => Wallet(profile) +
             $"\n\nEquipada: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))} · E\nSellos: {profile.Seals.Count}/5 · {(profile.SupremeGuild ? "Gremio Supremo" : "Campaña en curso")}" + HuntDescription(profile, boss) +

@@ -89,17 +89,12 @@ namespace ContractSlayers.Editor
             foreach (ActiveAbility ability in Enum.GetValues(typeof(ActiveAbility)))
                 Check(CampaignRules.Ability(CampaignRules.AbilityId(ability)) == ability && CampaignRules.AbilityUnlocked(ability, 31), "Stable ability IDs and full unlocks.");
             var state = new ActiveAbilityState();
-            Check(state.TryActivate(ActiveAbility.Juramento, HunterAction.Ready, 0, .01f) && state.ExpiresTick == 600 && state.ReadyTick == 4000 &&
-                !state.TryActivate(ActiveAbility.Juramento, HunterAction.Ready, 1, .01f), "Juramento six-second window and forty-second cooldown.");
-            Check(state.TryConsumeReplica(599) && !state.TryConsumeReplica(599), "One connecting use, no second payment of effect.");
-            state = new ActiveAbilityState(); state.TryActivate(ActiveAbility.Juramento, HunterAction.Ready, 0, .01f);
-            Check(!state.TryConsumeReplica(600), "Expired techniques do not consume a hit bonus.");
-            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, false, false, false, false, juramento: true), 1.15f);
-            Near(UpgradeTreeRules.Posture(default, 22, true, false, juramento: true), 25.3f);
-            Near(UpgradeTreeRules.Damage(default, 3, HunterAction.Heavy, false, false, false, true, juramento: true), 1.30f);
+            Check(state.TryActivate(ActiveAbility.Juramento, HunterAction.Ready, 0, .01f) && state.ExpiresTick == 600 && state.ReadyTick == 3400 &&
+                state.IsActive(599) && !state.IsActive(600), "Juramento holds its full six-second window and cooldown.");
+            Near(ActiveAbilityState.JuramentoReach(default), 2);
             var tree = new TreeAllocation(); tree.Set(1, 2); tree.Set(2, 2); tree.Set(6, 2); tree.Set(11, 2);
-            Near(UpgradeTreeRules.Posture(tree, 22, true, false, crypt: true, finalRecovery: true, gauntlets: 2, juramento: true), 22 * 1.35f);
-            Near(UpgradeTreeRules.Mitigation(tree, true, 2, true), .12f); Near(UpgradeTreeRules.Speed(tree, 2, false), 1.07f);
+            Near(UpgradeTreeRules.Posture(tree, 22, true, crypt: true, finalRecovery: true, gauntlets: 2), 22 * 1.28f);
+            Near(UpgradeTreeRules.Mitigation(tree, 2, true), .12f); Near(UpgradeTreeRules.Speed(tree, 2, false), 1.07f);
             Near(UpgradeTreeRules.Speed(default, 0, true), .98f); Near(UpgradeTreeRules.FlaskFraction(0), .40f); Near(UpgradeTreeRules.FlaskFraction(1), .44f);
             float health = 1; int charges = 3;
             Check(CombatRules.TryApplyFlask(ref health, ref charges, 100, UpgradeTreeRules.FlaskFraction(1)) && charges == 2 && health == 45, "Upgraded flask restores 44 health with one charge.");
@@ -193,7 +188,7 @@ namespace ContractSlayers.Editor
             using (var hash = System.Security.Cryptography.SHA256.Create()) digest = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(payload)));
             File.WriteAllText(path, JsonUtility.ToJson(new Envelope { Version = 7, Payload = payload, Checksum = digest }));
             var p = new PlayerProgression(new ProfileStore(path));
-            Check(p.CanSave && p.Profile.Version == 8 && p.Profile.ProfileId == profile.ProfileId && p.Profile.Coins == 432 && p.Profile.SwordRank == 2 &&
+            Check(p.CanSave && p.Profile.Version == PlayerProfile.CurrentVersion && p.Profile.ProfileId == profile.ProfileId && p.Profile.Coins == 432 && p.Profile.SwordRank == 2 &&
                 p.Profile.ShieldRank == 1 && p.Profile.Seals.SequenceEqual(profile.Seals) && p.Profile.ArmorRank == 0 && p.Profile.BootsRank == 0 && p.Profile.FlaskRank == 0 && !p.Profile.RuinArmorOwned,
                 "v7 copy migration preserves identity/progress and defaults new slots.");
             Check(new PlayerProgression(new ProfileStore(path)).Profile.Coins == 432, "Migration does not pay again.");

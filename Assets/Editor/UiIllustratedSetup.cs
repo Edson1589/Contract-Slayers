@@ -567,7 +567,7 @@ namespace ContractSlayers.Editor
             if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationChecks.Run(); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Edit mode only.");
             Require(UiUpgradeView.CooldownFraction(ActiveAbility.Impulso, 25) == 1 && UiUpgradeView.CooldownFraction(ActiveAbility.Aliento, 15) == .5f &&
-                UiUpgradeView.CooldownFraction(ActiveAbility.Desafio, 0) == 0 && UiUpgradeView.CooldownFraction(ActiveAbility.Impulso, -1) == 0,
+                UiUpgradeView.CooldownFraction(ActiveAbility.ReturnStep, 0) == 0 && UiUpgradeView.CooldownFraction(ActiveAbility.Impulso, -1) == 0,
                 "Radial cooldown must use the equipped ability and clamp to its range.");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath);
             var view = prefab.GetComponentInChildren<UiUpgradeView>(true);

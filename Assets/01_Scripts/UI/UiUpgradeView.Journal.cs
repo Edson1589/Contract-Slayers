@@ -42,6 +42,8 @@ namespace ContractSlayers
             if (profile.Tree.Rank(node) >= UpgradeTreeRules.MaxRank(node)) return "COMPLETADO";
             if (!UpgradeTreeRules.Prerequisites(profile.Tree, node)) return "REQUIERE " + UpgradeTreeRules.Requirement(node);
             if (!canSave) return "GUARDADO BLOQUEADO";
+            int alternative = UpgradeTreeRules.TechniqueAlternative(node);
+            if (alternative >= 0 && profile.Tree.Rank(alternative) > 0) return "CAMBIO GRATUITO DISPONIBLE";
             if (UpgradeTreeRules.Spent(profile.Tree) + UpgradeTreeRules.Cost(node) > UpgradeTreeRules.ActiveCap) return "LÍMITE ACTIVO ALCANZADO";
             if (profile.AvailablePoints < UpgradeTreeRules.Cost(node)) return "PM INSUFICIENTES";
             return "LISTO PARA MEJORAR";

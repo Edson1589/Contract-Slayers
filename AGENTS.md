@@ -70,6 +70,12 @@ Use available official Unity Plugin skills for package-specific work. Project sk
 
 For direct editor operations, use MCP for Unity with the `unity-mcp-orchestrator` skill when available. Identify the correct project instance, editor state, and target scene before mutation. Verify requested objects or component changes afterward. Do not modify other scenes or interrupt an unrelated running session. If MCP is unavailable, state that limitation and use an appropriate authorized alternative without claiming live editor verification.
 
+### Blender asset work
+
+- For focused Blender work, read the specialist skill in `.agents/skills` that matches the task. Start with [blender-director](.agents/skills/blender-director/SKILL.md) for new assets, reference matching, or work spanning multiple disciplines. Use its routing table to select the relevant specialists and references.
+- Use Blender MCP for live Blender operations when available. Check the connection and inspect the active `.blend`, scene, and target before editing. Preserve the editable source and verify the result in Blender. If MCP is unavailable, state that limitation and use an appropriate authorized alternative.
+- For assets headed to this project, follow [unity-export](.agents/skills/unity-export/SKILL.md) and the applicable Contract Slayers skill. When Unity import is in scope, verify scale, orientation, and materials in the project, plus rig, animation, or collision where applicable. Report Blender, export, and Unity verification separately.
+
 ## Maintaining project skills
 
 - During requested development, update the directly affected project skill when an explicit user decision, revised design document, or verified reusable integration changes its guidance. Use `skill-creator` for skill authoring when available.

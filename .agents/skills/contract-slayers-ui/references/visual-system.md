@@ -28,23 +28,25 @@ User decision, November 12: `HunterCard` and `BossCard` have fully transparent b
 | Path | Inspect for |
 | --- | --- |
 | Assets/02_Prefabs/UI/ExpeditionSystems.prefab | Shared runtime UI and serialized controls |
-| Assets/00_Scenes/Arenas/TestArena.unity | Related trial HUD; edit only when the task affects it |
 | Assets/01_Scripts/UI/ExpeditionHud.cs and TrialHud.cs | Actions, data consumers, and HUD bindings |
 | Assets/01_Scripts/UI/UiUpgradeView.cs | Illustrated posters, galleries, smithy, compact resource display, circular cooldown, ally rows |
 | Assets/01_Scripts/UI/UiFeedback.cs and UiControlFeedback.cs | Existing local visual/audio notifications and control feedback |
 | Assets/01_Scripts/UI/UiPanelMotion.cs, UiBarFeedback.cs, UiBurstGraphic.cs | Reusable panel/bar/burst presentation |
+| Assets/01_Scripts/UI/UiSurfaceEffect.cs | Canvas atmosphere and local accents for screen, selection and HUD changes |
 | Assets/Editor/UiThemeSetup.cs | Base theme, font setup, basic glyph generation |
 | Assets/Editor/UiIllustratedSetup.cs | Poster/resource generation, portrait rendering, illustrated setup, and Check method |
 | Assets/Editor/UiFeedbackSetup.cs | Feedback setup; inspect affected targets before running |
 | Assets/Editor/UiThemeChecks.cs and UiFeedbackChecks.cs | Focused existing edit-mode checks; review assumptions before reuse |
-| Assets/Editor/UiArtDirectionSetup.cs | Unified styling of the shared prefab and standalone TestArena UI, with preserved bindings/events |
+| Assets/Editor/UiArtDirectionSetup.cs | Unified styling of the shared expedition UI, with preserved bindings/events |
 | Assets/Editor/UiArtDirectionChecks.cs | Isolated focus/settings checks and synthetic HUD previews |
 
-Do not run a broad Apply method to tweak one panel. UiThemeSetup.Apply also touches the trial scene, and UiIllustratedSetup.Apply regenerates art/portraits. Inspect their scope and keep mutations within the requested targets. Existing check assumptions about three abilities, difficulty, or XP must be updated when those consumers change; an old passing check cannot establish v0.2 acceptance.
+For a single panel, edit the owning UI code or asset. UiThemeSetup.Apply restyles the shared expedition prefab, and UiIllustratedSetup.Apply regenerates art/portraits. Inspect their scope and keep mutations within the requested targets. Existing check assumptions about three abilities, difficulty, or XP must be updated when those consumers change; an old passing check cannot establish v0.2 acceptance.
 
 For an authorized full UI restyle, `UiArtDirectionSetup.Apply` reapplies the existing menu spacing before the final style. Earlier builders alone do not restore the final art direction. It does not regenerate portraits. `RenderPortrait(index, overwrite: true)` refreshes an existing portrait while preserving its GUID; its isolated URP capture bakes preview meshes, samples an idle pose and retains alpha. Never change source rigs or their runtime culling bounds to frame a UI portrait.
 
 Panel, press, notification and reward tweens are owned by their presentation component. They remain paused and advance individually through unscaled time or explicit edit-mode `Advance` calls; do not also auto-play them or drive global DOTween updates. Kill owned tweens on replacement/disable. Settings readouts show actual option values; focus recovery keeps a valid selection and skips unavailable actions. Five material sprites, four technique sprites and eight board wallet values have separate bindings.
+
+Use UiSurfaceEffect through the existing panel, view and HUD owners. Keep ambient geometry at the menu edges and use short, non-raycasting accents at the changed element during combat. Respect the locally saved Reducir movimiento option through UiFeedback.ReducedMotion. In edit mode, verify the CanvasRenderer receives the generated mesh as well as checking its geometry.
 
 ## Existing art inventory
 

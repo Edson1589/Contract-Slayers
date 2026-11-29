@@ -113,6 +113,8 @@ namespace ContractSlayers.Editor
                             Field(hud, "screen", screen);
                             Field(view, "settingsTab", screen == ExpeditionScreen.Options ? tab : 0);
                             Field(view, "journalTab", screen == ExpeditionScreen.Record ? tab : 0);
+                            if (screen == ExpeditionScreen.Record && tab == 3)
+                                Field(hud, "selectedAbility", (int)ActiveAbility.ReturnStep);
                             Field(view, "smithCategory", screen == ExpeditionScreen.Smith ? tab : 0);
                             Field(view, "smithSelection", screen == ExpeditionScreen.Smith ? 1 : 0);
                             Field(hud, "recordBoss", screen == ExpeditionScreen.Record && tab == 1 ? 2 : 1);
@@ -134,7 +136,7 @@ namespace ContractSlayers.Editor
                                 if (captures != null) { Field(hud, "screen", screen); Call(hud, "RenderScreen"); menu.GetComponent<UiPanelMotion>().Advance(1); }
                             }
                             if (screen == ExpeditionScreen.Attributes)
-                                Require(sheet.Find("Map").GetComponentsInChildren<Button>().Length == 20, "The skill tree must retain twenty selectable nodes.");
+                                Require(sheet.Find("Map").GetComponentsInChildren<Button>().Length == UpgradeTreeRules.Ids.Length, "The skill tree must show all current choices.");
                             if (captures != null)
                             {
                                 var renderer = view.GetType().GetField("previewStage", Fields)?.GetValue(view);

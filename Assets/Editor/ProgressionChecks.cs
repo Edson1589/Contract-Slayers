@@ -59,9 +59,9 @@ namespace ContractSlayers.Editor
             Check(reloaded.TryReward(Reward("attempt-3"), out _) && reloaded.TryUpgrade(EquipmentSlot.Shield), "A third win must afford the separate shield rank.");
             Check(reloaded.Profile.Coins == 0 && reloaded.Profile.Iron == 2 && reloaded.Profile.Experience == 300 && reloaded.Profile.Level == 3,
                 "Payment values and banked XP advancement must be exact.");
-            Check(reloaded.TryCompleteTutorial() && !reloaded.TryEquipAbility(ActiveAbility.Aliento), "Tutorial saves; locked abilities remain unavailable.");
+            Check(reloaded.TryCompleteTutorial() && reloaded.TryEquipAbility(ActiveAbility.Aliento) && !reloaded.TryEquipAbility(ActiveAbility.Zarpazo), "Aliento is available from the start and Zarpazo still requires its seal.");
             var final = new PlayerProgression(new ProfileStore(path));
-            Check(final.Profile.TutorialCompleted && final.Profile.SwordRank == 1 && final.Profile.ShieldRank == 1 && final.Profile.EquippedAbility == PlayerProfile.ImpulsoId,
+            Check(final.Profile.TutorialCompleted && final.Profile.SwordRank == 1 && final.Profile.ShieldRank == 1 && final.Profile.EquippedAbility == CampaignRules.AbilityId(ActiveAbility.Aliento),
                 "Tutorial, equipment and ability choice must survive reload.");
             Check(final.TryEquipAbility(ActiveAbility.Impulso) && new PlayerProgression(new ProfileStore(path)).Profile.EquippedAbility == PlayerProfile.ImpulsoId,
                 "Impulso selection must survive reload.");

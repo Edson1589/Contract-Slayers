@@ -19,8 +19,9 @@ Source: [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Novembe
 
 - **Board:** one illustrated poster per boss, personal seal/completion/lock state, material and payment; side dossier with arena, access requirements, and proposal action. No active difficulty/condition selection or XP/level badges.
 - **Room preparation:** participants, readiness, equipped technique, and individual access blockers. Configuration, membership, or contract changes clear the group's confirmations.
-- **Tree and equipment:** four branches, 20 nodes, credited/available PM and active cap, current/next rank effect, cost, prerequisites, confirmed free full-tree reset, seven slots, variant comparison, and recipe access.
+- **Tree and equipment:** four branches, 17 nodes (including exclusive Ritmo and Potencia), credited/available PM and active cap, current/next rank effect, cost, prerequisites, confirmed free full-tree reset, seven slots, variant comparison, and recipe access.
 - **Smithy:** resources, known/unlocked recipes, slot ranks and limits, cost, tradeoff, and purchase result. Show actionable rejection/pending states; duplicate confirmation cannot cause another purchase.
+- **Techniques:** show the applied effect and cooldown in the journal. The solo refuge trial uses a temporary selection, the shared dummy, and the emitter. Preserve the saved loadout.
 - **Hunt record:** victories/defeats, times separated by initial size, earned/pending achievements with criteria, PM, seals, mastery, and trophy/emblem status.
 - **HUD:** compact hunter life/stamina, flask icons, one equipped technique with circular cooldown, compact ally/downed/rescue states. Boss life/posture and phase sit top center. Preserve floor and weapon visibility.
 - **Results:** personal outcome, time, payment, new PM, achievements, seals, techniques, and unlocks; explicit inelegibility reason or pending save when applicable. Offer retry/refuge and a brief hint after the first defeat against that boss.

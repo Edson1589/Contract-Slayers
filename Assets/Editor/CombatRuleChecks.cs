@@ -4,8 +4,10 @@ using ContractSlayers;
 using Fusion;
 using Fusion.Addons.SimpleKCC;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 
 namespace ContractSlayers.Editor
 {
@@ -212,33 +214,129 @@ namespace ContractSlayers.Editor
 
         public static void CheckImpulso()
         {
-            const float delta = 0.01f;
-            var ability = new ImpulsoState();
-            Check(!ability.TryActivate(false, HunterAction.Ready, 100, delta) &&
-                !ability.TryActivate(true, HunterAction.Heal, 100, delta), "Impulso requires an equipped, ready hunter.");
-            Check(ability.TryActivate(true, HunterAction.Ready, 100, delta) && ability.ExpiresTick == 600 && ability.ReadyTick == 2600,
-                "Impulso requires five-second use and twenty-five-second cooldown deadlines.");
-            ability.BeginStrike();
-            ability.ConfirmHit(HunterAction.Light1, 101);
-            Check(ability.IsActive(101) && !ability.CanBoost(HunterAction.Light1, 101), "Light hits must not consume or receive Impulso.");
-            ability.BeginStrike();
-            Check(ability.IsActive(599) && ability.CanBoost(HunterAction.Heavy, 599), "Starting or missing a heavy cannot consume Impulso.");
-            ability.BeginStrike();
-            Check(!ability.CanBoost(HunterAction.Heavy, 600), "A heavy connecting at expiry is not boosted.");
-            ability.ConfirmHit(HunterAction.Heavy, 600);
-            Check(!ability.BoostedStrike, "Expired connections cannot latch the bonus.");
-            ability = default;
-            Check(ability.TryActivate(true, HunterAction.Ready, 100, delta), "Fresh Impulso must activate.");
-            ability.BeginStrike();
-            ability.ConfirmHit(HunterAction.Heavy, 599);
-            Check(ability.BoostedStrike && !ability.IsActive(599) && ability.CanBoost(HunterAction.Heavy, 600),
-                "The connecting heavy consumes Impulso once and retains its bonus for that strike's remaining targets.");
-            ability.BeginStrike();
-            Check(!ability.CanBoost(HunterAction.Heavy, 600) && !ability.TryActivate(true, HunterAction.Ready, 2599, delta),
-                "Another heavy cannot reuse the bonus or bypass cooldown.");
-            Check(ability.TryActivate(true, HunterAction.Ready, 2600, delta), "Impulso becomes ready at its cooldown boundary.");
-            Check(Mathf.Approximately(CombatRules.SwordDamageMultiplier(1, true), 1.2f) &&
-                Mathf.Approximately(CombatRules.SwordDamageMultiplier(1.12f, true), 1.3f), "Impulso adds 20% with the shared 30% damage cap.");
+            foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
+            {
+                foreach (ActiveAbility technique in Enum.GetValues(typeof(ActiveAbility)))
+                {
+                    var state = new ActiveAbilityState();
+                    Check(!state.TryActivate(technique, HunterAction.Heal, 100, delta), "Locked animation cannot activate a technique.");
+                    Check(state.TryActivate(technique, HunterAction.Ready, 100, delta), "Every technique activates directly.");
+                    Check(!state.TryActivate(technique, HunterAction.Ready, state.ReadyTick - 1, delta), "Cooldown cannot be bypassed.");
+                    Check(!state.IsActive(state.ExpiresTick), "Buff expires at its deadline.");
+                    Check(state.TryActivate(technique, HunterAction.Ready, state.ReadyTick, delta), "Technique is reusable at cooldown end.");
+                }
+
+                var buffer = new ActiveAbilityState();
+                Check(!buffer.TryActivateBuffered(true, ActiveAbility.Impulso, HunterAction.Heavy, 100, delta, default) &&
+                    buffer.TryActivateBuffered(false, ActiveAbility.Impulso, HunterAction.Ready, 101, delta, default),
+                    "A press during late recovery activates when the hunter is ready.");
+                buffer = default;
+                buffer.TryActivateBuffered(true, ActiveAbility.Impulso, HunterAction.Heavy, 100, delta, default);
+                Check(!buffer.TryActivateBuffered(false, ActiveAbility.Impulso, HunterAction.Ready, 100 + CombatRules.Ticks(.2f, delta), delta, default),
+                    "Expired buffered presses do not activate later.");
+
+                var step = new ActiveAbilityState();
+                Check(step.TryActivate(ActiveAbility.ReturnStep, HunterAction.Ready, 100, delta) &&
+                    step.ExpiresTick == 100 + CombatRules.Ticks(4, delta) &&
+                    step.ReadyTick == 100 + CombatRules.Ticks(30, delta), "Return window and cooldown start on the first press.");
+                int readyTick = step.ReadyTick;
+                int lastReturnTick = step.ExpiresTick - 1;
+                step.ReturnAnchor = new Vector3(5, 0, -3);
+                step.ReportBlockedReturn(101, delta);
+                Check(step.IsReturnBlocked(101) && !step.IsReturnBlocked(lastReturnTick) &&
+                    step.ReturnAnchor == new Vector3(5, 0, -3), "A blocked return keeps the marker and expires its feedback.");
+                Check(step.TryConsumeReturn(lastReturnTick) && !step.TryConsumeReturn(lastReturnTick) &&
+                    step.ReadyTick == readyTick && step.ReturnAnchor == Vector3.zero,
+                    "Only one return can consume the marker, with the original cooldown intact.");
+                step = default;
+                step.TryActivate(ActiveAbility.ReturnStep, HunterAction.Ready, 100, delta);
+                Check(!step.TryConsumeReturn(step.ExpiresTick), "The return is unavailable at the exact expiry tick.");
+
+                var brasa = new ActiveAbilityState();
+                brasa.TryActivate(ActiveAbility.Replica, HunterAction.Ready, 100, delta);
+                for (int i = 1; i <= 4; i++)
+                {
+                    int heal = 100 + CombatRules.Ticks(i, delta);
+                    Check(!brasa.TryHeal(heal - 1, delta) && brasa.TryHeal(heal, delta) && !brasa.TryHeal(heal, delta),
+                        "Brasa heals once at each of four one-second boundaries.");
+                }
+                Check(!brasa.TryHeal(brasa.ExpiresTick + CombatRules.Ticks(1, delta), delta), "Brasa stops after four pulses.");
+                brasa = default;
+                brasa.TryActivate(ActiveAbility.Replica, HunterAction.Ready, 100, delta);
+                Check(!brasa.TryHeal(brasa.ExpiresTick + 1, delta), "Missed pulses after expiry cannot heal later.");
+                int ready = brasa.ReadyTick;
+                brasa.EndEffect();
+                Check(brasa.ReadyTick == ready && !brasa.TryHeal(100 + CombatRules.Ticks(1, delta), delta),
+                    "Falling ends the effect and input buffer without refunding the cooldown.");
+            }
+            var power = new TreeAllocation(); power.Set(UpgradeTreeRules.TechniquePower, 1);
+            var rhythm = new TreeAllocation(); rhythm.Set(UpgradeTreeRules.TechniqueRhythm, 1);
+            Check(ActiveAbilityState.ImpulsoDamage(default) == 5 && ActiveAbilityState.ImpulsoDamage(power) == 7 &&
+                CampaignRules.AbilityCooldown(ActiveAbility.Impulso, rhythm) == 21, "Impulso applies fixed damage or recovers four seconds earlier.");
+            Check(ActiveAbilityState.Duration(ActiveAbility.Bastion, power) == 3.5f &&
+                ActiveAbilityState.Duration(ActiveAbility.Aliento, power) == 6 &&
+                ActiveAbilityState.Duration(ActiveAbility.Zarpazo, power) == 6 &&
+                ActiveAbilityState.Duration(ActiveAbility.ReturnStep, power) == 5 &&
+                CampaignRules.AbilityCooldown(ActiveAbility.ReturnStep, rhythm) == 26 &&
+                ActiveAbilityState.BrasaHealing(power) == 8 &&
+                ActiveAbilityState.Cut(power).PostureContribution == 40 &&
+                ActiveAbilityState.JuramentoReach(power) == 3, "Power applies each technique's authored improvement.");
+        }
+
+        public static void CheckReturnStepCollision()
+        {
+            Check(!EditorApplication.isPlayingOrWillChangePlaymode, "Return step validation is edit-mode only.");
+            var scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                var fixture = new GameObject("Return step fixtures");
+                SceneManager.MoveGameObjectToScene(fixture, scene);
+
+                BoxCollider AddBox(string name, Vector3 position, Vector3 size, bool trigger = false)
+                {
+                    var box = new GameObject(name);
+                    SceneManager.MoveGameObjectToScene(box, scene);
+                    box.transform.SetParent(fixture.transform, false);
+                    box.transform.localPosition = position;
+                    var collider = box.AddComponent<BoxCollider>();
+                    collider.size = size;
+                    collider.isTrigger = trigger;
+                    return collider;
+                }
+
+                AddBox("Floor", new Vector3(2, -.5f, 2), new Vector3(12, 1, 12));
+                AddBox("Wall", new Vector3(2, 1, 0), new Vector3(.2f, 2, 2));
+                var threshold = AddBox("Open threshold", new Vector3(2, 1, 3), new Vector3(.4f, 2, 2), true);
+                var context = fixture.AddComponent<ExpeditionScene>();
+                context.Threshold = threshold;
+                Physics.SyncTransforms();
+                var physics = scene.GetPhysicsScene();
+                var kcc = AssetDatabase.LoadAssetAtPath<GameObject>(TrialSetup.PrefabPath).GetComponent<SimpleKCC>().Settings;
+                var overlaps = new Collider[16];
+                var hits = new RaycastHit[16];
+                var right = Vector3.right * ActiveAbilityState.ReturnStepDistance;
+
+                Collider self = null;
+                bool Step(Vector3 origin, Vector3 target, bool returning, out Vector3 destination) =>
+                    CombatRules.TryStepDestination(physics, origin, target, kcc.Radius, kcc.Height, kcc.Extent,
+                        kcc.CollisionLayerMask, overlaps, hits, self, returning, out destination);
+
+                Vector3 start = Vector3.forward * 3;
+                self = AddBox("Hunter collider", start + Vector3.up * .9f, new Vector3(.7f, 1.8f, .7f));
+                self.gameObject.layer = kcc.ColliderLayer;
+                Physics.SyncTransforms();
+                Check(Step(start, start + right, false, out var away) && away == start + right, "Open path covers four meters.");
+                Check(Step(away, start, true, out var returned) && returned == start, "Open return restores the marker position exactly.");
+                Check(context.CrossesThreshold(start, away) && !context.CrossesThreshold(start, start + Vector3.right),
+                    "A full step cannot skip the thin arena trigger.");
+                Check(Step(Vector3.zero, right, false, out var stopped) && stopped.x > 1 && stopped.x < 1.6f,
+                    "A wall shortens the outward step before capsule contact.");
+                Check(!Step(right, Vector3.zero, true, out var blocked) && blocked == right,
+                    "Return across a wall leaves the hunter in place.");
+                Check(!Step(new Vector3(2, 0, 0), right, false, out _),
+                    "A step cannot teleport out through a collider already overlapping the capsule.");
+            }
+            finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
 
         private static HitResolution Resolve(CombatDefinition data, AttackDefinition attack, bool invulnerable, bool block, bool frontal, bool parry, float stamina) =>

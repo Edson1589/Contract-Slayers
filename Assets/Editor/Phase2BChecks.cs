@@ -29,7 +29,7 @@ namespace ContractSlayers.Editor
                 CheckLocalLoop(Path.Combine(directory, "loop.json"));
                 CheckV4Recovery(Path.Combine(directory, "v4.json"));
                 Check(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Checks must preserve the active scene.");
-                Debug.Log("Phase2B: PASS - unique 3/10-win and feat PM, 20-node/48-PM catalog, 2/10/30-PM configurations, caps, Replica, atomic purchases/reset, slot variants, journal/reload and v4 recovery. Edit Mode only; no runner or personal profile used.");
+                Debug.Log("Phase2B: PASS - unique 3/10-win and feat PM, 17-node catalog, 2/10/30-PM configurations, exclusive technique switching, atomic purchases/reset, slot variants, journal/reload and v4/v8 recovery. Edit Mode only; no runner or personal profile used.");
             }
             finally
             {
@@ -42,11 +42,11 @@ namespace ContractSlayers.Editor
 
         private static void CheckTreeAndCombat()
         {
-            Check(UpgradeTreeRules.Ids.Length == 20 && UpgradeTreeRules.Ids.Distinct().Count() == 20, "Twenty stable node IDs.");
+            Check(UpgradeTreeRules.Ids.Length == 17 && UpgradeTreeRules.Ids.Distinct().Count() == 17, "Seventeen active node IDs.");
             var full = new TreeAllocation();
-            for (int i = 0; i < 20; i++) full.Set(i, UpgradeTreeRules.MaxRank(i));
-            Check(UpgradeTreeRules.Spent(full) == 48 && !UpgradeTreeRules.Valid(full, 100), "Full catalog costs 48 but active spending cannot exceed 30.");
-            for (int branch = 0; branch < 4; branch++)
+            for (int i = 0; i < UpgradeTreeRules.Ids.Length; i++) full.Set(i, UpgradeTreeRules.MaxRank(i));
+            Check(UpgradeTreeRules.Spent(full) == 40 && !UpgradeTreeRules.Valid(full, 100), "Full catalog includes both mutually exclusive choices, and active spending cannot exceed 30.");
+            for (int branch = 0; branch < 3; branch++)
             {
                 var tree = new TreeAllocation();
                 for (int i = branch * 5; i < branch * 5 + 5; i++) tree.Set(i, UpgradeTreeRules.MaxRank(i));
@@ -60,17 +60,15 @@ namespace ContractSlayers.Editor
             Check(UpgradeTreeRules.Valid(ten, 10) && UpgradeTreeRules.Spent(ten) == 10, "Ten-PM offensive configuration.");
             var thirty = Thirty();
             Check(UpgradeTreeRules.Spent(thirty) == 30 && UpgradeTreeRules.Valid(thirty, 30) && UpgradeTreeRules.Valid(thirty, 90), "Historical PM and active cap remain separate.");
-            var invalid = thirty; invalid.Set(5, 1); invalid.Set(7, 2);
+            var invalid = thirty; invalid.Set(5, 1); invalid.Set(8, 1);
             Check(UpgradeTreeRules.Spent(invalid) == 31 && !UpgradeTreeRules.Valid(invalid, 31), "Thirty-one active PM are rejected.");
             invalid = default; invalid.Bits = 1UL << 50; Check(!UpgradeTreeRules.Valid(invalid, 30), "Unknown wire bits are rejected.");
             Near(UpgradeTreeRules.Damage(full, 3, HunterAction.Heavy, true, true, true, true), 1.30f, "Combined damage cap.");
             Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, false, true, false, false), .98f, "Ash sword tradeoff outside the reactive parry window.");
             Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, true, true, false), 1.06f, "Ash sword benefit replaces its ordinary-hit penalty.");
-            Near(UpgradeTreeRules.Posture(full, 22, true, true), 22 * 1.14f + 17.6f, "Flat Replica posture follows percentage modifiers on the original base.");
-            Near(UpgradeTreeRules.Magnitude(full), 1.10f, "Technique magnitude cap.");
-            Near(UpgradeTreeRules.Cooldown(full), .90f, "Technique cooldown floor.");
-            Near(UpgradeTreeRules.Block(default, 3, true) * 40, 27.2f, "GDD shield R3/solo Desafio example.");
-            Near(UpgradeTreeRules.Block(full, 3, true), .65f, "Combined block reduction floor.");
+            Near(UpgradeTreeRules.Posture(full, 22, true), 22 * 1.14f, "Heavy posture uses the confirmed offensive ranks.");
+            Near(UpgradeTreeRules.Block(default, 3) * 40, 34, "Shield R3 reduces block cost.");
+            Near(UpgradeTreeRules.Block(full, 3, true, true), .67f, "Combined block costs still apply.");
             Near(UpgradeTreeRules.Mitigation(full), .04f, "Defense mitigation uses the confirmed base.");
             var attack = new AttackDefinition { Damage = 100, BlockCost = 40 };
             var blocked = CombatRules.ResolveDefense(attack, false, true, true, false, 100, .2f, 35, 1, .12f);
@@ -82,18 +80,10 @@ namespace ContractSlayers.Editor
             Check(!HuntResultRules.QualifiedForFeats(metrics, 2, 2400, 160, 3, true, true), "Rescue alone does not qualify feats.");
             metrics.Damage = 48; metrics.Falls = 1;
             Check(!HuntResultRules.QualifiedForFeats(metrics, 2, 2400, 160, 3, true, true), "Any fall invalidates feats.");
-            var replica = new ActiveAbilityState();
-            Check(!replica.TryActivate(ActiveAbility.Replica, HunterAction.Ready, 100, .01f) && replica.ReadyTick == 0, "Replica without a validated parry starts no cooldown.");
-            Check(replica.TryActivate(ActiveAbility.Replica, HunterAction.Ready, 100, .01f, full, true), "Recent parry permits Replica.");
-            Check(replica.ReadyTick == 2440 && replica.ExpiresTick == 550 && replica.IsActive(549) && !replica.IsActive(550), "Tree scales cooldown and follow-up deadline.");
-            Check(replica.TryConsumeReplica(549) && !replica.TryConsumeReplica(549), "Replica consumes its connecting-hit window once.");
-            var breath = new ActiveAbilityState();
-            Check(!breath.TryActivate(ActiveAbility.Aliento, HunterAction.Ready, 100, .01f, default, false, false) && breath.ReadyTick == 0, "Full stamina rejects Aliento without a cooldown.");
-            var impulso = new ImpulsoState();
-            Check(impulso.TryActivate(true, HunterAction.Ready, 100, .01f, full) && impulso.ReadyTick == 2350 && impulso.ExpiresTick == 650, "Impulso uses the same confirmed tree.");
-            var challenge = new ChallengeState(); challenge.Request(PlayerRef.FromIndex(0), 1000, .01f, UpgradeTreeRules.UsageExtension(full));
-            Check(challenge.ExpiresTick == 1550 && challenge.AtBoundary(1549, .01f, true) && !challenge.AtBoundary(1549, .01f, true),
-                "H4 extends the activation deadline and the next sequence consumes the reservation once.");
+            var both = default(TreeAllocation);
+            both.Set(UpgradeTreeRules.TechniquePower, 1);
+            both.Set(UpgradeTreeRules.TechniqueRhythm, 1);
+            Check(!UpgradeTreeRules.Valid(both, 4), "Technique improvements are mutually exclusive.");
             var member = PrivateRoomRules.Loadout(new PlayerProfile { CreditedPm = 30, Tree = thirty });
             Check(PrivateRoomRules.ValidLoadout(member), "Confirmed tree crosses the shared loadout boundary.");
             member.CreditedPm = 29; Check(!PrivateRoomRules.ValidLoadout(member), "Authority rejects an unearned tree.");
@@ -104,9 +94,10 @@ namespace ContractSlayers.Editor
         private static TreeAllocation Thirty()
         {
             var tree = new TreeAllocation();
-            for (int branch = 0; branch < 4; branch++)
+            for (int branch = 0; branch < 3; branch++)
             { tree.Set(branch * 5, 2); tree.Set(branch * 5 + 1, 2); tree.Set(branch * 5 + 2, branch == 0 ? 2 : 1); }
-            tree.Set(3, 1); tree.Set(4, 1);
+            tree.Set(3, 1); tree.Set(4, 1); tree.Set(7, 2); tree.Set(12, 2);
+            tree.Set(UpgradeTreeRules.TechniquePower, 1);
             return tree;
         }
 
@@ -171,9 +162,13 @@ namespace ContractSlayers.Editor
             Check(ranks.TryResetTree() && ranks.Profile.AvailablePoints == 30 && ranks.Profile.Coins == 5000 && ranks.Profile.GuildFragments == 40,
                 "Reset refunds all thirty invested PM without changing currency.");
             var allocation = Thirty();
-            for (int node = 0; node < 20; node++)
+            for (int node = 0; node < UpgradeTreeRules.Ids.Length; node++)
                 for (int rank = 1; rank <= allocation.Rank(node); rank++) Check(ranks.TryBuyNode(node, rank), "Thirty-PM configuration buys through the transaction API.");
             Check(ranks.Profile.AvailablePoints == 0 && ranks.Profile.Tree.Bits == allocation.Bits, "All thirty PM and their configuration commit coherently.");
+            Check(ranks.TryBuyNode(UpgradeTreeRules.TechniqueRhythm, 1) && ranks.Profile.AvailablePoints == 0 &&
+                ranks.Profile.Tree.Rank(UpgradeTreeRules.TechniquePower) == 0 &&
+                new PlayerProgression(new ProfileStore(path + ".ranks")).Profile.Tree.Rank(UpgradeTreeRules.TechniqueRhythm) == 1,
+                "Switching technique upgrades at the active cap is free and survives reload.");
             foreach (EquipmentSlot slot in Enum.GetValues(typeof(EquipmentSlot)))
             {
                 for (int rank = 1; rank <= EquipmentRules.MaxRank(slot); rank++) Check(ranks.TryUpgrade(slot, rank), "Sequential slot rank purchase.");
@@ -183,6 +178,15 @@ namespace ContractSlayers.Editor
 
         private static void CheckV4Recovery(string path)
         {
+            var old = new PlayerProfile { Version = 8, CreditedPm = 6, Coins = 110 };
+            old.UnlockedAbilities.Remove("aliento");
+            old.Tree.Set(0, 2); old.Tree.Set(15, 2); old.Tree.Set(16, 2);
+            WriteEnvelope(path + ".v8", 8, JsonUtility.ToJson(old));
+            var migrated = new ProfileStore(path + ".v8").Load();
+            Check(migrated != null && migrated.Version == PlayerProfile.CurrentVersion && migrated.Coins == 110 &&
+                migrated.Tree.Rank(0) == 2 && migrated.AvailablePoints == 4 && migrated.UnlockedAbilities.Contains("aliento"),
+                "Version 8 migration refunds only retired technique points and grants starting Aliento.");
+
             var profile = new PlayerProfile { Version = 4, Coins = 37, SwordRank = 2, TutorialSkipped = true };
             var receipt = Win(profile, feats: false);
             WriteEnvelope(path, 4, JsonUtility.ToJson(profile));

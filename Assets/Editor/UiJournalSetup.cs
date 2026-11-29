@@ -55,7 +55,7 @@ namespace ContractSlayers.Editor
             var summary = data.FindProperty("treeSummary"); summary.arraySize = 3;
             string[] labels = { "PM DISPONIBLES", "PM GANADOS", "INVERSIÓN ACTIVA" };
             for (int i = 0; i < 3; i++) summary.GetArrayElementAtIndex(i).objectReferenceValue = Badge(root, "Budget" + i, labels[i], "Experience", i * 378, 0, 360);
-            var nodes = data.FindProperty("treeNodes"); nodes.arraySize = 20;
+            var nodes = data.FindProperty("treeNodes"); nodes.arraySize = UpgradeTreeRules.Ids.Length;
             var branches = data.FindProperty("treeBranches"); branches.arraySize = 4;
             string[] names = { "OFENSIVA", "DEFENSA", "MOVILIDAD Y\nRESISTENCIA", "HABILIDADES\nESPECIALES" };
             string[] icons = { "Might", "Shield", "Breath", "Experience" };
@@ -70,20 +70,21 @@ namespace ContractSlayers.Editor
                 bool mobility = branch == 2;
                 int[] xs = { 10, 136, mobility ? 10 : 136, mobility ? 136 : 10, 73 };
                 int[] ys = { -104, -104, -284, -284, -464 };
+                if (branch < 3)
                 for (int side = 0; side < 2; side++)
                 {
                     Line(column, "EntryLink" + side, new Vector2(72 + side * 126, -264), new Vector2(72 + side * 126, -284), accents[branch] * new Color(1, 1, 1, .4f));
                     Line(column, "JoinLink" + side, new Vector2(72 + side * 126, -444), new Vector2(135, -456), accents[branch] * new Color(1, 1, 1, .4f));
                 }
-                Line(column, "FinalLink", new Vector2(135, -456), new Vector2(135, -464), accents[branch]);
-                for (int local = 0; local < 5; local++)
+                if (branch < 3) Line(column, "FinalLink", new Vector2(135, -456), new Vector2(135, -464), accents[branch]);
+                for (int local = 0; local < 5 && branch * 5 + local < UpgradeTreeRules.Ids.Length; local++)
                 {
                     int index = branch * 5 + local;
                     var entry = nodes.GetArrayElementAtIndex(index);
                     var card = Choice(column, "JournalNode" + index, NodeIcons[index], xs[local], ys[local], 124, 160, entry.FindPropertyRelative("Choice"));
                     Image(card, "Icon", NodeIcons[index], 12, -10, 32, 32, Gold);
                     Text(card, "Id", UpgradeTreeRules.Ids[index], 70, -12, 34, 28, 20, accents[branch], true);
-                    string[] captions = { "Filo diestro", "Golpe\ndecisivo", "Quebraguardias", "Remate de\noficio", "Réplica\nafilada", "Fortaleza", "Temple", "Guardia\nfirme", "Reponerse", "Desvío\nfirme", "Fondo", "Paso ligero", "Respiración", "Paso\nmedido", "Vuelta al\nritmo", "Ritmo\ninterior", "Canalizar", "Reserva\ntáctica", "Pulso\natento", "Técnica\nconcentrada" };
+                    string[] captions = { "Filo diestro", "Golpe\ndecisivo", "Quebraguardias", "Remate de\noficio", "Réplica\nafilada", "Fortaleza", "Temple", "Guardia\nfirme", "Reponerse", "Desvío\nfirme", "Fondo", "Paso ligero", "Respiración", "Paso\nmedido", "Vuelta al\nritmo", "Ritmo", "Potencia" };
                     var name = Text(card, "Caption", captions[index], 12, -44, 100, 42, 18, Paper);
                     name.textWrappingMode = TextWrappingModes.NoWrap; name.fontSizeMin = 13;
                     Assign(entry.FindPropertyRelative("Choice"), "State", Text(card, "State", "", 12, -122, 100, 22, 13, Muted, true));
@@ -217,7 +218,7 @@ namespace ContractSlayers.Editor
                 choice.GetComponent<UnityEngine.UI.Image>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Surface.png");
                 choice.Find("Frame").GetComponent<UnityEngine.UI.Image>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Frame.png");
                 Image(choice, "Icon", glyphs[i], 22, -10, 36, 36, Gold);
-                Text(choice, "Caption", i == 3 ? "Réplica" : i == 4 ? "Zarpazo" : i == 5 ? "Bastión" : i == 6 ? "Corte" : i == 7 ? "Juramento" : CampaignRules.AbilityName((ActiveAbility)i), 6, -52, 68, 22, 13, Paper, true).alignment = TextAlignmentOptions.Center;
+                Text(choice, "Caption", i == 2 ? "Retorno" : i == 3 ? "Brasa" : i == 4 ? "Zarpazo" : i == 5 ? "Bastión" : i == 6 ? "Corte" : i == 7 ? "Juramento" : CampaignRules.AbilityName((ActiveAbility)i), 6, -52, 68, 22, 13, Paper, true).alignment = TextAlignmentOptions.Center;
                 Text(choice, "State", "", 8, -78, 64, 20, 10, Muted, true).alignment = TextAlignmentOptions.Center;
                 Image(choice, "Lock", "Lock", 60, -8, 14, 14, Muted);
             }

@@ -8,7 +8,7 @@ description: Implement Contract Slayers campaign access, PM tree, seven equipmen
 Source: [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 2 and 5-9, plus 11.2. Read only the references needed for the task:
 
 - [Economy, unlocks, equipment, caps, and profile migration](references/economy-rules.md) for payments, purchases, derived stats, and saves.
-- [PM tree](references/upgrade-tree.md) for the 20 nodes, ranks, prerequisites, reassignment, and active spending cap.
+- [PM tree](references/upgrade-tree.md) for rank prerequisites, the exclusive Ritmo and Potencia choice, reassignment, and the active spending cap.
 - [Hunt record, participation, mastery, and receipts](references/hunt-record.md) for personal metrics, eligibility, achievements, and exactly-once application.
 - [Technique definitions](../contract-slayers-combat/references/combat-rules.md) when modifying an equipped technique's gameplay effect.
 

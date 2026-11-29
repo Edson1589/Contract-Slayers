@@ -65,7 +65,7 @@ namespace ContractSlayers.Editor
             var blocked = CombatRules.ResolveDefense(m.Stomp, false, true, true, true, 100, .2f, 35);
             Check(blocked.Outcome == DamageOutcome.Blocked && blocked.StaminaCost == 50, "Waves block at base 50 and never parry.");
             Check(CombatRules.ResolveDefense(m.Stomp, false, true, true, false, 50, .2f, 35).Outcome == DamageOutcome.GuardBroken, "Equal stamina breaks guard.");
-            Check(CombatRules.ResolveDefense(c.Overhead, false, true, true, true, 100, .2f, 35, mitigation: .08f).Outcome == DamageOutcome.Hit, "Bastion never makes overhead blockable.");
+            Check(CombatRules.ResolveDefense(c.Overhead, false, true, true, true, 100, .2f, 35, mitigation: .08f).Outcome == DamageOutcome.Hit, "Ordinary mitigation cannot make overhead blockable.");
             foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
             {
                 float period = (CombatRules.Ticks(m.Stomp.Timing.Active, delta) + CombatRules.Ticks(m.Attack(BossPattern.Stomp, 1).Timing.Windup, delta)) * delta;
@@ -81,34 +81,24 @@ namespace ContractSlayers.Editor
                     }
                     Near(previous, attack.Range);
                 }
-                var reservation = new ChallengeState(); reservation.Request(PlayerRef.FromIndex(1), 100, delta);
-                Check(!reservation.AtBoundary(100 + CombatRules.Ticks(5, delta), delta, true), "Expired Desafio never redirects a later sequence.");
-                reservation.Request(PlayerRef.FromIndex(1), 100, delta);
-                Check(reservation.AtBoundary(101, delta, true) && !reservation.AtBoundary(102, delta, true), "Only the next sequence consumes Desafio.");
             }
         }
 
         private static void CheckOptions()
         {
-            foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
-                foreach (var ability in new[] { ActiveAbility.Bastion, ActiveAbility.Corte })
-                {
-                    var state = new ActiveAbilityState();
-                    Check(state.TryActivate(ability, HunterAction.Ready, 100, delta) && !state.TryActivate(ability, HunterAction.Ready, 101, delta), "Technique has one valid activation/cooldown.");
-                    Check(state.ExpiresTick == 100 + CombatRules.Ticks(5, delta) && state.ReadyTick == 100 + CombatRules.Ticks(CampaignRules.AbilityCooldown(ability), delta), "Exact technique deadlines.");
-                    Check(state.IsActive(state.ExpiresTick - 1) && !state.IsActive(state.ExpiresTick), "Expired technique contributes nothing.");
-                    if (ability == ActiveAbility.Corte) Check(state.TryConsumeReplica(101) && !state.TryConsumeReplica(101), "Connected heavy consumes Corte once.");
-                }
-            Near(UpgradeTreeRules.Posture(default, 22, true, false, corte: true), 40);
-            Near(UpgradeTreeRules.Posture(default, 22, false, false, corte: true), 22);
-            Near(UpgradeTreeRules.Posture(default, 22, true, false, crypt: true, finalRecovery: true), 23.76f);
-            Near(UpgradeTreeRules.Posture(default, 22, true, false, crypt: true), 21.34f);
-            Near(UpgradeTreeRules.Block(default, 0, false, true, true) * 50, 46);
-            Near(UpgradeTreeRules.Block(default, 0, false, true, false) * 30, 31.2f);
-            Near(UpgradeTreeRules.Block(default, 3, true) * 40, 27.2f);
-            Near(UpgradeTreeRules.Block(default, 3, true, true, true), .65f);
-            var tree = new TreeAllocation(); tree.Set(6, 2); tree.Set(16, 2); tree.Set(19, 1);
-            Near(UpgradeTreeRules.Mitigation(default, true), .08f); Near(UpgradeTreeRules.Mitigation(tree, true), .12f);
+            Check(ActiveAbilityState.Duration(ActiveAbility.Bastion, default) == 3 &&
+                CampaignRules.AbilityCooldown(ActiveAbility.Bastion) == 40, "Bastion's defensive window and cooldown.");
+            var hit = CombatRules.ResolveDefense(new AttackDefinition { Unblockable = true }, false, true, true, false, 0,
+                .2f, 35, bastion: true);
+            Check(hit.Outcome == DamageOutcome.Absorbed && hit.Damage == 0 && hit.StaminaCost == 0,
+                "Bastion absorbs an unblockable hit without claiming an evade or parry.");
+            Near(ActiveAbilityState.Cut(default).Damage, 20);
+            Near(ActiveAbilityState.Cut(default).PostureContribution, 32);
+            Near(UpgradeTreeRules.Posture(default, 22, true, crypt: true, finalRecovery: true), 23.76f);
+            Near(UpgradeTreeRules.Posture(default, 22, true, crypt: true), 21.34f);
+            Near(UpgradeTreeRules.Block(default, 0, true, true) * 50, 46);
+            Near(UpgradeTreeRules.Block(default, 0, true, false) * 30, 31.2f);
+            Near(UpgradeTreeRules.Block(default, 3, true, true), .77f);
             Check(Marshal.SizeOf(typeof(RoomMember)) + 32 <= RpcAttribute.MaxPayloadSize && Marshal.SizeOf(typeof(HuntResultMessage)) + 32 <= RpcAttribute.MaxPayloadSize, "Wire payload stays within Fusion RPC limit.");
         }
 

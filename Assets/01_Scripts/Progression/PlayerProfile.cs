@@ -35,7 +35,7 @@ namespace ContractSlayers
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 8;
+        public const int CurrentVersion = 9;
         public const string ImpulsoId = "impulso";
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
@@ -46,7 +46,7 @@ namespace ContractSlayers
         public bool TutorialSkipped;
         public List<string> Seals = new List<string>();
         public List<string> Recipes = new List<string>();
-        public List<string> Techniques = new List<string> { ImpulsoId };
+        public List<string> Techniques = new List<string> { ImpulsoId, "aliento" };
         public List<string> Achievements = new List<string>();
         public List<HuntRecord> Hunts = new List<HuntRecord>();
         public TreeAllocation Tree;
@@ -71,7 +71,7 @@ namespace ContractSlayers
         public int ShieldRank;
         public string EquippedAbility = ImpulsoId;
         public bool TutorialCompleted;
-        public List<string> UnlockedAbilities = new List<string> { ImpulsoId };
+        public List<string> UnlockedAbilities = new List<string> { ImpulsoId, "aliento" };
         public List<string> Victories = new List<string>();
         public List<string> UnlockedContracts = new List<string>();
         public List<string> LegendarySeals = new List<string>();
@@ -116,8 +116,11 @@ namespace ContractSlayers
 
         internal static PlayerProfile Migrate(PlayerProfile legacy)
         {
-            if (legacy.Version == 4 || legacy.Version == 5 || legacy.Version == 6 || legacy.Version == 7)
+            if (legacy.Version >= 4 && legacy.Version <= 8)
             {
+                if (legacy.Tree.Bits >> 40 != 0) return null;
+                // Old technique allocations had different effects; clearing them refunds their PM without modifying other branches.
+                legacy.Tree.Bits &= (1UL << (UpgradeTreeRules.TechniqueRhythm * 2)) - 1;
                 legacy.Version = CurrentVersion;
                 if (!legacy.IsValid()) return null;
                 legacy.MigrationVersion = CurrentVersion;

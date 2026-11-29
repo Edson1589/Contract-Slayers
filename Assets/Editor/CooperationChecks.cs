@@ -20,13 +20,13 @@ namespace ContractSlayers.Editor
             CheckReadinessAndAccess();
             CheckCooperation();
             CheckTargetingAndTiming();
-            Check(PrivateRoomRules.Protocol == "CS04C:4" && PrivateRoomRules.SessionPrefix == "CS04C4-",
+            Check(PrivateRoomRules.Protocol == "CS04C:6" && PrivateRoomRules.SessionPrefix == "CS04C6-",
                 "Peers must share the current v0.2 room protocol and session namespace.");
             Check(!NetworkProjectConfig.Global.NetworkConditions.Enabled, "Checks must not enable simulated latency.");
             Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0 &&
                 UnityEngine.SceneManagement.SceneManager.GetActiveScene() == scene && scene.isDirty == dirty,
                 "Checks must preserve the scene and never start a runner.");
-            Debug.Log("Phase3A: PASS - room codes/capacity, personal access, stale readiness rejection, rounded scaling, target reservation, downed/rescue boundaries and registered room/UI references. Edit Mode only; no gameplay peers or personal saves used.");
+            Debug.Log("Phase3A: PASS - room codes/capacity, personal access, stale readiness rejection, rounded scaling, target scoring, downed/rescue boundaries and registered room/UI references. Edit Mode only; no gameplay peers or personal saves used.");
         }
 
         private static void CheckReadinessAndAccess()
@@ -130,7 +130,7 @@ namespace ContractSlayers.Editor
             CheckHunterReferences(hunterPrefab);
             var definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             Check(definition.RecentDamageMemory > 0 && definition.RecentDamageWeight > 0, "Targeting must consider both distance and recent damage.");
-            Check(PrivateRoomRules.Protocol == "CS04C:4", "Earlier executables must not join the current v0.2 protocol.");
+            Check(PrivateRoomRules.Protocol == "CS04C:6", "Earlier executables must not join the current v0.2 protocol.");
             var conditions = NetworkProjectConfig.Global.NetworkConditions;
             Check(!conditions.Enabled, "Do not leave simulated network degradation enabled after authoring.");
             foreach (double delay in new[] { 0.080, 0.115, 0.150 })
@@ -224,16 +224,6 @@ namespace ContractSlayers.Editor
             var timing = new ActionTiming { Windup = 0.7f, Active = 0.18f, Recovery = 0.5f };
             Check(CombatRules.Window(timing, CombatRules.Ticks(timing.Windup, 0.01f) - 1, 0.01f) == ActionWindow.Windup,
                 "Visual warnings must remain visible before the impact boundary.");
-            var reserved = PlayerRef.FromIndex(1);
-            var challenge = new ChallengeState();
-            challenge.Request(reserved, 50, .05f);
-            Check(challenge.Pending && challenge.Player == reserved && challenge.ExpiresTick == 150,
-                "Desafio starts its five-second deadline at activation without redirecting the committed attack.");
-            Check(challenge.AtBoundary(100, .05f, true) && !challenge.Pending &&
-                !challenge.AtBoundary(101, .05f, true), "The reservation is consumed by exactly one sequence.");
-            challenge.Request(reserved, 50, .05f);
-            Check(!challenge.AtBoundary(100, .05f, false) && challenge.Player == PlayerRef.None && !challenge.Pending,
-                "A fallen or disconnected reserved target must be discarded at the boundary.");
         }
         private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     }

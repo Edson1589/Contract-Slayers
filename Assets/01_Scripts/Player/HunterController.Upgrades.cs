@@ -15,53 +15,98 @@ namespace ContractSlayers
         [Networked] public int BootsRank { get; private set; }
         [Networked] public int FlaskRank { get; private set; }
         [Networked] public NetworkBool RuinArmor { get; private set; }
-        [Networked] private int LastParryTick { get; set; }
-        [Networked] private NetworkBool HasRecentParry { get; set; }
-        [Networked] private int LastEvasionTick { get; set; }
-        [Networked] private NetworkBool HasRecentEvasion { get; set; }
         [Networked] private int ReactiveCharge { get; set; }
         [Networked] private int ReactiveUntilTick { get; set; }
         [Networked] private NetworkBool ReactiveParry { get; set; }
         [Networked] private int NextEvasionRestoreTick { get; set; }
 
+        private readonly Collider[] stepOverlaps = new Collider[16];
+        private readonly RaycastHit[] stepHits = new RaycastHit[16];
+
+        public bool ReturnStepOpen => TechniqueActive(ActiveAbility.ReturnStep);
+        public bool ReturnStepBlocked => EquippedAbility == ActiveAbility.ReturnStep && AbilityState.IsReturnBlocked(Runner.Tick.Raw);
+        public Vector3 ReturnStepAnchor => AbilityState.ReturnAnchor;
+
         private bool ReactiveHit => Runner.Tick.Raw < ReactiveUntilTick;
-        private bool ReplicaHit => EquippedAbility == ActiveAbility.Replica && AbilityState.IsActive(Runner.Tick.Raw);
-        private bool ZarpazoHit => EquippedAbility == ActiveAbility.Zarpazo && AbilityState.IsActive(Runner.Tick.Raw);
-        public float TechniqueBaseCooldown => CampaignRules.AbilityCooldown(EquippedAbility);
-        public float TechniqueCooldown => TechniqueBaseCooldown * UpgradeTreeRules.Cooldown(Tree);
-        private bool CorteHit => EquippedAbility == ActiveAbility.Corte && AbilityState.IsActive(Runner.Tick.Raw) && Action == HunterAction.Heavy;
-        public bool JuramentoHit(bool opening) => opening && EquippedAbility == ActiveAbility.Juramento && AbilityState.IsActive(Runner.Tick.Raw);
-        public float SwordPosture(float basis, bool finalRecovery = false, bool staggered = false) => UpgradeTreeRules.Posture(Tree, basis, Action == HunterAction.Heavy, ReplicaHit,
-            CorteHit, CryptGauntlets, finalRecovery, GauntletsRank, JuramentoHit(finalRecovery || staggered));
-        public override float DamageMultiplierAgainst(Combatant target) => UpgradeTreeRules.Damage(Tree, SwordRank, Action, ReactiveHit,
-            AshSword, ReactiveHit && ReactiveParry, Impulso.CanBoost(Action, Runner.Tick.Raw), HeathAmulet, ZarpazoHit,
-            target is BossController boss && JuramentoHit(boss.InFinalRecovery || boss.State == BossState.Staggered));
-        internal void ConsumeJuramento(bool opening)
+        public float TechniqueCooldown => CampaignRules.AbilityCooldown(EquippedAbility, Tree);
+        public bool UnlimitedStamina => TechniqueActive(ActiveAbility.Aliento);
+        private bool TechniqueActive(ActiveAbility ability) => EquippedAbility == ability && AbilityState.IsActive(Runner.Tick.Raw);
+        public float SwordPosture(AttackDefinition attack, bool finalRecovery) =>
+            UpgradeTreeRules.Posture(Tree, attack.PostureContribution, attack == combat.HeavyAttack,
+                CryptGauntlets, finalRecovery, GauntletsRank);
+
+        public override float ResolveOutgoingDamage(AttackDefinition attack, float damage)
         {
-            if (!JuramentoHit(opening)) return;
-            var state = AbilityState; state.TryConsumeReplica(Runner.Tick.Raw); AbilityState = state;
+            if (EquippedAbility == ActiveAbility.Corte && attack == ActiveAbilityState.Cut(Tree)) return damage;
+            float multiplier = UpgradeTreeRules.Damage(Tree, SwordRank, Action, ReactiveHit,
+                AshSword, ReactiveHit && ReactiveParry, HeathAmulet);
+            return damage * multiplier + (damage > 0 && TechniqueActive(ActiveAbility.Impulso) ? ActiveAbilityState.ImpulsoDamage(Tree) : 0);
         }
 
-        private void ActivateTechnique()
+        private bool UpdateTechnique(HunterNetworkInput input, Vector3 direction)
         {
-            if (EquippedAbility == ActiveAbility.Impulso)
+            int tick = Runner.Tick.Raw;
+            var state = AbilityState;
+            bool pressed = input.Presses.IsSet(HunterButton.Ability);
+            if (ReturnStepOpen)
+                return pressed && TryMoveReturnStep(ref state, state.ReturnAnchor, returning: true);
+
+            bool activated = state.TryActivateBuffered(pressed, EquippedAbility, Action, tick, Runner.DeltaTime, Tree);
+            if (activated && EquippedAbility == ActiveAbility.ReturnStep)
             {
-                var state = Impulso;
-                if (!state.TryActivate(ImpulsoEquipped, Action, Runner.Tick.Raw, Runner.DeltaTime, Tree)) return;
-                Impulso = state;
+                Vector3 forward = direction.sqrMagnitude > .001f ? direction.normalized : kcc.TransformDirection;
+                return TryMoveReturnStep(ref state, kcc.Position + forward * ActiveAbilityState.ReturnStepDistance, returning: false);
             }
-            else
+            AbilityState = state;
+            if (!activated) return false;
+            TechniqueSequence++;
+            if (HasStateAuthority && EquippedAbility == ActiveAbility.Bastion && trial != null && trial.TechniquePractice == EquippedAbility)
+                trial.EmitTestAttack(TrainingAttack.Unblockable);
+            if (EquippedAbility != ActiveAbility.Corte) return false;
+            Face(direction.sqrMagnitude > .001f ? direction : Quaternion.Euler(0, input.CameraYaw, 0) * Vector3.forward, true);
+            hitbox.BeginStrike();
+            hitbox.Resolve(ActiveAbilityState.Cut(Tree));
+            if (Phase != AttemptPhase.Victory && Phase != AttemptPhase.Defeat) Recover(HunterAction.TechniqueCut, .25f);
+            return true;
+        }
+
+        private bool TryMoveReturnStep(ref ActiveAbilityState state, Vector3 requested, bool returning)
+        {
+            Vector3 origin = kcc.Position;
+            var settings = kcc.Settings;
+            if (!CombatRules.TryStepDestination(Runner.GetPhysicsScene(), origin, requested, settings.Radius, settings.Height,
+                settings.Extent, settings.CollisionLayerMask, stepOverlaps, stepHits, kcc.Collider, returning, out var destination))
             {
-                var state = AbilityState;
-                if (!state.TryActivate(EquippedAbility, Action, Runner.Tick.Raw, Runner.DeltaTime, Tree,
-                    HasRecentParry && Runner.Tick.Raw - LastParryTick <= CombatRules.Ticks(2, Runner.DeltaTime), Stamina < MaxStamina,
-                    HasRecentEvasion && Runner.Tick.Raw - LastEvasionTick <= CombatRules.Ticks(2, Runner.DeltaTime))) return;
+                if (!returning)
+                {
+                    state.ReadyTick = AbilityState.ReadyTick;
+                    state.EndEffect();
+                }
+                state.ReportBlockedReturn(Runner.Tick.Raw, Runner.DeltaTime);
                 AbilityState = state;
-                if (EquippedAbility == ActiveAbility.Aliento) Stamina = Mathf.Min(MaxStamina, Stamina + 30 * UpgradeTreeRules.Magnitude(Tree));
-                else if (EquippedAbility == ActiveAbility.Desafio && HasStateAuthority && trial != null && trial.Boss != null && trial.Boss.ParticipantCount > 1)
-                    trial.Boss.RequestChallenge(this);
+                return false;
             }
-            Stamina = Mathf.Min(MaxStamina, Stamina + 3 * Tree.Rank(17));
+
+            if (returning) state.TryConsumeReturn(Runner.Tick.Raw);
+            else state.ReturnAnchor = origin;
+            AbilityState = state;
+            TechniqueSequence++;
+            if (Action != HunterAction.Staggered) Enter(HunterAction.Ready);
+            kcc.SetPosition(destination);
+            kcc.ResetVelocity();
+            return true;
+        }
+
+        private void ApplyTechniqueHealing()
+        {
+            if (!HasStateAuthority || EquippedAbility != ActiveAbility.Replica) return;
+            var state = AbilityState;
+            if (!state.TryHeal(Runner.Tick.Raw, Runner.DeltaTime)) return;
+            AbilityState = state;
+            if (HealthRestorationBlocked) return;
+            float restored = Mathf.Clamp(MaxHealth - Health, 0, ActiveAbilityState.BrasaHealing(Tree));
+            Health += restored;
+            RecordHealing(restored);
         }
 
         private void AcceptDefenseUpgrade(DamageOutcome outcome)
@@ -70,15 +115,10 @@ namespace ContractSlayers
             ReactiveUntilTick = Runner.Tick.Raw + CombatRules.Ticks(2, Runner.DeltaTime);
             ReactiveParry = outcome == DamageOutcome.Parried;
             ReactiveCharge = 0;
-            if (ReactiveParry) { LastParryTick = Runner.Tick.Raw; HasRecentParry = true; }
-            else
+            if (!ReactiveParry && Tree.Rank(14) > 0 && Runner.Tick.Raw >= NextEvasionRestoreTick)
             {
-                LastEvasionTick = Runner.Tick.Raw; HasRecentEvasion = true;
-                if (Tree.Rank(14) > 0 && Runner.Tick.Raw >= NextEvasionRestoreTick)
-                {
-                    Stamina = Mathf.Min(MaxStamina, Stamina + 6);
-                    NextEvasionRestoreTick = Runner.Tick.Raw + CombatRules.Ticks(4, Runner.DeltaTime);
-                }
+                Stamina = Mathf.Min(MaxStamina, Stamina + 6);
+                NextEvasionRestoreTick = Runner.Tick.Raw + CombatRules.Ticks(4, Runner.DeltaTime);
             }
         }
     }

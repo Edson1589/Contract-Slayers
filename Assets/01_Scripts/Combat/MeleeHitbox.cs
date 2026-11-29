@@ -27,9 +27,9 @@ namespace ContractSlayers
             LastPostureContribution = 0;
         }
 
-        public void Resolve(AttackDefinition attack)
+        public void Resolve(AttackDefinition attack, float extraReach = 0)
         {
-            ResolveTargets(attack, false, Vector2.zero);
+            ResolveTargets(attack, false, Vector2.zero, extraReach: extraReach);
         }
 
         public void ResolveBox(AttackDefinition attack, Vector2 size)
@@ -58,14 +58,15 @@ namespace ContractSlayers
         }
 
         private void ResolveTargets(AttackDefinition attack, bool box, Vector2 size, bool ring = false,
-            float previous = 0, float current = 0, float thickness = 0, bool collapse = false)
+            float previous = 0, float current = 0, float thickness = 0, bool collapse = false, float extraReach = 0)
         {
             if (!HasStateAuthority || attack == null) return;
             var physics = Runner.GetPhysicsScene();
             int strike = StrikeId;
+            float reach = attack.Range + extraReach;
             int count = box ? physics.OverlapBox(Origin, new Vector3(size.x * 0.5f, 1.8f, size.y * 0.5f), overlaps,
                 transform.rotation, collisionMask, QueryTriggerInteraction.Ignore) :
-                physics.OverlapSphere(Origin, ring ? Mathf.Max(previous, current) + thickness * .5f + 2 : attack.Range,
+                physics.OverlapSphere(Origin, ring ? Mathf.Max(previous, current) + thickness * .5f + 2 : reach,
                     overlaps, collisionMask, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
             {
@@ -78,7 +79,7 @@ namespace ContractSlayers
                 if (collapse ? !LaterBossRules.InCollapse(target.transform.position, transform.position, transform.rotation, attack.Range) :
                     ring ? !GuardianRules.InWave(target.transform.position, transform.position, previous, current, thickness) :
                     box ? !BossRules.InsideAsh(target.transform.position, transform.position, transform.rotation, size) :
-                    (point - Origin).sqrMagnitude > attack.Range * attack.Range ||
+                    (point - Origin).sqrMagnitude > reach * reach ||
                     !CombatRules.InArc(transform.forward, target.AimPoint - Origin, attack.IsArea ? 360 : attack.Arc)) continue;
                 Vector3 sight = target.AimPoint - Origin;
                 if (ring || attack.IsArea ? AreaHasCover(physics, target.AimPoint) :

@@ -27,6 +27,14 @@ namespace ContractSlayers
                 var seal = Artwork(map, "BranchSeal" + branch, 37, y - 40, 68, 68, guildCrest, color, true);
                 seal.rectTransform.SetSiblingIndex(3);
                 Inscription(map, "Branch" + branch, UpgradeTreeRules.Branches[branch], 119, y - 38, 205, 76, 26, color, true, TextAlignmentOptions.MidlineLeft);
+                if (start == UpgradeTreeRules.TechniqueRhythm)
+                {
+                    centers[start] = new Vector2(548, y - 12);
+                    centers[start + 1] = new Vector2(842, y - 12);
+                    Inscription(map, "TechniqueChoice", "Elige una mejora · 2 PM · Cambio gratuito", 389, y + 56, 613, 31, 22,
+                        UiPalette.Muted, alignment: TextAlignmentOptions.Center);
+                    continue;
+                }
                 bool firstOnTop = UpgradeTreeRules.Requirement(start + 2).StartsWith(UpgradeTreeRules.Ids[start] + " ", StringComparison.Ordinal);
                 centers[start] = new Vector2(394, y - 44);
                 centers[start + 1] = new Vector2(394, y + 44);
@@ -81,13 +89,25 @@ namespace ContractSlayers
                 selectedTreeRank = currentRank;
             }
             Inscription(detail, "Name", UpgradeTreeRules.Names[selected], 27, 174, 507, 67, 35, Gold, true, TextAlignmentOptions.Center);
-            Inscription(detail, "Effect", UpgradeTreeRules.Effects[selected] + " por rango", 28, 246, 506, 79, 28, alignment: TextAlignmentOptions.Center);
-            Inscription(detail, "Requirement", "Requisitos · " + UpgradeTreeRules.Requirement(selected), 28, 328, 506, 49, 26, UiPalette.Muted);
-            Inscription(detail, "Rank", $"Rango {currentRank} / {maxRank}  ·  {UpgradeTreeRules.Cost(selected)} PM por rango", 28, 380, 506, 47, 26);
+            int alternative = UpgradeTreeRules.TechniqueAlternative(selected);
+            bool technique = alternative >= 0;
+            bool switching = technique && profile.Tree.Rank(alternative) > 0;
+            string effect = UpgradeTreeRules.Effects[selected] + (technique ? "" : " por rango");
+            if (selected == UpgradeTreeRules.TechniquePower)
+            {
+                var preview = default(TreeAllocation);
+                preview.Set(UpgradeTreeRules.TechniquePower, 1);
+                effect = TechniqueEffect(CampaignRules.Ability(profile.EquippedAbility), preview);
+            }
+            Inscription(detail, "Effect", effect, 28, 246, 506, 79, 28, alignment: TextAlignmentOptions.Center);
+            Inscription(detail, "Requirement", technique ? "Alternativa · " + UpgradeTreeRules.Names[alternative] :
+                "Requisitos · " + UpgradeTreeRules.Requirement(selected), 28, 328, 506, 49, 26, UiPalette.Muted);
+            Inscription(detail, "Rank", technique ? "2 PM · Reasignación gratuita" : $"Rango {currentRank} / {maxRank}  ·  {UpgradeTreeRules.Cost(selected)} PM por rango", 28, 380, 506, 47, 26);
             string available = NodeAvailability(profile, selected, session.Progression.CanSave);
             Inscription(detail, "State", available, 29, 434, 505, 61, 25,
-                currentRank >= maxRank || available == "LISTO PARA MEJORAR" ? UiPalette.Verdigris : UiPalette.Warning);
-            MoveAction(2, 1226, 642, 506, currentRank == maxRank ? "Rango máximo" : $"Mejorar a rango {currentRank + 1}", true, nodeGlyphs[selected]);
+                currentRank >= maxRank || available == "LISTO PARA MEJORAR" || available == "CAMBIO GRATUITO DISPONIBLE" ? UiPalette.Verdigris : UiPalette.Warning);
+            MoveAction(2, 1226, 642, 506, technique ? (currentRank > 0 ? "Mejora activa" : switching ? "Cambiar a " + UpgradeTreeRules.Names[selected] : "Activar mejora · 2 PM") :
+                currentRank == maxRank ? "Rango máximo" : $"Mejorar a rango {currentRank + 1}", true, nodeGlyphs[selected]);
             MoveAction(3, 1226, 713, 506, hud.ConfirmingTreeReset ? "Confirmar reasignación" : "Reasignar PM gratis", icon: experienceSymbol);
             Inscription(detail, "Budget", $"{profile.AvailablePoints} PM disponibles\n{UpgradeTreeRules.Spent(profile.Tree)} / {UpgradeTreeRules.ActiveCap} PM invertidos",
                 28, 665, 503, 91, 28, Gold);

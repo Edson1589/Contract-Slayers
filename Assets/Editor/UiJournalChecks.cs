@@ -41,7 +41,7 @@ namespace ContractSlayers.Editor
                     Preview(ExpeditionScreen.Attributes, fixture, size);
                 }
             Require(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Preserve the user's open scene.");
-            Debug.Log("Hunter journal: PASS - record/tree, four disposable profile states, three aspect ratios, all 20 nodes/five bosses/eight implemented techniques, focus controls, text bounds, prerequisites, cap/save blocking, reset confirmation, unchanged profiles and shared-menu restoration. No Play Mode or peers.");
+            Debug.Log("Hunter journal: PASS - record/tree, four disposable profile states, three aspect ratios, all 17 nodes/five bosses/eight implemented techniques, focus controls, text bounds, prerequisites, cap/save blocking, reset confirmation, unchanged profiles and shared-menu restoration. No Play Mode or peers.");
         }
 
         public static void Preview(ExpeditionScreen screen, Fixture fixture, Vector2 resolution, string capturePath = null, int selected = 0, int selectedTechnique = 0)
@@ -73,8 +73,9 @@ namespace ContractSlayers.Editor
                     profile.Coins = profile.GuildFragments = int.MaxValue;
                     profile.ArchivedIron = 10;
                     for (int node = 0; node < 5; node++) profile.Tree.Set(node, UpgradeTreeRules.MaxRank(node));
-                    foreach (int branch in new[] { 5, 10, 15 })
-                    { profile.Tree.Set(branch, 2); profile.Tree.Set(branch + 1, 2); profile.Tree.Set(branch + 2, 1); }
+                    foreach (int branch in new[] { 5, 10 })
+                    { profile.Tree.Set(branch, 2); profile.Tree.Set(branch + 1, 2); profile.Tree.Set(branch + 2, 2); }
+                    profile.Tree.Set(UpgradeTreeRules.TechniquePower, 1);
                 }
                 if (fixture != Fixture.Blocked) CampaignRules.Synchronize(profile);
                 string before = JsonUtility.ToJson(profile);
@@ -110,18 +111,18 @@ namespace ContractSlayers.Editor
                 if (screen == ExpeditionScreen.Attributes)
                 {
                     var nodes = (UiUpgradeView.TreeNodeView[])typeof(UiUpgradeView).GetField("treeNodes", Private).GetValue(view);
-                    Require(nodes.Length == 20, "Expose the complete tree.");
+                    Require(nodes.Length >= UpgradeTreeRules.Ids.Length, "Legacy prefab bindings include every current node.");
                     foreach (var node in nodes)
                     {
                         UiSmithChecks.Inset((RectTransform)node.Choice.Button.transform, node.Choice.Caption.rectTransform, 12);
                         UiSmithChecks.Inset((RectTransform)node.Choice.Button.transform, node.Choice.State.rectTransform, 12);
                     }
-                    for (int i = 0; i < 20; i++)
+                    for (int i = 0; i < UpgradeTreeRules.Ids.Length; i++)
                     {
                         nodes[i].Choice.Button.onClick.Invoke();
                         Require(hud.SelectedTreeNode == i && !hud.ConfirmingTreeReset, "Direct selection must inspect the requested node.");
                         string state = UiUpgradeView.NodeAvailability(profile, i, progression.CanSave);
-                        Require(controls[2].interactable == (state == "LISTO PARA MEJORAR"), "Confirmation follows the domain rules: " + i + " " + state);
+                        Require(controls[2].interactable == (state == "LISTO PARA MEJORAR" || state == "CAMBIO GRATUITO DISPONIBLE"), "Confirmation follows the domain rules: " + i + " " + state);
                         CheckText(menu, resolution);
                     }
                     hud.BrowseTreeNode(selected);

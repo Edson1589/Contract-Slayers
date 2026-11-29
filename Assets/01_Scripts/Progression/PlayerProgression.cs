@@ -141,15 +141,18 @@ namespace ContractSlayers
 
         public bool TryBuyNode(int node, int requestedRank)
         {
-            if (!CanSave || node < 0 || node >= 20 || requestedRank < 1) { Message = "Nodo, rango o guardado no disponible."; return false; }
+            if (!CanSave || node < 0 || node >= UpgradeTreeRules.Ids.Length || requestedRank < 1) { Message = "Nodo, rango o guardado no disponible."; return false; }
             if (requestedRank <= Profile.Tree.Rank(node)) { Message = "Rango ya adquirido; sin cargo."; return true; }
             var candidate = Profile.Copy();
             if (requestedRank != candidate.Tree.Rank(node) + 1 || requestedRank > UpgradeTreeRules.MaxRank(node))
             { Message = "Rango no disponible."; return false; }
+            int alternative = UpgradeTreeRules.TechniqueAlternative(node);
+            bool switching = alternative >= 0 && candidate.Tree.Rank(alternative) > 0;
+            if (switching) candidate.Tree.Set(alternative, 0);
             candidate.Tree.Set(node, requestedRank);
             if (!UpgradeTreeRules.Valid(candidate.Tree, candidate.CreditedPm))
             { Message = "Revisa requisitos, PM disponibles y límite de 30 PM activos."; return false; }
-            return Commit(candidate, "Nodo comprado y guardado.");
+            return Commit(candidate, switching ? "Mejora de técnica reasignada gratis." : "Nodo comprado y guardado.");
         }
 
         public bool TryResetTree()

@@ -147,7 +147,8 @@ namespace ContractSlayers.Editor
             Check(progression.TrySkipTutorial(), "Introduction can be skipped.");
             Check(progression.TryReward(Reward(progression.Profile, 1), out _), "Guardian fixture payment.");
             Check(CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 0)) &&
-                !progression.Profile.UnlockedAbilities.Contains("aliento"), "I opens II without prematurely unlocking Aliento.");
+                progression.Profile.UnlockedAbilities.Contains("aliento") && !progression.Profile.UnlockedAbilities.Contains("zarpazo-de-brezal"),
+                "Aliento starts unlocked and Zarpazo remains the reward for II.");
             var metrics = new HuntMetrics { Evasions = 2 }; metrics.CounterCharge(2); metrics.CounterCharge(2);
             Check(metrics.ChargeCounterattacks == 1, "One charge cannot grant two counterattacks.");
             metrics.CounterCharge(3); metrics.CounterCharge(2);
@@ -178,24 +179,16 @@ namespace ContractSlayers.Editor
             foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
             {
                 var state = new ActiveAbilityState();
-                Check(!state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta) && state.ReadyTick == 0, "A dodge input alone cannot activate Zarpazo or spend cooldown.");
-                Check(state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta, recentEvasion: true) &&
-                    state.ReadyTick == 100 + CombatRules.Ticks(24, delta) && state.ExpiresTick == 100 + CombatRules.Ticks(4, delta), "Zarpazo uses its own four-second window and 24-second cooldown.");
-                Check(!state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 101, delta, recentEvasion: true) && state.TryConsumeReplica(101) && !state.TryConsumeReplica(101), "The connecting-hit benefit and cooldown cannot repeat.");
-                state = default;
-                Check(!state.TryActivate(ActiveAbility.Aliento, HunterAction.Ready, 100, delta, missingStamina: false) && state.ReadyTick == 0 &&
-                    state.TryActivate(ActiveAbility.Aliento, HunterAction.Ready, 100, delta, missingStamina: true) && state.ReadyTick == 100 + CombatRules.Ticks(30, delta), "Aliento rejects full stamina without spending cooldown.");
-                state = default;
-                Check(state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta, recentEvasion: true) && !state.TryConsumeReplica(state.ExpiresTick), "An expired technique cannot boost a later hit.");
+                Check(state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta) &&
+                    state.ReadyTick == 100 + CombatRules.Ticks(26, delta) && state.ExpiresTick == 100 + CombatRules.Ticks(5, delta),
+                    "Zarpazo activates directly for five seconds and cools down in 26 seconds.");
             }
             var tree = new TreeAllocation(); tree.Set(13, 1);
             Near(UpgradeTreeRules.DodgeCostMultiplier(default, true), 1.05f, "Amulet surcharge on base cost.");
             Near(UpgradeTreeRules.DodgeCostMultiplier(tree, true), 0.95f, "Amulet and M4 sum on the same base.");
-            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, false, false, false, true), 1.08f, "Amulet benefits the first evasion counterattack.");
-            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, false, true, false, true), 1, "Parry cannot trigger the amulet.");
-            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, false, false, false, false, true), 1, "Ordinary sword hit has no amulet bonus.");
-            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Heavy, true, false, false, false, true, true), 1.26f, "Zarpazo stacks with the amulet.");
-            Near(UpgradeTreeRules.Damage(default, 3, HunterAction.Heavy, true, false, false, false, true, true), 1.30f, "Combined damage respects the shared cap.");
+            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, false, false, true), 1.08f, "Amulet benefits the first evasion counterattack.");
+            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, true, false, true, true), 1, "Parry cannot trigger the amulet.");
+            Near(UpgradeTreeRules.Damage(default, 0, HunterAction.Light1, false, false, false, true), 1, "Ordinary sword hit has no amulet bonus.");
             var forged = new RoomMember { HeathAmulet = true }; Check(!PrivateRoomRules.ValidLoadout(forged), "Invalid cooperative loadout stays rejected.");
         }
 

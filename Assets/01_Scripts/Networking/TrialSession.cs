@@ -75,6 +75,7 @@ namespace ContractSlayers
             attemptReward = null; settlementObserved = null;
             if (input != null) input.ClearPending();
             PracticeActive = false;
+            TechniquePractice = techniquePracticeRequested = null;
             practiceRequested = false;
             CurrentInteraction = null;
             SceneContext = null;
@@ -143,6 +144,7 @@ namespace ContractSlayers
             SettleVictory();
             roomDisconnected = true;
             PracticeActive = false;
+            TechniquePractice = techniquePracticeRequested = null;
             practiceRequested = false;
             CurrentInteraction = null;
             SceneContext = null;

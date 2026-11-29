@@ -37,7 +37,6 @@ namespace ContractSlayers
         [Networked] private NetworkBool AshCreated { get; set; }
         [Networked] public int ParticipantCount { get; private set; }
         [Networked] public int Difficulty { get; private set; }
-        [Networked] public ChallengeState Challenge { get; private set; }
         [Networked, Capacity(4)] private NetworkDictionary<PlayerRef, RecentBossDamage> RecentDamage => default;
         public BossCombatDefinition Definition => definition;
         public Transform LockPoint => lockPoint;
@@ -100,7 +99,6 @@ namespace ContractSlayers
             ParticipantCount = 1;
             Difficulty = 0; SelectedCondition = EncounterCondition.None;
             RecentDamage.Clear();
-            Challenge = default;
             Health = MaxHealth;
             Phase = 1;
             Posture = 0;
@@ -174,7 +172,6 @@ namespace ContractSlayers
             if (!Pause.ExpiredOrNotRunning(Runner)) return;
             if (IsExecutioner && AshPresent) return;
             if (IsAdapted) SelectTarget();
-            ApplyChallengeAtBoundary();
             if (!LivingTarget()) SelectTarget();
             if (!LivingTarget()) { State = BossState.Idle; return; }
             if (IsBeast) { ApproachBeastSequence(); return; }
@@ -208,12 +205,7 @@ namespace ContractSlayers
             if (IsAshGuardian && pattern == BossPattern.Combo) ComboNumber++;
             SequenceNumber++;
             Step = 0;
-            if (Challenge.Pending)
-            {
-                var challenge = Challenge;
-                challenge.AtBoundary(Runner.Tick.Raw, Runner.DeltaTime, LivingTarget() && Target.InputAuthority == challenge.Player);
-                Challenge = challenge;
-            }
+
             // Target stays committed; each new charge announces its own frozen direction.
             BeginStrike();
         }
@@ -270,27 +262,6 @@ namespace ContractSlayers
             if (!HasStateAuthority || Result != AttemptPhase.Preparation || difficulty < 0 || difficulty > 2) return;
             Difficulty = 0; Health = MaxHealth;
         }
-        public void RequestChallenge(HunterController hunter)
-        {
-            if (!HasStateAuthority || !EncounterEnabled || ParticipantCount <= 1 || AttemptFinished || hunter == null ||
-                hunter.Runner != Runner || !hunter.IsStanding || hunter.EquippedAbility != ActiveAbility.Desafio ||
-                Vector3.Distance(hunter.transform.position, transform.position) > definition.DetectionRange ||
-                !Runner.TryGetPlayerObject(hunter.Object.InputAuthority, out var registered) || registered != hunter.Object) return;
-            var challenge = Challenge; challenge.Request(hunter.Object.InputAuthority, Runner.Tick.Raw, Runner.DeltaTime,
-                UpgradeTreeRules.UsageExtension(hunter.Tree)); Challenge = challenge;
-        }
-        private void ApplyChallengeAtBoundary()
-        {
-            if (Challenge.Player == PlayerRef.None) return;
-            bool valid = Runner.TryGetPlayerObject(Challenge.Player, out var obj) && obj.IsValid &&
-                obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding &&
-                Vector3.Distance(obj.transform.position, transform.position) <= definition.DetectionRange;
-            var challenge = Challenge;
-            bool active = valid && challenge.Pending && Runner.Tick.Raw < challenge.ExpiresTick;
-            if (!active) challenge = default;
-            Challenge = challenge;
-            if (active) Target = obj;
-        }
         private void SelectTarget()
         {
             float highestScore = float.NegativeInfinity;
@@ -346,10 +317,10 @@ namespace ContractSlayers
                 definition.CoreDamageMultiplier : 1;
             float damage = attack.Damage * multiplier * EncounterConditionRules.IncomingDamageMultiplier(Fury.Stage);
             var hunter = source.GetComponentInParent<HunterController>();
-            float posture = CombatRules.RoundApplied((hunter != null ? hunter.SwordPosture(attack.PostureContribution, InFinalRecovery, State == BossState.Staggered) : attack.PostureContribution) * definition.HeavyPostureMultiplier);
+            float posture = CombatRules.RoundApplied((hunter != null ? hunter.SwordPosture(attack, InFinalRecovery) : attack.PostureContribution) * definition.HeavyPostureMultiplier);
             if (IsAshGuardian || IsPhase4B || IsSovereign)
             {
-                float remaining = Health - CombatRules.RoundApplied(damage * (source.GetComponentInParent<Combatant>()?.DamageMultiplierAgainst(this) ?? 1));
+                float remaining = Health - DamageFrom(source, attack, damage);
                 posture = remaining <= 0 || NeedsPhaseTransition(remaining) ? 0 :
                     BossRules.EffectivePosture(Posture, posture, MaxPosture, State);
             }
@@ -359,7 +330,6 @@ namespace ContractSlayers
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
             var attacker = source.GetComponentInParent<HunterController>();
-            if (result.Damage > 0) attacker?.ConsumeJuramento(InFinalRecovery || State == BossState.Staggered);
             attacker?.RecordContribution(result.Damage, Health <= 0 || IsExhausted || NeedsPhaseTransition(Health) ? 0 :
                 BossRules.EffectivePosture(Posture, result.PostureContribution, MaxPosture, State));
             if (result.Damage > 0 && CoreExposed) attacker?.RecordCoreHit();
@@ -504,7 +474,6 @@ namespace ContractSlayers
             hitbox.BeginStrike();
             Pause = TickTimer.None;
             ClearCondition();
-            Challenge = default;
             Enter(result == AttemptPhase.Victory ? BossState.Dead : BossState.Idle);
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.FinishAttempt(result);

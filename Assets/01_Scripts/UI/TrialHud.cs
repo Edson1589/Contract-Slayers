@@ -89,9 +89,9 @@ namespace ContractSlayers
                 ShowMenu(input.MenuOpen && !finished);
             }
             healthBar.value = ready ? hunter.Health / hunter.MaxHealth : 0f;
-            staminaBar.value = ready ? hunter.Stamina / hunter.MaxStamina : 0f;
+            staminaBar.value = ready ? (hunter.UnlimitedStamina ? 1f : hunter.Stamina / hunter.MaxStamina) : 0f;
             healthText.text = ready ? $"VIDA  {hunter.Health:0} / {hunter.MaxHealth:0}" : "VIDA  —";
-            staminaText.text = ready ? $"RESISTENCIA  {hunter.Stamina:0} / {hunter.MaxStamina:0}" : "RESISTENCIA  —";
+            staminaText.text = ready ? (hunter.UnlimitedStamina ? "RESISTENCIA  ∞" : $"RESISTENCIA  {hunter.Stamina:0} / {hunter.MaxStamina:0}") : "RESISTENCIA  —";
             statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") + $"{session.Status} · Intento {session.AttemptNumber}";
             lockText.text = hunterCamera.IsLocked ? "OBJETIVO FIJADO" : "Botón central: fijar objetivo";
             if (ready && hunter.IsSpectating)
@@ -132,6 +132,8 @@ namespace ContractSlayers
             trainingText.text = (targetReady ? $"MUÑECO  {dummy.Health:0}/{dummy.MaxHealth:0}" : "MUÑECO  —") +
                 (emitter != null && emitter.Object.IsValid && emitter.Mode != TrainingAttack.None ?
                 $"\nEMISOR: {TrainingName(emitter.Mode)}\n{WindowName(emitter.Window)} · {emitter.SecondsUntilImpact:0.00} s al impacto" : "\nEsc: solicitar golpe de prueba");
+            if (session.TechniquePractice.HasValue && targetReady && (emitter == null || emitter.Mode == TrainingAttack.None))
+                trainingText.text = $"MUÑECO  {dummy.Health:0}/{dummy.MaxHealth:0}\n{dummy.LastDamage:0} daño · {dummy.LastPosture:0} postura";
             bossPostureBar.gameObject.SetActive(session.IsBossTrial);
             bossCueText.gameObject.SetActive(session.IsBossTrial);
             if (session.IsBossTrial)
@@ -165,22 +167,28 @@ namespace ContractSlayers
             HunterAction.Ready => "Disponible", HunterAction.Light1 => "Ligero 1/3", HunterAction.Light2 => "Ligero 2/3",
             HunterAction.Light3 => "Ligero 3/3", HunterAction.Heavy => "Pesado", HunterAction.Dodge => "Esquiva",
             HunterAction.Block => "Bloqueo", HunterAction.Heal => "Curación", HunterAction.Staggered => "Vulnerable",
-            HunterAction.Dead => "Sin vida · Esc para restaurar", _ => "Soltando defensa"
+            HunterAction.TechniqueCut => "Corte de la Cripta", HunterAction.Dead => "Sin vida · Esc para restaurar", _ => "Soltando defensa"
         };
         public static string AllyDescription(int player, float health, float maximum, HunterLifeState life, float downedSeconds,
             float rescueProgress, int charges, string ability) => $"Cazador {player} · VIDA {health:0}/{maximum:0}\n" +
             (life == HunterLifeState.Downed ? $"DERRIBADO {downedSeconds:0.0}s · RESCATE {rescueProgress * 100:0}%" :
             life == HunterLifeState.Spectating ? "ESPECTADOR" : "EN PIE") + $" · CURAS {charges}\n" + ability;
+        public static string ReturnStepPrompt(HunterController hunter)
+        {
+            if (hunter.ReturnStepBlocked) return "PASO BLOQUEADO";
+            return hunter.ReturnStepOpen ? $"E VOLVER · {Mathf.CeilToInt(hunter.AbilityActiveSeconds)} s" : null;
+        }
+
         private static string AbilityStatus(HunterController hunter) => CampaignRules.AbilityName(hunter.EquippedAbility) +
-            (hunter.ChallengePending ? " · PRÓXIMA SECUENCIA" : "") +
-            (hunter.AbilityActiveSeconds > 0 ? $" · ACTIVO {hunter.AbilityActiveSeconds:0.0}s" : "") +
+            (ReturnStepPrompt(hunter) is string prompt ? " · " + prompt :
+                hunter.AbilityActiveSeconds > 0 ? $" · ACTIVO {hunter.AbilityActiveSeconds:0.0}s" : "") +
             (hunter.AbilityCooldownSeconds > 0 ? $" · CD {hunter.AbilityCooldownSeconds:0.0}s" : " · E: LISTO");
         private static string WindowName(ActionWindow window) => window switch
         { ActionWindow.Windup => "Preparación", ActionWindow.Active => "ACTIVA", ActionWindow.Recovery => "Recuperación", _ => "" };
         private static string OutcomeName(DamageOutcome outcome) => outcome switch
         {
             DamageOutcome.Hit => "Impacto confirmado", DamageOutcome.Blocked => "Bloqueado", DamageOutcome.Parried => "¡PARRY!",
-            DamageOutcome.Evaded => "Evitado", DamageOutcome.GuardBroken => "Guardia rota", _ => ""
+            DamageOutcome.Absorbed => "Bastión · Vida intacta", DamageOutcome.Evaded => "Evitado", DamageOutcome.GuardBroken => "Guardia rota", _ => ""
         };
         private static string TrainingName(TrainingAttack attack) => attack switch
         { TrainingAttack.Normal => "Normal", TrainingAttack.Parryable => "Parryable", TrainingAttack.Unblockable => "IMBLOQUEABLE", _ => "ÁREA" };

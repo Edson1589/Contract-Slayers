@@ -19,6 +19,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 | Setup and action | Observable expectation |
 | --- | --- |
 | Sword volume overlaps for several ticks; execute full light chain | One hit per volume/target and a separate cost for each executed strike; no generic boss contact damage |
+| Spend a full starting stamina pool without regeneration | Two light-light-heavy chains and one dodge spend exactly 110 stamina. New attacks require recovery |
 | Press guard with enough/insufficient parry stamina | Affordable press costs 12 and opens 0.15 s; insufficient stamina guards without parry |
 | Block with cost exactly equal to remaining stamina | Guard breaks for 1 s; that hit has no shield reduction |
 | Combine mitigation and valid guard | General mitigation applies first, then 80% shield absorption; residual life loss counts against no-damage |
@@ -32,8 +33,8 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 | Monolito two waves and exposed core | Second pulse +0.95 s, valid exits for four, wave block base cost 50, no angle/gear damage gate |
 | Cripta delayed overhead and sweep | Same target, continuous corridor, strips last 2.2 s and hit once; next pattern waits for cleanup |
 | Soberano crosses 55% then 20% | Three phases and two recognizable last-phase chains; collapse has no residual hazard during pulse |
-| Activate reactive techniques and counterattack windows | Valid parry/evasion required where defined; connecting hit consumes appropriate window; miss does not satisfy it |
-| Use Desafío during a committed attack | Group reservation applies to next sequence; solo block multiplier follows summed modifiers and shared cap |
+| Activate all eight personal techniques from E | Verify the effect, duration, cooldown, buffered presses, and expiry in solo and co-op |
+| Test Paso de retorno, Bastión, Aliento, Corte, and Juramento | Collision-limited step and one timed return, unblockable absorption, actions at zero stamina, immediate frontal strike, and a shared sword/wave impact |
 
 Every boss must be beatable solo with starting equipment, zero PM spent, and no boss-earned techniques. Dodging can be the main defense; at least one safe punish opening exists per boss. Testers must distinguish I/IV and III/V by combat responses.
 
@@ -63,12 +64,12 @@ Multiplayer Play Mode and Fusion multi-peer are distinct harnesses. Record wheth
 | First/third/tenth win and both feats, including coincident unlocks | Unique PM 2/1/1/1/1: six per boss, 30 campaign; later qualifying wins update counters without repeating PM |
 | Teammate uses flask; local player blocks with chip or receives healing | Personal indicators attributed correctly; own full-health flask invalidates no-healing, chip invalidates no-damage |
 | Complete each identity challenge | Correct attack/sequence linkage within one feat-eligible win; cosmetic emblem, no extra PM |
-| Test each node/rank and invalid dependency | 20 nodes, branch cost 12 each, total 48; no deduction on rejected allocation |
+| Test each node/rank and invalid dependency | 17 nodes, three 12 PM core branches, one exclusive 2 PM technique choice. Free switching and no deduction on rejection |
 | Configure with 2, 10, and 30 PM; reset in refuge | Valid prerequisites, at most 30 active, exact free refund and coherent saved balance/configuration |
 | Compare historical credited PM and active capacity | UI distinguishes them; future sources cannot silently raise active cap |
-| Combine tree, smithing, variants, and technique | +30% damage, +35% percentage posture, 112 life, 110 stamina, +7% speed, 12% mitigation, fixed defense windows |
-| Combine dodge, shield, Desafío, cooldown, and flask effects | Dodge reduction ≤10% / surcharge ≤5%, total block reduction ≤35%, cooldown ≥90% base, flask ≤44% with three charges |
-| Apply flat technique posture and fractional costs | Cap percentage posture on original base before flat addition; half-up applied integer values; stamina/costs keep decimals |
+| Combine tree, smithing, variants, and technique | +30% damage, +35% percentage posture, 112 life, 121 stamina, +7% speed, 12% mitigation, fixed defense windows |
+| Combine dodge, shield, Ritmo, cooldown, and flask effects | Dodge reduction ≤10% / surcharge ≤5%, total block reduction ≤35%, Ritmo cooldown reduction of 4 s, flask ≤44% with three charges |
+| Apply technique damage, posture, and fractional costs | Impulso adds a flat amount after sword modifiers. Corte uses a separate attack. Applied integer values round half up. Stamina and costs keep decimals |
 | Buy R1 after Guardian | 100 coins + one guild fragment; victory payment 120 + one fragment + two Hierros de ceniza |
 | Buy ranks/variants, switch equipped piece | Rank costs 100/220/360 and fragments 1/2/3, correct slot caps, recipe 140 + two exclusive material, slot ranks preserved |
 | Reject unaffordable/capped purchase or resend confirmation | No partial deduction, duplicate charge, extra rank, or duplicate item |
