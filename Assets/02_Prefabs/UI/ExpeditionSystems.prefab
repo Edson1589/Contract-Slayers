@@ -8880,10 +8880,6 @@ MonoBehaviour:
   hunterCamera: {fileID: 4206933163858281383}
   dummyPrefab: {fileID: 4307031232465055831, guid: 775c91800fcd90d4db2b5db7e6f0ea2d, type: 3}
   emitterPrefab: {fileID: 5452731274823079968, guid: a6bf1d3771034074eb657f98338637a6, type: 3}
-  trainingSpawn: {fileID: 7915694354166522301}
-  emitterSpawn: {fileID: 7915694354166522301}
-  bossPrefab: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
-  bossSpawn: {fileID: 7915694354166522301}
 --- !u!114 &4206933163858281383
 MonoBehaviour:
   m_ObjectHideFlags: 0

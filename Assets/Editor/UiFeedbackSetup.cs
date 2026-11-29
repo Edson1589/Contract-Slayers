@@ -3,7 +3,6 @@ using System.Linq;
 using ContractSlayers;
 using TMPro;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -38,21 +37,6 @@ namespace ContractSlayers.Editor
                 PrefabUtility.SaveAsPrefabAsset(root, ExpeditionSetup.SystemsPath);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
-            var active = SceneManager.GetActiveScene();
-            var trial = SceneManager.GetSceneByPath(TrialSetup.ScenePath);
-            bool wasOpen = trial.IsValid() && trial.isLoaded;
-            if (!wasOpen) trial = EditorSceneManager.OpenScene(TrialSetup.ScenePath, OpenSceneMode.Additive);
-            try
-            {
-                Style(trial.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<Canvas>(true)).Single());
-                EditorSceneManager.MarkSceneDirty(trial);
-                Require(EditorSceneManager.SaveScene(trial), "Could not save the trial UI feedback.");
-            }
-            finally
-            {
-                if (!wasOpen) EditorSceneManager.CloseScene(trial, true);
-                SceneManager.SetActiveScene(active);
-            }
             AssetDatabase.SaveAssets();
             Debug.Log("UI audiovisual feedback saved. Original UI controls and gameplay callbacks were preserved. No audio audition or gameplay was run.");
         }

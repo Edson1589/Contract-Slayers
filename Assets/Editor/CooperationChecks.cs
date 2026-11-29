@@ -20,7 +20,7 @@ namespace ContractSlayers.Editor
             CheckReadinessAndAccess();
             CheckCooperation();
             CheckTargetingAndTiming();
-            Check(PrivateRoomRules.Protocol == "CS04C:3" && PrivateRoomRules.SessionPrefix == "CS04C3-",
+            Check(PrivateRoomRules.Protocol == "CS04C:4" && PrivateRoomRules.SessionPrefix == "CS04C4-",
                 "Peers must share the current v0.2 room protocol and session namespace.");
             Check(!NetworkProjectConfig.Global.NetworkConditions.Enabled, "Checks must not enable simulated latency.");
             Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0 &&
@@ -127,10 +127,10 @@ namespace ContractSlayers.Editor
                 !TrialSetup.IsOptionalReference(hunter, "definition") &&
                 !TrialSetup.IsOptionalReference(systems.GetComponentInChildren<TrialHud>(true), "cooperativePanel"),
                 "Only runtime claims and non-expedition fields may bypass reference validation.");
-            CheckPrototypeReferences(hunterPrefab);
+            CheckHunterReferences(hunterPrefab);
             var definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             Check(definition.RecentDamageMemory > 0 && definition.RecentDamageWeight > 0, "Targeting must consider both distance and recent damage.");
-            Check(PrivateRoomRules.Protocol == "CS04C:3", "Earlier executables must not join the current v0.2 protocol.");
+            Check(PrivateRoomRules.Protocol == "CS04C:4", "Earlier executables must not join the current v0.2 protocol.");
             var conditions = NetworkProjectConfig.Global.NetworkConditions;
             Check(!conditions.Enabled, "Do not leave simulated network degradation enabled after authoring.");
             foreach (double delay in new[] { 0.080, 0.115, 0.150 })
@@ -190,29 +190,14 @@ namespace ContractSlayers.Editor
             Check(text.Contains("DERRIBADO") && text.Contains("50%") && text.Contains("CURAS 2"), "Ally information must not rely only on color.");
         }
 
-        private static void CheckPrototypeReferences(NetworkObject hunterPrefab)
+        private static void CheckHunterReferences(NetworkObject hunterPrefab)
         {
-            var previous = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
-            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(TrialSetup.ScenePath);
-            bool opened = !scene.IsValid() || !scene.isLoaded;
-            if (opened) scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(TrialSetup.ScenePath, UnityEditor.SceneManagement.OpenSceneMode.Additive);
-            try
+            foreach (var component in hunterPrefab.GetComponentsInChildren<HunterController>(true))
             {
-                var components = scene.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<MonoBehaviour>(true))
-                    .Concat(hunterPrefab.GetComponentsInChildren<MonoBehaviour>(true));
-                foreach (var component in components)
-                {
-                    if (!(component is HunterController || component is BossController || component is TrialHud || component is TrialSession)) continue;
-                    var property = new SerializedObject(component).GetIterator();
-                    while (property.NextVisible(true))
-                        if (property.propertyType == SerializedPropertyType.ObjectReference && !TrialSetup.IsOptionalReference(component, property.propertyPath))
-                            Check(property.objectReferenceValue != null, "Missing required prototype reference: " + component.GetType().Name + "." + property.propertyPath);
-                }
-            }
-            finally
-            {
-                if (opened) UnityEditor.SceneManagement.EditorSceneManager.CloseScene(scene, true);
-                UnityEngine.SceneManagement.SceneManager.SetActiveScene(previous);
+                var property = new SerializedObject(component).GetIterator();
+                while (property.NextVisible(true))
+                    if (property.propertyType == SerializedPropertyType.ObjectReference && !TrialSetup.IsOptionalReference(component, property.propertyPath))
+                        Check(property.objectReferenceValue != null, "Missing required hunter reference: " + property.propertyPath);
             }
         }
 

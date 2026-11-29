@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Fusion;
 using Fusion.Sockets;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace ContractSlayers
 {
@@ -18,10 +17,6 @@ namespace ContractSlayers
         [SerializeField] private HunterCamera hunterCamera;
         [SerializeField] private NetworkObject dummyPrefab;
         [SerializeField] private NetworkObject emitterPrefab;
-        [SerializeField] private Transform trainingSpawn;
-        [SerializeField] private Transform emitterSpawn;
-        [SerializeField] private NetworkObject bossPrefab;
-        [SerializeField] private Transform bossSpawn;
         private NetworkRunner runner;
         private bool busy;
         private bool destroying;
@@ -29,7 +24,7 @@ namespace ContractSlayers
         public TrainingDummy Dummy { get; private set; }
         public TrainingEmitter Emitter { get; private set; }
         public BossController Boss { get; private set; }
-        public bool IsBossTrial => IsExpedition ? Boss != null : bossPrefab != null;
+        public bool IsBossTrial => Boss != null;
         public bool Busy => busy || sceneLoading || (Room != null && Room.Object.IsValid && Room.Travelling);
         public bool IsRunning => runner != null && runner.IsRunning;
         public string Status { get; private set; } = "Sin sesión";
@@ -42,53 +37,11 @@ namespace ContractSlayers
 
         private void Start()
         {
-            if (!IsExpedition) StartSession();
-            else { Options.Apply(hunterCamera); input.SetUiCapture(true); }
+            Options.Apply(hunterCamera);
+            input.SetUiCapture(true);
         }
 
-        public async void StartSession()
-        {
-            if (IsExpedition) { await StartExpeditionSession(); return; }
-            if (busy || IsRunning || destroying) return;
-            busy = true;
-            Status = "Iniciando sesión individual…";
-            try
-            {
-                await CleanupRunner();
-                if (destroying) return;
-                if (hunterPrefab == null || spawnPoint == null || contract == null ||
-                    (IsBossTrial ? bossSpawn == null : dummyPrefab == null || emitterPrefab == null || trainingSpawn == null || emitterSpawn == null))
-                    throw new InvalidOperationException("Trial scene references are incomplete.");
-                int buildIndex = gameObject.scene.buildIndex;
-                if (buildIndex < 0) throw new InvalidOperationException("Add TestArena to the build scene list.");
-                await StartRunner(buildIndex, LoadSceneMode.Additive);
-                if (destroying) { await CleanupRunner(); return; }
-                var spawned = runner.Spawn(hunterPrefab, spawnPoint.position, spawnPoint.rotation, runner.LocalPlayer);
-                runner.SetPlayerObject(runner.LocalPlayer, spawned);
-                Hunter = spawned.GetComponent<HunterController>();
-                if (IsBossTrial)
-                    Boss = runner.Spawn(bossPrefab, bossSpawn.position, bossSpawn.rotation).GetComponent<BossController>();
-                else
-                {
-                    Dummy = runner.Spawn(dummyPrefab, trainingSpawn.position, trainingSpawn.rotation).GetComponent<TrainingDummy>();
-                    Emitter = runner.Spawn(emitterPrefab, emitterSpawn.position, emitterSpawn.rotation).GetComponent<TrainingEmitter>();
-                }
-                hunterCamera.Bind(Hunter);
-                if (Boss != null) hunterCamera.SetLockTarget(Boss.LockPoint);
-                AttemptNumber++;
-                Status = "Individual · Preparación";
-                input.SetMenuOpen(false);
-            }
-            catch (Exception error)
-            {
-                Status = "Error al iniciar: " + error.Message;
-                Debug.LogError("Solo session startup failed: " + error, this);
-                try { await CleanupRunner(); }
-                catch (Exception cleanupError) { Debug.LogError("Solo cleanup failed: " + cleanupError, this); }
-                if (!destroying) input.SetMenuOpen(true);
-            }
-            finally { busy = false; }
-        }
+        public async void StartSession() => await StartExpeditionSession();
 
         public async void StopSession()
         {

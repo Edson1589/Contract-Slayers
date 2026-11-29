@@ -102,7 +102,7 @@ namespace ContractSlayers.Editor
                 if (Mathf.Abs(x) < 2 || Mathf.Abs(z) < 2)
                     for (int i = 0; i < 4; i++) if ((mask & (1 << i)) != 0)
                         Check(!BossRules.InsideAsh(new Vector3(x, 0, z), EncounterConditionRules.SectorCenter(i), Quaternion.identity, EncounterConditionRules.SectorSize), "The central cross remains outside every hazard.");
-            foreach (string path in new[] { "Assets/00_Scenes/Arenas/TestArena.unity", BeastSetup.ArenaPath, GuardianSetup.ArenaPath, FinalBossSetup.CryptPath, FinalBossSetup.ThronePath })
+            foreach (string path in new[] { ExpeditionSetup.ArenaPath, BeastSetup.ArenaPath, GuardianSetup.ArenaPath, FinalBossSetup.CryptPath, FinalBossSetup.ThronePath })
             {
                 var scene = EditorSceneManager.OpenPreviewScene(path);
                 try

@@ -8,7 +8,7 @@ namespace ContractSlayers
     {
         public string DisplayName = "Prueba del cazador";
         public BossDefinition Boss;
-        public string ArenaScenePath = "Assets/00_Scenes/Arenas/TestArena.unity";
+        public string ArenaScenePath = "";
         public string Id = "";
         public string Difficulty = "Normal";
         public string ArenaDisplayName = "Patio de las cenizas";

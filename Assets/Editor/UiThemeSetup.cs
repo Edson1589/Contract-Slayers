@@ -5,7 +5,6 @@ using System.Linq;
 using ContractSlayers;
 using TMPro;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TextCore.LowLevel;
@@ -38,23 +37,8 @@ namespace ContractSlayers.Editor
                 PrefabUtility.SaveAsPrefabAsset(root, ExpeditionSetup.SystemsPath);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
-            var active = SceneManager.GetActiveScene();
-            var trial = SceneManager.GetSceneByPath(TrialSetup.ScenePath);
-            bool alreadyOpen = trial.IsValid() && trial.isLoaded;
-            if (!alreadyOpen) trial = EditorSceneManager.OpenScene(TrialSetup.ScenePath, OpenSceneMode.Additive);
-            try
-            {
-                Style(trial.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<Canvas>(true)).Single());
-                EditorSceneManager.MarkSceneDirty(trial);
-                Require(EditorSceneManager.SaveScene(trial), "Could not save the trial UI.");
-            }
-            finally
-            {
-                if (!alreadyOpen) EditorSceneManager.CloseScene(trial, true);
-                SceneManager.SetActiveScene(active);
-            }
             AssetDatabase.SaveAssets();
-            Debug.Log("Dark fantasy UI applied to the shared expedition prefab and TestArena. No gameplay or profile changes.");
+            Debug.Log("Dark fantasy UI applied to the shared expedition prefab. No gameplay or profile changes.");
         }
 
         private static void CreateFont()

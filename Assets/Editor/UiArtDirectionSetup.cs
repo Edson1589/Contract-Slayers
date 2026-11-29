@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using TMPro;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -34,23 +33,8 @@ namespace ContractSlayers.Editor
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
 
-            var active = SceneManager.GetActiveScene();
-            var trial = SceneManager.GetSceneByPath(TrialSetup.ScenePath);
-            bool loaded = trial.IsValid() && trial.isLoaded;
-            if (!loaded) trial = EditorSceneManager.OpenScene(TrialSetup.ScenePath, OpenSceneMode.Additive);
-            try
-            {
-                foreach (var canvas in trial.GetRootGameObjects().SelectMany(x => x.GetComponentsInChildren<Canvas>(true))) Style(canvas);
-                EditorSceneManager.MarkSceneDirty(trial);
-                Require(EditorSceneManager.SaveScene(trial), "Could not save trial presentation.");
-            }
-            finally
-            {
-                if (!loaded) EditorSceneManager.CloseScene(trial, true);
-                SceneManager.SetActiveScene(active);
-            }
             AssetDatabase.SaveAssets();
-            Debug.Log("Unified UI art direction saved: shared UI and standalone trial UI. Controls, profiles and gameplay retained.");
+            Debug.Log("Unified UI art direction saved: shared expedition UI. Controls, profiles and gameplay retained.");
         }
 
         private static void Style(Canvas canvas)

@@ -44,24 +44,22 @@ namespace ContractSlayers
             InitializeProgression();
         }
 
-        private async Task StartRunner(int buildIndex, LoadSceneMode loadMode)
+        private async Task StartRunner(int buildIndex)
         {
             runner = new GameObject("SoloRunner").AddComponent<NetworkRunner>();
-            if (IsExpedition) DontDestroyOnLoad(runner.gameObject);
+            DontDestroyOnLoad(runner.gameObject);
             runner.ProvideInput = true;
             runner.AddCallbacks(this);
-            var scenes = new NetworkSceneInfo();
-            scenes.AddSceneRef(SceneRef.FromIndex(buildIndex), loadMode);
             var result = await runner.StartGame(new StartGameArgs
             {
-                GameMode = GameMode.Single, PlayerCount = 1, Scene = IsExpedition ? (NetworkSceneInfo?)null : scenes,
+                GameMode = GameMode.Single, PlayerCount = 1,
                 SceneManager = runner.gameObject.AddComponent<TrialSceneManager>(),
                 ObjectProvider = runner.gameObject.AddComponent<NetworkObjectProviderDefault>()
             });
             if (!result.Ok) throw new InvalidOperationException(result.ShutdownReason.ToString());
             // StartGame can finish before initial scene loading; await the actual load before spawning.
-            if (IsExpedition && !destroying)
-                await runner.LoadScene(SceneRef.FromIndex(buildIndex), loadMode);
+            if (!destroying)
+                await runner.LoadScene(SceneRef.FromIndex(buildIndex), LoadSceneMode.Single);
         }
 
         private async Task StartExpeditionSession()
@@ -78,7 +76,7 @@ namespace ContractSlayers
                 int index = SceneUtility.GetBuildIndexByScenePath(RefugeScenePath);
                 if (index < 0 || hunterPrefab == null || contract == null || !Contract.IsAvailable)
                     throw new InvalidOperationException("The refuge, Hunter or normal contract is not configured.");
-                await StartRunner(index, LoadSceneMode.Single);
+                await StartRunner(index);
                 if (destroying) { await CleanupRunner(); return; }
                 SpawnExpeditionActors(RefugeScenePath);
                 Preparation.Propose(null);
