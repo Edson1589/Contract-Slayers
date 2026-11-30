@@ -92,6 +92,37 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1661909226243233907
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 568055017791402966}
+  m_Layer: 2
+  m_Name: Crypt armor sigil
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &568055017791402966
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1661909226243233907}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.023559768, y: -0, z: -0, w: 0.9997225}
+  m_LocalPosition: {x: 0, y: 0.0043771737, z: 0.0025966887}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4520472839092049292}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1919725895058966409
 GameObject:
   m_ObjectHideFlags: 0
@@ -477,6 +508,37 @@ LineRenderer:
   m_UseWorldSpace: 1
   m_Loop: 0
   m_ApplyActiveColorSpace: 1
+--- !u!1 &7419687785289764764
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7991583861106234609}
+  m_Layer: 2
+  m_Name: Crypt helm glint
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7991583861106234609
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7419687785289764764}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0.034027364, y: -0, z: -0, w: 0.9994209}
+  m_LocalPosition: {x: 0, y: 0.0012226152, z: 0.0021067788}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4798644927033254952}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &8666357491571319794
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -724,6 +786,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 9025838672864055650, guid: ea1350338002c2e42b07973972184c40, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4799918739139745183}
+    - targetCorrespondingSourceObject: {fileID: 5115777054360827518, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 568055017791402966}
+    - targetCorrespondingSourceObject: {fileID: 4241581728191956954, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7991583861106234609}
     - targetCorrespondingSourceObject: {fileID: 5499544876831348578, guid: ea1350338002c2e42b07973972184c40, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2006647067007364337}
@@ -764,7 +832,6 @@ MonoBehaviour:
   - {fileID: 2796513882254416147}
   - {fileID: 4962747488792149698}
   - {fileID: 5605989463719850101}
-  warningMaterial: {fileID: 2100000, guid: e3e21bcc8de1a5e48a2213b6e613d2d1, type: 2}
   echo: {fileID: 3702226876141190078, guid: c1d3dee7c6685014192d241f7b2f5a05, type: 3}
   soul: {fileID: 2069547900015210098, guid: e06e1abdf9833cd4cbb07e7b2b9e2dc8, type: 3}
   hands:
@@ -772,6 +839,10 @@ MonoBehaviour:
   - {fileID: 885392694400622958, guid: bd321fc2096d28f4c8372e2a8bf4bd61, type: 3}
   - {fileID: 2158494864476077175, guid: ff1b6135641e5504b8bedf63ad45ead9, type: 3}
   debris: {fileID: 7027964243602008543, guid: 9d69253acb516254fabe674d07a745eb, type: 3}
+  vfxPrefab: {fileID: 8764700167242290277, guid: a2809bc66e3083b418aaffa25f2bcedd, type: 3}
+  axe: {fileID: 2006647067007364337}
+  helm: {fileID: 7991583861106234609}
+  chest: {fileID: 568055017791402966}
 --- !u!137 &2796513882254416147 stripped
 SkinnedMeshRenderer:
   m_CorrespondingSourceObject: {fileID: 6812293360269556449, guid: ea1350338002c2e42b07973972184c40, type: 3}
@@ -780,6 +851,16 @@ SkinnedMeshRenderer:
 --- !u!4 &3753566488913343632 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5499544876831348578, guid: ea1350338002c2e42b07973972184c40, type: 3}
+  m_PrefabInstance: {fileID: 8666357491571319794}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4520472839092049292 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5115777054360827518, guid: ea1350338002c2e42b07973972184c40, type: 3}
+  m_PrefabInstance: {fileID: 8666357491571319794}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4798644927033254952 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4241581728191956954, guid: ea1350338002c2e42b07973972184c40, type: 3}
   m_PrefabInstance: {fileID: 8666357491571319794}
   m_PrefabAsset: {fileID: 0}
 --- !u!137 &5605989463719850101 stripped

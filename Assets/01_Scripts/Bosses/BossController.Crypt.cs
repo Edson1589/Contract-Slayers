@@ -35,6 +35,11 @@ namespace ContractSlayers
         public bool CryptDebrisVisible => !CryptDebrisUntil.ExpiredOrNotRunning(Runner);
         public bool CryptCasting => Pattern is BossPattern.CryptLegion or BossPattern.CryptCircle or BossPattern.CryptEchoes
             or BossPattern.CryptHands or BossPattern.CryptSouls;
+        internal EncounterFocus CryptVisualFocus =>
+            Runner.TryFindObject(CryptFocusId, out var obj) ? obj.GetComponent<EncounterFocus>() : null;
+        internal EncounterSummon CryptVisualSummon(int slot) =>
+            Runner.TryFindObject(CryptSummons[slot], out var obj) ? obj.GetComponent<EncounterSummon>() : null;
+
         internal bool CryptSummonLinked(NetworkId focus) =>
             focus != default && focus == CryptFocusId && Runner.TryFindObject(focus, out var obj) &&
             obj.TryGetComponent<EncounterFocus>(out var source) && source.Active;

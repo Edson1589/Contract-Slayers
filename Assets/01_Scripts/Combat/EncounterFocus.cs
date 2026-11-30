@@ -15,6 +15,7 @@ namespace ContractSlayers
         public override float MaxHealth => maxHealth * Scale;
         public bool Active => Health > 0 && !Lifetime.ExpiredOrNotRunning(Runner);
         public bool Broken => Health <= 0;
+        internal float VisualRadius => Radius;
 
         public void Initialize(NetworkRunner runner, int participants, float duration, float radius)
         {

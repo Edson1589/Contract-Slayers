@@ -51,7 +51,8 @@ namespace ContractSlayers
                     bool specialized = (shield || outcome == DamageOutcome.Hit) &&
                         (AshEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
                          HeathEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
-                         MonolithEffects()?.PlayDefense(point, transform.forward, outcome) == true);
+                         MonolithEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
+                         CryptEffects()?.PlayDefense(point, transform.forward, outcome) == true);
                     if (shield && !specialized)
                     {
                         bool parried = outcome == DamageOutcome.Parried;
@@ -109,7 +110,8 @@ namespace ContractSlayers
             var towardHunter = (hunter.AimPoint - point).normalized;
             if (AshEffects()?.PlayHit(point, towardHunter, impact) == true ||
                 HeathEffects()?.PlayHit(point, towardHunter, impact) == true ||
-                MonolithEffects()?.PlayHit(point, towardHunter, impact, hunter.ImpactWasWeakPoint) == true) return;
+                MonolithEffects()?.PlayHit(point, towardHunter, impact, hunter.ImpactWasWeakPoint) == true ||
+                CryptEffects()?.PlayHit(point, towardHunter, impact) == true) return;
             if (!EnsureParticles()) return;
 
             bool reducedMotion = UiFeedback.ReducedMotion;
@@ -157,6 +159,13 @@ namespace ContractSlayers
             var boss = ActiveBoss();
             return boss != null && boss.IsMonolith && boss.EncounterEnabled && !boss.AttemptFinished &&
                 boss.TryGetComponent<MonolithMarkers>(out var effects) ? effects : null;
+        }
+
+        private CryptMarkers CryptEffects()
+        {
+            var boss = ActiveBoss();
+            return boss != null && boss.IsExecutioner && boss.EncounterEnabled && !boss.AttemptFinished &&
+                boss.TryGetComponent<CryptMarkers>(out var effects) ? effects : null;
         }
 
         private bool EnsureParticles()

@@ -37,11 +37,13 @@ namespace ContractSlayers
         private float blendStarted;
         private Quaternion previousFacing;
         private AshGuardianEffects ashEffects;
+        private CryptMarkers cryptEffects;
         private float hitStopUntil;
 
         private void Awake()
         {
             if (boss.IsAshGuardian) TryGetComponent(out ashEffects);
+            if (boss.IsExecutioner) TryGetComponent(out cryptEffects);
         }
 
         private void LateUpdate()
@@ -72,7 +74,8 @@ namespace ContractSlayers
                 weaponFlash.SetPropertyBlock(properties);
             }
             bool ashTelegraph = ashEffects != null && ashEffects.isActiveAndEnabled && ashEffects.IsConfigured && weaponFlash != null;
-            attackLine.enabled = !ashTelegraph && boss.InSequence && state != BossState.Recovery && (!boss.IsAshGuardian ||
+            bool cryptTelegraph = cryptEffects != null && cryptEffects.isActiveAndEnabled && cryptEffects.IsConfigured;
+            attackLine.enabled = !ashTelegraph && !cryptTelegraph && boss.InSequence && state != BossState.Recovery && (!boss.IsAshGuardian ||
                 boss.ActionPattern is BossPattern.Combo or BossPattern.Thrust or BossPattern.ChargedThrust or BossPattern.Overhead);
             if (boss.IsExecutioner)
             {
@@ -82,7 +85,7 @@ namespace ContractSlayers
                     attackLine.enabled = false;
             }
             if (attackLine.enabled) DrawAttack(boss.Attack, boss.ActionPattern, color);
-            DrawAsh(boss.AshPresent, boss.AshVisuallyActive, boss.AshCenter, boss.AshRotation);
+            DrawAsh(!cryptTelegraph && boss.AshPresent, boss.AshVisuallyActive, boss.AshCenter, boss.AshRotation);
             if (lastAttempt != boss.Attempt) { audioSource.Stop(); lastTick = -1; lastCueStage = 0; lastAttempt = boss.Attempt; }
             if (AcceptCue(state, boss.StartedTick, ref lastTick, ref lastCueStage))
             {

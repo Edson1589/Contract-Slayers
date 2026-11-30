@@ -79,7 +79,6 @@ namespace ContractSlayers.Editor
                 var markers = root.GetComponent<CryptMarkers>() ?? root.AddComponent<CryptMarkers>();
                 var properties = new SerializedObject(markers);
                 properties.FindProperty("boss").objectReferenceValue = boss;
-                properties.FindProperty("warningMaterial").objectReferenceValue = warning;
                 properties.FindProperty("echo").objectReferenceValue = echo;
                 properties.FindProperty("soul").objectReferenceValue = soul;
                 properties.FindProperty("debris").objectReferenceValue = debris;

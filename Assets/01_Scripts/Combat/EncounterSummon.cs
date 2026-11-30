@@ -35,6 +35,11 @@ namespace ContractSlayers
         public override float MaxHealth => maxHealth;
         internal int VisualStartTick => CreatedTick;
         internal Renderer VisualBody => visualBody;
+        internal AttackDefinition VisualAttack => attack;
+        internal LineRenderer VisualWarning => warning;
+        internal int VisualStrikeTick => AttackTick;
+        internal bool VisualStriking => Striking;
+        internal float VisualRemaining(float clock) => Lifetime.TargetTick is int tick ? tick * Runner.DeltaTime - clock : 0;
 
         private BossController OwnerBoss => Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss) ? boss : null;
         private bool CircleBuff(BossController boss) => boss != null && boss.IsExecutioner && boss.CryptSummonLinked(LinkedFocus);

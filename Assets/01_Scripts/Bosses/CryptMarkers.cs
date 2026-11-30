@@ -1,212 +1,431 @@
+using System.Collections.Generic;
+using Fusion;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace ContractSlayers
 {
-    public sealed class CryptMarkers : MonoBehaviour
+    [DefaultExecutionOrder(80), DisallowMultipleComponent]
+    public sealed partial class CryptMarkers : MonoBehaviour
     {
         [SerializeField] private BossController boss;
         [SerializeField] private Renderer[] body;
-        [SerializeField] private Material warningMaterial;
         [SerializeField] private GameObject echo;
         [SerializeField] private GameObject soul;
         [SerializeField] private GameObject[] hands;
         [SerializeField] private GameObject debris;
-        private static readonly Color Arrival = new Color(.22f, .92f, .88f);
-        private static readonly Color Danger = new Color(1f, .52f, .24f);
-        private static readonly Color Ritual = new Color(.82f, .48f, 1f);
-        private static readonly Color Weakness = new Color(.52f, 1f, .47f);
-        private const int Segments = 20;
-        private readonly Marker[] slots = new Marker[CryptCombat.HazardCapacity];
-        private LineRenderer main;
-        private GameObject fragments;
-        private MaterialPropertyBlock properties;
+        [SerializeField] private CryptVfxRig vfxPrefab;
+        [SerializeField] private Transform axe, helm, chest;
 
-        private struct Marker
+        private static readonly Color Shadow = new(.042f, .014f, .08f);
+        private static readonly Color Violet = new(.30f, .072f, .65f);
+        private static readonly Color Lilac = new(.96f, .71f, 1.85f);
+        private static readonly Color Soul = new(.56f, .83f, 1.55f);
+        private static readonly Color Danger = new(1f, .48f, .23f);
+        private static readonly Color Arrival = new(.36f, .89f, .91f);
+        private static readonly Color Ivory = new(.82f, .68f, .47f);
+        private const int HunterCapacity = 4;
+        private const int BurstCapacity = 24;
+
+        private static readonly int Tint = Shader.PropertyToID("_Tint");
+        private static readonly int Core = Shader.PropertyToID("_Core");
+        private static readonly int Fade = Shader.PropertyToID("_Fade");
+        private static readonly int Progress = Shader.PropertyToID("_Progress");
+        private static readonly int Mode = Shader.PropertyToID("_Mode");
+        private static readonly int Reveal = Shader.PropertyToID("_Reveal");
+        private static readonly int Height = Shader.PropertyToID("_CryptHeight");
+        private static readonly int Refract = Shader.PropertyToID("_Refract");
+
+        private enum Surface { Ribbon, Seal, Fissure, Veil, Eye }
+
+        private readonly List<Layer> layers = new(100);
+        private readonly Burst[] bursts = new Burst[BurstCapacity];
+        private readonly System.Random noise = new();
+        private MaterialPropertyBlock properties;
+        private CryptVfxRig rig;
+        private BodyLook bossLook, debrisLook;
+        private Layer[] burstLayers;
+        private TrailRenderer blade;
+        private float clock, delta;
+        private int tick, frame, burstCursor, attempt, deathStamp;
+        private bool wasActive, won, illuminate;
+        private float phasePower;
+        private float Intensity => 1 + phasePower * .32f;
+        private Vector3 Ground => transform.position;
+        private Quaternion Facing => transform.rotation;
+
+        public bool IsConfigured => vfxPrefab != null && vfxPrefab.IsConfigured && boss != null &&
+            axe != null && helm != null && chest != null && body != null && body.Length > 0 &&
+            echo != null && soul != null && debris != null && hands != null && hands.Length == CryptCombat.HazardCapacity;
+
+        private sealed class Layer
         {
-            public LineRenderer Warning;
-            public Transform Echo;
-            public Transform Soul;
-            public Transform Hand;
+            internal readonly MeshFilter Mesh;
+            internal readonly MeshRenderer Renderer;
+            internal int Frame;
+            internal Layer(GameObject node, Material material)
+            {
+                Mesh = node.AddComponent<MeshFilter>();
+                Renderer = node.AddComponent<MeshRenderer>();
+                Renderer.sharedMaterial = material;
+                Renderer.shadowCastingMode = ShadowCastingMode.Off;
+                Renderer.receiveShadows = false;
+                Renderer.lightProbeUsage = LightProbeUsage.Off;
+                Renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                Renderer.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+                Renderer.enabled = false;
+            }
+        }
+
+        private readonly struct Burst
+        {
+            internal readonly Mesh Mesh;
+            internal readonly Vector3 Origin, From, To, Drift;
+            internal readonly Quaternion Rotation;
+            internal readonly Surface Style;
+            internal readonly Color Accent;
+            internal readonly float Opacity, Started, Duration;
+            internal Burst(Mesh mesh, Vector3 origin, Quaternion rotation, Vector3 from, Vector3 to,
+                Vector3 drift, Surface style, Color accent, float opacity, float started, float duration)
+            {
+                Mesh = mesh; Origin = origin; Rotation = rotation; From = from; To = to; Drift = drift;
+                Style = style; Accent = accent; Opacity = opacity; Started = started; Duration = duration;
+            }
+        }
+
+        private sealed class BodyLook
+        {
+            private readonly Renderer[] renderers;
+            private readonly Material[][] original, ghost;
+            private readonly MaterialPropertyBlock[] originalBlocks;
+            private readonly bool[] originalVisibility;
+            private bool painted;
+
+            internal BodyLook(Renderer[] renderers, Material spectral)
+            {
+                this.renderers = renderers;
+                original = new Material[renderers.Length][];
+                ghost = new Material[renderers.Length][];
+                originalBlocks = new MaterialPropertyBlock[renderers.Length];
+                originalVisibility = new bool[renderers.Length];
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var renderer = renderers[i];
+                    original[i] = renderer.sharedMaterials;
+                    originalBlocks[i] = new MaterialPropertyBlock();
+                    ghost[i] = new Material[original[i].Length];
+                    System.Array.Fill(ghost[i], spectral);
+                }
+            }
+
+            internal void Paint(MaterialPropertyBlock block, bool visible)
+            {
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var renderer = renderers[i];
+                    if (renderer == null) continue;
+                    if (!painted)
+                    {
+                        renderer.GetPropertyBlock(originalBlocks[i]);
+                        originalVisibility[i] = renderer.forceRenderingOff;
+                        renderer.sharedMaterials = ghost[i];
+                    }
+                    renderer.forceRenderingOff = !visible || originalVisibility[i];
+                    renderer.SetPropertyBlock(block);
+                }
+                painted = true;
+            }
+
+            internal void Restore()
+            {
+                if (!painted) return;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var renderer = renderers[i];
+                    if (renderer == null) continue;
+                    renderer.sharedMaterials = original[i];
+                    renderer.SetPropertyBlock(originalBlocks[i]);
+                    renderer.forceRenderingOff = originalVisibility[i];
+                }
+                painted = false;
+            }
         }
 
         private void Awake()
         {
+            if (!IsConfigured) return;
             properties = new MaterialPropertyBlock();
-            main = NewLine("Crypt warning");
-            fragments = Make(debris);
-            for (int i = 0; i < slots.Length; i++)
-                slots[i] = new Marker
-                {
-                    Warning = NewLine("Crypt hazard " + (i + 1)), Echo = Make(echo).transform,
-                    Soul = Make(soul).transform, Hand = Make(hands[i]).transform
-                };
+            rig = Instantiate(vfxPrefab, transform, false);
+            rig.name = "Crypt combat VFX";
+            bossLook = new BodyLook(body, rig.apparition);
+            blade = NewTrail("Executioner's axe trail");
+            burstLayers = new Layer[bursts.Length];
+            for (int i = 0; i < bursts.Length; i++) burstLayers[i] = NewLayer("Crypt transient");
+            WarmAttacks();
+            WarmEncounter();
         }
 
         private void LateUpdate()
         {
+            if (rig == null) return;
             if (boss.Object == null || !boss.Object.IsValid)
             {
-                Hide();
+                Clear();
                 return;
             }
-            foreach (var mesh in body) mesh.forceRenderingOff = boss.CryptVanished;
-            float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
-            int tick = Mathf.FloorToInt(clock / boss.Runner.DeltaTime);
-            if (boss.CryptDebrisVisible) Place(fragments.transform, boss.CryptBrokenFocusPosition, Vector3.forward);
-            else fragments.SetActive(false);
-            DrawMain();
-            for (int i = 0; i < slots.Length; i++) DrawSlot(i, tick);
+
+            delta = boss.Runner.DeltaTime;
+            clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
+            tick = Mathf.FloorToInt(clock / delta);
+            frame++;
+            illuminate = false;
+            if (attempt != boss.Attempt)
+            {
+                Clear();
+                attempt = boss.Attempt;
+                ResetStamps();
+            }
+            if (boss.Result == AttemptPhase.Victory)
+            {
+                if (wasActive) Clear();
+                won = true;
+                DrawDeath();
+            }
+            else if (boss.EncounterEnabled && boss.Result == AttemptPhase.Combat)
+            {
+                if (won) Clear();
+                wasActive = true;
+                var state = boss.VisualState;
+                DrawPact(state);
+                DrawAttacks(state);
+                DrawEncounter(state);
+            }
+            else if (wasActive || won) Clear();
+
+            if (!illuminate && rig.accent.enabled) rig.accent.enabled = false;
+            DrawBursts();
+            foreach (var layer in layers)
+                if (layer.Renderer.enabled && layer.Frame != frame)
+                    layer.Renderer.enabled = false;
         }
 
         private void OnDisable()
         {
-            if (main != null) Hide();
+            if (rig != null) Clear();
         }
 
-        private GameObject Make(GameObject prefab)
+        private void Clear()
         {
-            var obj = Instantiate(prefab, transform);
-            obj.SetActive(false);
-            return obj;
+            if (!wasActive && !won) return;
+            wasActive = won = false;
+            phasePower = 0;
+            foreach (var layer in layers) layer.Renderer.enabled = false;
+            System.Array.Clear(bursts, 0, bursts.Length);
+            bossLook.Restore();
+            debrisLook.Restore();
+            ClearTrail(blade);
+            rig.accent.enabled = false;
+            ClearAttacks();
+            ClearEncounter();
+            rig.smoke.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            rig.souls.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            rig.sparks.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            rig.bones.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            rig.chips.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
 
-        private LineRenderer NewLine(string label)
+        private void ResetStamps()
         {
-            var node = new GameObject(label);
-            node.transform.SetParent(transform, false);
-            var line = node.AddComponent<LineRenderer>();
-            line.sharedMaterial = warningMaterial;
-            line.useWorldSpace = true;
-            line.widthMultiplier = .065f;
-            line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            line.receiveShadows = false;
-            line.enabled = false;
-            return line;
+            deathStamp = 0;
+            ResetAttackStamps();
+            ResetEncounterStamps();
         }
 
-        private void Hide()
+        internal static bool AcceptCue(int eventTick, float age, float window, ref int last)
         {
-            foreach (var mesh in body) mesh.forceRenderingOff = false;
-            main.enabled = false;
-            fragments.SetActive(false);
-            foreach (var slot in slots)
+            if (eventTick <= 0 || eventTick <= last || age < 0) return false;
+            last = eventTick;
+            return age <= window;
+        }
+
+        private float Age(int startedTick) => (tick - startedTick) * delta;
+        private int Ticks(float seconds) => CombatRules.Ticks(seconds, delta);
+
+        private GameObject Node(string label)
+        {
+            var node = new GameObject(label) { layer = gameObject.layer };
+            node.transform.SetParent(rig.transform, false);
+            return node;
+        }
+
+        private GameObject Make(GameObject prefab, string label)
+        {
+            var node = Instantiate(prefab, rig.transform, false);
+            node.name = label;
+            node.SetActive(false);
+            return node;
+        }
+
+        private Layer NewLayer(string label, Material material = null)
+        {
+            var layer = new Layer(Node(label), material != null ? material : rig.energy);
+            layers.Add(layer);
+            return layer;
+        }
+
+        private TrailRenderer NewTrail(string label)
+        {
+            var trail = Instantiate(rig.trail, rig.transform, false);
+            trail.name = label;
+            trail.gameObject.SetActive(true);
+            ClearTrail(trail);
+            return trail;
+        }
+
+        private static void ClearTrail(TrailRenderer trail)
+        {
+            trail.emitting = false;
+            trail.Clear();
+        }
+
+        private static void DriveTrail(TrailRenderer trail, bool visible, Vector3 point, Color color, float width)
+        {
+            if (!visible) { trail.emitting = false; return; }
+            trail.transform.position = point;
+            if (trail.emitting) return;
+            trail.Clear();
+            trail.widthMultiplier = width;
+            trail.startColor = color;
+            trail.endColor = new Color(color.r * .42f, color.g * .42f, color.b * .65f, 0);
+            trail.emitting = true;
+        }
+
+        private void Place(Layer slot, Mesh mesh, Vector3 at, Quaternion rotation, Vector3 scale)
+        {
+            if (slot.Mesh.sharedMesh != mesh) slot.Mesh.sharedMesh = mesh;
+            slot.Mesh.transform.SetPositionAndRotation(at, rotation);
+            slot.Mesh.transform.localScale = scale;
+            slot.Frame = frame;
+            if (!slot.Renderer.enabled) slot.Renderer.enabled = true;
+        }
+
+        private void Paint(Layer slot, Mesh mesh, Vector3 at, Quaternion rotation, Vector3 scale,
+            Surface style, Color accent, float alpha, float progress = 0, Color? tint = null)
+        {
+            if (alpha <= 0) return;
+            Place(slot, mesh, at, rotation, scale);
+            properties.Clear();
+            properties.SetColor(Tint, tint ?? Shadow);
+            properties.SetColor(Core, accent * Intensity);
+            properties.SetFloat(Fade, Mathf.Clamp01(alpha));
+            properties.SetFloat(Progress, progress);
+            properties.SetFloat(Mode, (int)style);
+            slot.Renderer.SetPropertyBlock(properties);
+        }
+
+        private void SpectralBlock(float ground, float bodyHeight, float opacity, float reveal, Color edge, bool refraction)
+        {
+            properties.Clear();
+            properties.SetColor(Tint, Shadow);
+            properties.SetColor(Core, edge);
+            properties.SetFloat(Fade, opacity);
+            properties.SetFloat(Reveal, Mathf.Clamp01(reveal));
+            properties.SetVector(Height, new Vector4(ground, 1f / bodyHeight, 0, 0));
+            bool opaque = refraction && !UiFeedback.ReducedMotion &&
+                GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp && urp.supportsCameraOpaqueTexture;
+            properties.SetFloat(Refract, opaque ? .72f : 0);
+        }
+
+        private void Dissolve(BodyLook look, float ground, float bodyHeight, float opacity, float reveal, Color edge,
+            bool refraction = false)
+        {
+            SpectralBlock(ground, bodyHeight, opacity, reveal, edge, refraction);
+            look.Paint(properties, reveal > .02f);
+        }
+
+        private void AddBurst(Mesh mesh, Vector3 origin, Quaternion rotation, Vector3 from, Vector3 to,
+            Surface style, Color accent, float opacity, float duration, Vector3 drift = default)
+        {
+            bursts[burstCursor] = new Burst(mesh, origin, rotation, from, to, drift,
+                style, accent, opacity, clock, duration);
+            burstCursor = (burstCursor + 1) % bursts.Length;
+        }
+
+        private void DrawBursts()
+        {
+            for (int i = 0; i < bursts.Length; i++)
             {
-                slot.Warning.enabled = false;
-                slot.Echo.gameObject.SetActive(false);
-                slot.Soul.gameObject.SetActive(false);
-                slot.Hand.gameObject.SetActive(false);
+                ref var burst = ref bursts[i];
+                if (burst.Mesh == null) continue;
+                float life = Mathf.Max(0, clock - burst.Started) / burst.Duration;
+                if (life >= 1) { burst = default; continue; }
+                float ease = 1 - Mathf.Pow(1 - life, 3);
+                float alpha = (1 - life) * (.55f + .45f * (1 - life)) * burst.Opacity;
+                Paint(burstLayers[i], burst.Mesh, burst.Origin + burst.Drift * ease, burst.Rotation,
+                    Vector3.Lerp(burst.From, burst.To, ease), burst.Style, burst.Accent, alpha, life);
             }
         }
 
-        private void DrawMain()
+        private void Scatter(ParticleSystem system, Vector3 at, Color color, int count, float spread, float speed,
+            float lift, Vector2 size, Vector2 lifetime, Vector3 bias = default)
         {
-            main.enabled = false;
-            if (boss.VisualState is not (BossState.Preparation or BossState.Attacking))
+            if (UiFeedback.ReducedMotion || QualitySettings.GetQualityLevel() == 0) count = Mathf.Max(1, count / 2);
+            if (!system.isPlaying) system.Play(false);
+            for (int i = 0; i < count; i++)
             {
-                if (boss.CryptWeakened && !boss.AttemptFinished)
-                    Outline(main, transform.position, transform.forward, 1.05f, 360, Weakness);
-                return;
-            }
-            bool winding = boss.VisualState == BossState.Preparation;
-            switch (boss.Pattern)
-            {
-                case BossPattern.CryptStep when boss.CryptVanished:
-                    Outline(main, boss.CryptDestination, boss.CryptFacing, .88f, 360, Arrival);
-                    break;
-                case BossPattern.CryptCircle when winding:
-                    Outline(main, boss.CryptDestination, transform.forward, boss.Crypt.CircleRadius, 360, Ritual);
-                    break;
-                case BossPattern.CryptLegion when winding:
-                    Outline(main, boss.CryptDestination, transform.forward, 2.25f, 360, Ritual);
-                    break;
-                case BossPattern.CryptSentence:
-                    Outline(main, transform.position, transform.forward, boss.Attack.Range, boss.Attack.Arc, Danger);
-                    break;
-                case BossPattern.CryptWave when winding:
-                    var origin = transform.position + transform.forward * boss.Attack.Range;
-                    float reach = boss.Crypt.WaveSpeed * boss.Crypt.WaveLifetime;
-                    Rectangle(main, origin, transform.forward, reach, boss.Crypt.Wave.Range, Arrival);
-                    break;
+                float angle = Between(0, Mathf.PI * 2);
+                var direction = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle));
+                var p = new ParticleSystem.EmitParams
+                {
+                    position = at + direction * Between(0, spread),
+                    velocity = direction * Between(.12f, speed) + Vector3.up * Between(lift * .55f, lift) + bias,
+                    startColor = color,
+                    startSize = Between(size.x, size.y),
+                    startLifetime = Between(lifetime.x, lifetime.y),
+                    rotation = Between(-180, 180),
+                    angularVelocity = Between(-110, 110)
+                };
+                system.Emit(p, 1);
             }
         }
 
-        private void DrawSlot(int index, int tick)
+        private float Between(float first, float second) => Mathf.Lerp(first, second, (float)noise.NextDouble());
+
+        private void Mist(Vector3 at, int count, float spread, float size)
         {
-            var marker = slots[index];
-            var hazard = boss.CryptHazards[index];
-            marker.Warning.enabled = false;
-            if (hazard.Kind == CryptHazardKind.None || tick >= hazard.EndTick)
-            {
-                marker.Echo.gameObject.SetActive(false);
-                marker.Soul.gameObject.SetActive(false);
-                marker.Hand.gameObject.SetActive(false);
-                return;
-            }
-            bool released = tick >= hazard.ReleaseTick;
-            marker.Echo.gameObject.SetActive(hazard.Kind == CryptHazardKind.Echo);
-            marker.Soul.gameObject.SetActive(hazard.Kind == CryptHazardKind.Soul);
-            marker.Hand.gameObject.SetActive(hazard.Kind == CryptHazardKind.Hands && released);
-            switch (hazard.Kind)
-            {
-                case CryptHazardKind.Echo:
-                    Place(marker.Echo, hazard.Position, hazard.Direction);
-                    if (tick >= hazard.ReleaseTick - CombatRules.Ticks(boss.Crypt.EchoWarning, boss.Runner.DeltaTime) &&
-                        tick < hazard.ReleaseTick + CombatRules.Ticks(boss.Crypt.Echo.Timing.Active, boss.Runner.DeltaTime))
-                        Outline(marker.Warning, hazard.Position, hazard.Direction, boss.Crypt.Echo.Range, boss.Crypt.Echo.Arc,
-                            released ? Danger : Arrival);
-                    break;
-                case CryptHazardKind.Hands:
-                    if (released) Place(marker.Hand, hazard.Position - Vector3.up * .22f, hazard.Direction);
-                    if (tick < hazard.ReleaseTick + CombatRules.Ticks(boss.Crypt.Hands.Timing.Active, boss.Runner.DeltaTime))
-                        Outline(marker.Warning, hazard.Position, hazard.Direction, boss.Crypt.HandRadius, 360, released ? Danger : Ritual);
-                    break;
-                case CryptHazardKind.Soul:
-                    Place(marker.Soul, hazard.Position + Vector3.up * .94f, hazard.Direction);
-                    Outline(marker.Warning, hazard.Position, hazard.Direction, boss.Crypt.Soul.Range, 360, released ? Danger : Arrival);
-                    break;
-                case CryptHazardKind.Wave:
-                    var start = hazard.Position - hazard.Direction * boss.Crypt.Wave.Range;
-                    Rectangle(marker.Warning, start, hazard.Direction, boss.Crypt.Wave.Range * 2, boss.Crypt.Wave.Range,
-                        released ? Danger : Arrival);
-                    break;
-            }
+            Scatter(rig.smoke, at, new Color(.19f, .095f, .29f, .62f), count,
+                spread, .65f, 1.2f, new Vector2(size * .48f, size), new Vector2(.8f, 1.65f));
         }
 
-        private static void Place(Transform visual, Vector3 position, Vector3 direction)
+        private void Spirits(Vector3 at, int count, float spread, float lift, Color color)
         {
-            visual.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
-            if (!visual.gameObject.activeSelf) visual.gameObject.SetActive(true);
+            Scatter(rig.souls, at, color, count, spread, 1.1f, lift, new Vector2(.075f, .22f), new Vector2(.6f, 1.5f));
         }
 
-        private void Outline(LineRenderer line, Vector3 center, Vector3 direction, float radius, float arc, Color color)
+        private void Shards(Vector3 at, int count, float speed = 2.6f)
         {
-            center += Vector3.up * .075f;
-            bool sector = arc < 360;
-            line.positionCount = Segments + (sector ? 3 : 1);
-            int offset = sector ? 1 : 0;
-            if (sector) { line.SetPosition(0, center); line.SetPosition(Segments + 2, center); }
-            for (int i = 0; i <= Segments; i++)
-                line.SetPosition(i + offset, center + Quaternion.Euler(0, arc * (i / (float)Segments - .5f), 0) * direction * radius);
-            Enable(line, color);
+            Scatter(rig.bones, at, Ivory, count, .23f, speed, speed * .8f, new Vector2(.07f, .22f), new Vector2(.46f, .94f));
         }
 
-        private void Rectangle(LineRenderer line, Vector3 origin, Vector3 forward, float length, float width, Color color)
+        private void ArmorChips(Vector3 at, int count, Color color)
         {
-            origin += Vector3.up * .075f;
-            var side = Vector3.Cross(Vector3.up, forward) * width;
-            var end = origin + forward * length;
-            line.positionCount = 5;
-            line.SetPosition(0, origin - side); line.SetPosition(1, origin + side);
-            line.SetPosition(2, end + side); line.SetPosition(3, end - side); line.SetPosition(4, origin - side);
-            Enable(line, color);
+            Scatter(rig.chips, at, color, count, .38f, 3.4f, 2.5f,
+                new Vector2(.075f, .24f), new Vector2(.48f, .86f));
         }
 
-        private void Enable(LineRenderer line, Color color)
+        private void Sparks(Vector3 at, Color color, int count, float speed = 3.6f, Vector3 direction = default)
         {
-            line.startColor = line.endColor = color;
-            properties.SetColor("_BaseColor", color);
-            line.SetPropertyBlock(properties);
-            line.enabled = true;
+            Scatter(rig.sparks, at, color, count, .13f, speed, speed * .55f,
+                new Vector2(.045f, .145f), new Vector2(.15f, .48f), direction);
+        }
+
+        private void Portal(Vector3 point, float radius, float duration, Color color)
+        {
+            var scale = new Vector3(radius, 1, radius);
+            AddBurst(rig.seal, point + Vector3.up * .075f, Facing, scale * .54f, scale, Surface.Seal, color, .92f, duration);
+            AddBurst(rig.veil, point, Facing, new Vector3(radius * .7f, .45f, radius * .7f),
+                new Vector3(radius * 1.28f, 1.8f, radius * 1.28f), Surface.Veil, Lilac, .7f, duration);
         }
     }
 }
