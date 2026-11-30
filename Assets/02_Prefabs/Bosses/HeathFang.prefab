@@ -3430,6 +3430,10 @@ MonoBehaviour:
   _MotionOrigin: {x: 0, y: 0, z: 0}
   _MotionDestination: {x: 0, y: 0, z: 0}
   _MotionRotation: {x: 0, y: 0, z: 0, w: 0}
+  _BeastCollisionStunned:
+    RawValue: 0
+  _BeastFuryStartedTick: 0
+  _BeastHazardCount: 0
   terrainHitbox: {fileID: 3915139652534877862}
   _SelectedCondition: 0
   _ActiveCondition: 0
@@ -3473,6 +3477,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b6177e0621fe9574684d21ff6d6d91e1, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BeastVisuals
+  thornMaterial: {fileID: 2100000, guid: 771a817ca4ca176439a4978eac7581aa, type: 2}
+  rootMaterial: {fileID: 2100000, guid: 53d658549ddf21149bff8ffaacd3cd5c, type: 2}
   boss: {fileID: 2993561663644883825}
   body: {fileID: 6762649929942536405}
   jaw: {fileID: 8447656622314965876}

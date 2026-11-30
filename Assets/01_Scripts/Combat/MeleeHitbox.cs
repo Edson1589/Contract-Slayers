@@ -37,7 +37,11 @@ namespace ContractSlayers
             ResolveTargets(attack, true, size);
         }
 
-        public void ResolveDisc(AttackDefinition attack, float radius) => ResolveRing(attack, 0, 0, radius * 2);
+        public void ResolveDisc(AttackDefinition attack, float radius, System.Action<HunterController> onHunterHit = null)
+        {
+            if (!HunterResourceRules.IsFinite(radius) || radius <= 0) return;
+            ResolveTargets(attack, false, Vector2.zero, true, thickness: radius * 2, onHunterHit: onHunterHit);
+        }
 
         public void ResolveRing(AttackDefinition attack, float previous, float current, float thickness)
         {
@@ -60,7 +64,8 @@ namespace ContractSlayers
         }
 
         private void ResolveTargets(AttackDefinition attack, bool box, Vector2 size, bool ring = false,
-            float previous = 0, float current = 0, float thickness = 0, bool collapse = false, float extraReach = 0)
+            float previous = 0, float current = 0, float thickness = 0, bool collapse = false, float extraReach = 0,
+            System.Action<HunterController> onHunterHit = null)
         {
             if (!HasStateAuthority || attack == null) return;
             var physics = Runner.GetPhysicsScene();
@@ -93,6 +98,7 @@ namespace ContractSlayers
                 var bossTarget = target as BossController;
                 bool couldBreakPosture = bossTarget != null && bossTarget.State != BossState.Staggered;
                 var result = target.ReceiveHit(this, attack);
+                if (result.Outcome == DamageOutcome.Hit && target is HunterController affectedHunter) onHunterHit?.Invoke(affectedHunter);
                 float postureBefore = owner is BossController sourceBoss ? sourceBoss.Posture : 0;
                 if (result.Outcome == DamageOutcome.Parried && owner is BossController boss && boss.IsAdapted)
                     result = new HitResolution(result.Outcome, result.Damage, result.StaminaCost,
@@ -100,7 +106,10 @@ namespace ContractSlayers
                 LastOutcome = result.Outcome;
                 LastPostureContribution = result.PostureContribution;
                 if (owner is HunterController hunter && result.Damage > 0)
+                {
                     hunter.RecordImpact(point, couldBreakPosture && bossTarget.State == BossState.Staggered);
+                    if (bossTarget != null) hunter.RecordChargeCounterattack(bossTarget);
+                }
                 bool parryCouldBreak = result.Outcome == DamageOutcome.Parried && owner is BossController parriedBoss &&
                     parriedBoss.State != BossState.Staggered;
                 owner?.OnAttackResolved(result);

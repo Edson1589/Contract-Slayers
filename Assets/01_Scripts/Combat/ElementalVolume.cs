@@ -20,13 +20,13 @@ namespace ContractSlayers
         public Vector3 Position(int tick) =>
             Vector3.Lerp(Origin, Destination, Mathf.Clamp01((float)(tick - StartTick + 1) / Mathf.Max(1, EndTick - StartTick)));
 
-        public void Resolve(MeleeHitbox hitbox, AttackDefinition attack, int tick)
+        public void Resolve(MeleeHitbox hitbox, AttackDefinition attack, int tick, System.Action<HunterController> onHunterHit = null)
         {
             if (!Active(tick)) return;
             var from = Position(tick - 1);
             var to = Position(tick);
             hitbox.transform.SetPositionAndRotation((from + to) * .5f, Rotation);
-            if (Shape is ElementalShape.Disc or ElementalShape.Column) hitbox.ResolveDisc(attack, Size.x * .5f);
+            if (Shape is ElementalShape.Disc or ElementalShape.Column) hitbox.ResolveDisc(attack, Size.x * .5f, onHunterHit);
             else hitbox.ResolveBox(attack, new Vector2(Size.x, Size.y + Vector3.Distance(from, to)));
         }
     }

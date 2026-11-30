@@ -34,7 +34,7 @@ namespace ContractSlayers
             if (outcome == DamageOutcome.Evaded)
             {
                 metrics.Evasions++; metrics.LastEvasionSequence = boss.SequenceId;
-                if (boss.IsBeast && boss.Pattern == BossPattern.Charge) ReactiveCharge = boss.SequenceId * 2 + boss.Step;
+                if (boss.IsBeast && boss.Pattern == BossPattern.Charge && attack == boss.Attack) ReactiveCharge = boss.SequenceId * 2 + boss.Step;
                 if (boss.Definition.IsMonolith && boss.Pattern == BossPattern.Stomp && boss.Phase == 2)
                     metrics.EvadeWave(boss.SequenceId, boss.Step, ActionStartedTick);
                 if (boss.IsExecutioner && boss.Pattern == BossPattern.Execution && boss.Step == 0 && boss.Phase == 2 && attack == boss.Attack)
@@ -42,6 +42,14 @@ namespace ContractSlayers
             }
             Metrics = metrics;
             RecordContribution(0, posture);
+        }
+
+        internal void RecordChargeCounterattack(BossController boss)
+        {
+            if (!Recording || boss != trial.Boss || !ReactiveHit || ReactiveParry) return;
+            var metrics = Metrics;
+            metrics.CounterCharge(ReactiveCharge);
+            Metrics = metrics;
         }
 
         internal void RecordCoreHit()

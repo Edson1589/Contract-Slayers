@@ -9,12 +9,36 @@ namespace ContractSlayers
             if (phase == 2 && sequence % 3 == 2) return BossPattern.Leap;
             return sequence % 2 == 0 ? BossPattern.Charge : BossPattern.Bite;
         }
-        public static BossPattern PatternAtRange(int sequence, int phase, float distance, float biteRange) =>
-            phase == 2 && sequence % 3 == 2 ? BossPattern.Leap : distance <= biteRange ? BossPattern.Bite : BossPattern.Charge;
-        public static float Recovery(BossCombatDefinition data, BossPattern pattern, int step, int phase) =>
-            pattern == BossPattern.Bite && step == 0 ? 0 :
-            pattern == BossPattern.Charge ? (phase == 2 && step == 0 ? data.ChargeLinkRecovery : phase == 2 ? 1.55f : 1.30f) :
-            data.Attack(pattern, step).Timing.Recovery;
+        public static float Recovery(BossCombatDefinition data, BossPattern pattern, int step, int strikeCount)
+        {
+            if (pattern is BossPattern.Thorns or BossPattern.QuillRain or BossPattern.TrappingRoots) return data.Heath.Cast.Timing.Recovery;
+            if (step + 1 < strikeCount)
+            {
+                if (pattern == BossPattern.Charge) return data.ChargeLinkRecovery;
+                if (pattern == BossPattern.Leap) return data.Heath.LeapLinkRecovery;
+                if (pattern == BossPattern.Bite && step == 1) return data.Heath.BiteLinkRecovery;
+            }
+            return data.Attack(pattern, step).Timing.Recovery;
+        }
+
+        public static int SequenceLength(HeathFangCombat data, BossPattern pattern, int phase, float roll) => pattern switch
+        {
+            BossPattern.Charge => roll < (phase == 2 ? data.FuryDoubleChargeChance : data.DoubleChargeChance) ? 2 : 1,
+            BossPattern.Bite => roll < data.BiteFinisherChance ? 3 : 2,
+            BossPattern.Leap => phase == 2 && roll < data.FuryDoubleLeapChance ? 2 : 1,
+            BossPattern.PredatorStalk => 2,
+            BossPattern.SavageRend => 3,
+            _ => 1
+        };
+
+        public static float Weight(HeathMove move, int phase, float distance, int standing, BossPattern previous, BossPattern older)
+        {
+            if (phase < move.FirstPhase || distance < move.MinRange || distance > move.MaxRange || move.Weight <= 0) return 0;
+            float history = move.Pattern == previous ? .16f : move.Pattern == older ? .48f : 1;
+            return (move.Weight + Mathf.Max(0, standing - 1) * move.ExtraHunterWeight) * history;
+        }
+
+        public static bool CanCrash(float distance, float minimum, bool cooldownReady) => cooldownReady && distance >= minimum;
         public static bool InRear(Vector3 position, Vector3 forward, Vector3 hunter, float range)
         {
             Vector3 offset = Vector3.ProjectOnPlane(hunter - position, Vector3.up);

@@ -2,9 +2,10 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public enum BossState { Idle, Approach, Preparation, Attacking, Recovery, Staggered, PhaseTransition, Dead, Overloaded }
+    public enum BossState { Idle, Approach, Preparation, Attacking, Recovery, Staggered, PhaseTransition, Dead, Overloaded, BeastExhausted }
     public enum BossPattern { Combo, Thrust, Overhead, Charge, Bite, Tail, Leap, Punch, Sweep, Stomp, DoubleSlam, Execution, FrontalPair, RoyalWaveChain, RoyalAreaChain,
-        ChargedThrust, AshCut, AshEruption, BurningRush, AshBlast, BurningTrail }
+        ChargedThrust, AshCut, AshEruption, BurningRush, AshBlast, BurningTrail,
+        Thorns, PackCall, QuillRain, TrappingRoots, PredatorStalk, SavageRend }
     public enum BossFamily { Humanoid, Quadruped, Guardian }
     public enum BossVariant { Standard, Executioner, Sovereign }
 
@@ -54,6 +55,7 @@ namespace ContractSlayers
         [Header("Ash Guardian redesign")]
         public AshGuardianCombat Ash = new AshGuardianCombat();
         [Header("Quadruped")]
+        public HeathFangCombat Heath = new HeathFangCombat();
         public AttackDefinition Charge = Strike(30, 2.4f, 110, 1.2f, 0.75f, 1.8f, false, true);
         public AttackDefinition[] Bites =
         {
@@ -110,12 +112,17 @@ namespace ContractSlayers
         [Min(.1f)] public float RoyalCoreRecovery = 4.5f;
 
         public BossPattern ActionPattern(BossPattern pattern, int step) =>
-            pattern == BossPattern.BurningRush && step == 1 ? BossPattern.Overhead : LaterBossRules.ActionPattern(pattern, step);
+            pattern == BossPattern.BurningRush && step == 1 ? BossPattern.Overhead :
+            pattern == BossPattern.PredatorStalk && step > 0 ? BossPattern.Leap : LaterBossRules.ActionPattern(pattern, step);
         public AttackDefinition Attack(BossPattern pattern, int step) => IsMonolith && pattern == BossPattern.Stomp && step == 1 ? SecondPulse :
             (pattern == BossPattern.FrontalPair || pattern == BossPattern.RoyalAreaChain) && step == 1 ? SecondPunch : ActionPattern(pattern, step) switch
         {
             BossPattern.Punch => Punch, BossPattern.Sweep => Sweep, BossPattern.Stomp => Stomp, BossPattern.DoubleSlam => DoubleSlam,
-            BossPattern.Charge => Charge, BossPattern.Bite => Bites[step], BossPattern.Tail => Tail, BossPattern.Leap => Leap,
+            BossPattern.Charge => Charge, BossPattern.Bite => Family == BossFamily.Quadruped && step == 2 ? Heath.BiteFinisher : Bites[step],
+            BossPattern.Tail => Tail, BossPattern.Leap => Leap,
+            BossPattern.PackCall => Heath.Cast, BossPattern.Thorns => Heath.Thorns,
+            BossPattern.QuillRain => Heath.Quill, BossPattern.TrappingRoots => Heath.Roots,
+            BossPattern.PredatorStalk => Heath.Stalk, BossPattern.SavageRend => Heath.Rend[step],
             BossPattern.Combo => Combo[step], BossPattern.Thrust => Thrust, BossPattern.Overhead => Overhead,
             var action => Ash.Move(action)?.Attack ?? Overhead
         };
@@ -135,7 +142,7 @@ namespace ContractSlayers
             IsAshGuardian ? BossRules.AshRecovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
             Variant == BossVariant.Sovereign ? LaterBossRules.Recovery(this, pattern, step) :
             IsMonolith && pattern == BossPattern.Stomp ? (phase == 2 ? (step == 0 ? 0 : 1.45f) : 1.25f) :
-            Family == BossFamily.Quadruped ? BeastRules.Recovery(this, pattern, step, phase) :
+            Family == BossFamily.Quadruped ? BeastRules.Recovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
             (LaterBossRules.IsRoyalChain(pattern) ? (step == 2 ? RoyalCoreRecovery : RoyalLinkRecovery) :
                 pattern == BossPattern.Execution && step == 0 && phase == 2 ? ExecutionLinkRecovery :
                 pattern == BossPattern.FrontalPair && step == 0 ? PairLinkRecovery :

@@ -44,8 +44,8 @@ namespace ContractSlayers
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         // Fusion transmits scene build indices, which must match on every peer.
-        public const string Protocol = "CS04C:8";
-        public const string SessionPrefix = "CS04C8-";
+        public const string Protocol = "CS04C:9";
+        public const string SessionPrefix = "CS04C9-";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {

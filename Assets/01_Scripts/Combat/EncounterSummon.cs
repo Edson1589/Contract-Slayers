@@ -1,0 +1,149 @@
+using Fusion;
+using UnityEngine;
+
+namespace ContractSlayers
+{
+    [RequireComponent(typeof(NetworkObject), typeof(NetworkTransform), typeof(MeleeHitbox))]
+    public sealed class EncounterSummon : Combatant
+    {
+        [SerializeField, Min(1)] private float maxHealth = 43;
+        [SerializeField, Min(.1f)] private float moveSpeed = 4.1f;
+        [SerializeField, Min(.1f)] private float cooldown = 1.9f;
+        [SerializeField, Min(.1f)] private float turnSpeed = 320;
+        [SerializeField] private AttackDefinition attack = new AttackDefinition
+        {
+            Damage = 11, Range = 1.55f, Arc = 105, BlockCost = 17, Parryable = false,
+            Timing = new ActionTiming { Windup = .62f, Active = .16f, Recovery = .5f }
+        };
+        [SerializeField] private LineRenderer warning;
+        [Networked] private NetworkObject Owner { get; set; }
+        [Networked] private NetworkObject Target { get; set; }
+        [Networked] private TickTimer Lifetime { get; set; }
+        [Networked] private TickTimer Cooldown { get; set; }
+        [Networked] private int Ordinal { get; set; }
+        [Networked] private int AttackTick { get; set; }
+        [Networked] private NetworkBool Striking { get; set; }
+        private readonly RaycastHit[] casts = new RaycastHit[16];
+        private MeleeHitbox hitbox;
+        public override CombatTeam Team => CombatTeam.Enemies;
+        public override float MaxHealth => maxHealth;
+
+        public void Initialize(NetworkRunner runner, NetworkObject owner, int ordinal, float lifetime, float attackDelay)
+        {
+            Owner = owner; Ordinal = ordinal;
+            Lifetime = TickTimer.CreateFromSeconds(runner, lifetime);
+            Cooldown = TickTimer.CreateFromSeconds(runner, attackDelay);
+            Health = MaxHealth;
+        }
+
+        public override void Spawned() => hitbox = GetComponent<MeleeHitbox>();
+
+        // The owning encounter calls this after hunter movement and defense for the tick.
+        public void ResolveEncounterTick()
+        {
+            if (!HasStateAuthority || Health <= 0 || !Striking ||
+                !TryGetTarget(Target, out _)) return;
+            if (CombatRules.Window(attack.Timing, Runner.Tick.Raw - AttackTick, Runner.DeltaTime) == ActionWindow.Active)
+                hitbox.Resolve(attack);
+        }
+
+        public override void FixedUpdateNetwork()
+        {
+            if (!HasStateAuthority) return;
+            if (Health <= 0 || Lifetime.ExpiredOrNotRunning(Runner) || Owner == null || !Owner.IsValid)
+            { Runner.Despawn(Object); return; }
+            if (Striking)
+            {
+                if (!TryGetTarget(Target, out _) ||
+                    Runner.Tick.Raw - AttackTick >= CombatRules.TotalTicks(attack.Timing, Runner.DeltaTime))
+                {
+                    Striking = false;
+                    Cooldown = TickTimer.CreateFromSeconds(Runner, cooldown);
+                }
+                return;
+            }
+
+            Target = SelectTarget();
+            if (Target == null) return;
+            Vector3 offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
+            float distance = offset.magnitude;
+            if (distance < .001f) return;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), turnSpeed * Runner.DeltaTime);
+            if (distance <= attack.Range * .86f)
+            {
+                if (Cooldown.ExpiredOrNotRunning(Runner) && CombatRules.InArc(transform.forward, offset, 40) &&
+                    !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up))
+                {
+                    Striking = true;
+                    AttackTick = Runner.Tick.Raw;
+                    hitbox.BeginStrike();
+                }
+                return;
+            }
+            Vector3 forward = offset / distance;
+            float stride = Mathf.Min(moveSpeed * Runner.DeltaTime, distance - attack.Range * .8f);
+            float direct = ClearTravel(forward, stride);
+            if (direct >= stride * .5f) transform.position += forward * direct;
+            else
+            {
+                Vector3 side = Vector3.Cross(Vector3.up, forward) * (Ordinal % 2 == 0 ? 1 : -1);
+                Vector3 detour = (side + forward * .2f).normalized;
+                float available = ClearTravel(detour, stride);
+                if (available < stride * .25f) { detour = -side; available = ClearTravel(detour, stride); }
+                transform.position += detour * available;
+            }
+        }
+
+        private float ClearTravel(Vector3 direction, float stride)
+        {
+            int count = Runner.GetPhysicsScene().SphereCast(transform.position + Vector3.up * .42f, .34f, direction,
+                casts, stride + .06f, 5, QueryTriggerInteraction.Ignore);
+            if (count == casts.Length) return 0;
+            for (int i = 0; i < count; i++)
+                if (casts[i].collider.GetComponentInParent<Combatant>() == null)
+                    stride = Mathf.Min(stride, Mathf.Max(0, casts[i].distance - .06f));
+            return stride;
+        }
+
+        private NetworkObject SelectTarget()
+        {
+            NetworkObject closest = null, assigned = null;
+            float best = float.PositiveInfinity;
+            int assignedRank = int.MaxValue;
+            int index = 0, standing = 0;
+            foreach (var player in Runner.ActivePlayers)
+            {
+                if (!Runner.TryGetPlayerObject(player, out var obj) || !TryGetTarget(obj, out _)) continue;
+                if (index++ == Ordinal) assigned = obj;
+                standing++;
+                float distance = (obj.transform.position - transform.position).sqrMagnitude;
+                if (distance > best || distance == best && player.RawEncoded >= assignedRank) continue;
+                closest = obj; best = distance; assignedRank = player.RawEncoded;
+            }
+            // Split pressure while the assigned hunter stays reasonably close to the pack.
+            return standing > 1 && assigned != null && (assigned.transform.position - transform.position).sqrMagnitude <=
+                (Mathf.Sqrt(best) + 5) * (Mathf.Sqrt(best) + 5) ? assigned : closest;
+        }
+
+        private static bool TryGetTarget(NetworkObject obj, out HunterController hunter)
+        {
+            hunter = null;
+            return obj != null && obj.IsValid && obj.TryGetComponent(out hunter) && hunter.IsStanding;
+        }
+
+        public override void Render()
+        {
+            if (warning == null) return;
+            float clock = HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime;
+            var window = CombatRules.Window(attack.Timing, CombatRules.RenderElapsedTicks(AttackTick, clock, Runner.DeltaTime), Runner.DeltaTime);
+            warning.enabled = Striking && window == ActionWindow.Windup;
+            if (!warning.enabled) return;
+            Vector3 center = transform.position + Vector3.up * .06f;
+            warning.SetPosition(0, center);
+            for (int i = 0; i <= 16; i++)
+                warning.SetPosition(i + 1, center + transform.rotation * Quaternion.Euler(0, attack.Arc * (i / 16f - .5f), 0) *
+                    Vector3.forward * attack.Range);
+            warning.SetPosition(18, center);
+        }
+    }
+}

@@ -42,6 +42,8 @@ namespace ContractSlayers
         [Networked] public int StaminaPoints { get; private set; }
         [Networked] public int SpeedPoints { get; private set; }
         [Networked] private int LastInputSequence { get; set; }
+        [Networked] private TickTimer MovementSlowTimer { get; set; }
+        [Networked] private float MovementSlowMultiplier { get; set; }
         private TrialSession trial;
         private static readonly int SpeedId = Animator.StringToHash("Speed");
         private static readonly int PlaybackId = Animator.StringToHash("PlaybackSpeed");
@@ -159,6 +161,7 @@ namespace ContractSlayers
                 float speed = (IsSprinting ? definition.SprintSpeed : definition.WalkSpeed) * MoveSpeedMultiplier;
                 if (TechniqueActive(ActiveAbility.Zarpazo)) speed += ActiveAbilityState.ZarpazoSpeed;
                 velocity = direction * speed * (Action == HunterAction.Block ? combat.BlockMoveMultiplier : 1f);
+                if (!MovementSlowTimer.ExpiredOrNotRunning(Runner)) velocity *= MovementSlowMultiplier;
                 if (Action == HunterAction.Block) Face(Quaternion.Euler(0, input.CameraYaw, 0) * Vector3.forward, false);
                 else if (direction.sqrMagnitude > 0.001f) Face(direction, false);
             }
@@ -166,6 +169,18 @@ namespace ContractSlayers
             // Resolve test hits after this tick's defensive intent and KCC displacement.
             if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveTrainingTick();
             if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveExpeditionTick(input, movementOrigin);
+        }
+
+        internal void ApplyMovementSlow(float multiplier, float seconds)
+        {
+            if (!HasStateAuthority || !IsStanding) return;
+            MovementSlowMultiplier = Mathf.Clamp(multiplier, .25f, 1);
+            MovementSlowTimer = TickTimer.CreateFromSeconds(Runner, Mathf.Max(.1f, seconds));
+        }
+
+        internal void ClearMovementSlow()
+        {
+            if (HasStateAuthority) MovementSlowTimer = TickTimer.None;
         }
 
         private void UpdateAction(HunterNetworkInput input, Vector3 direction)
@@ -285,8 +300,6 @@ namespace ContractSlayers
         public override void OnAttackResolved(HitResolution result)
         {
             if (!HasStateAuthority || result.Damage <= 0 || !CombatRules.IsAttack(Action)) return;
-            if (Recording && ReactiveHit && !ReactiveParry)
-            { var metrics = Metrics; metrics.CounterCharge(ReactiveCharge); Metrics = metrics; }
             ReactiveUntilTick = 0;
             ReactiveCharge = 0;
         }
@@ -322,6 +335,7 @@ namespace ContractSlayers
             }
             if (Health <= 0)
             {
+                ClearMovementSlow();
                 var state = Cooperation;
                 state.Fall(trial != null && trial.Boss != null ? trial.Boss.ParticipantCount : 1, Runner.Tick.Raw, Runner.DeltaTime, HealthRestorationBlocked);
                 Cooperation = state;
@@ -338,6 +352,7 @@ namespace ContractSlayers
 
         private void ResetHunter()
         {
+            ClearMovementSlow();
             ResetResources();
             kcc.SetPosition(SpawnPosition);
             kcc.SetLookRotation(0f, SpawnYaw);

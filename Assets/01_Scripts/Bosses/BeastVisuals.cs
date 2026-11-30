@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public sealed class BeastVisuals : MonoBehaviour
+    public sealed partial class BeastVisuals : MonoBehaviour
     {
         [SerializeField] private BossController boss;
         [SerializeField] private Transform body;
@@ -34,21 +34,41 @@ namespace ContractSlayers
         private float blendFromTime;
         private float blendStarted;
 
-        public static string Cue(BossState state, BossPattern pattern, int step, int strikes)
+        public static string Cue(BossState state, BossPattern pattern, int step, int strikes, bool collision = false)
         {
-            if (state == BossState.PhaseTransition) return "FASE II · DOBLE EMBESTIDA Y SALTO";
-            if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
+            if (state == BossState.PhaseTransition) return "FASE II · FURIA DEL BREZAL";
+            if (state == BossState.Staggered) return collision ? "CHOQUE · ¡APROVECHA EL ATURDIMIENTO!" : "POSTURA ROTA · ¡CASTIGA!";
+            if (state == BossState.BeastExhausted) return "AGOTADO · CONTRAATACA";
             if (state == BossState.Dead) return "COLMILLO DERROTADO";
-            if (state == BossState.Recovery) return pattern == BossPattern.Charge && step + 1 < strikes ?
-                "PAUSA · ¡OTRA EMBESTIDA!" : "RECUPERACIÓN · CONTRAATACA";
-            if (state == BossState.Attacking) return pattern == BossPattern.Leap ? "¡ATERRIZAJE!" : "¡IMPACTO!";
+            if (state == BossState.Recovery) return step + 1 >= strikes ? "RECUPERACIÓN · CONTRAATACA" : pattern switch
+            {
+                BossPattern.Charge => "¡OTRA EMBESTIDA!",
+                BossPattern.Leap or BossPattern.PredatorStalk => "¡PREPÁRATE PARA EL SALTO!",
+                BossPattern.SavageRend => step == 1 ? "¡GOLPE DE AMBAS PATAS!" : "¡OTRO ZARPAZO!",
+                BossPattern.Bite => step == 1 ? "¡ZARPAZO!" : "¡SEGUNDO MORDISCO!",
+                _ => ""
+            };
+            if (state == BossState.Attacking) return pattern switch
+            {
+                BossPattern.Leap => "¡ATERRIZAJE!",
+                BossPattern.PackCall => "¡LA MANADA HA LLEGADO!",
+                BossPattern.PredatorStalk => step == 0 ? "ACECHO DEPREDADOR" : "¡ATERRIZAJE!",
+                BossPattern.Thorns or BossPattern.TrappingRoots or BossPattern.QuillRain => "¡SAL DE LAS ZONAS MARCADAS!",
+                _ => "¡IMPACTO!"
+            };
             if (state != BossState.Preparation) return "";
             return pattern switch
             {
                 BossPattern.Charge => $"[CARGA] EMBESTIDA {step + 1}/{strikes} · SAL DEL CORREDOR",
-                BossPattern.Bite => $"[V] MORDISCO {step + 1}/{strikes} · ESQUIVA / BLOQUEA",
+                BossPattern.Bite => step == 2 ? "ZARPAZO · PARRY / BLOQUEA / ESQUIVA" : $"MORDISCO {step + 1}/{strikes} · BLOQUEA / ESQUIVA",
                 BossPattern.Tail => "[COLA] BARRIDO · ¡SAL DE DETRÁS!",
-                BossPattern.Leap => "[O] SALTO · ABANDONA EL CÍRCULO",
+                BossPattern.Leap => $"SALTO {step + 1}/{strikes} · SAL DEL CÍRCULO",
+                BossPattern.Thorns => "ESPINAS DEL BREZAL · MUÉVETE DE LADO",
+                BossPattern.PackCall => "LLAMADO DE LA MANADA",
+                BossPattern.QuillRain => "LLUVIA DE PÚAS · SAL DE LOS CÍRCULOS",
+                BossPattern.TrappingRoots => "RAÍCES ATRAPANTES · SAL DE LOS CÍRCULOS",
+                BossPattern.PredatorStalk => step == 0 ? "ACECHO DEPREDADOR" : "SALTO DE ACECHO · SAL DEL CÍRCULO",
+                BossPattern.SavageRend => step == 2 ? "DESGARRO SALVAJE · ¡ESQUIVA!" : $"DESGARRO {step + 1}/3 · PARRY / BLOQUEA / ESQUIVA",
                 _ => ""
             };
         }
@@ -64,14 +84,16 @@ namespace ContractSlayers
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, boss.Step);
+            DrawHeathHazards();
             properties ??= new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", boss.Phase == 2 ? new Color(1, 0.28f, 0.1f) : new Color(1, 0.8f, 0.25f));
             eyes.SetPropertyBlock(properties);
             if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
             if (lastState != state || lastTick != boss.StartedTick)
             {
-                var sound = state == BossState.Preparation ? (boss.Pattern == BossPattern.Charge || boss.Pattern == BossPattern.Leap ? chargeCue :
-                    boss.Pattern == BossPattern.Tail ? tailCue : biteCue) : state == BossState.Attacking ? impactCue :
+                bool legacyAttack = boss.Pattern is BossPattern.Charge or BossPattern.Leap or BossPattern.Tail or BossPattern.Bite;
+                var sound = state == BossState.Preparation && legacyAttack ? (boss.Pattern == BossPattern.Charge || boss.Pattern == BossPattern.Leap ? chargeCue :
+                    boss.Pattern == BossPattern.Tail ? tailCue : biteCue) : state == BossState.Attacking && legacyAttack ? impactCue :
                     state == BossState.PhaseTransition || state == BossState.Staggered || state == BossState.Dead ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
                 lastState = state; lastTick = boss.StartedTick;
@@ -91,10 +113,17 @@ namespace ContractSlayers
         {
             if (state == BossState.Dead) return "Death";
             if (state == BossState.Staggered) return "Stagger";
+            if (state == BossState.BeastExhausted) return "Idle";
             if (state == BossState.PhaseTransition) return "Phase";
             if (state == BossState.Approach) return "Walk";
             if (state == BossState.Preparation || state == BossState.Attacking || state == BossState.Recovery)
-                return pattern == BossPattern.Bite ? "Bite" + (step + 1) : pattern.ToString();
+                return pattern switch
+                {
+                    BossPattern.Bite or BossPattern.SavageRend => "Bite" + (step + 1),
+                    BossPattern.PredatorStalk => step == 0 ? "Walk" : "Leap",
+                    BossPattern.Thorns or BossPattern.QuillRain or BossPattern.TrappingRoots or BossPattern.PackCall => "Idle",
+                    _ => pattern.ToString()
+                };
             return "Idle";
         }
 
@@ -107,9 +136,10 @@ namespace ContractSlayers
             previousHealth = boss.Health;
             string name = AnimationName(state, boss.Pattern, boss.Step);
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
-            float time = boss.InSequence ? AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
+            bool locomotion = boss.InSequence && boss.ActionPattern == BossPattern.PredatorStalk;
+            float time = locomotion ? Mathf.Repeat(elapsed * 2, 1) : boss.InSequence ? AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
                 boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 3) :
-                state == BossState.Staggered ? Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration) :
+                state == BossState.Staggered ? Mathf.Clamp01(elapsed / (boss.BeastCollisionStunned ? boss.Definition.Heath.CollisionStun : boss.Definition.PostureBreakDuration)) :
                 state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
                 Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed / 1.7f : 1 / 3f), 1);
             // A flinch may not hide a committed attack's warning or active pose.
@@ -156,6 +186,8 @@ namespace ContractSlayers
         public void DrawWarning(BossState state, BossPattern pattern, Vector3 origin, Vector3 destination, Quaternion rotation, int step = 0)
         {
             bool visible = state == BossState.Preparation || state == BossState.Attacking;
+            pattern = boss.Definition.ActionPattern(pattern, step);
+            visible &= pattern is BossPattern.Charge or BossPattern.Leap or BossPattern.Bite or BossPattern.Tail or BossPattern.SavageRend;
             warning.enabled = visible; direction.enabled = visible && pattern == BossPattern.Charge;
             if (!visible) return;
             Color color = state == BossState.Attacking ? new Color(1, .25f, .08f) : new Color(1, .83f, .22f);
