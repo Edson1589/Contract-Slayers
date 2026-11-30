@@ -139,6 +139,41 @@
       "skillPath": "skills/project-auditor-fixes/SKILL.md",
       "computedHash": "877c26dc6fe0a7706d070aa8b61292f10496d2f8fd6305c098b712cd492d4c9b"
     },
+    "scenario-unity-expert": {
+      "source": "scenario-labs/skills",
+      "commit": "b1354d7893b63bc0667f6b4bcae0f0ee1eaac99d",
+      "sourceType": "github",
+      "skillPath": "skills/game-engines/unity/scenario-unity-expert/SKILL.md",
+      "computedHash": "ffd8a8ecbc17082f5de9d014be26d725423bf2a0381fac5ea4cb0567a576f76c"
+    },
+    "scenario-unity-performance": {
+      "source": "scenario-labs/skills",
+      "commit": "b1354d7893b63bc0667f6b4bcae0f0ee1eaac99d",
+      "sourceType": "github",
+      "skillPath": "skills/game-engines/unity/scenario-unity-performance/SKILL.md",
+      "computedHash": "604862bbff7550df1ade441fdc16de222679ec9c12d3716a1644a00ebc63c48a"
+    },
+    "scenario-unity-rendering-lighting": {
+      "source": "scenario-labs/skills",
+      "commit": "b1354d7893b63bc0667f6b4bcae0f0ee1eaac99d",
+      "sourceType": "github",
+      "skillPath": "skills/game-engines/unity/scenario-unity-rendering-lighting/SKILL.md",
+      "computedHash": "183594b25cba2aecceaa4dfabde6dd4079d8b84af008826c216613e12c21ca28"
+    },
+    "scenario-unity-shaders": {
+      "source": "scenario-labs/skills",
+      "commit": "b1354d7893b63bc0667f6b4bcae0f0ee1eaac99d",
+      "sourceType": "github",
+      "skillPath": "skills/game-engines/unity/scenario-unity-shaders/SKILL.md",
+      "computedHash": "0a3a8f801fe31f6f618c59c3468c5a8d69cb236b2ddbd46ec69ba5d8694d03d3"
+    },
+    "scenario-unity-vfx": {
+      "source": "scenario-labs/skills",
+      "commit": "b1354d7893b63bc0667f6b4bcae0f0ee1eaac99d",
+      "sourceType": "github",
+      "skillPath": "skills/game-engines/unity/scenario-unity-vfx/SKILL.md",
+      "computedHash": "bb186e7426765086eb1b3452ed0336a75732d8be65f46e68cd40207f64dbf41f"
+    },
     "setup-multiplayer-services": {
       "source": "Unity-Technologies/skills",
       "sourceType": "github",
