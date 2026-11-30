@@ -3870,7 +3870,10 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.AshGuardianEffects
   groundMaterial: {fileID: 2100000, guid: 1e1d209d75e76434e921e0b367a602d1, type: 2}
-  flameMaterial: {fileID: 2100000, guid: 5fa4d104676c0174f985a0228719574f, type: 2}
+  effectsPrefab: {fileID: 7908415700580721400, guid: 1970e9af506bffb4ba795ecfbfc51b47, type: 3}
+  eruptionPrefab: {fileID: 2170949813821537551, guid: f7400c73139f39a448972ba53e0bfe16, type: 3}
+  wavePrefab: {fileID: 605702551254585773, guid: 6a74a63fa40352b40af915444ecf48fe, type: 3}
+  bladeFirePrefab: {fileID: 1826731367585910097, guid: cac260e5748b5ea4cbd1ce12ff45ff85, type: 3}
   kindlingCue: {fileID: 8300000, guid: 3ff7abd49ed4af849adcf4daf2f98cd3, type: 3}
   fireCue: {fileID: 8300000, guid: efbcad80ae8049d4fb5b8b6376b3193b, type: 3}
   overloadCue: {fileID: 8300000, guid: ebd653c5540ebbd44ba953f2e48f5157, type: 3}

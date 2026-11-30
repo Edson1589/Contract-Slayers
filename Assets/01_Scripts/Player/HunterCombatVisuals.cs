@@ -43,11 +43,18 @@ namespace ContractSlayers
             if (hunter.FeedbackTick > lastDefenseTick)
             {
                 lastDefenseTick = hunter.FeedbackTick;
-                if (hunter.HasFeedback && hunter.LastOutcome is DamageOutcome.Blocked or DamageOutcome.Parried or DamageOutcome.GuardBroken)
+                if (hunter.HasFeedback)
                 {
-                    bool parried = hunter.LastOutcome == DamageOutcome.Parried;
-                    EmitTechnique(shieldPivot.position, transform.forward * 1.9f, parried ? Color.white : new Color(.75f, .83f, .96f),
-                        .18f, parried ? 8 : 4);
+                    var outcome = hunter.LastOutcome;
+                    bool shield = outcome is DamageOutcome.Blocked or DamageOutcome.Parried or DamageOutcome.GuardBroken;
+                    bool ash = (shield || outcome == DamageOutcome.Hit) && AshEffects()?.PlayDefense(
+                        shield ? shieldPivot.position : hunter.AimPoint, transform.forward, outcome) == true;
+                    if (shield && !ash)
+                    {
+                        bool parried = outcome == DamageOutcome.Parried;
+                        EmitTechnique(shieldPivot.position, transform.forward * 1.9f, parried ? Color.white : new Color(.75f, .83f, .96f),
+                            .18f, parried ? 8 : 4);
+                    }
                 }
             }
             DrawTechnique();
@@ -96,6 +103,8 @@ namespace ContractSlayers
             };
             if (parryAudio != null && clip != null)
                 parryAudio.PlayOneShot(clip, impact == HunterImpact.Light ? 0.65f : 0.85f);
+            var towardHunter = (hunter.AimPoint - point).normalized;
+            if (AshEffects()?.PlayHit(point, towardHunter, impact) == true) return;
             if (!EnsureParticles()) return;
 
             bool reducedMotion = UiFeedback.ReducedMotion;
@@ -106,7 +115,6 @@ namespace ContractSlayers
                 HunterImpact.Finisher => 6,
                 _ => 4
             };
-            var towardHunter = (hunter.AimPoint - point).normalized;
             for (int i = 0; i < count; i++)
             {
                 impactParticles.Emit(new ParticleSystem.EmitParams
@@ -118,6 +126,13 @@ namespace ContractSlayers
                     startLifetime = impact >= HunterImpact.Heavy ? 0.18f : 0.12f
                 }, 1);
             }
+        }
+
+        private AshGuardianEffects AshEffects()
+        {
+            var boss = TrialSession.Active?.Boss;
+            return boss != null && boss.Object != null && boss.Object.IsValid && boss.Runner == hunter.Runner && boss.IsAshGuardian &&
+                boss.TryGetComponent<AshGuardianEffects>(out var effects) ? effects : null;
         }
 
         private bool EnsureParticles()

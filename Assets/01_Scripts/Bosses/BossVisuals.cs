@@ -87,7 +87,11 @@ namespace ContractSlayers
 
         private void LateUpdate()
         {
-            if (boss.Object == null || !boss.Object.IsValid) return;
+            if (boss.Object == null || !boss.Object.IsValid)
+            {
+                ashEffects?.Suspend();
+                return;
+            }
             var state = boss.VisualState;
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
             var timing = boss.Attack.Timing;
@@ -110,7 +114,8 @@ namespace ContractSlayers
                     Color.Lerp(Color.white, Color.cyan, Mathf.PingPong(elapsed * 8, 1)) : Color.white);
                 weaponFlash.SetPropertyBlock(properties);
             }
-            attackLine.enabled = boss.InSequence && state != BossState.Recovery && (!boss.IsAshGuardian ||
+            bool ashTelegraph = ashEffects != null && ashEffects.isActiveAndEnabled && ashEffects.IsConfigured && weaponFlash != null;
+            attackLine.enabled = !ashTelegraph && boss.InSequence && state != BossState.Recovery && (!boss.IsAshGuardian ||
                 boss.ActionPattern is BossPattern.Combo or BossPattern.Thrust or BossPattern.ChargedThrust or BossPattern.Overhead);
             if (attackLine.enabled) DrawAttack(boss.Attack, boss.ActionPattern, color);
             DrawAsh(boss.AshPresent, boss.AshVisuallyActive, boss.AshCenter, boss.AshRotation);
@@ -122,7 +127,7 @@ namespace ContractSlayers
                     state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
             }
-            if (ashEffects != null) ashEffects.Draw(boss, state, weaponFlash, audioSource);
+            if (ashTelegraph) ashEffects.Draw(boss, state, weaponFlash, audioSource);
         }
 
         public static bool AcceptCue(BossState state, int tick, ref int lastTick, ref int lastStage)

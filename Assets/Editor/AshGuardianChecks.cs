@@ -40,6 +40,7 @@ namespace ContractSlayers.Editor
                 preparation.Confirm() && preparation.TryStart() && !preparation.TryStart(), "One confirmed proposal starts once, without a condition.");
             CheckAttacks(data);
             CheckResolution(data);
+            CheckEffectTiming();
             CheckAssets(data, contract);
             CheckLateralCover();
             CheckArena(contract.ArenaScenePath, data);
@@ -48,6 +49,38 @@ namespace ContractSlayers.Editor
                 UnityEngine.Object.FindObjectsByType<NetworkRunner>(FindObjectsSortMode.None).Length == 0,
                 "Checks must preserve the open scene and never start a runner.");
             Debug.Log("Ash Guardian redesign edit-mode checks passed: selection, combo branches, parry, elemental volumes, phase/posture, prefab, and arena. Gameplay and multiplayer remain pending.");
+        }
+
+        private static void CheckEffectTiming()
+        {
+            var wave = new ElementalVolume
+            {
+                Shape = ElementalShape.Wave,
+                Origin = new Vector3(2, 0, 3),
+                Destination = new Vector3(2, 0, 9),
+                Rotation = Quaternion.identity,
+                Size = new Vector2(2.4f, .85f),
+                StartTick = 100,
+                EndTick = 106
+            };
+            AshGuardianEffects.FootprintAt(wave, 99, out var warning, out var warningSize);
+            AshGuardianEffects.FootprintAt(wave, 101, out var sweep, out var sweepSize);
+            Check(!wave.Active(99) && warning == new Vector3(2, 0, 6) &&
+                warningSize == new Vector2(2.4f, 6.85f), "A wave warning must cover the whole committed lane.");
+            Check(wave.Active(101) && sweep == new Vector3(2, 0, 4.5f) &&
+                sweepSize == new Vector2(2.4f, 1.85f) && !wave.Active(106),
+                "The traveling footprint must cover exactly the current damage sweep and expire with its tick window.");
+
+            var onset = AshGuardianEffects.FlameEnvelope(0, .63f);
+            var peak = AshGuardianEffects.FlameEnvelope(.2f, .43f);
+            var tail = AshGuardianEffects.FlameEnvelope(.58f, .05f);
+            Check(onset.x > 0 && onset.x < peak.x && peak == Vector2.one && tail.y > 0 && tail.y < peak.y &&
+                AshGuardianEffects.FlameEnvelope(.63f, 0).y == 0,
+                "An eruption must grow from its impact and fade by the end of the active volume.");
+            int seen = int.MinValue;
+            Check(AshGuardianEffects.AcceptTick(100, ref seen) && !AshGuardianEffects.AcceptTick(100, ref seen) &&
+                !AshGuardianEffects.AcceptTick(99, ref seen) && AshGuardianEffects.AcceptTick(101, ref seen),
+                "Replicated impact cues must ignore repeated and rewound observation ticks.");
         }
 
         private static void CheckAttacks(BossCombatDefinition data)
@@ -175,17 +208,83 @@ namespace ContractSlayers.Editor
             var effects = root.GetComponent<AshGuardianEffects>();
             Check(effects != null, "The encounter prefab needs its elemental VFX pool.");
             var presentation = new SerializedObject(effects);
-            foreach (string name in new[] { "groundMaterial", "flameMaterial", "kindlingCue", "fireCue", "overloadCue", "releaseCue", "awakeningCue" })
+            foreach (string name in new[] { "groundMaterial", "effectsPrefab", "eruptionPrefab", "wavePrefab", "bladeFirePrefab",
+                "kindlingCue", "fireCue", "overloadCue", "releaseCue", "awakeningCue" })
                 Check(presentation.FindProperty(name).objectReferenceValue != null, "Missing elemental presentation binding: " + name);
             var shader = ((Material)presentation.FindProperty("groundMaterial").objectReferenceValue).shader;
             Check(shader != null && shader.isSupported && !ShaderUtil.ShaderHasError(shader), "Elemental telegraph shader must compile.");
+            CheckEffectAssets(presentation);
             foreach (string name in new[] { "weaponFlash", "attackLine", "ashLine", "ashSurface", "cue", "normalCue", "thrustCue", "heavyCue", "impactCue", "breakCue" })
                 Check(visual.FindProperty(name).objectReferenceValue != null, "Missing presentation binding: " + name);
+            CheckBladeFire(presentation, visual.FindProperty("weaponFlash").objectReferenceValue as SkinnedMeshRenderer);
             var animator = visual.FindProperty("animator").objectReferenceValue as Animator;
             Check(animator != null && !animator.applyRootMotion && new[] { "Slash1", "Slash2", "Slash3", "Thrust", "Overhead", "Stagger", "Phase", "Death" }
                 .All(n => animator.runtimeAnimatorController.animationClips.Any(c => c.name == n)), "Reuse complete animations without a second movement owner.");
             Check(root.GetComponent<CapsuleCollider>() != null && !root.GetComponent<CapsuleCollider>().isTrigger &&
                 root.GetComponent<Rigidbody>().isKinematic, "Boss contact retains collision without rigidbody locomotion.");
+        }
+
+        private static void CheckEffectAssets(SerializedObject presentation)
+        {
+            var rig = (AshGuardianVfxRig)presentation.FindProperty("effectsPrefab").objectReferenceValue;
+            var eruption = (AshGuardianFlame)presentation.FindProperty("eruptionPrefab").objectReferenceValue;
+            var wave = (AshGuardianFlame)presentation.FindProperty("wavePrefab").objectReferenceValue;
+            var particles = rig.GetComponentsInChildren<ParticleSystem>(true);
+            var lights = rig.GetComponentsInChildren<Light>(true);
+            Check(particles.Length == 4 && particles.Sum(p => p.main.maxParticles) <= 192 &&
+                particles.All(p => !p.emission.enabled && p.main.simulationSpace == ParticleSystemSimulationSpace.World) &&
+                rig.GetComponentsInChildren<TrailRenderer>(true).Length == 1 &&
+                lights.Length == 1 && lights[0].shadows == LightShadows.None,
+                "Guardian effects must use the bounded particle pool, one trail and one unshadowed light.");
+
+            var noise = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/08_VFX/AshGuardian/AshFlowNoise.png");
+            Check(noise != null && noise.width == 128 && noise.height == 128 && !noise.isDataSRGB,
+                "Flame and smoke must share the compact linear flow texture.");
+            foreach (var layer in new Component[] { rig, eruption, wave })
+            {
+                Check(layer.GetComponentInChildren<NetworkObject>(true) == null && layer.GetComponentInChildren<Collider>(true) == null,
+                    "VFX prefabs must never add a network object or damage geometry.");
+                foreach (var renderer in layer.GetComponentsInChildren<Renderer>(true))
+                {
+                    var material = renderer.sharedMaterial;
+                    Check(material != null && material.GetTexture("_FlowNoise") == noise && material.shader.isSupported &&
+                        !ShaderUtil.ShaderHasError(material.shader), "Invalid VFX material on " + renderer.name);
+                }
+            }
+            var ground = (Material)presentation.FindProperty("groundMaterial").objectReferenceValue;
+            Check(ground.GetTexture("_FlowNoise") == noise, "Ground cues must use the same ash texture.");
+            var meshes = eruption.GetComponentsInChildren<MeshFilter>(true);
+            Check(!eruption.gameObject.activeSelf && !wave.gameObject.activeSelf && meshes.Length == 4 &&
+                meshes.All(m => m.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0)) &&
+                meshes.Sum(m => (int)m.sharedMesh.GetIndexCount(0) / 3) <= 2500,
+                "Eruption needs three UV-mapped flame meshes and a bounded heat veil, disabled outside its window.");
+        }
+
+        private static void CheckBladeFire(SerializedObject presentation, SkinnedMeshRenderer sword)
+        {
+            Check(sword != null, "The Guardian sword must use the animated rig.");
+            int socket = Array.FindIndex(sword.bones, bone => bone != null && bone.name == "SwordSocket");
+            Check(socket >= 0 && sword.sharedMesh.boneWeights.All(w => w.boneIndex0 == socket && Mathf.Approximately(w.weight0, 1)),
+                "The trailing embers and flame mesh must follow the rigid sword socket.");
+            var fire = (MeshRenderer)presentation.FindProperty("bladeFirePrefab").objectReferenceValue;
+            var mesh = fire.GetComponent<MeshFilter>().sharedMesh;
+            var material = fire.sharedMaterial;
+            Check(fire.enabled && fire.gameObject.activeSelf && fire.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off &&
+                fire.GetComponentInChildren<Collider>(true) == null && fire.GetComponentInChildren<NetworkObject>(true) == null,
+                "The sword flame must be an always-ready cosmetic renderer.");
+            Check(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0) &&
+                mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color) && mesh.subMeshCount == 1 && mesh.GetIndexCount(0) <= 4800 &&
+                material.GetTexture("_FlowNoise") != null && material.shader.isSupported && !ShaderUtil.ShaderHasError(material.shader),
+                "The flame needs one animated URP material and a bounded mesh with flow UVs.");
+
+            var bind = sword.sharedMesh.bindposes[socket];
+            var metal = sword.sharedMesh.bounds;
+            float root = bind.MultiplyPoint3x4(metal.center - Vector3.forward * metal.extents.z).y;
+            float tip = bind.MultiplyPoint3x4(metal.center + Vector3.forward * metal.extents.z).y;
+            var flame = fire.bounds;
+            Check(flame.min.y >= Mathf.Lerp(root, tip, .37f) && flame.min.y < Mathf.Lerp(root, tip, .46f) &&
+                flame.max.y >= tip && flame.max.y < tip + (tip - root) * .14f,
+                "The flame must start above the guard and wrap the metal through the sword point.");
         }
 
         private static void CheckArena(string path, BossCombatDefinition data)
