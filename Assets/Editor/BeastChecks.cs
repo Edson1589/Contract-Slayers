@@ -132,7 +132,7 @@ namespace ContractSlayers.Editor
                 !prefab.GetComponent<Rigidbody>().useGravity && prefab.GetComponentsInChildren<Animator>().All(a => !a.applyRootMotion), "Authority owns movement; hitboxes never add contact damage.");
             var visuals = new SerializedObject(prefab.GetComponent<BeastVisuals>());
             Check(visuals.FindProperty("legs").arraySize == 4, "Quadruped must have four poseable legs.");
-            foreach (string field in new[] { "boss", "body", "jaw", "tail", "eyes", "warning", "direction", "cue", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue", "thornMaterial", "rootMaterial" })
+            foreach (string field in new[] { "boss", "body", "jaw", "tail", "eyes", "warning", "direction", "cue", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue", "effects" })
                 Check(visuals.FindProperty(field).objectReferenceValue != null, "Missing visual reference: " + field);
             var combat = new SerializedObject(prefab.GetComponent<BossController>());
             Check(combat.FindProperty("terrainHitbox").objectReferenceValue is MeleeHitbox terrain && terrain.Team == CombatTeam.Enemies,

@@ -16,27 +16,37 @@ namespace ContractSlayers
             Timing = new ActionTiming { Windup = .62f, Active = .16f, Recovery = .5f }
         };
         [SerializeField] private LineRenderer warning;
+        [SerializeField] private Renderer visualBody;
         [Networked] private NetworkObject Owner { get; set; }
         [Networked] private NetworkObject Target { get; set; }
         [Networked] private TickTimer Lifetime { get; set; }
         [Networked] private TickTimer Cooldown { get; set; }
         [Networked] private int Ordinal { get; set; }
+        [Networked] private int CreatedTick { get; set; }
         [Networked] private int AttackTick { get; set; }
         [Networked] private NetworkBool Striking { get; set; }
         private readonly RaycastHit[] casts = new RaycastHit[16];
         private MeleeHitbox hitbox;
+        private BeastVisuals ownerVisuals;
+        private int lastVisualSpawn, lastVisualStrike;
         public override CombatTeam Team => CombatTeam.Enemies;
         public override float MaxHealth => maxHealth;
 
         public void Initialize(NetworkRunner runner, NetworkObject owner, int ordinal, float lifetime, float attackDelay)
         {
             Owner = owner; Ordinal = ordinal;
+            CreatedTick = runner.Tick.Raw;
             Lifetime = TickTimer.CreateFromSeconds(runner, lifetime);
             Cooldown = TickTimer.CreateFromSeconds(runner, attackDelay);
             Health = MaxHealth;
         }
 
-        public override void Spawned() => hitbox = GetComponent<MeleeHitbox>();
+        public override void Spawned()
+        {
+            hitbox = GetComponent<MeleeHitbox>();
+            ownerVisuals = null;
+            lastVisualSpawn = lastVisualStrike = int.MinValue;
+        }
 
         // The owning encounter calls this after hunter movement and defense for the tick.
         public void ResolveEncounterTick()
@@ -51,7 +61,12 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority) return;
             if (Health <= 0 || Lifetime.ExpiredOrNotRunning(Runner) || Owner == null || !Owner.IsValid)
-            { Runner.Despawn(Object); return; }
+            {
+                if (Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss))
+                    boss.RecordBeastSummonExit(Object.Id, transform.position, Health <= 0);
+                Runner.Despawn(Object);
+                return;
+            }
             if (Striking)
             {
                 if (!TryGetTarget(Target, out _) ||
@@ -133,9 +148,10 @@ namespace ContractSlayers
 
         public override void Render()
         {
-            if (warning == null) return;
             float clock = HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime;
             var window = CombatRules.Window(attack.Timing, CombatRules.RenderElapsedTicks(AttackTick, clock, Runner.DeltaTime), Runner.DeltaTime);
+            RenderHeathEffects(clock, window);
+            if (warning == null) return;
             warning.enabled = Striking && window == ActionWindow.Windup;
             if (!warning.enabled) return;
             Vector3 center = transform.position + Vector3.up * .06f;
@@ -144,6 +160,24 @@ namespace ContractSlayers
                 warning.SetPosition(i + 1, center + transform.rotation * Quaternion.Euler(0, attack.Arc * (i / 16f - .5f), 0) *
                     Vector3.forward * attack.Range);
             warning.SetPosition(18, center);
+        }
+
+        private void RenderHeathEffects(float clock, ActionWindow window)
+        {
+            if (visualBody == null || Owner == null || !Owner.IsValid || !Lifetime.TargetTick.HasValue) return;
+            if (ownerVisuals == null && !Owner.TryGetComponent(out ownerVisuals)) return;
+            var effect = ownerVisuals.Effects;
+            if (effect == null) return;
+            var boss = Owner.GetComponent<BossController>();
+            if (!boss.EncounterEnabled || boss.AttemptFinished) return;
+            float delta = Runner.DeltaTime;
+            float remaining = Lifetime.TargetTick.Value * delta - clock;
+            float age = clock - CreatedTick * delta;
+            effect.DrawPackling(visualBody, age, remaining, Striking && window == ActionWindow.Windup, clock + Ordinal);
+            if (age >= 0 && age < .48f && HeathFangEffects.AcceptStamp(CreatedTick, ref lastVisualSpawn))
+                effect.PlayPacklingArrival(transform.position);
+            if (Striking && window == ActionWindow.Active && HeathFangEffects.AcceptStamp(AttackTick, ref lastVisualStrike))
+                effect.PlayPacklingStrike(transform, attack.Range);
         }
     }
 }

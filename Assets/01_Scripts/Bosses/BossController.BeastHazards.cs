@@ -10,6 +10,7 @@ namespace ContractSlayers
         [Networked] public int BeastHazardCount { get; private set; }
         [Networked, Capacity(HeathFangCombat.HazardCapacity)] public NetworkArray<HeathHazard> BeastHazards => default;
         [Networked, Capacity(HeathFangCombat.SummonCapacity)] private NetworkArray<NetworkId> BeastSummons => default;
+        [Networked, Capacity(HeathFangCombat.SummonCapacity)] public NetworkArray<HeathSummonExit> BeastSummonExits => default;
 
         private void PrepareBeastHazards()
         {
@@ -186,6 +187,19 @@ namespace ContractSlayers
             {
                 if (Runner.TryFindObject(BeastSummons[i], out var obj) && obj.IsValid) Runner.Despawn(obj);
                 BeastSummons.Set(i, default);
+                BeastSummonExits.Set(i, default);
+            }
+        }
+
+        internal void RecordBeastSummonExit(NetworkId id, Vector3 position, bool killed)
+        {
+            if (!HasStateAuthority || !EncounterEnabled || AttemptFinished) return;
+            for (int i = 0; i < BeastSummons.Length; i++)
+            {
+                if (BeastSummons[i] != id) continue;
+                // Keep the presentation event on the boss after the summon leaves Fusion.
+                BeastSummonExits.Set(i, new HeathSummonExit { Position = position, Tick = Runner.Tick.Raw, Killed = killed });
+                return;
             }
         }
 

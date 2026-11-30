@@ -15,6 +15,13 @@ namespace ContractSlayers
         public int ImpactTick;
     }
 
+    public struct HeathSummonExit : INetworkStruct
+    {
+        public Vector3 Position;
+        public int Tick;
+        public NetworkBool Killed;
+    }
+
     [Serializable]
     public sealed class HeathMove
     {

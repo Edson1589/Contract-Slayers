@@ -1,0 +1,197 @@
+using UnityEngine;
+
+namespace ContractSlayers
+{
+    public sealed partial class HeathFangEffects
+    {
+        private static readonly Color WarningYellow = new Color(1, .85f, .33f);
+        private readonly HazardSlot[] hazards = new HazardSlot[HeathFangCombat.HazardCapacity];
+        private readonly int[] summonExitTicks = new int[HeathFangCombat.SummonCapacity];
+
+        private sealed class HazardSlot
+        {
+            internal HeathHazard Hazard;
+            internal MeshSlot Telegraph, Silhouette, Crack;
+            internal TrailRenderer Trail;
+            internal bool Used, Seen, Impact;
+        }
+
+        private void WarmHazards()
+        {
+            for (int i = 0; i < hazards.Length; i++)
+            {
+                hazards[i] = new HazardSlot
+                {
+                    Telegraph = CreateTelegraph("Heath hazard telegraph"),
+                    Silhouette = CreateMesh("Heath hazard mesh", barkMaterial),
+                    Crack = CreateMesh("Heath hazard fissure", flowMaterial),
+                    Trail = CreateTrail("Heath quill trail")
+                };
+            }
+        }
+
+        private void ResetHazardStamps() => System.Array.Fill(summonExitTicks, int.MinValue);
+
+        private void ClearHazards()
+        {
+            foreach (var slot in hazards) HideHazard(slot);
+        }
+
+        private static void HideHazard(HazardSlot slot)
+        {
+            slot.Used = slot.Seen = slot.Impact = false;
+            slot.Telegraph.Renderer.enabled = slot.Silhouette.Renderer.enabled = slot.Crack.Renderer.enabled = false;
+            ClearTrail(slot.Trail);
+        }
+
+        public static bool SameHazard(HeathHazard first, HeathHazard second) =>
+            first.Kind == second.Kind && first.ImpactTick == second.ImpactTick && first.Center.Equals(second.Center);
+
+        public static Vector3 QuillPosition(HeathHazard hazard, float tick, float height, out Vector3 direction)
+        {
+            float progress = Mathf.Clamp01((tick - hazard.LaunchTick) / Mathf.Max(1, hazard.ImpactTick - hazard.LaunchTick));
+            direction = hazard.Center - hazard.Launch + Vector3.up * (4 * height * (1 - 2 * progress));
+            return Vector3.Lerp(hazard.Launch, hazard.Center, progress) + Vector3.up * (4 * progress * (1 - progress) * height);
+        }
+
+        private void DrawHazards(BossController boss, float tick, Color energy)
+        {
+            var active = boss.BeastHazards;
+            int count = boss.BeastHazardCount;
+            float delta = boss.Runner.DeltaTime;
+            var data = boss.Definition.Heath;
+
+            // Simulation compacts the network array when a hazard expires. Keep the visual slot with its hazard.
+            foreach (var slot in hazards)
+            {
+                slot.Seen = false;
+                if (!slot.Used) continue;
+                for (int i = 0; i < count; i++)
+                    if (SameHazard(active[i], slot.Hazard)) { slot.Seen = true; break; }
+                if (!slot.Seen) HideHazard(slot);
+            }
+            for (int i = 0; i < count; i++)
+            {
+                HeathHazard hazard = active[i];
+                var attack = data.HazardAttack(hazard.Kind);
+                HazardSlot slot = null;
+                foreach (var candidate in hazards)
+                    if (candidate.Used && SameHazard(candidate.Hazard, hazard)) { slot = candidate; break; }
+                if (slot == null)
+                {
+                    foreach (var candidate in hazards)
+                        if (!candidate.Used) { slot = candidate; break; }
+                    if (slot == null) continue;
+                    slot.Hazard = hazard;
+                    slot.Used = true;
+                }
+                DrawHazard(slot, tick, delta, data.QuillHeight, attack, energy);
+            }
+        }
+
+        private void DrawHazard(HazardSlot slot, float tick, float delta, float height, AttackDefinition attack, Color energy)
+        {
+            HeathHazard hazard = slot.Hazard;
+            bool roots = hazard.Kind == HeathHazardKind.Roots;
+            bool projectile = hazard.Kind == HeathHazardKind.Quill;
+            float age = (tick - hazard.ImpactTick) * delta;
+            float remaining = -age;
+            float phase = Reduced ? 0 : clock + hazard.Center.x * .19f + hazard.Center.z * .31f;
+            float radius = attack.Range;
+            Quaternion facing = Quaternion.Euler(0, hazard.Center.x * 31 + hazard.Center.z * 77, 0);
+            var center = hazard.Center;
+            bool warn = tick < hazard.ImpactTick + CombatRules.Ticks(attack.Timing.Active, delta);
+            float close = 1 - Mathf.Clamp01(remaining / attack.Timing.Windup);
+            if (warn)
+                DrawTelegraph(slot.Telegraph, center, facing, Vector2.one * radius, TelegraphShape.Disc, (int)hazard.Kind, close, age >= 0, phase);
+            else slot.Telegraph.Renderer.enabled = false;
+            slot.Crack.Renderer.enabled = !projectile || age >= 0;
+            if (slot.Crack.Renderer.enabled)
+            {
+                float alpha = age < 0 ? Mathf.Lerp(.32f, .93f, close) :
+                    1 - .75f * Mathf.Clamp01(age / (attack.Timing.Active + attack.Timing.Recovery));
+                PaintFlow(slot.Crack, fissure, center + Vector3.up * .038f, facing, Vector3.one * (radius * .94f),
+                    Surface.Fissure, age < 0 ? Gold : Jade, age < 0 ? WarningYellow : energy, alpha, 0, phase);
+            }
+
+            bool flying = projectile && tick >= hazard.LaunchTick && age < 0;
+            slot.Silhouette.Renderer.enabled = flying || age >= 0;
+            if (projectile)
+            {
+                Vector3 point = QuillPosition(hazard, tick, height, out var velocity);
+                Quaternion heading = velocity.sqrMagnitude > .001f ? Quaternion.LookRotation(velocity) : facing;
+                DriveTrail(slot.Trail, flying, point - heading * Vector3.forward * .18f, energy, .23f);
+                if (flying && (tick - hazard.LaunchTick) * delta < .20f && AcceptStamp(hazard.LaunchTick, ref launchTick))
+                    Spray(sparks, shoulders.Position, Vector3.up * 3.2f, Ivory, .10f, .38f, 13);
+                if (slot.Silhouette.Renderer.enabled)
+                {
+                    if (slot.Silhouette.Renderer.sharedMaterial != barkMaterial) slot.Silhouette.Renderer.sharedMaterial = barkMaterial;
+                    float opacity = flying ? 1 : 1 - Mathf.Clamp01(age / .18f);
+                    PaintBark(slot.Silhouette, quill, flying ? point : point + Vector3.up * .15f, heading,
+                        Vector3.one * (flying ? .92f : .56f), 1.11f, opacity, energy, .43f, phase);
+                }
+            }
+            else if (age >= 0)
+            {
+                float rise = Mathf.SmoothStep(roots ? .3f : .42f, 1, age / (roots ? .20f : .10f));
+                float decay = 1 - Mathf.Clamp01((age - attack.Timing.Active) / Mathf.Max(.08f, attack.Timing.Recovery));
+                var scale = new Vector3(radius, rise * (roots ? .98f : .86f), radius);
+                var material = roots ? rootMaterial : barkMaterial;
+                if (slot.Silhouette.Renderer.sharedMaterial != material) slot.Silhouette.Renderer.sharedMaterial = material;
+                PaintBark(slot.Silhouette, roots ? rootSnare : thornGrove, center, facing, scale,
+                    rise * 1.14f, decay, energy, roots ? .52f : .42f, phase);
+            }
+
+            if (age >= 0 && !slot.Impact)
+            {
+                slot.Impact = true;
+                if (age > .24f) return;
+                if (projectile) Ring(center, radius, .34f, Soil, energy, .64f);
+                GroundSpray(center, roots ? 4 : projectile ? 7 : 5, roots ? 1.8f : projectile ? 2.8f : 3.15f, energy);
+            }
+        }
+
+        internal void DrawPackling(Renderer renderer, float age, float remaining, bool winding, float phase)
+        {
+            if (properties == null || renderer == null) return;
+            float dissolve = Mathf.SmoothStep(0, 1, Mathf.Min(age / .29f, remaining / .41f));
+            PaintBark(renderer, 1.15f, dissolve, Lime, winding ? .57f : .18f, Reduced ? 0 : phase);
+        }
+
+        internal void PlayPacklingArrival(Vector3 center)
+        {
+            if (properties == null) return;
+            Ring(center, 1.18f, .59f, Moss, Lime, .84f);
+            PlaceBurst(briarVeil, flowMaterial, center + Vector3.up * .06f, Quaternion.identity, Vector3.one * .87f,
+                .54f, Surface.Aura, Jade, Lime, .68f);
+            Spray(leaves, center + Vector3.up * .27f, Vector3.up * 1.8f, Moss, .13f, .58f, 8);
+            Spray(sparks, center + Vector3.up * .21f, Vector3.up * 2.35f, Jade, .068f, .49f, 6);
+        }
+
+        internal void PlayPacklingStrike(Transform source, float reach)
+        {
+            if (properties == null) return;
+            Vector3 point = source.position + Vector3.up * .44f + source.forward * .23f;
+            PlaceBurst(rake, flowMaterial, point, source.rotation * Quaternion.Euler(0, 0, -18), Vector3.one * (reach * .68f),
+                .24f, Surface.Cut, Moss, Pale, .78f);
+            Spray(sparks, point, source.forward * 2.4f + Vector3.up * .55f, Jade, .058f, .22f, 4);
+        }
+
+        private void DrawSummonExits(BossController boss, float tick)
+        {
+            var exits = boss.BeastSummonExits;
+            for (int i = 0; i < exits.Length; i++)
+            {
+                var exit = exits[i];
+                if (exit.Tick <= 0 || tick < exit.Tick || (tick - exit.Tick) * boss.Runner.DeltaTime > .37f ||
+                    !AcceptStamp(exit.Tick, ref summonExitTicks[i])) continue;
+                Color accent = exit.Killed ? Ivory : Pale;
+                Ring(exit.Position, exit.Killed ? 1.3f : .94f, .47f, Moss, accent, .78f);
+                PlaceBurst(briarVeil, flowMaterial, exit.Position, Quaternion.identity, Vector3.one * .82f,
+                    .49f, Surface.Aura, Moss, accent, .62f, Vector3.up * .19f);
+                Spray(leaves, exit.Position + Vector3.up * .38f, Vector3.up * (exit.Killed ? 1.75f : .93f), Moss, .12f, .55f, 8);
+                if (exit.Killed) Spray(sparks, exit.Position + Vector3.up * .38f, Vector3.up * 1.9f, accent, .076f, .38f, 7);
+            }
+        }
+    }
+}

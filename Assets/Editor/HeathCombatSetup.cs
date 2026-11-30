@@ -32,9 +32,7 @@ namespace ContractSlayers.Editor
             var roots = Model("HeathTrappingRoots");
             var quill = Model("HeathQuill");
             var packling = Model("HeathPackling");
-            var bone = Load<Material>("Assets/03_Materials/MVP/MutedGold.mat");
-            var bark = Load<Material>("Assets/03_Materials/Environment/MAT_EnvHeatherDark.mat");
-            var summonMaterial = Load<Material>("Assets/03_Materials/Bosses/AshIron.mat");
+            var summonMaterial = Load<Material>("Assets/08_VFX/HeathFang/HeathPacklingBark.mat");
             var signal = Load<Material>("Assets/03_Materials/Bosses/AshSignal.mat");
             var stone = Load<Material>("Assets/03_Materials/Environment/MAT_EnvAshStone.mat");
             var rockMesh = Load<Mesh>(Art + "LowPolyMass.asset");
@@ -48,15 +46,6 @@ namespace ContractSlayers.Editor
             EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssetIfDirty(data);
 
-            var boss = PrefabUtility.LoadPrefabContents(BeastSetup.PrefabPath);
-            try
-            {
-                var visuals = new SerializedObject(boss.GetComponent<BeastVisuals>());
-                visuals.FindProperty("thornMaterial").objectReferenceValue = bone;
-                visuals.FindProperty("rootMaterial").objectReferenceValue = bark;
-                if (visuals.ApplyModifiedPropertiesWithoutUndo()) PrefabUtility.SaveAsPrefabAsset(boss, BeastSetup.PrefabPath);
-            }
-            finally { PrefabUtility.UnloadPrefabContents(boss); }
             PlaceStones(rockMesh, stone);
             Fusion.Editor.NetworkProjectConfigUtilities.RebuildPrefabTable();
             Debug.Log("Heath combat assets configured: four static models, baked summon prefab, and four charge stones.");
@@ -112,6 +101,7 @@ namespace ContractSlayers.Editor
                 line.enabled = false;
                 var settings = new SerializedObject(root.AddComponent<EncounterSummon>());
                 settings.FindProperty("warning").objectReferenceValue = line;
+                settings.FindProperty("visualBody").objectReferenceValue = model.GetComponentInChildren<MeshRenderer>();
                 settings.ApplyModifiedPropertiesWithoutUndo();
                 var asset = PrefabUtility.SaveAsPrefabAsset(root, SummonPath);
                 new Fusion.Editor.NetworkObjectBakerEditTime().Bake(asset);

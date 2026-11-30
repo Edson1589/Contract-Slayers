@@ -3870,6 +3870,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.AshGuardianEffects
   groundMaterial: {fileID: 2100000, guid: 1e1d209d75e76434e921e0b367a602d1, type: 2}
+  telegraphMaterial: {fileID: 2100000, guid: fb647b55d39260946bdde2914700d4cb, type: 2}
   effectsPrefab: {fileID: 7908415700580721400, guid: 1970e9af506bffb4ba795ecfbfc51b47, type: 3}
   eruptionPrefab: {fileID: 2170949813821537551, guid: f7400c73139f39a448972ba53e0bfe16, type: 3}
   wavePrefab: {fileID: 605702551254585773, guid: 6a74a63fa40352b40af915444ecf48fe, type: 3}

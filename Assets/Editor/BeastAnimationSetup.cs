@@ -163,11 +163,13 @@ namespace ContractSlayers.Editor
                                     recovery = EncounterConditionRules.ChargeRecovery(EncounterCondition.ContinuousStalking, pattern, step, 2,
                                         step == 0 ? data.ChargeLinkRecovery : recovery);
                                 int windup = CombatRules.Ticks(timing.Windup, delta), active = CombatRules.Ticks(timing.Active, delta);
+                                int recoveryTicks = CombatRules.Ticks(recovery, delta);
                                 Require(BeastVisuals.AttackAnimationTime(timing, recovery, windup - 1, delta) < .4f &&
                                     Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup, delta), .4f) &&
                                     Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup + active, delta), .6f) &&
                                     Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery,
-                                        windup + active + CombatRules.Ticks(recovery, delta), delta), 1), "Attack sections drift from tick windows.");
+                                        windup + active + recoveryTicks, delta), recoveryTicks > 0 ? 1 : .6f),
+                                    "Attack sections drift from tick windows.");
                                 Require(clips.ContainsKey(BeastVisuals.AnimationName(BossState.Attacking, pattern, step)), "Missing difficulty/phase animation.");
                             }
             CheckPoses(animator, clips);

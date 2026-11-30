@@ -10,6 +10,7 @@ namespace ContractSlayers
     public sealed class AshGuardianEffects : MonoBehaviour
     {
         [SerializeField] private Material groundMaterial;
+        [SerializeField] private Material telegraphMaterial;
         [SerializeField] private AshGuardianVfxRig effectsPrefab;
         [SerializeField] private AshGuardianFlame eruptionPrefab;
         [SerializeField] private AshGuardianFlame wavePrefab;
@@ -24,6 +25,7 @@ namespace ContractSlayers
 
         private enum Footprint { Box, Disc, Sector, Lane }
         private enum Surface { Warning, Active, Cinders, Ripple, Aura }
+        private enum GroundMark { Slash, Thrust, ChargedThrust, Descent, Eruption, Blast, Trail }
         private const int Capacity = BossController.AshVolumeCapacity;
         private const int EruptionCount = 3;
         private const float CinderSeconds = .52f;
@@ -33,7 +35,9 @@ namespace ContractSlayers
         private static readonly int Progress = Shader.PropertyToID("_Progress");
         private static readonly int Style = Shader.PropertyToID("_Style");
         private static readonly int ArcDot = Shader.PropertyToID("_ArcDot");
-        private static readonly int BladeMotion = Shader.PropertyToID("_Motion");
+        private static readonly int HalfSize = Shader.PropertyToID("_HalfSize");
+        private static readonly int Mark = Shader.PropertyToID("_Mark");
+        private static readonly int Motion = Shader.PropertyToID("_Motion");
         private static readonly int BladeParry = Shader.PropertyToID("_Parry");
         private static readonly Color Amber = new Color(1.3f, .44f, .09f);
         private static readonly Color Coal = new Color(.94f, .20f, .046f);
@@ -218,7 +222,7 @@ namespace ContractSlayers
         {
             properties.Clear();
             properties.SetFloat(Intensity, strength);
-            properties.SetFloat(BladeMotion, reduced ? .36f : 1);
+            properties.SetFloat(Motion, reduced ? .36f : 1);
             properties.SetFloat(BladeParry, parry ? 1 : 0);
             bladeFire.SetPropertyBlock(properties);
             properties.Clear();
@@ -285,9 +289,16 @@ namespace ContractSlayers
             else if (action is BossPattern.Combo or BossPattern.Thrust or BossPattern.ChargedThrust or BossPattern.Overhead)
             {
                 var attack = boss.Attack;
+                var mark = action switch
+                {
+                    BossPattern.Thrust => GroundMark.Thrust,
+                    BossPattern.ChargedThrust => GroundMark.ChargedThrust,
+                    BossPattern.Overhead => GroundMark.Descent,
+                    _ => GroundMark.Slash
+                };
                 DrawGround(marker, boss.MotionOrigin, boss.MotionRotation, Vector2.one * (attack.Range * 2), Footprint.Sector,
                     preparing ? Surface.Warning : Surface.Active, attack.Parryable ? Steel : Amber,
-                    preparing ? 1 : .53f, charge, Mathf.Cos(attack.Arc * .5f * Mathf.Deg2Rad));
+                    preparing ? 1 : .53f, preparing ? charge : 1, Mathf.Cos(attack.Arc * .5f * Mathf.Deg2Rad), mark);
             }
         }
 
@@ -317,6 +328,8 @@ namespace ContractSlayers
         {
             bool disc = volume.Shape is ElementalShape.Column or ElementalShape.Disc;
             var shape = disc ? Footprint.Disc : volume.Shape == ElementalShape.Wave ? Footprint.Lane : Footprint.Box;
+            var mark = volume.Shape == ElementalShape.Column ? GroundMark.Eruption :
+                volume.Shape == ElementalShape.Disc ? GroundMark.Blast : GroundMark.Trail;
             var marker = ground[index];
             FootprintAt(volume, tick, out var center, out var size);
             if (tick >= volume.EndTick)
@@ -330,7 +343,7 @@ namespace ContractSlayers
             if (!volume.Active(tick))
             {
                 float fill = 1 - Mathf.Clamp01((volume.StartTick - tick) * delta / Mathf.Max(.01f, windup));
-                DrawGround(marker, center, volume.Rotation, size, shape, Surface.Warning, Amber, 1, fill);
+                DrawGround(marker, center, volume.Rotation, size, shape, Surface.Warning, Amber, 1, fill, mark: mark);
                 if (emit && fill > .37f && volume.Shape == ElementalShape.Column)
                     Emit(rig.Sparks, center + Vector3.up * .08f, Vector3.up * .9f, Coal, .072f, .35f);
                 return;
@@ -339,7 +352,7 @@ namespace ContractSlayers
             float age = (tick - volume.StartTick) * delta;
             float remaining = (volume.EndTick - tick) * delta;
             var envelope = FlameEnvelope(age, remaining);
-            DrawGround(marker, center, volume.Rotation, size, shape, Surface.Active, Amber, envelope.y, 1);
+            DrawGround(marker, center, volume.Rotation, size, shape, Surface.Active, Amber, envelope.y, 1, mark: mark);
             if (AcceptTick(volume.StartTick, ref ignited[index]))
             {
                 if (disc) GroundBurst(center, size.x, clock - age, Gold, .52f);
@@ -397,17 +410,27 @@ namespace ContractSlayers
         }
 
         private void DrawGround(MeshRenderer marker, Vector3 center, Quaternion rotation, Vector2 size, Footprint shape,
-            Surface style, Color color, float amount, float progress, float arc = -1)
+            Surface style, Color color, float amount, float progress, float arc = -1, GroundMark mark = GroundMark.Slash)
         {
             float offset = style == Surface.Ripple ? .079f : style == Surface.Aura ? .038f : .057f;
             marker.transform.SetPositionAndRotation(center + Vector3.up * offset, rotation);
             marker.transform.localScale = new Vector3(size.x, 1, size.y);
+            bool telegraph = telegraphMaterial != null && style is (Surface.Warning or Surface.Active);
+            var material = telegraph ? telegraphMaterial : groundMaterial;
+            if (marker.sharedMaterial != material) marker.sharedMaterial = material;
+            properties.Clear();
             properties.SetColor(Tint, color);
             properties.SetFloat(Shape, (float)shape);
             properties.SetFloat(Style, (float)style);
             properties.SetFloat(Intensity, amount);
             properties.SetFloat(Progress, progress);
             properties.SetFloat(ArcDot, arc);
+            if (telegraph)
+            {
+                properties.SetVector(HalfSize, new Vector4(size.x * .5f, size.y * .5f, 0, 0));
+                properties.SetFloat(Mark, (float)mark);
+                properties.SetFloat(Motion, reduced ? 0 : 1);
+            }
             marker.SetPropertyBlock(properties);
             marker.enabled = true;
         }

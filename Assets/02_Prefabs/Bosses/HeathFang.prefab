@@ -3277,6 +3277,7 @@ Transform:
   - {fileID: 7481827807196968352}
   - {fileID: 4634341437877448436}
   - {fileID: 4935818457503294670}
+  - {fileID: 7995336090161453234}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4187659254481104790
@@ -3477,8 +3478,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b6177e0621fe9574684d21ff6d6d91e1, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BeastVisuals
-  thornMaterial: {fileID: 2100000, guid: 771a817ca4ca176439a4978eac7581aa, type: 2}
-  rootMaterial: {fileID: 2100000, guid: 53d658549ddf21149bff8ffaacd3cd5c, type: 2}
   boss: {fileID: 2993561663644883825}
   body: {fileID: 6762649929942536405}
   jaw: {fileID: 8447656622314965876}
@@ -3499,6 +3498,7 @@ MonoBehaviour:
   impactCue: {fileID: 8300000, guid: 7bf631dc03b93ce4882263d853ced0b4, type: 3}
   breakCue: {fileID: 8300000, guid: b6a1afc3ab236024287b7c3b5d0af207, type: 3}
   animator: {fileID: 5290111511840570475}
+  effects: {fileID: 1521241456488207111}
 --- !u!82 &1439313236853598878
 AudioSource:
   m_ObjectHideFlags: 0
@@ -6306,4 +6306,77 @@ Transform:
 Animator:
   m_CorrespondingSourceObject: {fileID: 5866666021909216657, guid: ecb3fbaa9f589a0438345c3ff1200a43, type: 3}
   m_PrefabInstance: {fileID: 1729617336420696570}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &3487326978757100104
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 986335273873292860}
+    m_Modifications:
+    - target: {fileID: 3774602010723051891, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_Name
+      value: HeathFangVfx
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+--- !u!114 &1521241456488207111 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2700453757160247631, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+  m_PrefabInstance: {fileID: 3487326978757100104}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46d276855b84e934d95ce6ce24b12a08, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.HeathFangEffects
+--- !u!4 &7995336090161453234 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6814045986853952250, guid: 5c03914f986220845a1ec0cf521f8f3c, type: 3}
+  m_PrefabInstance: {fileID: 3487326978757100104}
   m_PrefabAsset: {fileID: 0}

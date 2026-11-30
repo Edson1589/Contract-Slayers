@@ -3,7 +3,8 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public sealed partial class BeastVisuals : MonoBehaviour
+    [DefaultExecutionOrder(-30)]
+    public sealed class BeastVisuals : MonoBehaviour
     {
         [SerializeField] private BossController boss;
         [SerializeField] private Transform body;
@@ -21,7 +22,9 @@ namespace ContractSlayers
         [SerializeField] private AudioClip impactCue;
         [SerializeField] private AudioClip breakCue;
         [SerializeField] private Animator animator;
+        [SerializeField] private HeathFangEffects effects;
         private MaterialPropertyBlock properties;
+        private bool hadObject;
         private BossState lastState;
         private int lastTick = -1;
         private int lastAttempt;
@@ -33,6 +36,8 @@ namespace ContractSlayers
         private float animationTime;
         private float blendFromTime;
         private float blendStarted;
+
+        internal HeathFangEffects Effects => effects;
 
         public static string Cue(BossState state, BossPattern pattern, int step, int strikes, bool collision = false)
         {
@@ -74,7 +79,18 @@ namespace ContractSlayers
         }
         private void LateUpdate()
         {
-            if (boss.Object == null || !boss.Object.IsValid) return;
+            if (boss.Object == null || !boss.Object.IsValid)
+            {
+                if (hadObject)
+                {
+                    effects?.Stop();
+                    warning.enabled = direction.enabled = false;
+                    hadObject = false;
+                }
+                return;
+            }
+            hadObject = true;
+            effects?.Bind(animator, tail);
             var state = boss.VisualState;
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
             float windup = Mathf.Clamp01(elapsed / boss.Attack.Timing.Windup);
@@ -83,11 +99,17 @@ namespace ContractSlayers
             else ApplyPose(state, boss.Pattern, windup, impact, elapsed);
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
-            DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, boss.Step);
-            DrawHeathHazards();
-            properties ??= new MaterialPropertyBlock();
-            properties.SetColor("_BaseColor", boss.Phase == 2 ? new Color(1, 0.28f, 0.1f) : new Color(1, 0.8f, 0.25f));
-            eyes.SetPropertyBlock(properties);
+            if (effects != null && effects.HasGroundTelegraphs)
+                warning.enabled = direction.enabled = false;
+            else
+                DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, boss.Step);
+            effects?.Draw(boss, state);
+            if (animator == null)
+            {
+                properties ??= new MaterialPropertyBlock();
+                properties.SetColor("_BaseColor", boss.Phase == 2 ? new Color(.64f, 1, .15f) : new Color(1, .8f, .25f));
+                eyes.SetPropertyBlock(properties);
+            }
             if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
             if (lastState != state || lastTick != boss.StartedTick)
             {
@@ -190,7 +212,10 @@ namespace ContractSlayers
             visible &= pattern is BossPattern.Charge or BossPattern.Leap or BossPattern.Bite or BossPattern.Tail or BossPattern.SavageRend;
             warning.enabled = visible; direction.enabled = visible && pattern == BossPattern.Charge;
             if (!visible) return;
-            Color color = state == BossState.Attacking ? new Color(1, .25f, .08f) : new Color(1, .83f, .22f);
+            float windup = boss.Runner != null ?
+                Mathf.Clamp01(boss.VisualElapsedTicks * boss.Runner.DeltaTime / Mathf.Max(.01f, boss.Attack.Timing.Windup)) : 0;
+            Color color = state == BossState.Attacking ? new Color(1, .25f, .08f) :
+                Color.Lerp(new Color(1, .73f, .17f), new Color(1, .93f, .54f), windup);
             warning.startColor = warning.endColor = direction.startColor = direction.endColor = color;
             properties ??= new MaterialPropertyBlock(); properties.SetColor("_BaseColor", color);
             warning.SetPropertyBlock(properties); direction.SetPropertyBlock(properties);
@@ -198,8 +223,18 @@ namespace ContractSlayers
             {
                 Vector3 fwd = rotation * Vector3.forward, right = rotation * Vector3.right * boss.Definition.ChargeWidth * .5f;
                 Vector3 start = origin - fwd * .75f + Vector3.up * .08f, end = destination + fwd * 2.25f + Vector3.up * .08f;
-                warning.positionCount = 5; warning.SetPositions(new[] { start - right, start + right, end + right, end - right, start - right });
-                direction.positionCount = 5; direction.SetPositions(new[] { start, end, end - fwd * 1.2f - right * .6f, end, end - fwd * 1.2f + right * .6f });
+                warning.positionCount = 5;
+                warning.SetPosition(0, start - right);
+                warning.SetPosition(1, start + right);
+                warning.SetPosition(2, end + right);
+                warning.SetPosition(3, end - right);
+                warning.SetPosition(4, start - right);
+                direction.positionCount = 5;
+                direction.SetPosition(0, start);
+                direction.SetPosition(1, end);
+                direction.SetPosition(2, end - fwd * 1.2f - right * .6f);
+                direction.SetPosition(3, end);
+                direction.SetPosition(4, end - fwd * 1.2f + right * .6f);
             }
             else
             {

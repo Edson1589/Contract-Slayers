@@ -47,9 +47,11 @@ namespace ContractSlayers
                 {
                     var outcome = hunter.LastOutcome;
                     bool shield = outcome is DamageOutcome.Blocked or DamageOutcome.Parried or DamageOutcome.GuardBroken;
-                    bool ash = (shield || outcome == DamageOutcome.Hit) && AshEffects()?.PlayDefense(
-                        shield ? shieldPivot.position : hunter.AimPoint, transform.forward, outcome) == true;
-                    if (shield && !ash)
+                    Vector3 point = shield ? shieldPivot.position : hunter.AimPoint;
+                    bool specialized = (shield || outcome == DamageOutcome.Hit) &&
+                        (AshEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
+                         HeathEffects()?.PlayDefense(point, transform.forward, outcome) == true);
+                    if (shield && !specialized)
                     {
                         bool parried = outcome == DamageOutcome.Parried;
                         EmitTechnique(shieldPivot.position, transform.forward * 1.9f, parried ? Color.white : new Color(.75f, .83f, .96f),
@@ -104,7 +106,8 @@ namespace ContractSlayers
             if (parryAudio != null && clip != null)
                 parryAudio.PlayOneShot(clip, impact == HunterImpact.Light ? 0.65f : 0.85f);
             var towardHunter = (hunter.AimPoint - point).normalized;
-            if (AshEffects()?.PlayHit(point, towardHunter, impact) == true) return;
+            if (AshEffects()?.PlayHit(point, towardHunter, impact) == true ||
+                HeathEffects()?.PlayHit(point, towardHunter, impact) == true) return;
             if (!EnsureParticles()) return;
 
             bool reducedMotion = UiFeedback.ReducedMotion;
@@ -128,11 +131,23 @@ namespace ContractSlayers
             }
         }
 
-        private AshGuardianEffects AshEffects()
+        private BossController ActiveBoss()
         {
             var boss = TrialSession.Active?.Boss;
-            return boss != null && boss.Object != null && boss.Object.IsValid && boss.Runner == hunter.Runner && boss.IsAshGuardian &&
-                boss.TryGetComponent<AshGuardianEffects>(out var effects) ? effects : null;
+            return boss != null && boss.Object != null && boss.Object.IsValid && boss.Runner == hunter.Runner ? boss : null;
+        }
+
+        private AshGuardianEffects AshEffects()
+        {
+            var boss = ActiveBoss();
+            return boss != null && boss.IsAshGuardian && boss.TryGetComponent<AshGuardianEffects>(out var effects) ? effects : null;
+        }
+
+        private HeathFangEffects HeathEffects()
+        {
+            var boss = ActiveBoss();
+            return boss != null && boss.IsBeast && boss.EncounterEnabled && !boss.AttemptFinished &&
+                boss.TryGetComponent<BeastVisuals>(out var visuals) ? visuals.Effects : null;
         }
 
         private bool EnsureParticles()

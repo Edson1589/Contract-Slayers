@@ -208,7 +208,7 @@ namespace ContractSlayers.Editor
             var effects = root.GetComponent<AshGuardianEffects>();
             Check(effects != null, "The encounter prefab needs its elemental VFX pool.");
             var presentation = new SerializedObject(effects);
-            foreach (string name in new[] { "groundMaterial", "effectsPrefab", "eruptionPrefab", "wavePrefab", "bladeFirePrefab",
+            foreach (string name in new[] { "groundMaterial", "telegraphMaterial", "effectsPrefab", "eruptionPrefab", "wavePrefab", "bladeFirePrefab",
                 "kindlingCue", "fireCue", "overloadCue", "releaseCue", "awakeningCue" })
                 Check(presentation.FindProperty(name).objectReferenceValue != null, "Missing elemental presentation binding: " + name);
             var shader = ((Material)presentation.FindProperty("groundMaterial").objectReferenceValue).shader;
@@ -253,6 +253,11 @@ namespace ContractSlayers.Editor
             }
             var ground = (Material)presentation.FindProperty("groundMaterial").objectReferenceValue;
             Check(ground.GetTexture("_FlowNoise") == noise, "Ground cues must use the same ash texture.");
+            var telegraph = (Material)presentation.FindProperty("telegraphMaterial").objectReferenceValue;
+            Check(telegraph.shader.name == "ContractSlayers/Ash Ground Telegraph" &&
+                telegraph.shader.isSupported && !ShaderUtil.ShaderHasError(telegraph.shader) &&
+                telegraph.GetTexture("_FlowNoise") == noise && telegraph.renderQueue < ground.renderQueue,
+                "Guardian danger marks must use the dedicated URP shader and shared ash texture beneath decorative effects.");
             var meshes = eruption.GetComponentsInChildren<MeshFilter>(true);
             Check(!eruption.gameObject.activeSelf && !wave.gameObject.activeSelf && meshes.Length == 4 &&
                 meshes.All(m => m.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0)) &&

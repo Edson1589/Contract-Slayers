@@ -62,6 +62,8 @@ namespace ContractSlayers
         public int ActionElapsedTicks => Runner.Tick.Raw - ActionStartedTick;
         public int VisualElapsedTicks => CombatRules.RenderElapsedTicks(ActionStartedTick,
             HasStateAuthority || HasInputAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime, Runner.DeltaTime);
+        internal float VisualMovementSlowRemaining => MovementSlowTimer.TargetTick is int tick ?
+            Mathf.Max(0, tick * Runner.DeltaTime - (HasStateAuthority || HasInputAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime)) : 0;
         public ActionWindow VisualWindow => Timing != null ? CombatRules.Window(Timing, VisualElapsedTicks, Runner.DeltaTime) : Window;
         public bool IsVisuallyParrying => Action == HunterAction.Block && ParryEligible && VisualElapsedTicks < CombatRules.Ticks(combat.ParryWindow, Runner.DeltaTime);
         public ActionTiming Timing => combat.GetAttack(Action)?.Timing ?? (Action == HunterAction.Dodge ? combat.Dodge : Action == HunterAction.Heal ? combat.Heal : null);
