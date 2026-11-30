@@ -14,6 +14,7 @@ namespace ContractSlayers
         public virtual float ResolveOutgoingDamage(AttackDefinition attack, float damage) => damage * OutgoingDamageMultiplier;
         public Vector3 AimPoint => transform.position + Vector3.up;
         public bool HasFeedback => !FeedbackTimer.ExpiredOrNotRunning(Runner);
+        public int FeedbackTick => FeedbackTimer.TargetTick ?? 0;
 
         public HitResolution ReceiveHit(MeleeHitbox source, AttackDefinition attack)
         {

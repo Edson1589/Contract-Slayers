@@ -37,6 +37,8 @@ namespace ContractSlayers
             ResolveTargets(attack, true, size);
         }
 
+        public void ResolveDisc(AttackDefinition attack, float radius) => ResolveRing(attack, 0, 0, radius * 2);
+
         public void ResolveRing(AttackDefinition attack, float previous, float current, float thickness)
         {
             if (!HunterResourceRules.IsFinite(previous) || !HunterResourceRules.IsFinite(current) ||
@@ -108,7 +110,8 @@ namespace ContractSlayers
                     if (parryCouldBreak && attackingBoss.State == BossState.Staggered)
                         defendingHunter.RecordImpact(attackingBoss.AimPoint, true);
                 }
-                if (StrikeId != strike) return;
+                if (StrikeId != strike || owner is BossController rush && rush.AshRushParried &&
+                    result.Outcome == DamageOutcome.Parried) return;
             }
         }
     }

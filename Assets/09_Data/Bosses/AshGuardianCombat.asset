@@ -37,8 +37,8 @@ MonoBehaviour:
     IsArea: 1
   DifficultRecoveryMultiplier: 0.8
   DetectionRange: 24
-  MoveSpeed: 2.6
-  TurnSpeed: 180
+  MoveSpeed: 3.05
+  TurnSpeed: 215
   PreferredDistance: 2.3
   SequencePause: 0.75
   RecentDamageMemory: 8
@@ -161,6 +161,218 @@ MonoBehaviour:
     Parryable: 0
     Unblockable: 1
     IsArea: 1
+  Ash:
+    Moves:
+    - Pattern: 0
+      FirstPhase: 1
+      MinimumDistance: 0
+      MaximumDistance: 3.25
+      Weight: 3.5
+      Cooldown: 1.35
+      Heat: 0
+      Travel: 0
+      Width: 0
+    - Pattern: 1
+      FirstPhase: 1
+      MinimumDistance: 0
+      MaximumDistance: 4
+      Weight: 3.1
+      Cooldown: 2.35
+      Heat: 0
+      Travel: 0
+      Width: 0
+    - Pattern: 2
+      FirstPhase: 1
+      MinimumDistance: 0
+      MaximumDistance: 4.3
+      Weight: 2.45
+      Cooldown: 4.2
+      Heat: 16
+      Travel: 5.6
+      Width: 2.4
+    - Pattern: 15
+      FirstPhase: 1
+      MinimumDistance: 0.65
+      MaximumDistance: 4.4
+      Weight: 2.2
+      Cooldown: 4.3
+      Heat: 0
+      Travel: 0
+      Width: 0
+      Attack:
+        Timing:
+          Windup: 1.35
+          Active: 0.2
+          Recovery: 1.36
+          AllowDodgeCancel: 0
+          DodgeCancelFrom: 0.5
+        StaminaCost: 0
+        Damage: 28
+        BlockCost: 30
+        PostureContribution: 0
+        Range: 4.65
+        Arc: 27
+        Parryable: 1
+        Unblockable: 0
+        IsArea: 0
+    - Pattern: 16
+      FirstPhase: 1
+      MinimumDistance: 3.05
+      MaximumDistance: 9.4
+      Weight: 3.1
+      Cooldown: 4.1
+      Heat: 22
+      Travel: 9.4
+      Width: 2.55
+      Attack:
+        Timing:
+          Windup: 0.96
+          Active: 0.82
+          Recovery: 1.42
+          AllowDodgeCancel: 0
+          DodgeCancelFrom: 0.5
+        StaminaCost: 0
+        Damage: 21
+        BlockCost: 30
+        PostureContribution: 0
+        Range: 9.4
+        Arc: 360
+        Parryable: 0
+        Unblockable: 0
+        IsArea: 1
+    - Pattern: 17
+      FirstPhase: 2
+      MinimumDistance: 2.25
+      MaximumDistance: 10.5
+      Weight: 2.75
+      Cooldown: 6.5
+      Heat: 31
+      Travel: 0
+      Width: 0
+      Attack:
+        Timing:
+          Windup: 1.32
+          Active: 0.63
+          Recovery: 2.22
+          AllowDodgeCancel: 0
+          DodgeCancelFrom: 0.5
+        StaminaCost: 0
+        Damage: 25
+        BlockCost: 30
+        PostureContribution: 0
+        Range: 1.7
+        Arc: 360
+        Parryable: 0
+        Unblockable: 1
+        IsArea: 1
+    - Pattern: 18
+      FirstPhase: 2
+      MinimumDistance: 2.85
+      MaximumDistance: 8.5
+      Weight: 3.1
+      Cooldown: 5.8
+      Heat: 24
+      Travel: 7.9
+      Width: 2.1
+      Attack:
+        Timing:
+          Windup: 0.96
+          Active: 0.5
+          Recovery: 1.56
+          AllowDodgeCancel: 0
+          DodgeCancelFrom: 0.5
+        StaminaCost: 0
+        Damage: 28
+        BlockCost: 30
+        PostureContribution: 0
+        Range: 1.65
+        Arc: 65
+        Parryable: 1
+        Unblockable: 0
+        IsArea: 0
+    - Pattern: 19
+      FirstPhase: 2
+      MinimumDistance: 0
+      MaximumDistance: 4.7
+      Weight: 2.15
+      Cooldown: 8.6
+      Heat: 36
+      Travel: 0
+      Width: 0
+      Attack:
+        Timing:
+          Windup: 1.55
+          Active: 0.23
+          Recovery: 2.62
+          AllowDodgeCancel: 0
+          DodgeCancelFrom: 0.5
+        StaminaCost: 0
+        Damage: 34
+        BlockCost: 30
+        PostureContribution: 0
+        Range: 4.3
+        Arc: 360
+        Parryable: 0
+        Unblockable: 1
+        IsArea: 1
+    - Pattern: 20
+      FirstPhase: 2
+      MinimumDistance: 2.4
+      MaximumDistance: 7.5
+      Weight: 2.3
+      Cooldown: 7.35
+      Heat: 27
+      Travel: 6.2
+      Width: 1.65
+      Attack:
+        Timing:
+          Windup: 1.04
+          Active: 0.88
+          Recovery: 2.1
+          AllowDodgeCancel: 0
+          DodgeCancelFrom: 0.5
+        StaminaCost: 0
+        Damage: 15
+        BlockCost: 30
+        PostureContribution: 0
+        Range: 6.2
+        Arc: 360
+        Parryable: 0
+        Unblockable: 1
+        IsArea: 1
+    PhaseIgnitionFraction: 0.21
+    HeatLimit: 100
+    OverloadDuration: 3.4
+    OverloadDamageMultiplier: 1.35
+    OverloadPostureMultiplier: 1.6
+    PhaseOneSequencePause: {x: 0.32, y: 0.85}
+    PhaseTwoSequencePause: {x: 0.16, y: 0.54}
+    SingleSlashChance: 0.2
+    DelayedSlashChance: 0.63
+    RushLinkChance: 0.68
+    RushLinkRecovery: 0.52
+    EruptionSpacing: 4.4
+    TrailWarning: 0.5
+    TrailDuration: 1.25
+    StrafeSpeed: 2.05
+    StrafeDuration: 0.44
+    SingleSlashRecovery: 0.95
+    DescentWave:
+      Timing:
+        Windup: 0.95
+        Active: 0.47
+        Recovery: 1.65
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 20
+      BlockCost: 30
+      PostureContribution: 0
+      Range: 5.6
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
   Charge:
     Timing:
       Windup: 1.2

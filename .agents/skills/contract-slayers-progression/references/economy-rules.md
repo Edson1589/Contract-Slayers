@@ -60,7 +60,7 @@ Sum modifiers sharing a base; recompute from authored base values and the confir
 | --- | --- |
 | Outgoing damage / posture | Sum action bonuses on base; cap damage at +30% per impact and percentage posture at +35% per contribution |
 | Technique additions | Impulso adds flat damage after sword modifiers. Corte supplies its own attack and posture |
-| Maximum health / stamina | 112 / 121 at the current 110 stamina base (+10% with Fondo rank 2) |
+| Maximum health / stamina | 112 / 132 at the current 120 stamina base (+10% with Fondo rank 2) |
 | Walk and sprint speed | At most +7% base; do not change attack timing or defense windows |
 | General mitigation | At most 12%; apply to raw damage before shield absorbs 80% of the remainder |
 | Dodge cost | Sum adjustments on the current base of 20, with at most 10% reduction or 5% surcharge |

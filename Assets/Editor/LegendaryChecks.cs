@@ -60,9 +60,8 @@ namespace ContractSlayers.Editor
                     EncounterConditionRules.Coins(c.ExpectedCoins, 2, preparation.Condition) == 250, "Mandatory conditions have no optional-condition bonus.");
             }
             var ash = LegendarySetup.Contract(1, 2).EncounterPrefab.GetComponent<BossController>().Definition;
-            Check(!LegendarySetup.Contract(1, 2).IsAvailable && ash.Strikes(BossPattern.Combo, 1, 0) == 2 &&
-                ash.Strikes(BossPattern.Combo, 2, 0, 1) == 2 && ash.Strikes(BossPattern.Combo, 2, 0, 2) == 3,
-                "The unique v0.2 Guardian replaces Legendary with alternating second-phase closures.");
+            Check(!LegendarySetup.Contract(1, 2).IsAvailable && ash.IsAshGuardian,
+                "The redesigned Guardian remains the same unique campaign encounter.");
             var beast = LegendarySetup.Contract(2, 2).EncounterPrefab.GetComponent<BossController>().Definition;
             Check(EncounterConditionRules.ChargeRecovery(EncounterCondition.ContinuousStalking, BossPattern.Charge, 0, 2, beast.ChargeLinkRecovery) < beast.ChargeLinkRecovery &&
                 EncounterConditionRules.ChargeRecovery(EncounterCondition.ContinuousStalking, BossPattern.Charge, 1, 2, beast.Charge.Timing.Recovery) == beast.Charge.Timing.Recovery,

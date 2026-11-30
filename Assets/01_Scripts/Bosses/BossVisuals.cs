@@ -38,20 +38,39 @@ namespace ContractSlayers
         private float blendFromTime;
         private float blendStarted;
         private Quaternion previousFacing;
+        private AshGuardianEffects ashEffects;
+        private float hitStopUntil;
+
+        private void Awake()
+        {
+            if (boss.IsAshGuardian) TryGetComponent(out ashEffects);
+        }
 
         public static string Cue(BossState state, BossPattern pattern, int step, int phase, int strikeCount = 0)
         {
             if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
-            if (state == BossState.PhaseTransition) return "FASE II · DESPERTAR DE CENIZA";
+            if (state == BossState.PhaseTransition) return "FASE II · DESPERTAR DE LAS LLAMAS";
+            if (state == BossState.Overloaded) return "SOBRECARGA DE CENIZA · CASTIGA LA POSTURA";
             if (state == BossState.Dead) return "GUARDIÁN DERROTADO";
-            if (state == BossState.Recovery) return pattern == BossPattern.Combo && step + 1 < strikeCount ?
+            if (state == BossState.Recovery) return pattern == BossPattern.BurningRush && step + 1 < strikeCount ?
+                "SIGUE EL DESCENDENTE · BUSCA UN FLANCO" : step + 1 < strikeCount ?
                 "NO TERMINÓ · ESPERA EL SIGUIENTE TAJO" : "RECUPERACIÓN · CONTRAATACA";
-            if (state == BossState.Attacking) return "¡IMPACTO!";
+            if (state == BossState.Attacking) return pattern is BossPattern.AshCut or BossPattern.AshEruption or BossPattern.BurningTrail ?
+                "FUEGO ACTIVO · SAL DE LA ZONA" : "¡IMPACTO!";
             if (state != BossState.Preparation) return "";
-            return pattern == BossPattern.Thrust ? "[P] ESTOCADA · PARRY / ESQUIVA LATERAL" :
-                pattern == BossPattern.Overhead ? "[X] VERTICAL · IMBLOQUEABLE · ESQUIVA" :
-                step == 2 ? "[!] CODO ALTO · REMATE TARDÍO · ESPERA..." :
-                $"TAJOS {step + 1}/{(strikeCount > 0 ? strikeCount : phase == 1 ? 2 : 3)} · BLOQUEA / ESQUIVA";
+            return pattern switch
+            {
+                BossPattern.Thrust => "[P] ESTOCADA · PARRY / PASO LATERAL",
+                BossPattern.ChargedThrust => "[P] ESTOCADA CARGADA · ESPERA EL IMPACTO",
+                BossPattern.Overhead => "[X] DESCENDENTE · IMBLOQUEABLE · ESQUIVA AL FLANCO",
+                BossPattern.AshCut => "CORTE DE CENIZA · SAL DE LA TRAYECTORIA",
+                BossPattern.AshEruption => "ERUPCIÓN DE CENIZA · SAL DE LOS CÍRCULOS",
+                BossPattern.BurningRush => "[P] EMBESTIDA ARDIENTE · PARRY / PASO LATERAL",
+                BossPattern.AshBlast => "[X] EXPLOSIÓN DE CENIZA · ALÉJATE",
+                BossPattern.BurningTrail => "SENDERO ARDIENTE · CRUZA ANTES DE QUE ARDA",
+                _ when step == 2 => "[!] CODO ALTO · REMATE TARDÍO · ESPERA...",
+                _ => $"TAJOS {step + 1}/{(strikeCount > 0 ? strikeCount : phase == 1 ? 2 : 3)} · BLOQUEA / ESQUIVA"
+            };
         }
 
         public static string ExecutionerCue(BossState state, BossPattern pattern, int step, int count)
@@ -81,31 +100,29 @@ namespace ContractSlayers
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             Color color = state == BossState.Staggered ? Color.white : state == BossState.Recovery ? new Color(0.45f, 0.9f, 0.5f) :
-                boss.ActionPattern == BossPattern.Thrust ? Color.cyan : boss.ActionPattern == BossPattern.Overhead ? new Color(1, 0.3f, 0.1f) : new Color(1, 0.8f, 0.3f);
+                boss.Attack.Parryable ? Color.cyan : boss.Attack.Unblockable ? new Color(1, 0.3f, 0.1f) : new Color(1, 0.8f, 0.3f);
             properties ??= new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", boss.Phase == 2 ? new Color(1, 0.3f, 0.08f) : new Color(0.9f, 0.65f, 0.2f));
             crest.SetPropertyBlock(properties);
             if (weaponFlash != null)
             {
-                properties.SetColor("_BaseColor", state == BossState.Preparation && boss.ActionPattern == BossPattern.Thrust ?
+                properties.SetColor("_BaseColor", state == BossState.Preparation && boss.Attack.Parryable ?
                     Color.Lerp(Color.white, Color.cyan, Mathf.PingPong(elapsed * 8, 1)) : Color.white);
                 weaponFlash.SetPropertyBlock(properties);
             }
-            attackLine.enabled = boss.InSequence && state != BossState.Recovery;
+            attackLine.enabled = boss.InSequence && state != BossState.Recovery && (!boss.IsAshGuardian ||
+                boss.ActionPattern is BossPattern.Combo or BossPattern.Thrust or BossPattern.ChargedThrust or BossPattern.Overhead);
             if (attackLine.enabled) DrawAttack(boss.Attack, boss.ActionPattern, color);
-            bool overheadPreview = boss.IsAshGuardian && boss.Pattern == BossPattern.Overhead &&
-                boss.InSequence && state == BossState.Preparation && !boss.AshPresent;
-            DrawAsh(boss.AshPresent || overheadPreview, boss.AshVisuallyActive,
-                overheadPreview ? transform.position + transform.forward * (boss.Definition.AshSize.y * .5f + .8f) : boss.AshCenter,
-                overheadPreview ? transform.rotation : boss.AshRotation);
+            DrawAsh(boss.AshPresent, boss.AshVisuallyActive, boss.AshCenter, boss.AshRotation);
             if (lastAttempt != boss.Attempt) { audioSource.Stop(); lastTick = -1; lastCueStage = 0; lastAttempt = boss.Attempt; }
             if (AcceptCue(state, boss.StartedTick, ref lastTick, ref lastCueStage))
             {
-                AudioClip sound = state == BossState.Preparation ? (boss.ActionPattern == BossPattern.Thrust ? thrustCue :
+                AudioClip sound = state == BossState.Preparation ? (boss.Attack.Parryable ? thrustCue :
                     boss.ActionPattern == BossPattern.Overhead ? heavyCue : normalCue) : state == BossState.Attacking ? impactCue :
                     state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
             }
+            if (ashEffects != null) ashEffects.Draw(boss, state, weaponFlash, audioSource);
         }
 
         public static bool AcceptCue(BossState state, int tick, ref int lastTick, ref int lastStage)
@@ -120,12 +137,31 @@ namespace ContractSlayers
         public static string AnimationName(BossState state, BossPattern pattern, int step, bool legendaryTriple)
         {
             if (state == BossState.Dead) return "Death";
-            if (state == BossState.Staggered) return "Stagger";
+            if (state is BossState.Staggered or BossState.Overloaded) return "Stagger";
             if (state == BossState.PhaseTransition) return "Phase";
             if (state == BossState.Approach) return "Walk";
             if (state == BossState.Preparation || state == BossState.Attacking || state == BossState.Recovery)
-                return pattern == BossPattern.Combo ? (legendaryTriple && step == 0 ? "TripleOpener" : "Slash" + (step + 1)) : pattern.ToString();
+                return pattern switch
+                {
+                    BossPattern.Combo => legendaryTriple && step == 0 ? "TripleOpener" : "Slash" + (step + 1),
+                    BossPattern.ChargedThrust or BossPattern.BurningRush => "Thrust",
+                    BossPattern.AshCut => "Slash2",
+                    BossPattern.AshEruption or BossPattern.AshBlast or BossPattern.BurningTrail => "Overhead",
+                    _ => pattern.ToString()
+                };
             return "Idle";
+        }
+
+        public static float AshPoseTime(BossPattern action, float time)
+        {
+            bool drag = action == BossPattern.BurningTrail;
+            if (!drag && action is not (BossPattern.Overhead or BossPattern.AshEruption or BossPattern.AshBlast)) return time;
+            // Sample the existing low-blade poses at contact and hold them through the drag.
+            float contact = drag ? .69f : .64f;
+            float lift = drag ? .69f : .74f;
+            if (time <= .4f) return Mathf.Lerp(0, contact, time / .4f);
+            if (time <= .6f) return Mathf.Lerp(contact, lift, (time - .4f) / .2f);
+            return Mathf.Lerp(lift, 1, (time - .6f) / .4f);
         }
 
         private void Animate(BossState state)
@@ -137,18 +173,30 @@ namespace ContractSlayers
                 previousHealth = boss.Health; hitTime = victoryTime = -10;
                 animationState = blendFrom = 0; previousFacing = transform.rotation; readyTime = clock;
             }
-            if (boss.Health < previousHealth) hitTime = clock;
+            if (boss.Health < previousHealth)
+            {
+                hitTime = clock;
+                if (boss.IsAshGuardian && !UiFeedback.ReducedMotion &&
+                    (state is BossState.Staggered or BossState.Overloaded || state == BossState.Recovery && boss.InFinalRecovery))
+                    hitStopUntil = Time.unscaledTime + .047f;
+            }
             previousHealth = boss.Health;
             string name = AnimationName(state, boss.ActionPattern, boss.Step, boss.Difficulty == 2 && boss.StrikeCount == 3);
             if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Sweep && boss.InSequence) name = "Slash2";
+            if (boss.IsAshGuardian && state == BossState.Approach && boss.AshStrafeDirection != 0)
+                name = boss.AshStrafeDirection < 0 ? "CombatLeft" : "CombatRight";
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
             float time = boss.InSequence ? BeastVisuals.AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
                 boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 4) :
                 state == BossState.Staggered ? Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration) :
+                state == BossState.Overloaded ? Mathf.Min(.78f, elapsed / boss.Definition.Ash.OverloadDuration * 1.4f) :
                 state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
                 Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed / 1.2f : 1 / 3f), 1);
+            if (boss.IsAshGuardian && boss.InSequence) time = AshPoseTime(boss.ActionPattern, time);
             if (boss.IsAshGuardian && boss.Pattern == BossPattern.Combo && boss.Step == 2 && state == BossState.Preparation)
                 time = .4f * Mathf.Clamp01(elapsed / .15f);
+            if (boss.IsAshGuardian && boss.ActionPattern == BossPattern.ChargedThrust && state == BossState.Preparation)
+                time = .38f * Mathf.Clamp01(elapsed / .48f);
             if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Overhead && state == BossState.Preparation)
                 time = .4f * Mathf.Clamp01(elapsed / .55f);
             float turn = Mathf.DeltaAngle(previousFacing.eulerAngles.y, transform.eulerAngles.y);
@@ -169,7 +217,9 @@ namespace ContractSlayers
                 { name = turn > 0 ? "TurnRight" : "TurnLeft"; time = Mathf.Repeat(clock / 1.2f, 1); }
             }
             int hash = Animator.StringToHash("Base Layer." + name);
-            int tick = boss.InSequence || state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? boss.StartedTick : 0;
+            int tick = boss.InSequence || state is BossState.Staggered or BossState.Overloaded or BossState.PhaseTransition or BossState.Dead ? boss.StartedTick : 0;
+            if (hash == animationState && tick == animationTick && Time.unscaledTime < hitStopUntil &&
+                (state is BossState.Recovery or BossState.Overloaded or BossState.Staggered)) time = animationTime;
             if (hash != animationState || tick != animationTick)
             {
                 blendFrom = animationState; blendFromTime = animationTime; blendStarted = clock;

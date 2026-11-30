@@ -2,6 +2,8 @@
 
 Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 3.2, 4, and 5. Balance values are provisional. Keep Spanish display names and stable content IDs.
 
+The requested Guardián de Ceniza redesign supersedes the original Boss I attack starting values and sequence below. Use the [current combat sheet](../../../../Docs/Design/Ash_Guardian_Combat.md) and `AshGuardianCombat.asset` for Boss I tuning and acceptance. A cast shares its hit registry across elemental volumes. State Authority owns heat and the overload window.
+
 ## Shared encounter rules
 
 One definition and contract per boss, with explicit arena, family, attack sequences, phases, cues, recoveries, rewards, and achievement events. No difficulty tiers, fury modifiers, or mandatory conditions belong to the active catalog.
@@ -51,7 +53,7 @@ Damage is before mitigation. Windup starts at the cue; recovery follows the clos
 
 ## Sequence identity and safe routes
 
-- **I:** phase 1 selects double slash, thrust, or overhead by distance. Phase 2 alternates the short double and delayed third strike, with lowered sword versus raised elbow cues. The overhead axis stays fixed. Its marked strip persists 2 s in phase 2 and deals 12 once per player per strip. Both sides stay escapable. Retarget only after returning to guard.
+- **I:** phase, spacing, pressure, per-move cooldown and two-move history govern selection. A ready attack can repeat with reduced weight. Roll the pause after recovery and preserve the full attack tell and recovery. Announce the committed one-, two-, or three-hit slash. Fire waves, columns, explosion and trail use fixed warnings. A successful rush parry cancels travel and the announced overhead link. Maintain a continuous escape lane and clear active hazards before choosing a new sequence.
 - **II:** phase 1 selects charge at medium range, frontal bites, and rear tail. Phase 2 charges in pairs: stop 0.65 s, then a fresh 0.78 s scrape before the second pass. May select a different target before that scrape; never steer during a pass. Leap is independent and fixes its landing area at cue start.
 - **III:** phase 1 uses punch, sweep, single wave, and hammer. Phase 2 adds a separately signaled second pulse 0.95 s after the first and alternates hammer sectors with one sector active per impact. Core exposure signals recovery without requiring an angle or weapon to deal damage. Radial propagation is independent of target and consistent across room sizes. Safe zones fit four hunters; intensified phase does not add damage reduction.
 - **IV:** phase 2 always follows overhead with sweep, retaining the original target. Overhead fixes direction at the audible release. Floor strips are marked during windup, activate at impact, last 2.2 s, and deal 14 once per player per strip. Keep one continuous lateral corridor that the sweep does not close along its full length. Wait for floor cleanup before another pattern.

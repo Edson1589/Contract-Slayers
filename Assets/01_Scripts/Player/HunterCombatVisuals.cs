@@ -19,6 +19,7 @@ namespace ContractSlayers
         private int lastParrySequence = -1;
         private int lastImpactSequence = -1;
         private int lastTechniqueSequence = -1;
+        private int lastDefenseTick;
         private int lastWaveTick = int.MinValue;
         private bool bastionActive;
         private float nextTrail;
@@ -39,6 +40,16 @@ namespace ContractSlayers
                 parryAudio.PlayOneShot(parryAudio.clip);
             if (AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence))
                 PlayImpact(hunter.Impact, hunter.ImpactPoint);
+            if (hunter.FeedbackTick > lastDefenseTick)
+            {
+                lastDefenseTick = hunter.FeedbackTick;
+                if (hunter.HasFeedback && hunter.LastOutcome is DamageOutcome.Blocked or DamageOutcome.Parried or DamageOutcome.GuardBroken)
+                {
+                    bool parried = hunter.LastOutcome == DamageOutcome.Parried;
+                    EmitTechnique(shieldPivot.position, transform.forward * 1.9f, parried ? Color.white : new Color(.75f, .83f, .96f),
+                        .18f, parried ? 8 : 4);
+                }
+            }
             DrawTechnique();
             var action = hunter.Action;
             float swing = 0;

@@ -26,9 +26,9 @@ Each damaging volume applies one impact per target, except separately announced 
 
 ## Current Hunter tuning
 
-- Base stamina is 110. Regenerate 27/s after 0.50 s without spending and half that rate in held guard. Fondo rank 2 raises the current maximum to 121.
+- Base stamina is 120. Regenerate 30/s after 0.45 s without spending and half that rate in held guard. Fondo rank 2 raises the current maximum to 132.
 - Light strikes cost 10/11/12 and take 0.52/0.55/0.65 s before tick quantization. Heavy costs 24 and takes 1.05 s. Light 1 advances 0.50 m during windup through Simple KCC if unobstructed.
-- Walk at 3.5 m/s and sprint at 6.1 m/s for 11 stamina per second. Dodge costs 20 before modifiers and recovers in 0.16 s after its 0.25 s invulnerability window. Guard release recovery is 0.10 s. Parry still costs 12, and block costs remain authored per impact.
+- Walk at 4.05 m/s and sprint at 6.75 m/s for 11 stamina per second. Dodge costs 20 before modifiers and recovers in 0.16 s after its 0.25 s invulnerability window. Guard release recovery is 0.10 s. Parry still costs 12, and block costs remain authored per impact.
 - Queue follow-ups in light recovery. Light 2 can lead into light 3 or a heavy at recovery end. Dodge takes priority once legal; a press within 0.12 s of an enabled recovery cancel is retained for that window only. Light 3 has no recovery cancel.
 - Confirmed impact effects read the simulated hit sequence and contact position. Strong local camera feedback is limited to heavy hits and posture breaks, and respects reduced motion.
 

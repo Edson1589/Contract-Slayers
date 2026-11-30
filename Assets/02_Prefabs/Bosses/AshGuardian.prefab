@@ -3466,6 +3466,7 @@ GameObject:
   - component: {fileID: 8980519748492955203}
   - component: {fileID: 368285580563609977}
   - component: {fileID: 8131078544487994811}
+  - component: {fileID: 6978558544990823913}
   m_Layer: 2
   m_Name: AshGuardian
   m_TagString: Untagged
@@ -3652,6 +3653,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossController
   _Health: 0
   _LastOutcome: 0
+  _AshVolumeCount: 0
+  _AshHeat: 0
+  _AshRushParried: 0
+  _AshStrafeDirection: 0
+  _AshHeavyImpactTick: 0
   _MotionOrigin: {x: 0, y: 0, z: 0}
   _MotionDestination: {x: 0, y: 0, z: 0}
   _MotionRotation: {x: 0, y: 0, z: 0, w: 0}
@@ -3707,6 +3713,8 @@ MonoBehaviour:
   attackLine: {fileID: 8002486883685339914}
   ashLine: {fileID: 8687121025205802890}
   ashSurface: {fileID: 4567391231300756993}
+  secondAshLine: {fileID: 0}
+  secondAshSurface: {fileID: 0}
   cue: {fileID: 3023513322384306796}
   audioSource: {fileID: 8980519748492955203}
   normalCue: {fileID: 8300000, guid: 4860e5c811a7caf4995e795435244033, type: 3}
@@ -3849,6 +3857,27 @@ MonoBehaviour:
   - {fileID: 176887042922990902}
   - {fileID: 1485737286333120844}
   - {fileID: 1278509403268764615}
+--- !u!114 &6978558544990823913
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7314599325036935399}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef0e695936e45de45a66316b5c8a4958, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.AshGuardianEffects
+  groundMaterial: {fileID: 2100000, guid: 1e1d209d75e76434e921e0b367a602d1, type: 2}
+  flameMaterial: {fileID: 2100000, guid: 5fa4d104676c0174f985a0228719574f, type: 2}
+  kindlingCue: {fileID: 8300000, guid: 3ff7abd49ed4af849adcf4daf2f98cd3, type: 3}
+  fireCue: {fileID: 8300000, guid: efbcad80ae8049d4fb5b8b6376b3193b, type: 3}
+  overloadCue: {fileID: 8300000, guid: ebd653c5540ebbd44ba953f2e48f5157, type: 3}
+  releaseCue: {fileID: 8300000, guid: ed7bc27d777460c41b9a9dc24405ee9f, type: 3}
+  awakeningCue: {fileID: 8300000, guid: 3ba737c09fffe554690b44bd55b6a622, type: 3}
+  lightIntensity: 1.7
+  lightRange: 8
 --- !u!1 &8829611586464783335
 GameObject:
   m_ObjectHideFlags: 0

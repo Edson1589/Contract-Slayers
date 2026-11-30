@@ -186,10 +186,12 @@ namespace ContractSlayers.Editor
             var executioner = AssetDatabase.LoadAssetAtPath<GameObject>(FinalBossSetup.ExecutionerPrefab);
             if (executioner != null)
             {
-                Require(!executioner.transform.Find("VisualRoot/RiggedModel").gameObject.activeSelf &&
-                    new SerializedObject(executioner.GetComponent<BossVisuals>()).FindProperty("animator").objectReferenceValue == null &&
-                    executioner.transform.Find("VisualRoot/WeaponPivot/ExecutionAxeHead").GetComponent<Renderer>().enabled,
-                    "Boss IV must retain its own presentation.");
+                var inheritedRig = executioner.transform.Find("VisualRoot/RiggedModel");
+                var axe = inheritedRig.GetComponentsInChildren<Renderer>().Single(renderer => renderer.name == "ExecutionAxeHead");
+                Require(inheritedRig.gameObject.activeSelf && axe.enabled && axe.transform.parent.name == "SwordSocket" &&
+                    new SerializedObject(executioner.GetComponent<BossVisuals>()).FindProperty("animator").objectReferenceValue ==
+                    inheritedRig.GetComponent<Animator>() && executioner.GetComponent<AshGuardianEffects>() == null,
+                    "Boss IV must retain the shared rig and its own armed presentation.");
             }
             Debug.Log("Ash Guardian checks passed: 21 clips, all attack steps/tick windows at 30/60/120 Hz, fixed root, finite skinning, sword grip and Boss IV compatibility. No gameplay or multiplayer.");
         }

@@ -48,7 +48,7 @@ Preserve the numbered asset structure and reuse existing subfolders:
 | `Assets/10_Input`, `Assets/11_AI`, `Assets/12_Settings` | Input, AI, and project-owned configuration |
 | `Assets/Editor` | Editor-only code |
 | `Assets/Photon` | Third-party SDK, addons, and samples |
-| `.agents/skills` | Project-specific agent skills and GDD references |
+| `.agents/skills` | Project and third-party agent skills, including GDD references |
 
 Existing `Assets/Settings` and template folders are not permission to move or delete them. Inspect actual files before relying on a path or prototype mentioned in an earlier conversation.
 
@@ -69,6 +69,20 @@ Read the skill that matches the task, plus only its relevant references. Do not 
 Use available official Unity Plugin skills for package-specific work. Project skills supply game rules and integration constraints; they complement those official skills.
 
 For direct editor operations, use MCP for Unity with the `unity-mcp-orchestrator` skill when available. Identify the correct project instance, editor state, and target scene before mutation. Verify requested objects or component changes afterward. Do not modify other scenes or interrupt an unrelated running session. If MCP is unavailable, state that limitation and use an appropriate authorized alternative without claiming live editor verification.
+
+### Scenario Labs Unity skills
+
+Use the matching Scenario Labs skill alongside the applicable Contract Slayers skill.
+
+| Task | Scenario Labs skill |
+| --- | --- |
+| Unity editor automation, compilation diagnostics, and background for the Scenario Labs specialists | [scenario-unity-expert](.agents/skills/scenario-unity-expert/SKILL.md) |
+| Combat telegraphs, trails, impacts, Particle System, and VFX Graph | [scenario-unity-vfx](.agents/skills/scenario-unity-vfx/SKILL.md) |
+| Shader Graph, HLSL, Render Graph passes, and shader variants | [scenario-unity-shaders](.agents/skills/scenario-unity-shaders/SKILL.md) |
+| URP quality settings, lighting, shadows, probes, and post-processing | [scenario-unity-rendering-lighting](.agents/skills/scenario-unity-rendering-lighting/SKILL.md) |
+| Frame-time spikes, CPU and GPU profiling, rendering cost, and memory | [scenario-unity-performance](.agents/skills/scenario-unity-performance/SKILL.md) |
+
+Scenario Labs examples target Unity 6.3, URP 17.3, and macOS. Check commands, helper scripts, and APIs against the current host and the versions identified in [Stack and sources of truth](#stack-and-sources-of-truth). Follow the editor workflow above and the [Validation](#validation) rules when applying these skills.
 
 ### Blender asset work
 

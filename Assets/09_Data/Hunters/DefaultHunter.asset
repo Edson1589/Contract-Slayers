@@ -13,11 +13,11 @@ MonoBehaviour:
   m_Name: DefaultHunter
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.HunterDefinition
   MaxHealth: 100
-  MaxStamina: 110
-  StaminaRegeneration: 27
-  RegenerationDelay: 0.5
-  WalkSpeed: 3.5
-  SprintSpeed: 6.1
+  MaxStamina: 120
+  StaminaRegeneration: 30
+  RegenerationDelay: 0.45
+  WalkSpeed: 4.05
+  SprintSpeed: 6.75
   SprintCostPerSecond: 11
   TurnSpeed: 600
   WalkAnimationSpeed: 3

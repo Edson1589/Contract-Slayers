@@ -25,9 +25,9 @@ namespace ContractSlayers.Editor
             Check(!prefab.GetComponentInChildren<Animator>().applyRootMotion && prefab.GetComponent<Rigidbody>().isKinematic,
                 "KCC must remain the root movement owner.");
             var definition = hunter.Definition;
-            Check(definition.MaxHealth == 100 && definition.MaxStamina == 110 && definition.StaminaRegeneration == 27 &&
-                definition.RegenerationDelay == 0.50f && definition.SprintCostPerSecond == 11 &&
-                definition.WalkSpeed == 3.5f && definition.SprintSpeed == 6.1f && definition.TurnSpeed == 600,
+            Check(definition.MaxHealth == 100 && definition.MaxStamina == 120 && definition.StaminaRegeneration == 30 &&
+                definition.RegenerationDelay == 0.45f && definition.SprintCostPerSecond == 11 &&
+                definition.WalkSpeed == 4.05f && definition.SprintSpeed == 6.75f && definition.TurnSpeed == 600,
                 "Hunter mobility or stamina tuning is incorrect.");
             Run(hunter.Combat);
             CheckStaminaBudget(definition, hunter.Combat);
@@ -130,25 +130,26 @@ namespace ContractSlayers.Editor
         private static void CheckStaminaBudget(HunterDefinition definition, CombatDefinition data)
         {
             float stamina = UpgradeTreeRules.MaxStamina(definition.MaxStamina, default);
-            Check(stamina == 110, "A hunter without invested PM must start with the full new base.");
+            Check(stamina == 120, "A hunter without invested PM must start with the full new base.");
             for (int i = 0; i < 2; i++)
             {
                 Check(HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[0].StaminaCost) &&
                     HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[1].StaminaCost) &&
                     HunterResourceRules.TrySpend(ref stamina, data.HeavyAttack.StaminaCost), "The full base pool must support two heavy finishers from the light chain.");
             }
-            Check(HunterResourceRules.TrySpend(ref stamina, data.DodgeCost) && stamina == 0 &&
-                !HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[0].StaminaCost), "Two heavy finishers leave one dodge and then require recovery.");
+            Check(HunterResourceRules.TrySpend(ref stamina, data.DodgeCost) &&
+                HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[0].StaminaCost) && stamina == 0 &&
+                !HunterResourceRules.TrySpend(ref stamina, data.LightAttacks[0].StaminaCost), "Two heavy finishers leave one dodge and one light opener before recovery.");
             float rate = definition.StaminaRegeneration;
-            Check(HunterResourceRules.Regenerate(0, definition.MaxStamina, rate, 1) == 27 &&
-                HunterResourceRules.Regenerate(0, definition.MaxStamina, rate * 0.5f, 1) == 13.5f &&
-                HunterResourceRules.Regenerate(109, definition.MaxStamina, rate, 1) == 110, "Recovery must halve under guard and stop at maximum.");
+            Check(HunterResourceRules.Regenerate(0, definition.MaxStamina, rate, 1) == 30 &&
+                HunterResourceRules.Regenerate(0, definition.MaxStamina, rate * 0.5f, 1) == 15 &&
+                HunterResourceRules.Regenerate(119, definition.MaxStamina, rate, 1) == 120, "Recovery must halve under guard and stop at maximum.");
             var tree = new TreeAllocation();
             tree.Set(10, 1);
-            Check(Mathf.Approximately(UpgradeTreeRules.MaxStamina(definition.MaxStamina, tree), 115.5f), "Fondo rank 1 must scale the new base.");
+            Check(Mathf.Approximately(UpgradeTreeRules.MaxStamina(definition.MaxStamina, tree), 126f), "Fondo rank 1 must scale the new base.");
             tree.Set(10, 2);
             tree.Set(13, 1);
-            Check(Mathf.Approximately(UpgradeTreeRules.MaxStamina(definition.MaxStamina, tree), 121f) &&
+            Check(Mathf.Approximately(UpgradeTreeRules.MaxStamina(definition.MaxStamina, tree), 132f) &&
                 Mathf.Approximately(data.DodgeCost * UpgradeTreeRules.DodgeCostMultiplier(tree, false), 18f) &&
                 Mathf.Approximately(data.DodgeCost * UpgradeTreeRules.DodgeCostMultiplier(tree, true), 19f),
                 "Fondo, Paso medido and the amulet must scale the new base values.");

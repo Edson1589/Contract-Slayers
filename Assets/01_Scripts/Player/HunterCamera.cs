@@ -22,6 +22,8 @@ namespace ContractSlayers
         private float yaw;
         private float pitch = 15f;
         private int lastImpactSequence = -1;
+        private int lastAshImpactTick;
+        private BossController ashGuardian;
         private float shakeStarted;
         private float shakeStrength;
         public bool IsLocked { get; private set; }
@@ -29,7 +31,14 @@ namespace ContractSlayers
         public float Sensitivity { get => sensitivity; set => sensitivity = Mathf.Clamp(value, 0.01f, 1f); }
         public float VerticalSensitivity { get => verticalSensitivity; set => verticalSensitivity = Mathf.Clamp(value, 0.01f, 1f); }
         public bool InvertY { get => invertY; set => invertY = value; }
-        public void SetLockTarget(Transform target) { lockTarget = target; IsLocked = false; }
+        public void SetLockTarget(Transform target)
+        {
+            lockTarget = target;
+            IsLocked = false;
+            var boss = target != null ? target.GetComponentInParent<BossController>() : null;
+            ashGuardian = boss != null && boss.IsAshGuardian ? boss : null;
+            lastAshImpactTick = 0;
+        }
 
         public void Bind(HunterController localHunter)
         {
@@ -107,6 +116,17 @@ namespace ContractSlayers
             {
                 shakeStarted = Time.unscaledTime;
                 shakeStrength = hunter.Impact == HunterImpact.PostureBreak ? 0.085f : 0.05f;
+            }
+            else if (ashGuardian != null && ashGuardian.Object != null && ashGuardian.Object.IsValid &&
+                ashGuardian.AshHeavyImpactTick > lastAshImpactTick && ashGuardian.AshRenderTick >= ashGuardian.AshHeavyImpactTick)
+            {
+                lastAshImpactTick = ashGuardian.AshHeavyImpactTick;
+                float distance = Vector3.Distance(pivot.position, ashGuardian.AimPoint);
+                if (distance < 12 && ashGuardian.AshRenderTick - lastAshImpactTick <= CombatRules.Ticks(.15f, ashGuardian.Runner.DeltaTime))
+                {
+                    shakeStarted = Time.unscaledTime;
+                    shakeStrength = .057f * (1 - distance / 12);
+                }
             }
             float progress = (Time.unscaledTime - shakeStarted) / 0.14f;
             if (shakeStrength > 0 && progress < 1)

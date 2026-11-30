@@ -30,7 +30,7 @@ namespace ContractSlayers
             if (!Recording || boss != trial.Boss) return;
             var metrics = Metrics;
             if (outcome == DamageOutcome.Parried)
-            { metrics.Parries++; metrics.LastParrySequence = boss.SequenceId; if (boss.ActionPattern == BossPattern.Thrust) metrics.ThrustParries++; }
+            { metrics.Parries++; metrics.LastParrySequence = boss.SequenceId; if (boss.ActionPattern is BossPattern.Thrust or BossPattern.ChargedThrust) metrics.ThrustParries++; }
             if (outcome == DamageOutcome.Evaded)
             {
                 metrics.Evasions++; metrics.LastEvasionSequence = boss.SequenceId;

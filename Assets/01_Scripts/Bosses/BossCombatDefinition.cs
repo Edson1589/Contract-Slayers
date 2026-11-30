@@ -2,8 +2,9 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public enum BossState { Idle, Approach, Preparation, Attacking, Recovery, Staggered, PhaseTransition, Dead }
-    public enum BossPattern { Combo, Thrust, Overhead, Charge, Bite, Tail, Leap, Punch, Sweep, Stomp, DoubleSlam, Execution, FrontalPair, RoyalWaveChain, RoyalAreaChain }
+    public enum BossState { Idle, Approach, Preparation, Attacking, Recovery, Staggered, PhaseTransition, Dead, Overloaded }
+    public enum BossPattern { Combo, Thrust, Overhead, Charge, Bite, Tail, Leap, Punch, Sweep, Stomp, DoubleSlam, Execution, FrontalPair, RoyalWaveChain, RoyalAreaChain,
+        ChargedThrust, AshCut, AshEruption, BurningRush, AshBlast, BurningTrail }
     public enum BossFamily { Humanoid, Quadruped, Guardian }
     public enum BossVariant { Standard, Executioner, Sovereign }
 
@@ -50,6 +51,8 @@ namespace ContractSlayers
         public Vector2 AshSize = new Vector2(1.5f, 6);
         public AttackDefinition AshDamage = new AttackDefinition
         { Damage = 18, StaminaCost = 0, PostureContribution = 0, Parryable = false, Unblockable = true, IsArea = true };
+        [Header("Ash Guardian redesign")]
+        public AshGuardianCombat Ash = new AshGuardianCombat();
         [Header("Quadruped")]
         public AttackDefinition Charge = Strike(30, 2.4f, 110, 1.2f, 0.75f, 1.8f, false, true);
         public AttackDefinition[] Bites =
@@ -106,16 +109,18 @@ namespace ContractSlayers
         [Min(.1f)] public float RoyalLinkRecovery = .85f;
         [Min(.1f)] public float RoyalCoreRecovery = 4.5f;
 
-        public BossPattern ActionPattern(BossPattern pattern, int step) => LaterBossRules.ActionPattern(pattern, step);
+        public BossPattern ActionPattern(BossPattern pattern, int step) =>
+            pattern == BossPattern.BurningRush && step == 1 ? BossPattern.Overhead : LaterBossRules.ActionPattern(pattern, step);
         public AttackDefinition Attack(BossPattern pattern, int step) => IsMonolith && pattern == BossPattern.Stomp && step == 1 ? SecondPulse :
             (pattern == BossPattern.FrontalPair || pattern == BossPattern.RoyalAreaChain) && step == 1 ? SecondPunch : ActionPattern(pattern, step) switch
         {
             BossPattern.Punch => Punch, BossPattern.Sweep => Sweep, BossPattern.Stomp => Stomp, BossPattern.DoubleSlam => DoubleSlam,
             BossPattern.Charge => Charge, BossPattern.Bite => Bites[step], BossPattern.Tail => Tail, BossPattern.Leap => Leap,
-            BossPattern.Combo => Combo[step], BossPattern.Thrust => Thrust, _ => Overhead
+            BossPattern.Combo => Combo[step], BossPattern.Thrust => Thrust, BossPattern.Overhead => Overhead,
+            var action => Ash.Move(action)?.Attack ?? Overhead
         };
         public static int StrikeCount(BossPattern pattern, int phase) => pattern == BossPattern.Combo ? (phase == 1 ? 2 : 3) : 1;
-        public int Strikes(BossPattern pattern, int phase, int difficulty, int combo = 1) => IsAshGuardian && pattern == BossPattern.Combo ? BossRules.AshComboStrikes(phase, combo) :
+        public int Strikes(BossPattern pattern, int phase, int difficulty) =>
             Variant == BossVariant.Sovereign ? LaterBossRules.Strikes(pattern) :
             Family == BossFamily.Quadruped ? (pattern == BossPattern.Bite || pattern == BossPattern.Charge && phase == 2 ? 2 : 1) :
             LaterBossRules.IsRoyalChain(pattern) ? 3 :
@@ -154,11 +159,11 @@ namespace ContractSlayers
 
     public static class BossRules
     {
-        public static int AshComboStrikes(int phase, int combo) => phase == 2 && combo % 2 == 0 ? 3 : 2;
-        public static BossPattern AshPattern(int sequence, float distance, float preferredDistance) =>
-            distance > preferredDistance + .5f ? (sequence % 2 == 0 ? BossPattern.Thrust : BossPattern.Overhead) : (BossPattern)(sequence % 3);
         public static float AshRecovery(BossCombatDefinition data, BossPattern pattern, int step, int count) =>
-            pattern == BossPattern.Combo && step + 1 < count ? 0 : data.Attack(pattern, step).Timing.Recovery;
+            pattern == BossPattern.Combo && step + 1 < count ? 0 :
+            pattern == BossPattern.Combo && count == 1 ? data.Ash.SingleSlashRecovery :
+            pattern == BossPattern.BurningRush && step == 0 && count == 2 ? data.Ash.RushLinkRecovery :
+            data.Attack(pattern, step).Timing.Recovery;
         public static float EffectivePosture(float current, float contribution, float maximum, BossState state) =>
             state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? 0 :
             AddPosture(current, contribution, maximum) - current;

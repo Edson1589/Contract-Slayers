@@ -47,13 +47,13 @@ namespace ContractSlayers.Editor
             Check(SceneManager.GetActiveScene() == currentScene && currentScene.isDirty == dirty &&
                 UnityEngine.Object.FindObjectsByType<NetworkRunner>(FindObjectsSortMode.None).Length == 0,
                 "Checks must preserve the open scene and never start a runner.");
-            Debug.Log("v0.2 T013-T017 edit-mode checks passed: unique Guardian, attack timelines at 30/60/120 Hz, defense, phase/posture priority, delayed combo, strip exits, cue deduplication, assets and safe threshold. T018 gameplay/learning and multiplayer NOT RUN.");
+            Debug.Log("Ash Guardian redesign edit-mode checks passed: selection, combo branches, parry, elemental volumes, phase/posture, prefab, and arena. Gameplay and multiplayer remain pending.");
         }
 
         private static void CheckAttacks(BossCombatDefinition data)
         {
-            Check(data.TransitionDuration == 1.2f && data.PostureBreakDuration == 3 && data.AshDuration == 2 && data.AshDamage.Damage == 12,
-                "Transition, break and active strip durations/damage must match v0.2.");
+            Check(data.TransitionDuration == 1.2f && data.PostureBreakDuration == 3,
+                "Threshold transition and posture break retain their existing durations.");
             Check(data.Combo.Select(a => a.Damage).SequenceEqual(new[] { 18f, 20f, 26f }) &&
                 data.Combo.All(a => !a.Parryable && !a.Unblockable && a.BlockCost == 30), "Slashes are distinct blockable impacts.");
             Check(data.Combo[0].Timing.Windup == .60f && data.Thrust.Damage == 24 && data.Thrust.Timing.Windup == .72f &&
@@ -63,13 +63,55 @@ namespace ContractSlayers.Editor
             Check(data.Combo[1].Timing.Recovery == .90f && data.Combo[2].Timing.Recovery == 1.35f &&
                 Mathf.Approximately(data.Combo[0].Timing.Active + data.Combo[1].Timing.Windup, .45f) &&
                 Mathf.Approximately(data.Combo[1].Timing.Active + data.Combo[2].Timing.Windup, .82f), "Follow-ups are measured from the prior impact, without an extra link recovery.");
-            for (int combo = 1; combo <= 8; combo++)
+            var ash = data.Ash;
+            Check(ash.Moves.Length == AshGuardianCombat.MoveCapacity && ash.Moves.Select(m => m.Pattern).Distinct().Count() == ash.Moves.Length &&
+                ash.Moves.All(m => m.Weight > 0 && m.MaximumDistance > m.MinimumDistance), "Each authored move needs a unique and usable selection entry.");
+            var rush = ash.Move(BossPattern.BurningRush);
+            var blast = ash.Move(BossPattern.AshBlast);
+            float Weight(AshGuardianMove move, float distance, int phase, int hunters, BossPattern last = BossPattern.Combo,
+                BossPattern previous = BossPattern.Thrust, int ready = 10) => move.SelectionWeight(distance, phase, hunters, false, 10, ready, last, previous);
+            float freshWeight = Weight(rush, 5, 2, 1);
+            float repeatWeight = Weight(rush, 5, 2, 1, last: BossPattern.BurningRush);
+            float recentWeight = Weight(rush, 5, 2, 1, previous: BossPattern.BurningRush);
+            Check(Weight(rush, 5, 1, 1) == 0 && Weight(rush, 5, 2, 1, ready: 11) == 0 &&
+                Weight(rush, 2, 2, 1) == 0 && repeatWeight > 0 && repeatWeight < recentWeight && recentWeight < freshWeight &&
+                Weight(blast, 3, 2, 4) > Weight(blast, 3, 2, 1), "Distance, phase, cooldown, recent history, and hunter count must influence choices.");
+            Check(ash.Moves.Count(move => Weight(move, 3.2f, 1, 1) > 0) >= 4 &&
+                ash.Moves.Count(move => Weight(move, 3.2f, 2, 1) > 0) >= 8, "Mid-range should have several valid choices in each phase.");
+            var pausesOne = Enumerable.Range(1, 64).Select(sequence => ash.NextSequencePause(1, 300, sequence, 1)).ToArray();
+            var pausesTwo = Enumerable.Range(1, 64).Select(sequence => ash.NextSequencePause(2, 300, sequence, 1)).ToArray();
+            Check(pausesOne.All(p => p >= .32f && p <= .85f) && pausesTwo.All(p => p >= .16f && p <= .54f) &&
+                pausesTwo.Average() < pausesOne.Average() && pausesOne.Select(p => CombatRules.Ticks(p, 1f / 30)).Distinct().Count() > 4 &&
+                pausesTwo.Select(p => CombatRules.Ticks(p, 1f / 30)).Distinct().Count() > 4 &&
+                ash.NextSequencePause(1, 300, 1, 1) == pausesOne[0], "The post-recovery pause should vary in ticks and replay consistently.");
+            int SlashCount(int phase, float distance, float roll) =>
+                AshGuardianCombat.SlashCount(phase, distance, 5, data.Combo[0].Range, roll, ash.SingleSlashChance, ash.DelayedSlashChance);
+            Check(SlashCount(1, 2, .12f) == 1 && SlashCount(1, 2, .85f) == 2 &&
+                SlashCount(2, 2, .85f) == 3 && SlashCount(2, 1.05f, .85f) == 2,
+                "Only the contextual phase-two closure can use the delayed slash.");
+            Check(data.Attack(BossPattern.BurningRush, 1) == data.Overhead &&
+                data.Recovery(BossPattern.BurningRush, 0, 2, 0, 2) == ash.RushLinkRecovery &&
+                data.Recovery(BossPattern.BurningRush, 0, 2, 0, 1) > ash.RushLinkRecovery,
+                "Rush cancellation or a single pass must retain a full punish window.");
+            Check(BossVisuals.AnimationName(BossState.Attacking, BossPattern.BurningTrail, 0, false) == "Overhead" &&
+                BossVisuals.AshPoseTime(BossPattern.BurningTrail, .4f) == BossVisuals.AshPoseTime(BossPattern.BurningTrail, .6f) &&
+                BossVisuals.AshPoseTime(BossPattern.Overhead, .4f) >= .6f &&
+                ash.PhaseIgnitionFraction > 0 && ash.PhaseIgnitionFraction < 1,
+                "The existing low blade pose must remain aligned with the active drag and the fire transition.");
+            var charged = data.Attack(BossPattern.ChargedThrust, 0);
+            Check(charged.Timing.Windup > data.Thrust.Timing.Windup && ash.OverloadDamageMultiplier > 1 && ash.OverloadPostureMultiplier > 1,
+                "Charged thrust and overload must have distinct authored timings and effects.");
+            HitResolution Defend(AttackDefinition attack, bool dodge) => CombatRules.ResolveDefense(attack, dodge, true, true, true, 100, .2f, 35);
+            Check(Defend(charged, false).Outcome == DamageOutcome.Parried && Defend(rush.Attack, false).Outcome == DamageOutcome.Parried &&
+                Defend(blast.Attack, false).Outcome == DamageOutcome.Hit && Defend(blast.Attack, true).Outcome == DamageOutcome.Evaded,
+                "Both thrusts and rush accept parry; blast only respects invulnerability.");
+            foreach (var move in ash.Moves)
+                Check(!string.IsNullOrWhiteSpace(BossVisuals.Cue(BossState.Preparation, move.Pattern, 0, 2, 1)),
+                    "Every committed move needs a cue independent of color.");
+            for (int count = 1; count <= 3; count++)
             {
-                Check(data.Strikes(BossPattern.Combo, 1, 0, combo) == 2 &&
-                    data.Strikes(BossPattern.Combo, 2, 0, combo) == (combo % 2 == 1 ? 2 : 3), "Phase two alternates short and delayed closures per combo.");
                 foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
                 {
-                    int count = data.Strikes(BossPattern.Combo, 2, 0, combo);
                     for (int step = 0; step < count; step++)
                     {
                         var timing = data.Combo[step].Timing;
@@ -85,9 +127,10 @@ namespace ContractSlayers.Editor
                     }
                 }
             }
-            Check(BossRules.AshPattern(0, 2, data.PreferredDistance) == BossPattern.Combo &&
-                BossRules.AshPattern(0, 4, data.PreferredDistance) == BossPattern.Thrust &&
-                BossRules.AshPattern(1, 4, data.PreferredDistance) == BossPattern.Overhead, "Range must influence attack selection.");
+            var wave = new ElementalVolume { Shape = ElementalShape.Wave, Origin = Vector3.zero, Destination = Vector3.forward * 8, StartTick = 10, EndTick = 14 };
+            Check(!wave.Active(9) && wave.Active(10) && wave.Active(13) && !wave.Active(14) &&
+                wave.Position(9) == wave.Origin && wave.Position(10) == Vector3.forward * 2 && wave.Position(13) == wave.Destination,
+                "A travelling volume sweeps from the origin on the first active tick and reaches its destination exactly.");
             Check(BossVisuals.Cue(BossState.Preparation, BossPattern.Combo, 2, 2, 3).Contains("CODO ALTO") &&
                 !BossVisuals.Cue(BossState.Recovery, BossPattern.Combo, 1, 2, 3).Contains("CONTRAATACA") &&
                 BossVisuals.Cue(BossState.Recovery, BossPattern.Combo, 1, 2, 2).Contains("CONTRAATACA"), "Short and extended closures must have different cues.");
@@ -129,6 +172,13 @@ namespace ContractSlayers.Editor
             var network = root.GetComponent<NetworkObject>();
             Check(root.GetComponentsInChildren<NetworkBehaviour>(true).All(b => network.NetworkedBehaviours.Contains(b)), "Existing network behaviours must remain baked.");
             var visual = new SerializedObject(root.GetComponent<BossVisuals>());
+            var effects = root.GetComponent<AshGuardianEffects>();
+            Check(effects != null, "The encounter prefab needs its elemental VFX pool.");
+            var presentation = new SerializedObject(effects);
+            foreach (string name in new[] { "groundMaterial", "flameMaterial", "kindlingCue", "fireCue", "overloadCue", "releaseCue", "awakeningCue" })
+                Check(presentation.FindProperty(name).objectReferenceValue != null, "Missing elemental presentation binding: " + name);
+            var shader = ((Material)presentation.FindProperty("groundMaterial").objectReferenceValue).shader;
+            Check(shader != null && shader.isSupported && !ShaderUtil.ShaderHasError(shader), "Elemental telegraph shader must compile.");
             foreach (string name in new[] { "weaponFlash", "attackLine", "ashLine", "ashSurface", "cue", "normalCue", "thrustCue", "heavyCue", "impactCue", "breakCue" })
                 Check(visual.FindProperty(name).objectReferenceValue != null, "Missing presentation binding: " + name);
             var animator = visual.FindProperty("animator").objectReferenceValue as Animator;
@@ -173,15 +223,25 @@ namespace ContractSlayers.Editor
                 var root = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(BossSetup.PrefabPath));
                 SceneManager.MoveGameObjectToScene(root, scene);
                 root.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
-                var wall = new GameObject("BlockedRightExit");
-                SceneManager.MoveGameObjectToScene(wall, scene);
-                wall.transform.position = new Vector3(2, 1, 3.8f);
-                var collider = wall.AddComponent<BoxCollider>(); collider.size = new Vector3(.2f, 2, 12);
-                var method = typeof(BossController).GetMethod("HasAshSideExits", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                BoxCollider Wall(float x)
+                {
+                    var wall = new GameObject("Lane Wall");
+                    SceneManager.MoveGameObjectToScene(wall, scene);
+                    wall.transform.position = new Vector3(x, 1, 3.8f);
+                    var collider = wall.AddComponent<BoxCollider>();
+                    collider.size = new Vector3(.2f, 2, 12);
+                    return collider;
+                }
+                var right = Wall(1.5f);
+                var left = Wall(-1.5f);
+                var method = typeof(BossController).GetMethod("HasAshLaneExit", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+                var inputs = new object[] { scene.GetPhysicsScene(), Vector3.zero, Vector3.forward * 8, Vector3.right * 2 };
                 Physics.SyncTransforms();
-                Check(!(bool)method.Invoke(root.GetComponent<BossController>(), new object[] { scene.GetPhysicsScene() }), "Reject overhead when terrain closes one lateral exit.");
-                collider.enabled = false; Physics.SyncTransforms();
-                Check((bool)method.Invoke(root.GetComponent<BossController>(), new object[] { scene.GetPhysicsScene() }), "Open ground permits overhead with both exit lanes.");
+                Check(!(bool)method.Invoke(root.GetComponent<BossController>(), inputs), "Reject a travelling attack when terrain closes both lateral exits.");
+                right.enabled = false; Physics.SyncTransforms();
+                Check((bool)method.Invoke(root.GetComponent<BossController>(), inputs), "One continuous exit is enough for a travelling attack.");
+                left.enabled = false; Physics.SyncTransforms();
+                Check((bool)method.Invoke(root.GetComponent<BossController>(), inputs), "Open ground permits both exit lanes.");
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); SceneManager.SetActiveScene(previous); }
         }
