@@ -538,10 +538,11 @@ namespace ContractSlayers
             {
                 hint = state = PracticeInstruction(session.PracticeStep);
             }
-            else if (visible && !session.IsRefuge && session.Boss != null && !session.Boss.EncounterEnabled)
+            else if (visible && !session.IsRefuge && session.Boss is { } boss && boss.Object != null && boss.Object.IsValid &&
+                boss.Result == AttemptPhase.Preparation && !boss.EncounterEnabled)
             {
                 state = "SafeZone";
-                hint = "ZONA SEGURA · Cruza el arco para iniciar el contrato.";
+                hint = session.IsOnline ? "Cruza el umbral con tu grupo." : "Cruza el umbral para iniciar la cacería.";
             }
             presentation?.RenderFieldPrompt(practiceHint, hint, state, accent);
         }

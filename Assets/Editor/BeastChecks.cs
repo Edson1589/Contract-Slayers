@@ -116,8 +116,6 @@ namespace ContractSlayers.Editor
             Check(guardian.IsAshGuardian && guardian.Ash.Move(BossPattern.BurningRush).FirstPhase == 2 &&
                 guardian.Recovery(BossPattern.Overhead, 0, 2, 1) == guardian.Overhead.Timing.Recovery,
                 "The v0.2 Guardian has one encounter; other families retain their pending legacy variants.");
-            foreach (var move in heath.Moves)
-                Check(!string.IsNullOrWhiteSpace(BeastVisuals.Cue(BossState.Preparation, move.Pattern, 0, 2)), "Every attack has a non-color cue.");
         }
 
         private static void CheckAssets(BossCombatDefinition data)
@@ -132,7 +130,7 @@ namespace ContractSlayers.Editor
                 !prefab.GetComponent<Rigidbody>().useGravity && prefab.GetComponentsInChildren<Animator>().All(a => !a.applyRootMotion), "Authority owns movement; hitboxes never add contact damage.");
             var visuals = new SerializedObject(prefab.GetComponent<BeastVisuals>());
             Check(visuals.FindProperty("legs").arraySize == 4, "Quadruped must have four poseable legs.");
-            foreach (string field in new[] { "boss", "body", "jaw", "tail", "eyes", "warning", "direction", "cue", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue", "effects" })
+            foreach (string field in new[] { "boss", "body", "jaw", "tail", "eyes", "warning", "direction", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue", "effects" })
                 Check(visuals.FindProperty(field).objectReferenceValue != null, "Missing visual reference: " + field);
             var combat = new SerializedObject(prefab.GetComponent<BossController>());
             Check(combat.FindProperty("terrainHitbox").objectReferenceValue is MeleeHitbox terrain && terrain.Team == CombatTeam.Enemies,

@@ -22,8 +22,6 @@ namespace ContractSlayers
         private readonly UiSound[] activeCue = new UiSound[3];
         private Sequence noticeTween;
         private HunterController observedHunter;
-        private BossController observedBoss;
-        private int phase;
         private int charges;
         private HunterLifeState life;
         private bool abilityCooling;
@@ -155,13 +153,6 @@ namespace ContractSlayers
                 observedHunter = hunter; charges = hunter.HealingCharges; life = hunter.Cooperation.Life; abilityCooling = cooling;
             }
             else observedHunter = null;
-            var boss = session.Boss;
-            if (boss != null && boss.Object != null && boss.Object.IsValid)
-            {
-                if (observedBoss == boss && phase != boss.Phase) Notify(UiSound.Notice, "FASE " + boss.Phase + " · " + boss.Definition.Boss.DisplayName);
-                observedBoss = boss; phase = boss.Phase;
-            }
-            else observedBoss = null;
         }
     }
 }

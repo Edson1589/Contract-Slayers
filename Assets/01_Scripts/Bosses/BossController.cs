@@ -65,12 +65,6 @@ namespace ContractSlayers
             EncounterConditionRules.ChargeRecovery(ActiveCondition, Pattern, Step, StrikeCount,
             ActiveCondition == EncounterCondition.ContinuousStalking && Pattern == BossPattern.Charge && Step == 0 ? definition.ChargeLinkRecovery :
             definition.Recovery(Pattern, Step, Phase, Difficulty));
-        public string Cue => IsExecutioner ? BossVisuals.ExecutionerCue(VisualState, Pattern, Step, StrikeCount) :
-            IsSovereign ? GuardianVisuals.SovereignCue(VisualState, Pattern, Step, Phase) :
-            IsMonolith ? MonolithMarkers.Cue(this) :
-            IsGuardian ? GuardianVisuals.Cue(VisualState, Pattern, Step, StrikeCount) :
-            IsBeast ? BeastVisuals.Cue(VisualState, Pattern, Step, StrikeCount, BeastCollisionStunned) :
-            BossVisuals.Cue(VisualState, VisualState == BossState.Recovery ? Pattern : ActionPattern, Step, Phase, StrikeCount);
         public int ElapsedTicks => Runner.Tick.Raw - StartedTick;
         public bool InSequence => State == BossState.Preparation || State == BossState.Attacking || State == BossState.Recovery;
         public float AshElapsed => (Runner.Tick.Raw - AshStartedTick) * Runner.DeltaTime;

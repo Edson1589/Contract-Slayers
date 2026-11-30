@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace ContractSlayers
@@ -14,7 +13,6 @@ namespace ContractSlayers
         [SerializeField] private Renderer eyes;
         [SerializeField] private LineRenderer warning;
         [SerializeField] private LineRenderer direction;
-        [SerializeField] private TMP_Text cue;
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip chargeCue;
         [SerializeField] private AudioClip biteCue;
@@ -39,44 +37,6 @@ namespace ContractSlayers
 
         internal HeathFangEffects Effects => effects;
 
-        public static string Cue(BossState state, BossPattern pattern, int step, int strikes, bool collision = false)
-        {
-            if (state == BossState.PhaseTransition) return "FASE II · FURIA DEL BREZAL";
-            if (state == BossState.Staggered) return collision ? "CHOQUE · ¡APROVECHA EL ATURDIMIENTO!" : "POSTURA ROTA · ¡CASTIGA!";
-            if (state == BossState.BeastExhausted) return "AGOTADO · CONTRAATACA";
-            if (state == BossState.Dead) return "COLMILLO DERROTADO";
-            if (state == BossState.Recovery) return step + 1 >= strikes ? "RECUPERACIÓN · CONTRAATACA" : pattern switch
-            {
-                BossPattern.Charge => "¡OTRA EMBESTIDA!",
-                BossPattern.Leap or BossPattern.PredatorStalk => "¡PREPÁRATE PARA EL SALTO!",
-                BossPattern.SavageRend => step == 1 ? "¡GOLPE DE AMBAS PATAS!" : "¡OTRO ZARPAZO!",
-                BossPattern.Bite => step == 1 ? "¡ZARPAZO!" : "¡SEGUNDO MORDISCO!",
-                _ => ""
-            };
-            if (state == BossState.Attacking) return pattern switch
-            {
-                BossPattern.Leap => "¡ATERRIZAJE!",
-                BossPattern.PackCall => "¡LA MANADA HA LLEGADO!",
-                BossPattern.PredatorStalk => step == 0 ? "ACECHO DEPREDADOR" : "¡ATERRIZAJE!",
-                BossPattern.Thorns or BossPattern.TrappingRoots or BossPattern.QuillRain => "¡SAL DE LAS ZONAS MARCADAS!",
-                _ => "¡IMPACTO!"
-            };
-            if (state != BossState.Preparation) return "";
-            return pattern switch
-            {
-                BossPattern.Charge => $"[CARGA] EMBESTIDA {step + 1}/{strikes} · SAL DEL CORREDOR",
-                BossPattern.Bite => step == 2 ? "ZARPAZO · PARRY / BLOQUEA / ESQUIVA" : $"MORDISCO {step + 1}/{strikes} · BLOQUEA / ESQUIVA",
-                BossPattern.Tail => "[COLA] BARRIDO · ¡SAL DE DETRÁS!",
-                BossPattern.Leap => $"SALTO {step + 1}/{strikes} · SAL DEL CÍRCULO",
-                BossPattern.Thorns => "ESPINAS DEL BREZAL · MUÉVETE DE LADO",
-                BossPattern.PackCall => "LLAMADO DE LA MANADA",
-                BossPattern.QuillRain => "LLUVIA DE PÚAS · SAL DE LOS CÍRCULOS",
-                BossPattern.TrappingRoots => "RAÍCES ATRAPANTES · SAL DE LOS CÍRCULOS",
-                BossPattern.PredatorStalk => step == 0 ? "ACECHO DEPREDADOR" : "SALTO DE ACECHO · SAL DEL CÍRCULO",
-                BossPattern.SavageRend => step == 2 ? "DESGARRO SALVAJE · ¡ESQUIVA!" : $"DESGARRO {step + 1}/3 · PARRY / BLOQUEA / ESQUIVA",
-                _ => ""
-            };
-        }
         private void LateUpdate()
         {
             if (boss.Object == null || !boss.Object.IsValid)
@@ -97,8 +57,6 @@ namespace ContractSlayers
             float impact = Mathf.Clamp01((elapsed - boss.Attack.Timing.Windup) / boss.Attack.Timing.Active);
             if (animator != null) Animate(state);
             else ApplyPose(state, boss.Pattern, windup, impact, elapsed);
-            cue.text = boss.Cue;
-            if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             if (effects != null && effects.HasGroundTelegraphs)
                 warning.enabled = direction.enabled = false;
             else

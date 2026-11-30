@@ -1,5 +1,4 @@
 using UnityEngine;
-using TMPro;
 
 namespace ContractSlayers
 {
@@ -14,7 +13,6 @@ namespace ContractSlayers
         [SerializeField] private Transform ashSurface;
         [SerializeField] private LineRenderer secondAshLine;
         [SerializeField] private Transform secondAshSurface;
-        [SerializeField] private TMP_Text cue;
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip normalCue;
         [SerializeField] private AudioClip thrustCue;
@@ -46,45 +44,6 @@ namespace ContractSlayers
             if (boss.IsAshGuardian) TryGetComponent(out ashEffects);
         }
 
-        public static string Cue(BossState state, BossPattern pattern, int step, int phase, int strikeCount = 0)
-        {
-            if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
-            if (state == BossState.PhaseTransition) return "FASE II · DESPERTAR DE LAS LLAMAS";
-            if (state == BossState.Overloaded) return "SOBRECARGA DE CENIZA · CASTIGA LA POSTURA";
-            if (state == BossState.Dead) return "GUARDIÁN DERROTADO";
-            if (state == BossState.Recovery) return pattern == BossPattern.BurningRush && step + 1 < strikeCount ?
-                "SIGUE EL DESCENDENTE · BUSCA UN FLANCO" : step + 1 < strikeCount ?
-                "NO TERMINÓ · ESPERA EL SIGUIENTE TAJO" : "RECUPERACIÓN · CONTRAATACA";
-            if (state == BossState.Attacking) return pattern is BossPattern.AshCut or BossPattern.AshEruption or BossPattern.BurningTrail ?
-                "FUEGO ACTIVO · SAL DE LA ZONA" : "¡IMPACTO!";
-            if (state != BossState.Preparation) return "";
-            return pattern switch
-            {
-                BossPattern.Thrust => "[P] ESTOCADA · PARRY / PASO LATERAL",
-                BossPattern.ChargedThrust => "[P] ESTOCADA CARGADA · ESPERA EL IMPACTO",
-                BossPattern.Overhead => "[X] DESCENDENTE · IMBLOQUEABLE · ESQUIVA AL FLANCO",
-                BossPattern.AshCut => "CORTE DE CENIZA · SAL DE LA TRAYECTORIA",
-                BossPattern.AshEruption => "ERUPCIÓN DE CENIZA · SAL DE LOS CÍRCULOS",
-                BossPattern.BurningRush => "[P] EMBESTIDA ARDIENTE · PARRY / PASO LATERAL",
-                BossPattern.AshBlast => "[X] EXPLOSIÓN DE CENIZA · ALÉJATE",
-                BossPattern.BurningTrail => "SENDERO ARDIENTE · CRUZA ANTES DE QUE ARDA",
-                _ when step == 2 => "[!] CODO ALTO · REMATE TARDÍO · ESPERA...",
-                _ => $"TAJOS {step + 1}/{(strikeCount > 0 ? strikeCount : phase == 1 ? 2 : 3)} · BLOQUEA / ESQUIVA"
-            };
-        }
-
-        public static string ExecutionerCue(BossState state, BossPattern pattern, int step, int count)
-        {
-            if (state == BossState.PhaseTransition) return "FASE II · DESCENDENTE, BARRIDO Y FRANJAS";
-            if (state == BossState.Dead) return "VERDUGO DERROTADO";
-            if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
-            if (state == BossState.Recovery) return step + 1 < count ? "NO TERMINÓ · PREPARA EL SIGUIENTE GOLPE" : "COMBO TERMINADO · CONTRAATACA";
-            if (state == BossState.Attacking) return "¡IMPACTO!";
-            if (state != BossState.Preparation) return "";
-            return pattern == BossPattern.Execution ? (step == 0 ? "[X] DESCENDENTE DEMORADO · ESPERA..." : "[—] BARRIDO TRAS DESCENDENTE · REPOSICIÓNATE") :
-                pattern == BossPattern.Thrust ? "[P] ESTOCADA · PARRY / PASO LATERAL" : $"TAJO {step + 1}/{count} · ESQUIVA / BLOQUEA";
-        }
-
         private void LateUpdate()
         {
             if (boss.Object == null || !boss.Object.IsValid)
@@ -101,8 +60,6 @@ namespace ContractSlayers
             float impact = Mathf.Clamp01((elapsed - timing.Windup) / Mathf.Max(0.01f, timing.Active));
             if (animator != null) Animate(state);
             else ApplyPose(state, boss.ActionPattern, boss.Step, preparation, impact, boss.Difficulty == 2 ? boss.StrikeCount : 0);
-            cue.text = boss.Cue;
-            if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             Color color = state == BossState.Staggered ? Color.white : state == BossState.Recovery ? new Color(0.45f, 0.9f, 0.5f) :
                 boss.Attack.Parryable ? Color.cyan : boss.Attack.Unblockable ? new Color(1, 0.3f, 0.1f) : new Color(1, 0.8f, 0.3f);
             properties ??= new MaterialPropertyBlock();

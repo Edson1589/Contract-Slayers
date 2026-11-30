@@ -46,14 +46,11 @@ namespace ContractSlayers
         [SerializeField] private TMP_Text abilityText, phaseText, conditionText;
         [SerializeField] private Sprite phaseOne, phaseTwo, furySymbol, postureSymbol, terrainSymbol;
         [SerializeField] private AllyRow[] allies;
-        private int previousPhase = -1, previousState = -1;
-        private float pulseUntil;
         private ExpeditionScreen lastScreen = (ExpeditionScreen)(-1);
         private int viewedNode = -1;
         private UiSurfaceEffect treeEffect, resultEffect;
-        private UiSurfaceEffect abilityEffect, flaskEffect, phaseEffect, lifeEffect;
+        private UiSurfaceEffect abilityEffect, flaskEffect, lifeEffect;
         private HunterController observedHunter;
-        private BossController observedBoss;
         private HunterLifeState previousLife;
         private ActiveAbility previousAbility;
         private int previousTechniqueSequence;
@@ -63,7 +60,14 @@ namespace ContractSlayers
         private static readonly Color Gold = UiPalette.Gold;
         private static readonly Color Paper = UiPalette.Paper;
 
-        private void Awake() => hud = GetComponent<ExpeditionHud>();
+        private void Awake()
+        {
+            hud = GetComponent<ExpeditionHud>();
+            if (bossCue == null) return;
+            bossCue.enableAutoSizing = true;
+            bossCue.fontSizeMin = 16;
+            bossCue.fontSizeMax = 21;
+        }
 
         public void RenderMenu(ExpeditionScreen screen, TrialSession session, int selected)
         {
@@ -157,10 +161,10 @@ namespace ContractSlayers
             bool practicing = ready && session.IsRefuge && (session.PracticeActive || session.TechniquePractice.HasValue ||
                 session.Emitter != null && session.Emitter.Object != null && session.Emitter.Object.IsValid && session.Emitter.Mode != TrainingAttack.None);
             bossCard.SetActive(!menuOpen && (fighting || practicing || !session.IsExpedition));
+            if (session.IsExpedition) RenderBossAnnouncement(fighting ? boss : null, !menuOpen && !session.Busy);
             if (!ready)
             {
                 observedHunter = null;
-                observedBoss = null;
                 foreach (var ally in allies) { ally.Observed = null; ally.Root.SetActive(false); }
                 return;
             }
@@ -202,24 +206,13 @@ namespace ContractSlayers
             if (fighting)
             {
                 bossName.text = boss.Definition.Boss.DisplayName;
-                bossCue.text = boss.Cue + (boss.AshPresent ? "\n¡CENIZA! · SAL DE LA FRANJA" : "");
-                phaseText.text = "FASE " + boss.Phase;
+                bossCue.gameObject.SetActive(false);
+                phaseText.text = boss.Phase switch { 2 => "FASE II", 3 => "FASE III", _ => "FASE I" };
                 phaseIcon.sprite = boss.Phase > 1 ? phaseTwo : phaseOne;
                 int state = boss.IsFurious ? 1 : boss.IsExhausted ? 2 : boss.TerrainMask != 0 ? 3 : boss.State == BossState.Staggered ? 4 : 0;
                 conditionIcon.sprite = state == 1 ? furySymbol : state == 2 ? abilityIcons[1] : state == 3 ? terrainSymbol : state == 4 ? postureSymbol : phaseOne;
                 conditionText.text = boss.ConditionCue;
                 conditionIcon.gameObject.SetActive(state != 0 || session.Condition != EncounterCondition.None);
-                if (observedBoss == boss && (state != previousState || boss.Phase != previousPhase) && !menuOpen)
-                {
-                    pulseUntil = Time.unscaledTime + .45f;
-                    Flash(ref phaseEffect, phaseIcon.rectTransform, Effect.Pulse,
-                        state == 1 || state == 3 ? UiFeedback.Red : Gold);
-                }
-                observedBoss = boss;
-                previousState = state;
-                previousPhase = boss.Phase;
-                float scale = UiFeedback.ReducedMotion ? 1 : 1 + .12f * Mathf.Clamp01((pulseUntil - Time.unscaledTime) / .45f);
-                phaseIcon.transform.localScale = conditionIcon.transform.localScale = Vector3.one * scale;
             }
             else if (practicing)
             {
@@ -229,9 +222,7 @@ namespace ContractSlayers
                 bossName.text = newline >= 0 ? bossName.text.Substring(0, newline) : bossName.text;
                 phaseText.text = "PRÁCTICA"; phaseIcon.sprite = phaseOne;
                 conditionText.text = ""; conditionIcon.gameObject.SetActive(false);
-                phaseIcon.transform.localScale = Vector3.one;
             }
-            if (!fighting) { observedBoss = null; pulseUntil = 0; }
             allyText.gameObject.SetActive(false);
             int row = 0;
             if (session.IsOnline && !session.IsRefuge)
@@ -260,6 +251,8 @@ namespace ContractSlayers
 
         private void OnDisable()
         {
+            announcementBoss = null;
+            HideBossAnnouncement();
             ReleasePreviews();
             lastScreen = (ExpeditionScreen)(-1);
         }

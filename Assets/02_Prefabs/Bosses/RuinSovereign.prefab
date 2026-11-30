@@ -298,10 +298,6 @@ PrefabInstance:
       propertyPath: m_Mesh
       value:
       objectReference: {fileID: -116327688430180995, guid: 84901cd9628de7448800cd86dec09b5c, type: 2}
-    - target: {fileID: 1168629828824971204, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
-      propertyPath: m_text
-      value: SOBERANO DE LA RUINA
-      objectReference: {fileID: 0}
     - target: {fileID: 1312139539096053588, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -482,10 +478,6 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[3]'
       value:
       objectReference: {fileID: 2100000, guid: 2c5847e9a5f0bd543a86aaec5be6ba00, type: 2}
-    - target: {fileID: 7284817305233993881, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
-      propertyPath: m_AnchoredPosition.y
-      value: 6.1
-      objectReference: {fileID: 0}
     - target: {fileID: 8173365767333877848, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value:

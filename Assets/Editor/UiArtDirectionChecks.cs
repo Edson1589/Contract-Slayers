@@ -72,12 +72,13 @@ namespace ContractSlayers.Editor
                         "Ally life must render the actual fraction, including downed/spectator zero life.");
                 }
                 CheckHudPrompts(canvas.transform, view);
+                CheckBossAnnouncements(canvas.transform, view);
             }
             finally { ReleasePreview(root); EditorSceneManager.ClosePreviewScene(preview); }
             Require(DG.Tweening.DOTween.TotalActiveTweens() == tweens, "Fixtures must release their owned tweens.");
             Require(SceneManager.GetActiveScene() == active && active.isDirty == dirty, "Checks must preserve the user's open scene.");
             Require(!Fusion.NetworkRunner.Instances.Any(), "Checks must not create peers.");
-            Debug.Log("Unified UI checks: PASS - focus, settings, resource bindings, station and field prompts, unchanged editor scene. No Play Mode or peers.");
+            Debug.Log("Unified UI checks: PASS - focus, settings, resource bindings, HUD prompts and boss announcements. No Play Mode or peers.");
         }
 
         private static void CheckHudPrompts(Transform canvas, UiUpgradeView view)
@@ -112,6 +113,72 @@ namespace ContractSlayers.Editor
                 controls.GetComponentsInChildren<Graphic>().All(graphic => !graphic.raycastTarget), "The refuge band must render four passive control pairs.");
         }
 
+        private static void CheckBossAnnouncements(Transform canvas, UiUpgradeView view)
+        {
+            var card = canvas.Find("BossCard");
+            card.gameObject.SetActive(true);
+            var reset = typeof(UiUpgradeView).GetMethod("ResetBossAnnouncement", Private);
+            var advance = typeof(UiUpgradeView).GetMethod("AdvanceBossAnnouncement", Private);
+            BossCombatDefinition definition = null;
+            void Sample(int phase, int tick, BossState state, float time, bool visible = true, bool collision = false, bool core = false) =>
+                advance.Invoke(view, new object[] { definition, phase, tick, state, collision, core, visible, time });
+
+            reset.Invoke(view, new object[] { 1 });
+            Sample(1, 10, BossState.Preparation, 0);
+            Sample(1, 10, BossState.Attacking, .5f);
+            Sample(1, 10, BossState.Recovery, 1);
+            Require(card.Find("BossAnnouncement") == null, "Ordinary attacks and recoveries must not create an announcement.");
+
+            foreach (var (path, title) in new[]
+            {
+                (BossSetup.DataPath, "Fase II · Despertar de las llamas"), (BeastSetup.DataPath, "Fase II · Furia del brezal"),
+                (GuardianSetup.DataPath, "Fase II · Núcleo inestable"), (FinalBossSetup.ExecutionerData, "Comienza la fase II"),
+                (FinalBossSetup.SovereignData, "Comienza la fase II")
+            })
+            {
+                definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(path);
+                reset.Invoke(view, new object[] { 1 });
+                Sample(2, 100, BossState.PhaseTransition, 1);
+                Sample(2, 125, BossState.Idle, 2.3f);
+                var phase = card.Find("BossAnnouncement");
+                Require(phase.gameObject.activeSelf && phase.Find("Title").GetComponent<TMP_Text>().text == title &&
+                    phase.GetComponent<CanvasGroup>().alpha == 1, "Each phase change must remain readable after the transition animation.");
+            }
+
+            var plaque = card.Find("BossAnnouncement");
+            var caption = plaque.Find("Title").GetComponent<TMP_Text>();
+            var glyph = plaque.Find("Glyph").GetComponent<Image>();
+            var crown = glyph.sprite;
+            Sample(3, 200, BossState.PhaseTransition, 3);
+            Require(caption.text == "Comienza la fase III", "The Sovereign must announce phase three.");
+            float phaseWidth = ((RectTransform)plaque).rect.width;
+            Sample(3, 240, BossState.Staggered, 4);
+            Require(caption.text == "Postura rota" && glyph.sprite != crown, "A new opening must replace the phase announcement with its own glyph.");
+            Require(((RectTransform)plaque).rect.width < phaseWidth, "A shorter announcement must use less space.");
+            Sample(2, 100, BossState.PhaseTransition, 4.2f);
+            Require(caption.text == "Postura rota", "A regressive observation must not replace a current announcement.");
+            Sample(3, 240, BossState.Staggered, 6.5f);
+            Sample(3, 240, BossState.Staggered, 7);
+            Require(!plaque.gameObject.activeSelf, "The same opening must expire without replaying on consecutive frames.");
+            Sample(3, 300, BossState.Staggered, 8, visible: false);
+            Sample(3, 300, BossState.Staggered, 8.2f);
+            Require(!plaque.gameObject.activeSelf, "Reopening the HUD must not replay an opening observed behind a menu.");
+
+            reset.Invoke(view, new object[] { 1 });
+            Sample(1, 50, BossState.Staggered, 9, collision: true);
+            Require(plaque.gameObject.activeSelf && caption.text == "Aturdido por el choque", "A wall collision must be distinguished from a posture break.");
+            Sample(1, 70, BossState.Overloaded, 10);
+            Require(caption.text == "Sobrecarga de ceniza", "Overload must be announced as a special opening.");
+            Sample(1, 90, BossState.Recovery, 11, core: true);
+            Require(caption.text == "Núcleo expuesto", "An exposed core must replace the previous announcement.");
+            Sample(1, 90, BossState.Recovery, 11.5f);
+            Require(!plaque.gameObject.activeSelf, "The opening must disappear when the core closes.");
+            var group = plaque.GetComponent<CanvasGroup>();
+            Require(card.Find("BossAnnouncement") == plaque && glyph.sprite != null && !group.blocksRaycasts && !group.interactable &&
+                plaque.GetComponentsInChildren<Graphic>(true).All(graphic => !graphic.raycastTarget),
+                "The same announcement surface must be reused without intercepting input.");
+        }
+
         public static void PreviewHud(Vector2 resolution, string path, bool refuge = false)
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "HUD preview requires Edit Mode.");
@@ -143,9 +210,9 @@ namespace ContractSlayers.Editor
                 impact.Advance(.10f);
                 hunter.Find("StaminaBar").GetComponent<UnityEngine.UI.Slider>().value = .42f;
                 var boss = canvas.transform.Find("BossCard");
-                boss.Find("BossPosture").gameObject.SetActive(true); boss.Find("BossCue").gameObject.SetActive(true);
+                boss.Find("BossPosture").gameObject.SetActive(true); boss.Find("BossCue").gameObject.SetActive(false);
                 boss.Find("TrainingStatus").GetComponent<TMP_Text>().text = "GUARDIÁN DE CENIZA";
-                boss.Find("BossCue").GetComponent<TMP_Text>().text = "[O] IMPACTO · SAL DE LA FRANJA";
+                boss.Find("StateSymbols/Phase").GetComponent<TMP_Text>().text = "FASE II";
                 boss.Find("DummyHealth").GetComponent<UnityEngine.UI.Slider>().value = .6f;
                 boss.Find("BossPosture").GetComponent<UnityEngine.UI.Slider>().value = .55f;
                 var view = canvas.GetComponent<UiUpgradeView>();
@@ -169,6 +236,12 @@ namespace ContractSlayers.Editor
                 }
                 else
                 {
+                    var guardian = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
+                    typeof(UiUpgradeView).GetMethod("ResetBossAnnouncement", Private).Invoke(view, new object[] { 1 });
+                    var advance = typeof(UiUpgradeView).GetMethod("AdvanceBossAnnouncement", Private);
+                    advance.Invoke(view, new object[] { guardian, 2, 100, BossState.PhaseTransition, false, false, true, 1f });
+                    advance.Invoke(view, new object[] { guardian, 2, 100, BossState.PhaseTransition, false, false, true, 1.3f });
+                    boss.Find("BossAnnouncement/Glint").GetComponent<UiSurfaceEffect>().Advance(.25f);
                     view.RenderFieldPrompt(field, "DERRIBADO · 18s · Espera el auxilio de un aliado.", "Downed", UiPalette.Warning);
                 }
                 var cameraObject = new GameObject("HudPreviewCamera", typeof(Camera)); SceneManager.MoveGameObjectToScene(cameraObject, scene);
@@ -183,6 +256,15 @@ namespace ContractSlayers.Editor
                 rect.sizeDelta = resolution / scale; rect.position = Vector3.zero; rect.rotation = Quaternion.identity; rect.localScale = Vector3.one;
                 capture.orthographicSize = rect.rect.height / 2; capture.aspect = resolution.x / resolution.y;
                 Canvas.ForceUpdateCanvases();
+                if (!refuge)
+                {
+                    var corners = new Vector3[4];
+                    ((RectTransform)boss.Find("BossAnnouncement")).GetWorldCorners(corners);
+                    var announcement = new Rect(corners[0], corners[2] - corners[0]);
+                    ((RectTransform)boss.Find("BossPosture")).GetWorldCorners(corners);
+                    Require(rect.rect.Contains(announcement.min) && rect.rect.Contains(announcement.max) && announcement.yMax < corners[0].y,
+                        "The announcement must stay inside the canvas and below the posture bar.");
+                }
                 foreach (var text in canvas.GetComponentsInChildren<TMP_Text>())
                 { text.ForceMeshUpdate(); Require(!text.isTextOverflowing, "HUD text overflows: " + text.name); }
                 UiSmithChecks.Capture(capture, resolution, path);

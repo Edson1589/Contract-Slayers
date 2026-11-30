@@ -392,10 +392,6 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value:
       objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
-    - target: {fileID: 3023513322384306796, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_text
-      value: VERDUGO DE LA CRIPTA
-      objectReference: {fileID: 0}
     - target: {fileID: 3137940314027247401, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: m_Enabled
       value: 0
@@ -455,14 +451,6 @@ PrefabInstance:
     - target: {fileID: 8256777216432012372, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: m_Enabled
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8437603600148509902, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_SizeDelta.x
-      value: 16
-      objectReference: {fileID: 0}
-    - target: {fileID: 8437603600148509902, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_SizeDelta.y
-      value: 1.5
       objectReference: {fileID: 0}
     - target: {fileID: 8551757638970026428, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: m_Enabled

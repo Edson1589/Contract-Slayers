@@ -18418,7 +18418,6 @@ MonoBehaviour:
   unblockableAttackButton: {fileID: 4695381037128987513}
   areaAttackButton: {fileID: 765987059515478873}
   bossPostureBar: {fileID: 2593080030777123250}
-  bossCueText: {fileID: 155078021688545775}
   resultPanel: {fileID: 8427469430294179944}
   resultText: {fileID: 6272101024293806780}
   retryButton: {fileID: 2653988501507712848}

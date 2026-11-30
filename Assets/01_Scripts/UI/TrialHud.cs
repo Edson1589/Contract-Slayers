@@ -30,21 +30,16 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Button unblockableAttackButton;
         [SerializeField] private UnityEngine.UI.Button areaAttackButton;
         [SerializeField] private UnityEngine.UI.Slider bossPostureBar;
-        [SerializeField] private TMP_Text bossCueText;
         [SerializeField] private GameObject resultPanel;
         [SerializeField] private TMP_Text resultText;
         [SerializeField] private UnityEngine.UI.Button retryButton;
         [SerializeField] private TMP_Text cooperativeText;
         [SerializeField] private GameObject cooperativePanel;
         private UiUpgradeView presentation;
-        private UiSurfaceEffect phaseEffect;
-        private BossController observedBoss;
-        private int previousPhase;
 
         private void Awake()
         {
             presentation = GetComponent<UiUpgradeView>();
-            if (bossCueText != null) { bossCueText.enableAutoSizing = true; bossCueText.fontSizeMin = 16; bossCueText.fontSizeMax = 21; }
             if (session.IsExpedition) return;
             input.MenuChanged += ShowMenu;
             resumeButton.onClick.AddListener(() => input.SetMenuOpen(false));
@@ -135,28 +130,13 @@ namespace ContractSlayers
             if (session.TechniquePractice.HasValue && targetReady && (emitter == null || emitter.Mode == TrainingAttack.None))
                 trainingText.text = $"MUÑECO  {dummy.Health:0}/{dummy.MaxHealth:0}\n{dummy.LastDamage:0} daño · {dummy.LastPosture:0} postura";
             bossPostureBar.gameObject.SetActive(session.IsBossTrial);
-            bossCueText.gameObject.SetActive(session.IsBossTrial);
             if (session.IsBossTrial)
             {
                 dummyHealthBar.value = bossReady ? boss.Health / boss.MaxHealth : 0;
                 bossPostureBar.value = bossReady ? boss.Posture / boss.MaxPosture : 0;
                 trainingText.text = bossReady ? $"{boss.Definition.Boss.DisplayName}\nVIDA {boss.Health:0}/{boss.MaxHealth:0} · FASE {boss.Phase}\nPOSTURA {boss.Posture:0}/{boss.MaxPosture:0} · GRUPO {boss.ParticipantCount}" : "GUARDIÁN DE CENIZA";
-                bossCueText.text = bossReady ? boss.Cue + (boss.ConditionCue != "" ? "\n" + boss.ConditionCue : "") +
-                    (boss.AshPresent ? (boss.AshVisuallyActive ? "\nCENIZA ACTIVA · SAL DE LA FRANJA" : "\n¡CENIZA! · ABANDONA LA FRANJA") : "") +
-                    (boss.Target != null && boss.Target.IsValid ? "\nOBJETIVO: Cazador " + boss.Target.InputAuthority.PlayerId : "") : "";
                 if (bossReady) statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") +
                     (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · Intento {session.AttemptNumber}\nEncuentro único";
-                if (!session.IsExpedition && bossReady)
-                {
-                    if (observedBoss == boss && previousPhase != boss.Phase)
-                    {
-                        if (phaseEffect == null) phaseEffect = UiSurfaceEffect.Attach(bossCueText.rectTransform, "PhaseGlint");
-                        phaseEffect.Play(Effect.Shine, UiPalette.Gold);
-                    }
-                    observedBoss = boss;
-                    previousPhase = boss.Phase;
-                }
-                else observedBoss = null;
             }
         }
 

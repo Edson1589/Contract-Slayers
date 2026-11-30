@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using ContractSlayers;
 using Fusion;
-using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -122,12 +121,6 @@ namespace ContractSlayers.Editor
             line.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/03_Materials/Bosses/AshSignal.mat");
             line.useWorldSpace = true; line.widthMultiplier = .09f; line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; line.enabled = false; return line;
         }
-        private static TextMeshPro Label(Transform parent, string text, Vector3 position, float size)
-        {
-            var label = Child("StateCue", parent, position).gameObject.AddComponent<TextMeshPro>();
-            label.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
-            label.fontSize = size; label.alignment = TextAlignmentOptions.Center; label.rectTransform.sizeDelta = new Vector2(16, 1.5f); label.text = text; return label;
-        }
         private static void Enemy(MeleeHitbox box)
         {
             var settings = new SerializedObject(box); settings.FindProperty("team").enumValueIndex = (int)CombatTeam.Enemies; settings.ApplyModifiedPropertiesWithoutUndo();
@@ -170,7 +163,6 @@ namespace ContractSlayers.Editor
                 TrialSetup.Set(visual, "leftLeg", legs[0]); TrialSetup.Set(visual, "rightLeg", legs[1]);
                 TrialSetup.Set(visual, "core", core.GetComponent<Renderer>()); TrialSetup.Set(visual, "coreCover", cover);
                 TrialSetup.Set(visual, "warning", Line("AttackBoundary", root.transform)); TrialSetup.Set(visual, "innerFront", Line("InnerWaveFront", root.transform));
-                TrialSetup.Set(visual, "cue", Label(root.transform, "CENTINELA DEL MONOLITO", new Vector3(0, 5.7f, 0), 2.1f));
                 var audio = root.AddComponent<AudioSource>(); audio.playOnAwake = false; audio.volume = .35f; audio.spatialBlend = .4f; audio.maxDistance = 50;
                 TrialSetup.Set(visual, "audioSource", audio);
                 foreach (var pair in new[] { new[] { "windupCue", "Thrust" }, new[] { "waveCue", "Overhead" }, new[] { "impactCue", "Impact" }, new[] { "breakCue", "Break" } })
@@ -205,7 +197,6 @@ namespace ContractSlayers.Editor
                 context.ArenaGate.size = new Vector3(43.4f, 3, .3f); context.ArenaGate.enabled = false;
                 Box("MonolithEntryStripe", root, new Vector3(0, .04f, -14), new Vector3(43, .04f, .25f), "MutedGold", false);
                 foreach (int side in new[] { -1, 1 }) Box("MonolithEntryPost" + side, root, new Vector3(side * 6, 1.5f, -14), new Vector3(.5f, 3, .5f), "DarkIron");
-                Label(root, "CENTINELA DEL MONOLITO\nCruza el umbral", new Vector3(0, 3.8f, -14), 3).transform.rotation = Quaternion.Euler(0, 180, 0);
                 var light = Child("RuinsSun", root, Vector3.zero).gameObject.AddComponent<Light>(); light.type = LightType.Directional;
                 light.intensity = 1.5f; light.color = new Color(.9f, .94f, 1); light.transform.rotation = Quaternion.Euler(55, -30, 0);
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(.5f, .52f, .58f);

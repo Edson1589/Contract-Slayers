@@ -46,31 +46,6 @@ namespace ContractSlayers
             body != null && coreAnchor != null && leftFist != null && rightFist != null && leftFoot != null && rightFoot != null &&
             projectilePrefab != null && granitePrefab != null && fracturePrefab != null && armorPrefab != null && debrisPrefab != null;
 
-        internal static string Cue(BossController boss)
-        {
-            var state = boss.VisualState;
-            if (state == BossState.PhaseTransition) return "FASE II · NÚCLEO INESTABLE";
-            if (boss.MonolithCoreVisuallyExposed) return "NÚCLEO VULNERABLE · APUNTA AL PECHO";
-            if (state == BossState.Recovery && boss.Pattern == BossPattern.DoubleSlam && boss.Step == boss.StrikeCount - 1)
-                return "RECUPERACIÓN · CONTRAATACA";
-            if (state is not (BossState.Preparation or BossState.Attacking))
-                return boss.StoneArmored && (state is BossState.Idle or BossState.Approach) ? "ARMADURA PÉTREA · GOLPES PESADOS" :
-                    GuardianVisuals.Cue(state, boss.Pattern, boss.Step, boss.StrikeCount);
-
-            return boss.ActionPattern switch
-            {
-                BossPattern.MonolithThrow => "LANZAMIENTO DE MONOLITO · SAL DEL IMPACTO",
-                BossPattern.MonolithColumns => "COLUMNAS DEL MONOLITO · SAL DE LAS MARCAS",
-                BossPattern.CoreBeam => "RAYO DEL NÚCLEO · BUSCA COBERTURA",
-                BossPattern.LivingFragments => "FRAGMENTOS VIVIENTES · INTERCÉPTALOS",
-                BossPattern.EarthFracture => "FRACTURA TERRESTRE · SAL DE LAS GRIETAS",
-                BossPattern.StoneArmor => "ARMADURA PÉTREA · GOLPES PESADOS",
-                BossPattern.Punch when boss.Pattern is BossPattern.GraniteLine or BossPattern.GraniteSweep => "PUÑO DE GRANITO · SAL DE LA LÍNEA",
-                BossPattern.Stomp when boss.MonolithWaveArc < 360 => "PISOTÓN SECTORIAL · SAL DEL ABANICO",
-                _ => GuardianVisuals.Cue(state, boss.Pattern, boss.Step, boss.StrikeCount)
-            };
-        }
-
         private void LateUpdate()
         {
             if (boss == null || boss.Object == null || !boss.Object.IsValid || !boss.IsMonolith)

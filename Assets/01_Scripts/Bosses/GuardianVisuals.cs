@@ -1,4 +1,3 @@
-using TMPro;
 using UnityEngine;
 
 namespace ContractSlayers
@@ -15,7 +14,6 @@ namespace ContractSlayers
         [SerializeField] private Renderer core;
         [SerializeField] private LineRenderer warning;
         [SerializeField] private LineRenderer innerFront;
-        [SerializeField] private TMP_Text cue;
         [SerializeField] private AudioSource audioSource;
         [SerializeField] private AudioClip windupCue;
         [SerializeField] private AudioClip waveCue;
@@ -26,41 +24,6 @@ namespace ContractSlayers
         private BossState lastState;
         private int lastTick = -1;
         private int lastAttempt;
-
-        public static string Cue(BossState state, BossPattern pattern, int step, int count)
-        {
-            if (state == BossState.PhaseTransition) return "FASE II · DOS ONDAS · NÚCLEO";
-            if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
-            if (state == BossState.Dead) return "CENTINELA DERROTADO";
-            if (GuardianRules.CoreOpen(state, pattern, step, count)) return "[<>] NÚCLEO ABIERTO · CONTRAATACA";
-            if (state == BossState.Recovery) return step + 1 < count ? "PAUSA · PREPARA EL SIGUIENTE IMPACTO" : "RECUPERACIÓN · CONTRAATACA";
-            if (state == BossState.Attacking) return pattern == BossPattern.Stomp ? $"[O] ONDA {step + 1}/{count} · ATRAVIESA EL FRENTE" : "¡IMPACTO!";
-            if (state != BossState.Preparation) return "";
-            return pattern switch
-            {
-                BossPattern.Punch => "[V] PUÑETAZO LENTO · SAL DEL FRENTE",
-                BossPattern.Sweep => "[—] BARRIDO AMPLIO · REPOSICIÓNATE",
-                BossPattern.Stomp => $"[O] PISOTÓN {step + 1}/{count} · ESQUIVA LA ONDA",
-                BossPattern.DoubleSlam => $"[X] DOBLE MARTILLO {step + 1}/{count} · IMBLOQUEABLE",
-                _ => ""
-            };
-        }
-
-        public static string SovereignCue(BossState state, BossPattern sequence, int step, int phase = 2)
-        {
-            if (state == BossState.PhaseTransition) return phase == 3 ? "FASE III · DOS CADENAS · BUSCA LA APERTURA" : "FASE II · BARRIDO / PULSO / COLAPSO";
-            if (state == BossState.Dead) return "SOBERANO DERROTADO";
-            if (state == BossState.Staggered) return "POSTURA ROTA · ¡CASTIGA!";
-            bool chain = LaterBossRules.IsRoyalChain(sequence);
-            int count = LaterBossRules.Strikes(sequence);
-            if (chain && state == BossState.Recovery && step == count - 1) return "[<>] NÚCLEO REAL ABIERTO · CONTRAATACA";
-            if (state == BossState.Recovery) return step + 1 < count ? $"PAUSA {step + 1}/{count} · AÚN NO TERMINA" : "RECUPERACIÓN · CONTRAATACA";
-            if (state != BossState.Preparation && state != BossState.Attacking) return "";
-            var action = LaterBossRules.ActionPattern(sequence, step);
-            string name = action == BossPattern.Stomp ? "[O] PULSO · IMBLOQUEABLE" : action == BossPattern.DoubleSlam ? "[X] COLAPSO · CORREDOR LATERAL" :
-                action == BossPattern.Punch ? (step == 1 ? "[!] SEGUNDO IMPACTO · IMBLOQUEABLE" : "[V] IMPACTO FRONTAL") : "[—] BARRIDO DE TRONO";
-            return $"{name} {step + 1}/{count}" + (state == BossState.Attacking ? " · ¡IMPACTO!" : chain ? " · RESERVA UNA ESQUIVA" : " · PREPÁRATE");
-        }
 
         private void Awake() => TryGetComponent(out monolithMarkers);
 
@@ -76,8 +39,6 @@ namespace ContractSlayers
             ApplyPose(state, boss.ActionPattern, boss.Step, Mathf.Clamp01(seconds / timing.Windup),
                 Mathf.Clamp01((seconds - timing.Windup) / timing.Active), exposed, seconds, shutterOpen);
             DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, elapsed, boss.Runner.DeltaTime, boss.Step);
-            cue.text = boss.Cue;
-            if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
             if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
             if (lastState != state || lastTick != boss.StartedTick)
             {

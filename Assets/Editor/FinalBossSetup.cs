@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using ContractSlayers;
 using Fusion;
-using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -135,7 +134,6 @@ namespace ContractSlayers.Editor
                 {
                     for (int i = -1; i <= 1; i++) Part("CrownStone" + i, body, new Vector3(i * .55f, 5.15f + (i == 0 ? .25f : 0), 0),
                         new Vector3(.3f, i == 0 ? 1 : .7f, .4f), gold);
-                    root.GetComponentInChildren<TMP_Text>().transform.localPosition = new Vector3(0, 6.1f, 0);
                 }
                 else
                 {
@@ -144,10 +142,8 @@ namespace ContractSlayers.Editor
                     var visual = root.GetComponent<BossVisuals>();
                     TrialSetup.Set(visual, "heavyCue", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/06_Audio/SFX/AshGuardian/Break.wav"));
                     TrialSetup.Set(visual, "normalCue", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/06_Audio/SFX/AshGuardian/Thrust.wav"));
-                    root.GetComponentInChildren<TMP_Text>().rectTransform.sizeDelta = new Vector2(16, 1.5f);
                 }
                 root.GetComponent<AudioSource>().pitch = royal ? .8f : .7f;
-                root.GetComponentInChildren<TMP_Text>().text = data.Boss.DisplayName.ToUpperInvariant();
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
                 new Fusion.Editor.NetworkObjectBakerEditTime().Bake(prefab); AssetDatabase.SetLabels(prefab, new[] { "FusionPrefab" });
             }
@@ -165,7 +161,6 @@ namespace ContractSlayers.Editor
                 string name = royal ? "RoyalArenaContext" : "CryptArenaContext";
                 if (context.name == name) return;
                 context.name = name; context.BossSpawn.name = royal ? "SovereignSpawn" : "ExecutionerSpawn";
-                var label = context.GetComponentInChildren<TMP_Text>(); label.text = (royal ? "SOBERANO DE LA RUINA" : "VERDUGO DE LA CRIPTA") + "\nCruza el umbral";
                 var light = context.GetComponentInChildren<Light>(); light.color = royal ? new Color(1, .88f, .7f) : new Color(.75f, .85f, 1);
                 light.intensity = 1.5f;
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;

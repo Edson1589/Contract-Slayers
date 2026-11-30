@@ -138,9 +138,6 @@ namespace ContractSlayers.Editor
             Check(Defend(charged, false).Outcome == DamageOutcome.Parried && Defend(rush.Attack, false).Outcome == DamageOutcome.Parried &&
                 Defend(blast.Attack, false).Outcome == DamageOutcome.Hit && Defend(blast.Attack, true).Outcome == DamageOutcome.Evaded,
                 "Both thrusts and rush accept parry; blast only respects invulnerability.");
-            foreach (var move in ash.Moves)
-                Check(!string.IsNullOrWhiteSpace(BossVisuals.Cue(BossState.Preparation, move.Pattern, 0, 2, 1)),
-                    "Every committed move needs a cue independent of color.");
             for (int count = 1; count <= 3; count++)
             {
                 foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
@@ -152,7 +149,7 @@ namespace ContractSlayers.Editor
                         int start = CombatRules.Ticks(timing.Windup, delta);
                         Check(CombatRules.Window(timing, start - 1, delta) == ActionWindow.Windup &&
                             CombatRules.Window(timing, start, delta) == ActionWindow.Active, "No damage before the cue ends.");
-                        Check(step + 1 < count ? recovery == 0 : recovery >= .9f, "Only the announced closing strike opens a punish window.");
+                        Check(step + 1 < count ? recovery == 0 : recovery >= .9f, "Only the closing strike opens a punish window.");
                         if (step == 0) continue;
                         float gap = (CombatRules.Ticks(data.Combo[step - 1].Timing.Active, delta) + start) * delta;
                         float intended = step == 1 ? .45f : .82f;
@@ -164,9 +161,6 @@ namespace ContractSlayers.Editor
             Check(!wave.Active(9) && wave.Active(10) && wave.Active(13) && !wave.Active(14) &&
                 wave.Position(9) == wave.Origin && wave.Position(10) == Vector3.forward * 2 && wave.Position(13) == wave.Destination,
                 "A travelling volume sweeps from the origin on the first active tick and reaches its destination exactly.");
-            Check(BossVisuals.Cue(BossState.Preparation, BossPattern.Combo, 2, 2, 3).Contains("CODO ALTO") &&
-                !BossVisuals.Cue(BossState.Recovery, BossPattern.Combo, 1, 2, 3).Contains("CONTRAATACA") &&
-                BossVisuals.Cue(BossState.Recovery, BossPattern.Combo, 1, 2, 2).Contains("CONTRAATACA"), "Short and extended closures must have different cues.");
             int tick = -1, stage = 0;
             Check(BossVisuals.AcceptCue(BossState.Preparation, 100, ref tick, ref stage) &&
                 !BossVisuals.AcceptCue(BossState.Preparation, 100, ref tick, ref stage) &&
@@ -214,7 +208,7 @@ namespace ContractSlayers.Editor
             var shader = ((Material)presentation.FindProperty("groundMaterial").objectReferenceValue).shader;
             Check(shader != null && shader.isSupported && !ShaderUtil.ShaderHasError(shader), "Elemental telegraph shader must compile.");
             CheckEffectAssets(presentation);
-            foreach (string name in new[] { "weaponFlash", "attackLine", "ashLine", "ashSurface", "cue", "normalCue", "thrustCue", "heavyCue", "impactCue", "breakCue" })
+            foreach (string name in new[] { "weaponFlash", "attackLine", "ashLine", "ashSurface", "normalCue", "thrustCue", "heavyCue", "impactCue", "breakCue" })
                 Check(visual.FindProperty(name).objectReferenceValue != null, "Missing presentation binding: " + name);
             CheckBladeFire(presentation, visual.FindProperty("weaponFlash").objectReferenceValue as SkinnedMeshRenderer);
             var animator = visual.FindProperty("animator").objectReferenceValue as Animator;

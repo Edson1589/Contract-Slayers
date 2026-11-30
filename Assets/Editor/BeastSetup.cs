@@ -3,7 +3,6 @@ using System.IO;
 using System.Linq;
 using ContractSlayers;
 using Fusion;
-using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -190,10 +189,6 @@ namespace ContractSlayers.Editor
                 TrialSetup.Set(visuals, "direction", Line("ChargeArrow", root.transform));
                 var fields = new SerializedObject(visuals); var array = fields.FindProperty("legs"); array.arraySize = legs.Length;
                 for (int i = 0; i < legs.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = legs[i]; fields.ApplyModifiedPropertiesWithoutUndo();
-                var text = Child("StateCue", root.transform, new Vector3(0, 3.5f, 0)).gameObject.AddComponent<TextMeshPro>();
-                text.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
-                text.fontSize = 2.2f; text.alignment = TextAlignmentOptions.Center; text.rectTransform.sizeDelta = new Vector2(12, 1); text.text = "COLMILLO DEL BREZAL";
-                TrialSetup.Set(visuals, "cue", text);
                 var audio = root.AddComponent<AudioSource>(); audio.playOnAwake = false; audio.volume = .3f; audio.spatialBlend = .4f; audio.maxDistance = 45;
                 TrialSetup.Set(visuals, "audioSource", audio);
                 string folder = "Assets/06_Audio/SFX/AshGuardian/";
@@ -254,10 +249,6 @@ namespace ContractSlayers.Editor
                         Box("RuinedStone" + side + "_" + i, root, new Vector3(side * 20.5f, .25f, -10 + i * 7), new Vector3(1.4f, .5f, 1.2f), "DarkIron");
                     }
                 }
-                var title = Child("EntranceSign", root, new Vector3(0, 3.7f, -19)).gameObject.AddComponent<TextMeshPro>();
-                title.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
-                title.fontSize = 3; title.alignment = TextAlignmentOptions.Center; title.rectTransform.sizeDelta = new Vector2(14, 1.5f);
-                title.text = "COLMILLO DEL BREZAL\nCruza el umbral"; title.transform.rotation = Quaternion.Euler(0, 180, 0);
                 var light = Child("HeathSun", root, Vector3.zero).gameObject.AddComponent<Light>(); light.type = LightType.Directional;
                 light.intensity = 1.5f; light.color = new Color(.9f, .96f, .86f); light.transform.rotation = Quaternion.Euler(55, -30, 0);
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(.5f, .55f, .5f);
