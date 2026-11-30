@@ -74,6 +74,13 @@ namespace ContractSlayers
             bool ashTelegraph = ashEffects != null && ashEffects.isActiveAndEnabled && ashEffects.IsConfigured && weaponFlash != null;
             attackLine.enabled = !ashTelegraph && boss.InSequence && state != BossState.Recovery && (!boss.IsAshGuardian ||
                 boss.ActionPattern is BossPattern.Combo or BossPattern.Thrust or BossPattern.ChargedThrust or BossPattern.Overhead);
+            if (boss.IsExecutioner)
+            {
+                float firstBeat = boss.Definition.Overhead.Timing.Windup;
+                bool feintBeat = boss.Pattern == BossPattern.CryptFeint && boss.Step == 0 && elapsed >= firstBeat && elapsed < firstBeat + .22f;
+                if (boss.CryptCasting || boss.CryptVanished || boss.Pattern == BossPattern.CryptSentence || feintBeat)
+                    attackLine.enabled = false;
+            }
             if (attackLine.enabled) DrawAttack(boss.Attack, boss.ActionPattern, color);
             DrawAsh(boss.AshPresent, boss.AshVisuallyActive, boss.AshCenter, boss.AshRotation);
             if (lastAttempt != boss.Attempt) { audioSource.Stop(); lastTick = -1; lastCueStage = 0; lastAttempt = boss.Attempt; }
@@ -144,6 +151,7 @@ namespace ContractSlayers
             }
             previousHealth = boss.Health;
             string name = AnimationName(state, boss.ActionPattern, boss.Step, boss.Difficulty == 2 && boss.StrikeCount == 3);
+            if (boss.IsExecutioner && boss.CryptCasting && boss.InSequence) name = "Idle";
             if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Sweep && boss.InSequence) name = "Slash2";
             if (boss.IsAshGuardian && state == BossState.Approach && boss.AshStrafeDirection != 0)
                 name = boss.AshStrafeDirection < 0 ? "CombatLeft" : "CombatRight";

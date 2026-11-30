@@ -7,7 +7,8 @@ namespace ContractSlayers
         ChargedThrust, AshCut, AshEruption, BurningRush, AshBlast, BurningTrail,
         Thorns, PackCall, QuillRain, TrappingRoots, PredatorStalk, SavageRend,
         GraniteLine, SectorStomp, MonolithThrow, MonolithColumns, CoreBeam, LivingFragments, EarthFracture,
-        StoneArmor, GraniteSweep, StompFracture }
+        StoneArmor, GraniteSweep, StompFracture, CryptLegion, CryptStep, CryptEchoes, CryptSouls, CryptHands,
+        CryptSentence, CryptCircle, CryptWave, CryptFeint, CryptReplay, CryptRiposte }
     public enum BossFamily { Humanoid, Quadruped, Guardian }
     public enum BossVariant { Standard, Executioner, Sovereign }
 
@@ -108,6 +109,7 @@ namespace ContractSlayers
         [Min(.1f)] public float CoreReach = 4.8f;
         public MonolithCombat Monolith = new MonolithCombat();
         [Header("Later family variants")]
+        public CryptCombat Crypt = new CryptCombat();
         [Min(.1f)] public float ExecutionLinkRecovery = .75f;
         public AttackDefinition SecondPunch = Strike(38, 5.2f, 75, 1.05f, .22f, 2f);
         [Min(.1f)] public float PairLinkRecovery = .55f;
@@ -116,9 +118,20 @@ namespace ContractSlayers
 
         public BossPattern ActionPattern(BossPattern pattern, int step) =>
             IsMonolith ? MonolithCombat.Action(pattern, step) :
+            Variant == BossVariant.Executioner ? CryptCombat.Action(pattern, step) :
             pattern == BossPattern.BurningRush && step == 1 ? BossPattern.Overhead :
             pattern == BossPattern.PredatorStalk && step > 0 ? BossPattern.Leap : LaterBossRules.ActionPattern(pattern, step);
-        public AttackDefinition Attack(BossPattern pattern, int step) => IsMonolith && pattern == BossPattern.Stomp && step == 1 ? SecondPulse :
+        public AttackDefinition Attack(BossPattern pattern, int step) => pattern switch
+        {
+            BossPattern.CryptStep => Crypt.StepThrust,
+            BossPattern.CryptFeint when step == 0 => Crypt.Feint,
+            BossPattern.CryptSentence => Crypt.Sentence,
+            BossPattern.CryptLegion or BossPattern.CryptEchoes or BossPattern.CryptSouls or
+                BossPattern.CryptHands or BossPattern.CryptCircle => Crypt.Cast,
+            _ => FamilyAttack(pattern, step)
+        };
+
+        private AttackDefinition FamilyAttack(BossPattern pattern, int step) => IsMonolith && pattern == BossPattern.Stomp && step == 1 ? SecondPulse :
             (pattern == BossPattern.FrontalPair || pattern == BossPattern.RoyalAreaChain) && step == 1 ? SecondPunch : ActionPattern(pattern, step) switch
         {
             BossPattern.Punch => Punch, BossPattern.Sweep => Sweep, BossPattern.Stomp => Stomp, BossPattern.DoubleSlam => DoubleSlam,
@@ -139,7 +152,8 @@ namespace ContractSlayers
             Variant == BossVariant.Sovereign ? LaterBossRules.Strikes(pattern) :
             Family == BossFamily.Quadruped ? (pattern == BossPattern.Bite || pattern == BossPattern.Charge && phase == 2 ? 2 : 1) :
             LaterBossRules.IsRoyalChain(pattern) ? 3 :
-            pattern == BossPattern.Execution ? (phase == 2 ? 2 : 1) :
+            pattern == BossPattern.CryptRiposte ? 2 :
+            CryptCombat.DescendingChain(pattern) ? (phase == 2 ? 2 : 1) :
             pattern == BossPattern.FrontalPair || pattern == BossPattern.DoubleSlam ? 2 :
             pattern == BossPattern.Combo && Variant == BossVariant.Executioner ? 1 :
             pattern == BossPattern.Stomp && Variant == BossVariant.Sovereign ? 1 :
@@ -154,7 +168,8 @@ namespace ContractSlayers
             IsMonolith && pattern == BossPattern.Stomp ? (phase == 2 ? (step == 0 ? 0 : 1.45f) : 1.25f) :
             Family == BossFamily.Quadruped ? BeastRules.Recovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
             (LaterBossRules.IsRoyalChain(pattern) ? (step == 2 ? RoyalCoreRecovery : RoyalLinkRecovery) :
-                pattern == BossPattern.Execution && step == 0 && phase == 2 ? ExecutionLinkRecovery :
+                CryptCombat.DescendingChain(pattern) && step == 0 && phase == 2 ? ExecutionLinkRecovery :
+                pattern == BossPattern.CryptRiposte && step == 0 ? ExecutionLinkRecovery :
                 pattern == BossPattern.FrontalPair && step == 0 ? PairLinkRecovery :
                 pattern == BossPattern.Stomp && step + 1 < Strikes(pattern, phase, difficulty) ? PulseLinkRecovery :
                 pattern == BossPattern.DoubleSlam && step == 0 ? SlamLinkRecovery :

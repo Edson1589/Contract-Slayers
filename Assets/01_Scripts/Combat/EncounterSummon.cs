@@ -19,6 +19,7 @@ namespace ContractSlayers
         [SerializeField] private Renderer visualBody;
         [SerializeField] private bool returnsToOwner;
         [Networked] private NetworkObject Owner { get; set; }
+        [Networked] internal NetworkId LinkedFocus { get; private set; }
         [Networked] private NetworkObject Target { get; set; }
         [Networked] private TickTimer Lifetime { get; set; }
         [Networked] private TickTimer Cooldown { get; set; }
@@ -35,9 +36,28 @@ namespace ContractSlayers
         internal int VisualStartTick => CreatedTick;
         internal Renderer VisualBody => visualBody;
 
-        public void Initialize(NetworkRunner runner, NetworkObject owner, int ordinal, float lifetime, float attackDelay)
+        private BossController OwnerBoss => Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss) ? boss : null;
+        private bool CircleBuff(BossController boss) => boss != null && boss.IsExecutioner && boss.CryptSummonLinked(LinkedFocus);
+        public override float OutgoingDamageMultiplier
         {
-            Owner = owner; Ordinal = ordinal;
+            get
+            {
+                var boss = OwnerBoss;
+                return CircleBuff(boss) ? boss.Crypt.LinkedDamage : 1;
+            }
+        }
+
+        protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack, bool weakPoint)
+        {
+            var boss = OwnerBoss;
+            return CircleBuff(boss) ? new HitResolution(DamageOutcome.Hit, attack.Damage * boss.Crypt.LinkedIncomingDamage,
+                postureContribution: attack.PostureContribution) : base.ResolveHit(source, attack, weakPoint);
+        }
+
+        public void Initialize(NetworkRunner runner, NetworkObject owner, int ordinal, float lifetime, float attackDelay,
+            NetworkId linkedFocus = default)
+        {
+            Owner = owner; Ordinal = ordinal; LinkedFocus = linkedFocus;
             CreatedTick = runner.Tick.Raw;
             Lifetime = TickTimer.CreateFromSeconds(runner, lifetime);
             Cooldown = TickTimer.CreateFromSeconds(runner, attackDelay);
@@ -63,12 +83,13 @@ namespace ContractSlayers
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority) return;
+            var owner = OwnerBoss;
             if (Health <= 0 || Lifetime.ExpiredOrNotRunning(Runner) || Owner == null || !Owner.IsValid)
             {
-                if (Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss))
+                if (owner != null)
                 {
-                    if (!returnsToOwner) boss.RecordBeastSummonExit(Object.Id, transform.position, Health <= 0);
-                    else if (boss.IsMonolith) boss.RecordMonolithFragmentExit(Object.Id, transform.position, true);
+                    if (!returnsToOwner && owner.IsBeast) owner.RecordBeastSummonExit(Object.Id, transform.position, Health <= 0);
+                    else if (returnsToOwner && owner.IsMonolith) owner.RecordMonolithFragmentExit(Object.Id, transform.position, true);
                 }
                 Runner.Despawn(Object);
                 return;
@@ -98,7 +119,8 @@ namespace ContractSlayers
             if (distance <= attack.Range * .86f)
             {
                 if (Cooldown.ExpiredOrNotRunning(Runner) && CombatRules.InArc(transform.forward, offset, 40) &&
-                    !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up))
+                    !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up) &&
+                    (owner == null || !owner.IsExecutioner || owner.ReserveCryptSummonAttack(attack.Timing)))
                 {
                     Striking = true;
                     AttackTick = Runner.Tick.Raw;
@@ -107,9 +129,16 @@ namespace ContractSlayers
                 return;
             }
             Vector3 forward = offset / distance;
-            float stride = Mathf.Min(moveSpeed * Runner.DeltaTime, distance - attack.Range * .8f);
+            float speed = CircleBuff(owner) ? moveSpeed * owner.Crypt.LinkedSpeed : moveSpeed;
+            float stride = Mathf.Min(speed * Runner.DeltaTime, distance - attack.Range * .8f);
             float direct = ClearTravel(forward, stride);
-            if (direct >= stride * .5f) transform.position += forward * direct;
+            bool clearApproach = direct >= stride * .5f;
+            if (owner != null && owner.IsExecutioner)
+            {
+                float lookAhead = Mathf.Min(distance - attack.Range * .8f, 1.45f);
+                clearApproach = ClearTravel(forward, lookAhead) >= lookAhead * .75f;
+            }
+            if (clearApproach) transform.position += forward * direct;
             else
             {
                 Vector3 side = Vector3.Cross(Vector3.up, forward) * (Ordinal % 2 == 0 ? 1 : -1);

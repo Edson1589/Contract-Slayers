@@ -92,6 +92,108 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &1919725895058966409
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6913409564964406031}
+  - component: {fileID: 7027476631882447093}
+  m_Layer: 0
+  m_Name: Crypt damage 2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6913409564964406031
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1919725895058966409}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 362309196255654544}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7027476631882447093
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1919725895058966409}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
+--- !u!1 &2591963216790247963
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4799918739139745183}
+  - component: {fileID: 7076206054284414005}
+  m_Layer: 0
+  m_Name: Crypt damage 3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4799918739139745183
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2591963216790247963}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 362309196255654544}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7076206054284414005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2591963216790247963}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
 --- !u!1 &2649652290544650940
 GameObject:
   m_ObjectHideFlags: 0
@@ -182,6 +284,57 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &6155534717650556799
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3560592287732790366}
+  - component: {fileID: 1711411338052113571}
+  m_Layer: 0
+  m_Name: Crypt damage 1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3560592287732790366
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6155534717650556799}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 362309196255654544}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1711411338052113571
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6155534717650556799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
 --- !u!1 &6581649232540059094
 GameObject:
   m_ObjectHideFlags: 0
@@ -381,9 +534,29 @@ PrefabInstance:
       value:
       objectReference: {fileID: 5670257239258471821}
     - target: {fileID: 2495013947344342307, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: cryptBody
+      value:
+      objectReference: {fileID: 1986732376558237323}
+    - target: {fileID: 2495013947344342307, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: definition
       value:
       objectReference: {fileID: 11400000, guid: c9645a17274489e47afb43ff2221206d, type: 2}
+    - target: {fileID: 2495013947344342307, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: cryptHitboxes.Array.size
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 2495013947344342307, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: 'cryptHitboxes.Array.data[0]'
+      value:
+      objectReference: {fileID: 1711411338052113571}
+    - target: {fileID: 2495013947344342307, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: 'cryptHitboxes.Array.data[1]'
+      value:
+      objectReference: {fileID: 7027476631882447093}
+    - target: {fileID: 2495013947344342307, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: 'cryptHitboxes.Array.data[2]'
+      value:
+      objectReference: {fileID: 7076206054284414005}
     - target: {fileID: 2672188790475538284, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: m_Enabled
       value: 0
@@ -408,6 +581,22 @@ PrefabInstance:
       propertyPath: SortKey
       value: 3408740036
       objectReference: {fileID: 0}
+    - target: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: NetworkedBehaviours.Array.size
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[5]'
+      value:
+      objectReference: {fileID: 1711411338052113571}
+    - target: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[6]'
+      value:
+      objectReference: {fileID: 7027476631882447093}
+    - target: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[7]'
+      value:
+      objectReference: {fileID: 7076206054284414005}
     - target: {fileID: 5647457594503783182, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: m_IsActive
       value: 1
@@ -526,14 +715,66 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 9025838672864055650, guid: ea1350338002c2e42b07973972184c40, type: 3}
       insertIndex: -1
       addedObject: {fileID: 5670257239258471821}
+    - targetCorrespondingSourceObject: {fileID: 9025838672864055650, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3560592287732790366}
+    - targetCorrespondingSourceObject: {fileID: 9025838672864055650, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6913409564964406031}
+    - targetCorrespondingSourceObject: {fileID: 9025838672864055650, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4799918739139745183}
     - targetCorrespondingSourceObject: {fileID: 5499544876831348578, guid: ea1350338002c2e42b07973972184c40, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2006647067007364337}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 7314599325036935399, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7255759230365008690}
   m_SourcePrefab: {fileID: 100100000, guid: ea1350338002c2e42b07973972184c40, type: 3}
 --- !u!4 &362309196255654544 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 9025838672864055650, guid: ea1350338002c2e42b07973972184c40, type: 3}
+  m_PrefabInstance: {fileID: 8666357491571319794}
+  m_PrefabAsset: {fileID: 0}
+--- !u!136 &1986732376558237323 stripped
+CapsuleCollider:
+  m_CorrespondingSourceObject: {fileID: 7194320818806068601, guid: ea1350338002c2e42b07973972184c40, type: 3}
+  m_PrefabInstance: {fileID: 8666357491571319794}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &2145889820239731477 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 7314599325036935399, guid: ea1350338002c2e42b07973972184c40, type: 3}
+  m_PrefabInstance: {fileID: 8666357491571319794}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &7255759230365008690
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2145889820239731477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 44c534875b70fca40ae73d632fcaf3fe, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.CryptMarkers
+  boss: {fileID: 6549649821617991377}
+  body:
+  - {fileID: 2796513882254416147}
+  - {fileID: 4962747488792149698}
+  - {fileID: 5605989463719850101}
+  warningMaterial: {fileID: 2100000, guid: e3e21bcc8de1a5e48a2213b6e613d2d1, type: 2}
+  echo: {fileID: 3702226876141190078, guid: c1d3dee7c6685014192d241f7b2f5a05, type: 3}
+  soul: {fileID: 2069547900015210098, guid: e06e1abdf9833cd4cbb07e7b2b9e2dc8, type: 3}
+  hands:
+  - {fileID: 9217542092314309017, guid: 60da10182b792ee4da44a77543d09ca8, type: 3}
+  - {fileID: 885392694400622958, guid: bd321fc2096d28f4c8372e2a8bf4bd61, type: 3}
+  - {fileID: 2158494864476077175, guid: ff1b6135641e5504b8bedf63ad45ead9, type: 3}
+  debris: {fileID: 7027964243602008543, guid: 9d69253acb516254fabe674d07a745eb, type: 3}
+--- !u!137 &2796513882254416147 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 6812293360269556449, guid: ea1350338002c2e42b07973972184c40, type: 3}
   m_PrefabInstance: {fileID: 8666357491571319794}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &3753566488913343632 stripped
@@ -541,6 +782,22 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 5499544876831348578, guid: ea1350338002c2e42b07973972184c40, type: 3}
   m_PrefabInstance: {fileID: 8666357491571319794}
   m_PrefabAsset: {fileID: 0}
+--- !u!137 &5605989463719850101 stripped
+SkinnedMeshRenderer:
+  m_CorrespondingSourceObject: {fileID: 3857737219049378695, guid: ea1350338002c2e42b07973972184c40, type: 3}
+  m_PrefabInstance: {fileID: 8666357491571319794}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6549649821617991377 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2495013947344342307, guid: ea1350338002c2e42b07973972184c40, type: 3}
+  m_PrefabInstance: {fileID: 8666357491571319794}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2145889820239731477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5de28efd6bbd59241b811e7122186953, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossController
 --- !u!95 &7760025973899132988 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 1437827759206785998, guid: ea1350338002c2e42b07973972184c40, type: 3}
