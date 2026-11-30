@@ -277,7 +277,7 @@ MonoBehaviour:
     PostureContribution: 0
     Range: 4.6
     Arc: 65
-    Parryable: 0
+    Parryable: 1
     Unblockable: 0
     IsArea: 0
   Sweep:
@@ -352,6 +352,194 @@ MonoBehaviour:
   CoreDamageMultiplier: 1
   CoreArc: 120
   CoreReach: 4.8
+  Monolith:
+    Moves:
+    - Pattern: 7
+      Weight: 5
+      Cooldown: 3
+    - Pattern: 8
+      Weight: 4
+      Cooldown: 4.5
+    - Pattern: 9
+      Weight: 4
+      Cooldown: 9
+    - Pattern: 10
+      Weight: 4
+      Cooldown: 10
+    - Pattern: 27
+      Weight: 4
+      Cooldown: 7
+    - Pattern: 28
+      Weight: 4
+      Cooldown: 7
+    - Pattern: 29
+      Weight: 8
+      Cooldown: 8
+    - Pattern: 30
+      Weight: 6
+      Cooldown: 13
+    - Pattern: 31
+      Weight: 6
+      Cooldown: 16
+    - Pattern: 32
+      Weight: 7
+      Cooldown: 20
+    - Pattern: 33
+      Weight: 5
+      Cooldown: 10
+    - Pattern: 34
+      Weight: 3
+      Cooldown: 23
+    Throw:
+      Timing:
+        Windup: 2.05
+        Active: 0.2
+        Recovery: 1.65
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 27
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 2.65
+      Arc: 360
+      Parryable: 1
+      Unblockable: 1
+      IsArea: 1
+    Columns:
+      Timing:
+        Windup: 1.65
+        Active: 0.18
+        Recovery: 1.65
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 22
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 1.18
+      Arc: 360
+      Parryable: 1
+      Unblockable: 1
+      IsArea: 1
+    Beam:
+      Timing:
+        Windup: 1.6
+        Active: 1.95
+        Recovery: 2.6
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 32
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 17
+      Arc: 360
+      Parryable: 1
+      Unblockable: 1
+      IsArea: 1
+    Fragments:
+      Timing:
+        Windup: 1.5
+        Active: 0.13
+        Recovery: 1.15
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 0
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 0
+      Arc: 360
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 1
+    Fracture:
+      Timing:
+        Windup: 1.35
+        Active: 0.24
+        Recovery: 1.8
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 26
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 8
+      Arc: 360
+      Parryable: 1
+      Unblockable: 1
+      IsArea: 1
+    Armor:
+      Timing:
+        Windup: 1.3
+        Active: 0.12
+        Recovery: 1.25
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 0
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 0
+      Arc: 360
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 1
+    GraniteRock:
+      Timing:
+        Windup: 0.85
+        Active: 0.16
+        Recovery: 0.48
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 21
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 0.85
+      Arc: 360
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 1
+    Pause: 0.45
+    ThrowMinDistance: 6
+    ThrowMaxDistance: 18
+    ThrowFlight: 0.85
+    ThrowHeight: 3.2
+    MaxPillars: 4
+    PillarLifetime: 20
+    PillarSpacing: 5
+    PillarClearance: 3.15
+    DebrisLifetime: 2.2
+    BeamHalfWidth: 0.66
+    BeamMinDistance: 2.65
+    BeamHalfArc: 53
+    SectorArc: 132
+    FractureWidth: 1.2
+    GraniteCount: 4
+    GraniteSpacing: 1.65
+    GraniteInterval: 0.13
+    ArmorDuration: 8
+    ArmorResistance: 41
+    ArmoredDamageMultiplier: 0.6
+    HeavyArmorBonus: 10
+    CoreDamageMultiplier: 1.45
+    CorePostureMultiplier: 1.55
+    CoreExposureDuration: 2.25
+    PhaseTwoGraniteSweepChance: 0.55
+    PhaseTwoStompFractureChance: 0.65
+    PhaseTwoColumnWeight: 2
+    PhaseTwoColumnCooldownMultiplier: 0.72
+    FragmentPrefab: {fileID: 1580498798321590344, guid: 188c25d9cb95e21448c0577336efe311, type: 3}
+    MaxFragments: 3
+    FragmentLifetime: 10
+    FragmentHealthFraction: 0.03
+    FragmentCastThreshold: 0.24
+    Pillars:
+    - {fileID: 4145028994523132586, guid: a4ee9354aeb9fa0429e23db5f289f195, type: 3}
+    - {fileID: 7933410949623412492, guid: ab2d0f1d4588f994c9cbc9949fdff68f, type: 3}
+    - {fileID: 7161403633374542250, guid: 8701e49ee4d910241bcf3527ce02b798, type: 3}
   ExecutionLinkRecovery: 0.75
   SecondPunch:
     Timing:

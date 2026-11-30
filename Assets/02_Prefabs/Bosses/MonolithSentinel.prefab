@@ -1776,6 +1776,59 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 2597117817698107259}
   m_maskType: 0
+--- !u!1 &5031229982887254777
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 5315402433661253216}
+  - component: {fileID: 4110463655505499360}
+  m_Layer: 2
+  m_Name: Core Hurtbox
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &5315402433661253216
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5031229982887254777}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1312139539096053588}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &4110463655505499360
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5031229982887254777}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 0
+  serializedVersion: 3
+  m_Size: {x: 0.82, y: 0.93, z: 0.76}
+  m_Center: {x: 0, y: 2.31, z: 1.48}
 --- !u!1 &5313677761967439011
 GameObject:
   m_ObjectHideFlags: 0
@@ -2029,6 +2082,7 @@ GameObject:
   - component: {fileID: 6252830481388844525}
   - component: {fileID: 8363260031867126687}
   - component: {fileID: 542945079547545403}
+  - component: {fileID: 3978638963392047329}
   m_Layer: 2
   m_Name: MonolithSentinel
   m_TagString: Untagged
@@ -2063,6 +2117,7 @@ Transform:
   - {fileID: 5096934012772819753}
   - {fileID: 7796049886076876190}
   - {fileID: 7298474675194616003}
+  - {fileID: 5315402433661253216}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8828972994194139235
@@ -2213,14 +2268,26 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossController
   _Health: 0
   _LastOutcome: 0
+  _AshVolumeCount: 0
+  _AshHeat: 0
+  _AshRushParried: 0
+  _AshStrafeDirection: 0
+  _AshHeavyImpactTick: 0
   _MotionOrigin: {x: 0, y: 0, z: 0}
   _MotionDestination: {x: 0, y: 0, z: 0}
   _MotionRotation: {x: 0, y: 0, z: 0, w: 0}
+  _BeastCollisionStunned:
+    RawValue: 0
+  _BeastFuryStartedTick: 0
+  _BeastHazardCount: 0
   terrainHitbox: {fileID: 407173365296570553}
   _SelectedCondition: 0
   _ActiveCondition: 0
   _TerrainMask: 0
   _TerrainStartedTick: 0
+  monolithCore: {fileID: 4110463655505499360}
+  _MonolithHazardCount: 0
+  _MonolithBeamEnd: {x: 0, y: 0, z: 0}
   definition: {fileID: 11400000, guid: 5b1667decc1f2da44b6ae2580e3d6199, type: 2}
   hitbox: {fileID: 591526437364944903}
   ashHitbox: {fileID: 281038637207853543}
@@ -2410,6 +2477,25 @@ MonoBehaviour:
   - {fileID: 2499905313798256543}
   - {fileID: 9153078359383267303}
   - {fileID: 971886934865865128}
+--- !u!114 &3978638963392047329
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5541871660495688894}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fae13cfde09a44f49845fb376dbca0a8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MonolithMarkers
+  boss: {fileID: 4444633469515911910}
+  signal: {fileID: 2100000, guid: e3e21bcc8de1a5e48a2213b6e613d2d1, type: 2}
+  projectilePrefab: {fileID: 825240949086914487, guid: 001b3ac3917e30847986e530d5e654d1, type: 3}
+  granitePrefab: {fileID: 3992027678992187779, guid: c97c3872702ffd148bd79803d13903d4, type: 3}
+  fracturePrefab: {fileID: 1161632523359555979, guid: e29f964fffbf2d14ea36f0c7338c0c8c, type: 3}
+  armorPrefab: {fileID: 6593409855619189775, guid: 8cb82a1dfac4cbb4db7923884889ea80, type: 3}
+  debrisPrefab: {fileID: 3051039245659438336, guid: 312d12a4dfe567f41a624e427eca245c, type: 3}
 --- !u!1 &5643252706097687570
 GameObject:
   m_ObjectHideFlags: 0

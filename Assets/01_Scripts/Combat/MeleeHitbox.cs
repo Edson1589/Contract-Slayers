@@ -43,19 +43,23 @@ namespace ContractSlayers
             ResolveTargets(attack, false, Vector2.zero, true, thickness: radius * 2, onHunterHit: onHunterHit);
         }
 
-        public void ResolveRing(AttackDefinition attack, float previous, float current, float thickness)
+        public void ResolveRing(AttackDefinition attack, float previous, float current, float thickness, float arc = 360)
         {
             if (!HunterResourceRules.IsFinite(previous) || !HunterResourceRules.IsFinite(current) ||
                 !HunterResourceRules.IsFinite(thickness) || previous < 0 || current < 0 || thickness <= 0) return;
-            ResolveTargets(attack, false, Vector2.zero, true, previous, current, thickness);
+            ResolveTargets(attack, false, Vector2.zero, true, previous, current, thickness, ringArc: arc);
         }
 
         public void ResolveCollapse(AttackDefinition attack) => ResolveTargets(attack, false, Vector2.zero, collapse: true);
+        public void ResolveBeam(AttackDefinition attack, Vector3 origin, Vector2 size) =>
+            ResolveTargets(attack, true, size, coverOrigin: origin);
 
-        public bool AreaHasCover(PhysicsScene physics, Vector3 destination)
+        public bool AreaHasCover(PhysicsScene physics, Vector3 destination) => AreaHasCover(physics, Origin, destination);
+
+        private bool AreaHasCover(PhysicsScene physics, Vector3 origin, Vector3 destination)
         {
-            var sight = destination - Origin;
-            int count = physics.Raycast(Origin, sight.normalized, areaSightHits, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore);
+            var sight = destination - origin;
+            int count = physics.Raycast(origin, sight.normalized, areaSightHits, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore);
             if (count == areaSightHits.Length) return true;
             // Hunters and the boss cannot shield other hunters from a ground area.
             for (int i = 0; i < count; i++)
@@ -65,39 +69,56 @@ namespace ContractSlayers
 
         private void ResolveTargets(AttackDefinition attack, bool box, Vector2 size, bool ring = false,
             float previous = 0, float current = 0, float thickness = 0, bool collapse = false, float extraReach = 0,
-            System.Action<HunterController> onHunterHit = null)
+            System.Action<HunterController> onHunterHit = null, float ringArc = 360, Vector3? coverOrigin = null)
         {
             if (!HasStateAuthority || attack == null) return;
             var physics = Runner.GetPhysicsScene();
             int strike = StrikeId;
             float reach = attack.Range + extraReach;
+            bool melee = !box && !ring && !collapse && !attack.IsArea;
+            var triggers = melee && team == CombatTeam.Hunters ? QueryTriggerInteraction.Collide : QueryTriggerInteraction.Ignore;
             int count = box ? physics.OverlapBox(Origin, new Vector3(size.x * 0.5f, 1.8f, size.y * 0.5f), overlaps,
                 transform.rotation, collisionMask, QueryTriggerInteraction.Ignore) :
                 physics.OverlapSphere(Origin, ring ? Mathf.Max(previous, current) + thickness * .5f + 2 : reach,
-                    overlaps, collisionMask, QueryTriggerInteraction.Ignore);
+                    overlaps, collisionMask, triggers);
             for (int i = 0; i < count; i++)
             {
                 var target = overlaps[i].GetComponentInParent<Combatant>();
-                if (target == null || !target.Object.IsValid || target.Runner != Runner || target.Team == team || target.Health <= 0) continue;
+                if (target == null || target.Object == null || !target.Object.IsValid || target.Runner != Runner || target.Team == team || target.Health <= 0) continue;
+                var weakBox = melee ? target.ActiveWeakPoint : null;
+                if (overlaps[i].isTrigger && overlaps[i] != weakBox) continue;
                 bool alreadyHit = false;
                 for (int j = 0; j < HitCount; j++) if (HitTargets[j] == target.Object.Id) alreadyHit = true;
                 if (alreadyHit || HitCount >= HitTargets.Length) continue;
                 Vector3 point = overlaps[i].ClosestPoint(Origin);
-                if (collapse ? !LaterBossRules.InCollapse(target.transform.position, transform.position, transform.rotation, attack.Range) :
-                    ring ? !GuardianRules.InWave(target.transform.position, transform.position, previous, current, thickness) :
-                    box ? !BossRules.InsideAsh(target.transform.position, transform.position, transform.rotation, size) :
-                    (point - Origin).sqrMagnitude > reach * reach ||
-                    !CombatRules.InArc(transform.forward, target.AimPoint - Origin, attack.IsArea ? 360 : attack.Arc)) continue;
-                Vector3 sight = target.AimPoint - Origin;
-                if (ring || attack.IsArea ? AreaHasCover(physics, target.AimPoint) :
-                    physics.Raycast(Origin, sight.normalized, out var obstacle, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore) &&
-                    obstacle.collider.GetComponentInParent<Combatant>() != target) continue;
+                bool weakPoint = false;
+                if (weakBox != null && CombatWeakPoint.Touches(weakBox, Origin, transform.forward, attack.Arc, reach, out var weakContact) &&
+                    !Occluded(physics, weakContact))
+                {
+                    point = weakContact;
+                    weakPoint = true;
+                }
+                else
+                {
+                    if (overlaps[i].isTrigger) continue;
+                    Vector3 sight = target.AimPoint - Origin;
+                    Vector3 position = target.transform.position;
+                    bool inside = collapse ? LaterBossRules.InCollapse(position, transform.position, transform.rotation, attack.Range) :
+                        ring ? GuardianRules.InWave(position, transform.position, previous, current, thickness) &&
+                            (ringArc >= 360 || CombatRules.InArc(transform.forward, position - transform.position, ringArc)) :
+                        box ? BossRules.InsideAsh(position, transform.position, transform.rotation, size) :
+                        (point - Origin).sqrMagnitude <= reach * reach && CombatRules.InArc(transform.forward, sight, attack.IsArea ? 360 : attack.Arc);
+                    if (!inside) continue;
+                    if (ring || attack.IsArea ? AreaHasCover(physics, coverOrigin ?? Origin, target.AimPoint) :
+                        physics.Raycast(Origin, sight.normalized, out var obstacle, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore) &&
+                        obstacle.collider.GetComponentInParent<Combatant>() != target) continue;
+                }
                 // Mark evades and parries too: staying inside one active swing cannot hit again later.
                 HitTargets.Set(HitCount++, target.Object.Id);
                 var owner = GetComponentInParent<Combatant>();
                 var bossTarget = target as BossController;
                 bool couldBreakPosture = bossTarget != null && bossTarget.State != BossState.Staggered;
-                var result = target.ReceiveHit(this, attack);
+                var result = target.ReceiveHit(this, attack, weakPoint);
                 if (result.Outcome == DamageOutcome.Hit && target is HunterController affectedHunter) onHunterHit?.Invoke(affectedHunter);
                 float postureBefore = owner is BossController sourceBoss ? sourceBoss.Posture : 0;
                 if (result.Outcome == DamageOutcome.Parried && owner is BossController boss && boss.IsAdapted)
@@ -122,6 +143,12 @@ namespace ContractSlayers
                 if (StrikeId != strike || owner is BossController rush && rush.AshRushParried &&
                     result.Outcome == DamageOutcome.Parried) return;
             }
+        }
+
+        private bool Occluded(PhysicsScene physics, Vector3 point)
+        {
+            Vector3 offset = point - Origin;
+            return physics.Raycast(Origin, offset.normalized, Mathf.Max(0, offset.magnitude - .01f), collisionMask, QueryTriggerInteraction.Ignore);
         }
     }
 }

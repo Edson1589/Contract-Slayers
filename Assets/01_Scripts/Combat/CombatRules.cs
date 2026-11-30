@@ -8,8 +8,9 @@ namespace ContractSlayers
         public readonly float Damage;
         public readonly float StaminaCost;
         public readonly float PostureContribution;
-        public HitResolution(DamageOutcome outcome, float damage = 0, float staminaCost = 0, float postureContribution = 0)
-        { Outcome = outcome; Damage = damage; StaminaCost = staminaCost; PostureContribution = postureContribution; }
+        public readonly bool WeakPoint;
+        public HitResolution(DamageOutcome outcome, float damage = 0, float staminaCost = 0, float postureContribution = 0, bool weakPoint = false)
+        { Outcome = outcome; Damage = damage; StaminaCost = staminaCost; PostureContribution = postureContribution; WeakPoint = weakPoint; }
     }
 
     public static class CombatRules

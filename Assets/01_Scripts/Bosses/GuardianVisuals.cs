@@ -131,7 +131,14 @@ namespace ContractSlayers
             warning.enabled = visible; innerFront.enabled = false;
             if (!visible) return;
             var attack = boss.Definition.Attack(pattern, step);
+            bool sector = boss.IsMonolith && (pattern is BossPattern.SectorStomp or BossPattern.StompFracture);
             pattern = boss.Definition.ActionPattern(pattern, step);
+            if (boss.IsMonolith && pattern is BossPattern.MonolithThrow or BossPattern.MonolithColumns or BossPattern.CoreBeam or
+                BossPattern.LivingFragments or BossPattern.EarthFracture or BossPattern.StoneArmor)
+            {
+                warning.enabled = false;
+                return;
+            }
             innerFront.enabled = pattern == BossPattern.Stomp && state == BossState.Attacking;
             bool wave = pattern == BossPattern.Stomp, slam = pattern == BossPattern.DoubleSlam;
             Color color = state == BossState.Attacking ? new Color(1, .3f, .08f) : new Color(1, .85f, .25f);
@@ -147,8 +154,18 @@ namespace ContractSlayers
             if (wave || slam)
             {
                 float radius = wave && state == BossState.Attacking ? GuardianRules.WaveRadius(boss.Definition, elapsed, delta, step) : attack.Range;
-                Circle(warning, center, radius + (wave && state == BossState.Attacking ? boss.Definition.WaveThickness * .5f : 0));
-                if (innerFront.enabled) Circle(innerFront, center, Mathf.Max(0, radius - boss.Definition.WaveThickness * .5f));
+                float arc = wave && sector ? boss.Definition.Monolith.SectorArc : 360;
+                float outer = radius + (wave && state == BossState.Attacking ? boss.Definition.WaveThickness * .5f : 0);
+                if (arc < 360)
+                {
+                    Sector(warning, center, rotation, outer, arc, state == BossState.Preparation);
+                    if (innerFront.enabled) Sector(innerFront, center, rotation, Mathf.Max(0, radius - boss.Definition.WaveThickness * .5f), arc, false);
+                }
+                else
+                {
+                    Circle(warning, center, outer);
+                    if (innerFront.enabled) Circle(innerFront, center, Mathf.Max(0, radius - boss.Definition.WaveThickness * .5f));
+                }
             }
             else
             {
@@ -176,6 +193,17 @@ namespace ContractSlayers
         {
             line.positionCount = 65;
             for (int i = 0; i <= 64; i++) line.SetPosition(i, center + Quaternion.Euler(0, i * 360f / 64, 0) * Vector3.forward * radius + Vector3.up * .08f);
+        }
+
+        private static void Sector(LineRenderer line, Vector3 center, Quaternion rotation, float radius, float arc, bool close)
+        {
+            center += Vector3.up * .08f;
+            int offset = close ? 1 : 0;
+            line.positionCount = 33 + offset * 2;
+            for (int i = 0; i <= 32; i++)
+                line.SetPosition(i + offset, center + rotation * Quaternion.Euler(0, Mathf.Lerp(-arc * .5f, arc * .5f, i / 32f), 0) *
+                    Vector3.forward * radius);
+            if (close) { line.SetPosition(0, center); line.SetPosition(34, center); }
         }
     }
 }

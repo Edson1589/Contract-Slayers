@@ -5,7 +5,9 @@ namespace ContractSlayers
     public enum BossState { Idle, Approach, Preparation, Attacking, Recovery, Staggered, PhaseTransition, Dead, Overloaded, BeastExhausted }
     public enum BossPattern { Combo, Thrust, Overhead, Charge, Bite, Tail, Leap, Punch, Sweep, Stomp, DoubleSlam, Execution, FrontalPair, RoyalWaveChain, RoyalAreaChain,
         ChargedThrust, AshCut, AshEruption, BurningRush, AshBlast, BurningTrail,
-        Thorns, PackCall, QuillRain, TrappingRoots, PredatorStalk, SavageRend }
+        Thorns, PackCall, QuillRain, TrappingRoots, PredatorStalk, SavageRend,
+        GraniteLine, SectorStomp, MonolithThrow, MonolithColumns, CoreBeam, LivingFragments, EarthFracture,
+        StoneArmor, GraniteSweep, StompFracture }
     public enum BossFamily { Humanoid, Quadruped, Guardian }
     public enum BossVariant { Standard, Executioner, Sovereign }
 
@@ -104,6 +106,7 @@ namespace ContractSlayers
         [Min(1)] public float CoreDamageMultiplier = 1.5f;
         [Range(1, 180)] public float CoreArc = 120;
         [Min(.1f)] public float CoreReach = 4.8f;
+        public MonolithCombat Monolith = new MonolithCombat();
         [Header("Later family variants")]
         [Min(.1f)] public float ExecutionLinkRecovery = .75f;
         public AttackDefinition SecondPunch = Strike(38, 5.2f, 75, 1.05f, .22f, 2f);
@@ -112,12 +115,16 @@ namespace ContractSlayers
         [Min(.1f)] public float RoyalCoreRecovery = 4.5f;
 
         public BossPattern ActionPattern(BossPattern pattern, int step) =>
+            IsMonolith ? MonolithCombat.Action(pattern, step) :
             pattern == BossPattern.BurningRush && step == 1 ? BossPattern.Overhead :
             pattern == BossPattern.PredatorStalk && step > 0 ? BossPattern.Leap : LaterBossRules.ActionPattern(pattern, step);
         public AttackDefinition Attack(BossPattern pattern, int step) => IsMonolith && pattern == BossPattern.Stomp && step == 1 ? SecondPulse :
             (pattern == BossPattern.FrontalPair || pattern == BossPattern.RoyalAreaChain) && step == 1 ? SecondPunch : ActionPattern(pattern, step) switch
         {
             BossPattern.Punch => Punch, BossPattern.Sweep => Sweep, BossPattern.Stomp => Stomp, BossPattern.DoubleSlam => DoubleSlam,
+            BossPattern.MonolithThrow => Monolith.Throw, BossPattern.MonolithColumns => Monolith.Columns,
+            BossPattern.CoreBeam => Monolith.Beam, BossPattern.LivingFragments => Monolith.Fragments,
+            BossPattern.EarthFracture => Monolith.Fracture, BossPattern.StoneArmor => Monolith.Armor,
             BossPattern.Charge => Charge, BossPattern.Bite => Family == BossFamily.Quadruped && step == 2 ? Heath.BiteFinisher : Bites[step],
             BossPattern.Tail => Tail, BossPattern.Leap => Leap,
             BossPattern.PackCall => Heath.Cast, BossPattern.Thorns => Heath.Thorns,
@@ -128,6 +135,7 @@ namespace ContractSlayers
         };
         public static int StrikeCount(BossPattern pattern, int phase) => pattern == BossPattern.Combo ? (phase == 1 ? 2 : 3) : 1;
         public int Strikes(BossPattern pattern, int phase, int difficulty) =>
+            IsMonolith && (pattern is BossPattern.GraniteSweep or BossPattern.StompFracture) ? 2 :
             Variant == BossVariant.Sovereign ? LaterBossRules.Strikes(pattern) :
             Family == BossFamily.Quadruped ? (pattern == BossPattern.Bite || pattern == BossPattern.Charge && phase == 2 ? 2 : 1) :
             LaterBossRules.IsRoyalChain(pattern) ? 3 :
@@ -139,6 +147,8 @@ namespace ContractSlayers
             pattern == BossPattern.Bite ? (difficulty == 1 ? 3 : 2) :
             pattern == BossPattern.Combo && difficulty == 1 ? 3 : StrikeCount(pattern, phase);
         public float Recovery(BossPattern pattern, int step, int phase, int difficulty, int strikeCount = 0) =>
+            IsMonolith && MonolithCombat.CooldownPattern(pattern) == BossPattern.GraniteLine && step == 0 ? Mathf.Max(Punch.Timing.Recovery,
+                Monolith.GraniteRock.Timing.Windup + (Monolith.GraniteCount - 1) * Monolith.GraniteInterval + Monolith.GraniteRock.Timing.Active) :
             IsAshGuardian ? BossRules.AshRecovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
             Variant == BossVariant.Sovereign ? LaterBossRules.Recovery(this, pattern, step) :
             IsMonolith && pattern == BossPattern.Stomp ? (phase == 2 ? (step == 0 ? 0 : 1.45f) : 1.25f) :

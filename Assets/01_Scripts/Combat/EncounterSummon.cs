@@ -17,6 +17,7 @@ namespace ContractSlayers
         };
         [SerializeField] private LineRenderer warning;
         [SerializeField] private Renderer visualBody;
+        [SerializeField] private bool returnsToOwner;
         [Networked] private NetworkObject Owner { get; set; }
         [Networked] private NetworkObject Target { get; set; }
         [Networked] private TickTimer Lifetime { get; set; }
@@ -62,9 +63,14 @@ namespace ContractSlayers
             if (!HasStateAuthority) return;
             if (Health <= 0 || Lifetime.ExpiredOrNotRunning(Runner) || Owner == null || !Owner.IsValid)
             {
-                if (Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss))
+                if (!returnsToOwner && Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss))
                     boss.RecordBeastSummonExit(Object.Id, transform.position, Health <= 0);
                 Runner.Despawn(Object);
+                return;
+            }
+            if (returnsToOwner)
+            {
+                ReturnToOwner();
                 return;
             }
             if (Striking)
@@ -120,6 +126,43 @@ namespace ContractSlayers
             return stride;
         }
 
+        private void ReturnToOwner()
+        {
+            var boss = Owner.GetComponent<BossController>();
+            if (!boss.EncounterEnabled || boss.AttemptFinished)
+            {
+                Runner.Despawn(Object);
+                return;
+            }
+            Vector3 offset = Vector3.ProjectOnPlane(boss.transform.position - transform.position, Vector3.up);
+            float distance = offset.magnitude;
+            if (distance <= 1.55f)
+            {
+                if (!hitbox.AreaHasCover(Runner.GetPhysicsScene(), boss.AimPoint))
+                {
+                    boss.ApplyMonolithFragment();
+                    Runner.Despawn(Object);
+                }
+                return;
+            }
+            if (!Cooldown.ExpiredOrNotRunning(Runner)) return;
+
+            Vector3 forward = offset / distance;
+            float stride = Mathf.Min(moveSpeed * Runner.DeltaTime, distance - 1.5f);
+            Vector3 direction = forward;
+            float lookAhead = Mathf.Min(distance, 1.4f);
+            // shortcut: local detours fit Ruins; use pathfinding if future arenas add concave routes.
+            if (ClearTravel(forward, lookAhead) < lookAhead * .8f)
+            {
+                int sign = Ordinal % 2 == 0 ? 1 : -1;
+                Vector3 side = Vector3.Cross(Vector3.up, forward) * sign;
+                direction = (side + forward * .26f).normalized;
+                if (ClearTravel(direction, stride) < stride * .4f) direction = (-side + forward * .26f).normalized;
+            }
+            transform.position += direction * ClearTravel(direction, stride);
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), turnSpeed * Runner.DeltaTime);
+        }
+
         private NetworkObject SelectTarget()
         {
             NetworkObject closest = null, assigned = null;
@@ -148,6 +191,7 @@ namespace ContractSlayers
 
         public override void Render()
         {
+            if (returnsToOwner) return;
             float clock = HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime;
             var window = CombatRules.Window(attack.Timing, CombatRules.RenderElapsedTicks(AttackTick, clock, Runner.DeltaTime), Runner.DeltaTime);
             RenderHeathEffects(clock, window);

@@ -15,18 +15,19 @@ namespace ContractSlayers
         public Vector3 AimPoint => transform.position + Vector3.up;
         public bool HasFeedback => !FeedbackTimer.ExpiredOrNotRunning(Runner);
         public int FeedbackTick => FeedbackTimer.TargetTick ?? 0;
+        internal virtual BoxCollider ActiveWeakPoint => null;
 
-        public HitResolution ReceiveHit(MeleeHitbox source, AttackDefinition attack)
+        public HitResolution ReceiveHit(MeleeHitbox source, AttackDefinition attack, bool weakPoint = false)
         {
             if (source == null || attack == null || !CombatRules.CanReceive(HasStateAuthority && source.HasStateAuthority,
                 source.Runner == Runner, source.Team, Team, Health) || !HunterResourceRules.IsFinite(attack.Damage) ||
                 !HunterResourceRules.IsFinite(attack.BlockCost) || attack.Damage < 0 || attack.BlockCost < 0)
                 return new HitResolution(DamageOutcome.Rejected);
-            var resolved = ResolveHit(source, attack);
+            var resolved = ResolveHit(source, attack, weakPoint);
             float damage = DamageFrom(source, attack, resolved.Damage);
             if (!HunterResourceRules.IsFinite(damage) || damage < 0) return new HitResolution(DamageOutcome.Rejected);
             var result = new HitResolution(resolved.Outcome, Mathf.Min(Health, damage),
-                resolved.StaminaCost, resolved.PostureContribution);
+                resolved.StaminaCost, resolved.PostureContribution, resolved.WeakPoint);
             Health = Mathf.Clamp(Health - result.Damage, 0, MaxHealth);
             LastOutcome = result.Outcome;
             FeedbackTimer = TickTimer.CreateFromSeconds(Runner, 0.65f);
@@ -37,7 +38,7 @@ namespace ContractSlayers
         protected static float DamageFrom(MeleeHitbox source, AttackDefinition attack, float damage) =>
             CombatRules.RoundApplied(source.GetComponentInParent<Combatant>()?.ResolveOutgoingDamage(attack, damage) ?? damage);
 
-        protected virtual HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack) =>
+        protected virtual HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack, bool weakPoint) =>
             new HitResolution(DamageOutcome.Hit, attack.Damage, postureContribution: attack.PostureContribution);
         protected virtual void OnHitResolved(HitResolution result, MeleeHitbox source) { }
         public virtual void OnAttackResolved(HitResolution result) { }

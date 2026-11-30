@@ -285,7 +285,7 @@ namespace ContractSlayers
             return true;
         }
 
-        protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack)
+        protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack, bool weakPoint)
         {
             if (!IsStanding || Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat || Phase == AttemptPhase.Abandoned)
                 return new HitResolution(DamageOutcome.Rejected);
@@ -298,6 +298,8 @@ namespace ContractSlayers
                 UpgradeTreeRules.Mitigation(Tree, ArmorRank, RuinArmor && attack.IsArea && source.GetComponentInParent<BossController>() != null),
                 TechniqueActive(ActiveAbility.Bastion));
         }
+
+        internal bool IsHeavySword(MeleeHitbox source) => source == hitbox && Action == HunterAction.Heavy;
 
         public override void OnAttackResolved(HitResolution result)
         {
