@@ -60,9 +60,11 @@ namespace ContractSlayers.Editor
                     "Imported model on " + field);
             var golem = data.FragmentPrefab;
             CheckNetworked(golem, typeof(EncounterSummon));
-            Check(new SerializedObject(golem.GetComponent<EncounterSummon>()).FindProperty("returnsToOwner").boolValue &&
+            var summon = new SerializedObject(golem.GetComponent<EncounterSummon>());
+            Check(summon.FindProperty("returnsToOwner").boolValue && summon.FindProperty("visualBody").objectReferenceValue != null &&
                 golem.GetComponent<CapsuleCollider>().gameObject.layer == 2 && golem.GetComponentInChildren<MeshFilter>()?.sharedMesh != null,
                 "Returning golem has an ordinary combat hurtbox and authored geometry.");
+            CheckPresentation(prefab.GetComponent<MonolithMarkers>(), markers);
 
             var stage = EditorSceneManager.NewPreviewScene();
             try
@@ -90,7 +92,57 @@ namespace ContractSlayers.Editor
                 }
             }
             finally { EditorSceneManager.ClosePreviewScene(stage); }
-            Debug.Log("Monolith combat: PASS (rules, imported prefabs, network baking, chest contact and physical cover).");
+            Debug.Log("Monolith combat: PASS (rules, presentation, imported prefabs, network baking, chest contact and physical cover).");
+        }
+
+        private static void CheckPresentation(MonolithMarkers presentation, SerializedObject markers)
+        {
+            Check(presentation.IsConfigured, "The live boss prefab has the mineral rig and pose anchors.");
+            var rig = (MonolithVfxRig)markers.FindProperty("rigPrefab").objectReferenceValue;
+            string path = AssetDatabase.GetAssetPath(rig);
+            var emitters = rig.GetComponentsInChildren<ParticleSystem>(true);
+            Check(rig.GetComponentsInChildren<Collider>(true).Length == 0 &&
+                rig.GetComponentsInChildren<NetworkObject>(true).Length == 0 &&
+                emitters.Length == 3 && emitters.Sum(emitter => emitter.main.maxParticles) <= 300 &&
+                emitters.All(emitter => emitter.main.simulationSpace == ParticleSystemSimulationSpace.World && !emitter.emission.enabled),
+                "Bounded local emitters with no combat actors or colliders.");
+            Check(rig.GetComponentsInChildren<Light>(true).Length == 1 &&
+                rig.GetComponentInChildren<Light>(true).shadows == LightShadows.None, "One shadowless local VFX light.");
+            foreach (var shader in AssetDatabase.GetDependencies(path)
+                .Where(dependency => dependency.EndsWith(".shader", StringComparison.Ordinal))
+                .Select(AssetDatabase.LoadAssetAtPath<Shader>))
+                Check(shader != null && shader.isSupported && !ShaderUtil.ShaderHasError(shader),
+                    "Compiled URP shader on the local graphics API.");
+            var rigFields = new SerializedObject(rig);
+            var telegraphQuad = (Mesh)rigFields.FindProperty("telegraphQuad").objectReferenceValue;
+            var telegraphMaterial = (Material)rigFields.FindProperty("telegraphMaterial").objectReferenceValue;
+            Check(telegraphQuad.vertexCount == 4 && telegraphQuad.bounds.center == Vector3.zero &&
+                telegraphQuad.bounds.size == new Vector3(1, 0, 1) &&
+                telegraphMaterial.shader.name == "ContractSlayers/Monolith Telegraph",
+                "Danger masks use the centered unit ground quad and the Monolith telegraph shader.");
+            var front = (Mesh)rigFields.FindProperty("shockFront").objectReferenceValue;
+            var beam = (Mesh)rigFields.FindProperty("beamSleeve").objectReferenceValue;
+            var meshes = AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GetAssetPath(front)).OfType<Mesh>().ToArray();
+            Check(meshes.Length == 5 && meshes.Sum(mesh => (int)mesh.GetIndexCount(0) / 3) <= 700 &&
+                meshes.All(mesh => mesh.subMeshCount == 1 &&
+                    mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0) &&
+                    mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Normal)),
+                "Imported mineral meshes have UVs, normals and a bounded triangle count.");
+            Check(Mathf.Abs(front.bounds.size.y) < .01f && Mathf.Abs(front.bounds.extents.x - 1) < .02f &&
+                Mathf.Abs(beam.bounds.min.y) < .02f && Mathf.Abs(beam.bounds.max.y - 1) < .02f,
+                "The ring stays on the ground and the beam spans exactly from origin to the clipped end.");
+            var origin = new Vector3(0, 2.55f, 1.24f);
+            Check(MonolithMarkers.BeamVisible(origin, origin + Vector3.forward * 5, Vector3.forward) &&
+                !MonolithMarkers.BeamVisible(origin, origin, Vector3.forward) &&
+                !MonolithMarkers.BeamVisible(origin, Vector3.zero, Vector3.forward),
+                "A valid clipped beam draws; its zero-length end and reset position stay hidden.");
+            int last = 0;
+            Check(!MonolithMarkers.AcceptEvent(100, -.02f, .2f, ref last) &&
+                MonolithMarkers.AcceptEvent(100, 0, .2f, ref last) &&
+                !MonolithMarkers.AcceptEvent(100, .02f, .2f, ref last) &&
+                !MonolithMarkers.AcceptEvent(99, .03f, .2f, ref last) &&
+                !MonolithMarkers.AcceptEvent(101, .4f, .2f, ref last) &&
+                MonolithMarkers.AcceptEvent(102, .1f, .2f, ref last), "Future, stale and replayed ticks cannot repeat visual bursts.");
         }
 
         private static void CheckNetworked(NetworkObject obj, Type behaviour)

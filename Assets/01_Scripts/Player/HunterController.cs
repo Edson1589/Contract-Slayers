@@ -22,6 +22,8 @@ namespace ContractSlayers
         [Networked] public int ImpactSequence { get; private set; }
         [Networked] public HunterImpact Impact { get; private set; }
         [Networked] public Vector3 ImpactPoint { get; private set; }
+        internal HunterImpact ImpactKind => Impact & ~HunterImpact.WeakPoint;
+        internal bool ImpactWasWeakPoint => (Impact & HunterImpact.WeakPoint) != 0;
         [Networked] private int ActionStartedTick { get; set; }
         [Networked] private int RecoveryTicks { get; set; }
         [Networked] private HunterAction QueuedAttack { get; set; }
@@ -308,15 +310,16 @@ namespace ContractSlayers
             ReactiveCharge = 0;
         }
 
-        internal void RecordImpact(Vector3 point, bool brokePosture)
+        internal void RecordImpact(Vector3 point, bool brokePosture, bool weakPoint = false)
         {
             ImpactPoint = point;
-            Impact = brokePosture ? HunterImpact.PostureBreak : Action switch
+            var kind = brokePosture ? HunterImpact.PostureBreak : Action switch
             {
                 HunterAction.Heavy => HunterImpact.Heavy,
                 HunterAction.Light3 => HunterImpact.Finisher,
                 _ => HunterImpact.Light
             };
+            Impact = weakPoint ? kind | HunterImpact.WeakPoint : kind;
             ImpactSequence++;
         }
 

@@ -13,6 +13,10 @@ namespace ContractSlayers
         [Networked] private TickTimer Lifetime { get; set; }
         [Networked] public NetworkBool Destroyed { get; private set; }
         public bool ProvidesCover => !Destroyed;
+        internal int EndTick => Lifetime.TargetTick.GetValueOrDefault();
+        internal Collider CoverCollider => solid;
+        internal GameObject StandingVisual => standing;
+        internal GameObject DebrisVisual => debris;
 
         public void Initialize(NetworkRunner runner, NetworkObject owner, float life)
         {

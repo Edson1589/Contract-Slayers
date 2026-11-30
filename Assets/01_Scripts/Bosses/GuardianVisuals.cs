@@ -22,6 +22,7 @@ namespace ContractSlayers
         [SerializeField] private AudioClip impactCue;
         [SerializeField] private AudioClip breakCue;
         private MaterialPropertyBlock properties;
+        private MonolithMarkers monolithMarkers;
         private BossState lastState;
         private int lastTick = -1;
         private int lastAttempt;
@@ -61,6 +62,8 @@ namespace ContractSlayers
             return $"{name} {step + 1}/{count}" + (state == BossState.Attacking ? " · ¡IMPACTO!" : chain ? " · RESERVA UNA ESQUIVA" : " · PREPÁRATE");
         }
 
+        private void Awake() => TryGetComponent(out monolithMarkers);
+
         private void LateUpdate()
         {
             if (boss.Object == null || !boss.Object.IsValid) return;
@@ -68,8 +71,10 @@ namespace ContractSlayers
             int elapsed = boss.VisualElapsedTicks;
             var timing = boss.Attack.Timing;
             float seconds = elapsed * boss.Runner.DeltaTime;
+            bool exposed = boss.CoreVisuallyExposed || state == BossState.PhaseTransition;
+            bool shutterOpen = boss.IsMonolith ? boss.MonolithCoreVisuallyExposed || state == BossState.PhaseTransition : exposed;
             ApplyPose(state, boss.ActionPattern, boss.Step, Mathf.Clamp01(seconds / timing.Windup),
-                Mathf.Clamp01((seconds - timing.Windup) / timing.Active), boss.CoreVisuallyExposed || state == BossState.PhaseTransition, seconds);
+                Mathf.Clamp01((seconds - timing.Windup) / timing.Active), exposed, seconds, shutterOpen);
             DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, elapsed, boss.Runner.DeltaTime, boss.Step);
             cue.text = boss.Cue;
             if (Camera.main != null) cue.transform.rotation = Camera.main.transform.rotation;
@@ -85,7 +90,8 @@ namespace ContractSlayers
         }
 
         // Presentation samples replicated ticks; the root, defense and damage remain simulation-owned.
-        public void ApplyPose(BossState state, BossPattern pattern, int step, float preparation, float impact, bool exposed, float seconds)
+        public void ApplyPose(BossState state, BossPattern pattern, int step, float preparation, float impact, bool exposed, float seconds,
+            bool? shutterOpen = null)
         {
             bool preparing = state == BossState.Preparation, attacking = state == BossState.Attacking;
             body.localPosition = new Vector3(0, attacking && pattern == BossPattern.DoubleSlam ? -.4f * impact : 0, 0);
@@ -119,15 +125,17 @@ namespace ContractSlayers
             rightLeg.localRotation = Quaternion.Euler(pattern == BossPattern.Stomp && preparing ? -65 * preparation : -walk, 0, 0);
             if (state == BossState.PhaseTransition) leftArm.localRotation = rightArm.localRotation = Quaternion.Euler(90, 0, 0);
             bool channeling = boss.IsSovereign && pattern == BossPattern.Stomp && (preparing || attacking);
-            coreCover.localScale = new Vector3(exposed || channeling ? .2f : 1, 1, 1);
+            bool showCore = shutterOpen ?? exposed;
+            coreCover.localScale = new Vector3(showCore || channeling ? .2f : 1, 1, 1);
             properties ??= new MaterialPropertyBlock();
-            properties.SetColor("_BaseColor", exposed ? new Color(.3f, 1, 1) : channeling ? new Color(1, .85f, .25f) : new Color(.75f, .3f, .08f));
+            properties.SetColor("_BaseColor", showCore ? new Color(.3f, 1, 1) : channeling ? new Color(1, .85f, .25f) : new Color(.75f, .3f, .08f));
             core.SetPropertyBlock(properties);
         }
 
         public void DrawWarning(BossState state, BossPattern pattern, Vector3 origin, Vector3 impact, Quaternion rotation, int elapsed, float delta, int step = 0)
         {
-            bool visible = state == BossState.Preparation || state == BossState.Attacking;
+            bool visible = state is (BossState.Preparation or BossState.Attacking) &&
+                (monolithMarkers == null || !monolithMarkers.HasGroundTelegraphs);
             warning.enabled = visible; innerFront.enabled = false;
             if (!visible) return;
             var attack = boss.Definition.Attack(pattern, step);

@@ -12,7 +12,7 @@ namespace ContractSlayers.Editor
     {
         private const string Art = "Assets/05_Art/Characters/MonolithSentinel/Combat/";
         private const string Prefabs = "Assets/02_Prefabs/Bosses/MonolithCombat/";
-        private const string Materials = "Assets/03_Materials/Bosses/";
+        private const string Vfx = "Assets/08_VFX/MonolithSentinel/";
         private static readonly string[] Models = { "ThrownMonolith", "MonolithRisingRock", "MonolithFracture", "MonolithArmor", "MonolithDebris" };
 
         [MenuItem("Contract Slayers/Setup/Monolith combat assets (Edit Mode)")]
@@ -67,9 +67,17 @@ namespace ContractSlayers.Editor
                 SetReferences(boss, ("monolithCore", weak));
 
                 var markers = bossRoot.GetComponent<MonolithMarkers>() ?? bossRoot.AddComponent<MonolithMarkers>();
-                SetReferences(markers, ("boss", boss), ("signal", Load<Material>(Materials + "AshSignal.mat")),
+                var guardian = new SerializedObject(bossRoot.GetComponent<GuardianVisuals>());
+                Transform Anchor(string field) => (Transform)guardian.FindProperty(field).objectReferenceValue;
+                Transform Piece(string field, string name) =>
+                    Anchor(field).GetComponentsInChildren<Transform>(true).Single(piece => piece.name == name);
+                SetReferences(markers, ("boss", boss), ("signal", Load<Material>(Vfx + "MonolithBoundary.mat")),
                     ("projectilePrefab", props[0]), ("granitePrefab", props[1]), ("fracturePrefab", props[2]),
-                    ("armorPrefab", props[3]), ("debrisPrefab", props[4]));
+                    ("armorPrefab", props[3]), ("debrisPrefab", props[4]),
+                    ("rigPrefab", Load<GameObject>(Vfx + "MonolithVfx.prefab").GetComponent<MonolithVfxRig>()),
+                    ("body", Anchor("body")), ("coreAnchor", ((Renderer)guardian.FindProperty("core").objectReferenceValue).transform),
+                    ("leftFist", Piece("leftArm", "StoneFist")), ("rightFist", Piece("rightArm", "StoneFist")),
+                    ("leftFoot", Piece("leftLeg", "Foot")), ("rightFoot", Piece("rightLeg", "Foot")));
                 if (PrefabUtility.SaveAsPrefabAsset(bossRoot, GuardianSetup.PrefabPath) == null)
                     throw new InvalidOperationException("Could not save the Monolith boss prefab.");
             }
@@ -112,13 +120,14 @@ namespace ContractSlayers.Editor
             var body = root.AddComponent<Rigidbody>();
             body.isKinematic = true;
             body.useGravity = false;
-            AddModel(model, root.transform, stage, palette);
+            var visual = AddModel(model, root.transform, stage, palette);
             AddNetworkObject(root);
             var hitbox = new SerializedObject(root.AddComponent<MeleeHitbox>());
             hitbox.FindProperty("team").enumValueIndex = (int)CombatTeam.Enemies;
             hitbox.ApplyModifiedPropertiesWithoutUndo();
             var summon = new SerializedObject(root.AddComponent<EncounterSummon>());
             summon.FindProperty("returnsToOwner").boolValue = true;
+            summon.FindProperty("visualBody").objectReferenceValue = visual.GetComponentInChildren<MeshRenderer>();
             summon.FindProperty("maxHealth").floatValue = 38;
             summon.FindProperty("moveSpeed").floatValue = 2.3f;
             summon.ApplyModifiedPropertiesWithoutUndo();

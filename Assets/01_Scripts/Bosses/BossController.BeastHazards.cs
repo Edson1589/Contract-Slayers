@@ -191,12 +191,15 @@ namespace ContractSlayers
             }
         }
 
-        internal void RecordBeastSummonExit(NetworkId id, Vector3 position, bool killed)
+        internal void RecordBeastSummonExit(NetworkId id, Vector3 position, bool killed) =>
+            RecordSummonExit(BeastSummons, id, position, killed);
+
+        private void RecordSummonExit(NetworkArray<NetworkId> summons, NetworkId id, Vector3 position, bool killed)
         {
             if (!HasStateAuthority || !EncounterEnabled || AttemptFinished) return;
-            for (int i = 0; i < BeastSummons.Length; i++)
+            for (int i = 0; i < summons.Length; i++)
             {
-                if (BeastSummons[i] != id) continue;
+                if (summons[i] != id) continue;
                 // Keep the presentation event on the boss after the summon leaves Fusion.
                 BeastSummonExits.Set(i, new HeathSummonExit { Position = position, Tick = Runner.Tick.Raw, Killed = killed });
                 return;

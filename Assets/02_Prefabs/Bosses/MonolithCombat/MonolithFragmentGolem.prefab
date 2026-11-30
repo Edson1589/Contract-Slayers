@@ -205,7 +205,7 @@ MonoBehaviour:
     Unblockable: 0
     IsArea: 0
   warning: {fileID: 0}
-  visualBody: {fileID: 0}
+  visualBody: {fileID: 1131387549090338044}
   returnsToOwner: 1
 --- !u!1001 &1761729178525681784
 PrefabInstance:
@@ -276,6 +276,11 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: bfc09f06e76779a43978e67770a07525, type: 3}
+--- !u!23 &1131387549090338044 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -7511558181221131132, guid: bfc09f06e76779a43978e67770a07525, type: 3}
+  m_PrefabInstance: {fileID: 1761729178525681784}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &2303681540796428179 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: bfc09f06e76779a43978e67770a07525, type: 3}

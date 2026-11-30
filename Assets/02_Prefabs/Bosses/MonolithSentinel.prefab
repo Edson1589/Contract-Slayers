@@ -2490,12 +2490,19 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MonolithMarkers
   boss: {fileID: 4444633469515911910}
-  signal: {fileID: 2100000, guid: e3e21bcc8de1a5e48a2213b6e613d2d1, type: 2}
+  signal: {fileID: 2100000, guid: c366dbf1c2cb98f46b70f30b5be08584, type: 2}
   projectilePrefab: {fileID: 825240949086914487, guid: 001b3ac3917e30847986e530d5e654d1, type: 3}
   granitePrefab: {fileID: 3992027678992187779, guid: c97c3872702ffd148bd79803d13903d4, type: 3}
   fracturePrefab: {fileID: 1161632523359555979, guid: e29f964fffbf2d14ea36f0c7338c0c8c, type: 3}
   armorPrefab: {fileID: 6593409855619189775, guid: 8cb82a1dfac4cbb4db7923884889ea80, type: 3}
   debrisPrefab: {fileID: 3051039245659438336, guid: 312d12a4dfe567f41a624e427eca245c, type: 3}
+  rigPrefab: {fileID: 5460557573432091351, guid: 6ae202edda06644428db21ecc722f438, type: 3}
+  body: {fileID: 2439850686174121370}
+  coreAnchor: {fileID: 1923457913834986147}
+  leftFist: {fileID: 587163573185536048}
+  rightFist: {fileID: 3625207010653814536}
+  leftFoot: {fileID: 2931346561722801358}
+  rightFoot: {fileID: 8100566761922254270}
 --- !u!1 &5643252706097687570
 GameObject:
   m_ObjectHideFlags: 0

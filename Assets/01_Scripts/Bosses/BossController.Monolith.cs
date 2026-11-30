@@ -22,10 +22,13 @@ namespace ContractSlayers
         public bool IsMonolith => definition.IsMonolith;
         public bool StoneArmored => IsMonolith && MonolithArmor.Active(Runner);
         public float StoneArmorIntegrity => MonolithArmor.Integrity;
+        internal int StoneArmorEndTick => MonolithArmor.Expiry.TargetTick.GetValueOrDefault();
         public int StoneArmorBrokenTick => MonolithArmor.BreakTick;
         public Vector3 StoneArmorBreakPosition => MonolithArmor.BreakPoint;
         internal override BoxCollider ActiveWeakPoint => IsMonolith && CoreExposed ? monolithCore : null;
         public Vector3 MonolithCoreCenter => monolithCore.transform.TransformPoint(monolithCore.center);
+        internal bool MonolithCoreVisuallyExposed => VisualState == BossState.Recovery && CoreExposure.TargetTick is int end &&
+            VisualElapsedTicks < end - StartedTick;
         private MonolithCombat Monolith => definition.Monolith;
         public Vector3 MonolithChest => MotionOrigin + MotionRotation * new Vector3(0, 2.55f, 1.24f);
         public float MonolithWaveArc => Pattern is BossPattern.SectorStomp or BossPattern.StompFracture ? Monolith.SectorArc : 360;
@@ -227,7 +230,7 @@ namespace ContractSlayers
             return true;
         }
 
-        private bool TryPillar(int index, out EncounterObstacle pillar)
+        internal bool TryPillar(int index, out EncounterObstacle pillar)
         {
             pillar = null;
             return Runner.TryFindObject(MonolithPillars[index], out var obj) && obj.IsValid && obj.TryGetComponent(out pillar);
@@ -365,10 +368,24 @@ namespace ContractSlayers
             }
         }
 
-        internal void ApplyMonolithFragment()
+        internal bool TryMonolithFragment(int index, out EncounterSummon fragment)
+        {
+            fragment = null;
+            return Runner.TryFindObject(MonolithSummons[index], out var obj) && obj.IsValid && obj.TryGetComponent(out fragment);
+        }
+
+        // Each boss uses these existing snapshot slots for its own summons.
+        internal HeathSummonExit MonolithFragmentExit(int index) => BeastSummonExits[index];
+
+        internal void RecordMonolithFragmentExit(NetworkId id, Vector3 position, bool disintegrates) =>
+            RecordSummonExit(MonolithSummons, id, position, disintegrates);
+
+        internal void ApplyMonolithFragment(NetworkId id, Vector3 position)
         {
             if (!HasStateAuthority || !IsMonolith || !EncounterEnabled || AttemptFinished || State == BossState.PhaseTransition) return;
+            float previousHealth = Health;
             Health = Monolith.HealthAfterFragment(Health, MaxHealth);
+            RecordMonolithFragmentExit(id, position, Health <= previousHealth);
         }
 
         private void AbradeMonolithArmor(HitResolution hit, HunterController hunter, MeleeHitbox source)
@@ -409,6 +426,7 @@ namespace ContractSlayers
             {
                 if (Runner.TryFindObject(MonolithSummons[i], out var obj) && obj.IsValid) Runner.Despawn(obj);
                 MonolithSummons.Set(i, default);
+                BeastSummonExits.Set(i, default);
             }
         }
 

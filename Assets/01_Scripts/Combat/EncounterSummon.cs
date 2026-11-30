@@ -32,6 +32,8 @@ namespace ContractSlayers
         private int lastVisualSpawn, lastVisualStrike;
         public override CombatTeam Team => CombatTeam.Enemies;
         public override float MaxHealth => maxHealth;
+        internal int VisualStartTick => CreatedTick;
+        internal Renderer VisualBody => visualBody;
 
         public void Initialize(NetworkRunner runner, NetworkObject owner, int ordinal, float lifetime, float attackDelay)
         {
@@ -63,8 +65,11 @@ namespace ContractSlayers
             if (!HasStateAuthority) return;
             if (Health <= 0 || Lifetime.ExpiredOrNotRunning(Runner) || Owner == null || !Owner.IsValid)
             {
-                if (!returnsToOwner && Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss))
-                    boss.RecordBeastSummonExit(Object.Id, transform.position, Health <= 0);
+                if (Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss))
+                {
+                    if (!returnsToOwner) boss.RecordBeastSummonExit(Object.Id, transform.position, Health <= 0);
+                    else if (boss.IsMonolith) boss.RecordMonolithFragmentExit(Object.Id, transform.position, true);
+                }
                 Runner.Despawn(Object);
                 return;
             }
@@ -140,7 +145,7 @@ namespace ContractSlayers
             {
                 if (!hitbox.AreaHasCover(Runner.GetPhysicsScene(), boss.AimPoint))
                 {
-                    boss.ApplyMonolithFragment();
+                    boss.ApplyMonolithFragment(Object.Id, transform.position);
                     Runner.Despawn(Object);
                 }
                 return;

@@ -39,7 +39,7 @@ namespace ContractSlayers
             if (AcceptParry(hunter.ParrySequence) && parryAudio != null && parryAudio.clip != null)
                 parryAudio.PlayOneShot(parryAudio.clip);
             if (AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence))
-                PlayImpact(hunter.Impact, hunter.ImpactPoint);
+                PlayImpact(hunter.ImpactKind, hunter.ImpactPoint);
             if (hunter.FeedbackTick > lastDefenseTick)
             {
                 lastDefenseTick = hunter.FeedbackTick;
@@ -50,7 +50,8 @@ namespace ContractSlayers
                     Vector3 point = shield ? shieldPivot.position : hunter.AimPoint;
                     bool specialized = (shield || outcome == DamageOutcome.Hit) &&
                         (AshEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
-                         HeathEffects()?.PlayDefense(point, transform.forward, outcome) == true);
+                         HeathEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
+                         MonolithEffects()?.PlayDefense(point, transform.forward, outcome) == true);
                     if (shield && !specialized)
                     {
                         bool parried = outcome == DamageOutcome.Parried;
@@ -107,7 +108,8 @@ namespace ContractSlayers
                 parryAudio.PlayOneShot(clip, impact == HunterImpact.Light ? 0.65f : 0.85f);
             var towardHunter = (hunter.AimPoint - point).normalized;
             if (AshEffects()?.PlayHit(point, towardHunter, impact) == true ||
-                HeathEffects()?.PlayHit(point, towardHunter, impact) == true) return;
+                HeathEffects()?.PlayHit(point, towardHunter, impact) == true ||
+                MonolithEffects()?.PlayHit(point, towardHunter, impact, hunter.ImpactWasWeakPoint) == true) return;
             if (!EnsureParticles()) return;
 
             bool reducedMotion = UiFeedback.ReducedMotion;
@@ -148,6 +150,13 @@ namespace ContractSlayers
             var boss = ActiveBoss();
             return boss != null && boss.IsBeast && boss.EncounterEnabled && !boss.AttemptFinished &&
                 boss.TryGetComponent<BeastVisuals>(out var visuals) ? visuals.Effects : null;
+        }
+
+        private MonolithMarkers MonolithEffects()
+        {
+            var boss = ActiveBoss();
+            return boss != null && boss.IsMonolith && boss.EncounterEnabled && !boss.AttemptFinished &&
+                boss.TryGetComponent<MonolithMarkers>(out var effects) ? effects : null;
         }
 
         private bool EnsureParticles()

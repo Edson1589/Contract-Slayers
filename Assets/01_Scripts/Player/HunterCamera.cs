@@ -23,7 +23,9 @@ namespace ContractSlayers
         private float pitch = 15f;
         private int lastImpactSequence = -1;
         private int lastAshImpactTick;
+        private int lastMonolithImpactTick;
         private BossController ashGuardian;
+        private BossController monolith;
         private float shakeStarted;
         private float shakeStrength;
         public bool IsLocked { get; private set; }
@@ -37,7 +39,9 @@ namespace ContractSlayers
             IsLocked = false;
             var boss = target != null ? target.GetComponentInParent<BossController>() : null;
             ashGuardian = boss != null && boss.IsAshGuardian ? boss : null;
+            monolith = boss != null && boss.IsMonolith ? boss : null;
             lastAshImpactTick = 0;
+            lastMonolithImpactTick = 0;
         }
 
         public void Bind(HunterController localHunter)
@@ -112,10 +116,10 @@ namespace ContractSlayers
                 shakeStrength = 0;
                 return;
             }
-            if (newImpact && hunter.Impact >= HunterImpact.Heavy)
+            if (newImpact && hunter.ImpactKind >= HunterImpact.Heavy)
             {
                 shakeStarted = Time.unscaledTime;
-                shakeStrength = hunter.Impact == HunterImpact.PostureBreak ? 0.085f : 0.05f;
+                shakeStrength = hunter.ImpactKind == HunterImpact.PostureBreak ? 0.085f : 0.05f;
             }
             else if (ashGuardian != null && ashGuardian.Object != null && ashGuardian.Object.IsValid &&
                 ashGuardian.AshHeavyImpactTick > lastAshImpactTick && ashGuardian.AshRenderTick >= ashGuardian.AshHeavyImpactTick)
@@ -126,6 +130,24 @@ namespace ContractSlayers
                 {
                     shakeStarted = Time.unscaledTime;
                     shakeStrength = .057f * (1 - distance / 12);
+                }
+            }
+            if (monolith != null && monolith.Object != null && monolith.Object.IsValid && monolith.EncounterEnabled &&
+                !monolith.AttemptFinished && monolith.Pattern == BossPattern.DoubleSlam && monolith.VisualState == BossState.Attacking)
+            {
+                float delta = monolith.Runner.DeltaTime;
+                int contact = CombatRules.Ticks(monolith.Attack.Timing.Windup, delta);
+                int stamp = monolith.StartedTick + contact;
+                int age = monolith.VisualElapsedTicks - contact;
+                if (MonolithMarkers.AcceptEvent(stamp, age * delta, .14f, ref lastMonolithImpactTick))
+                {
+                    float strength = (monolith.Step == 0 ? .041f : .066f) *
+                        Mathf.Clamp01(1 - Vector3.Distance(pivot.position, monolith.MotionDestination) / 10);
+                    if (strength > 0 && !(newImpact && hunter.ImpactKind >= HunterImpact.Heavy))
+                    {
+                        shakeStarted = Time.unscaledTime;
+                        shakeStrength = strength;
+                    }
                 }
             }
             float progress = (Time.unscaledTime - shakeStarted) / 0.14f;
