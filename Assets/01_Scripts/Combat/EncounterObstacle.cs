@@ -17,6 +17,9 @@ namespace ContractSlayers
         internal Collider CoverCollider => solid;
         internal GameObject StandingVisual => standing;
         internal GameObject DebrisVisual => debris;
+        internal static bool BlocksPath(Collider collider) =>
+            collider.GetComponentInParent<Combatant>() == null ||
+            collider.TryGetComponent<EncounterObstacle>(out var obstacle) && obstacle.solid == collider;
 
         public void Initialize(NetworkRunner runner, NetworkObject owner, float life)
         {

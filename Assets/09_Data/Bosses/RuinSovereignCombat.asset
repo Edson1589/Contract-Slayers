@@ -15,6 +15,257 @@ MonoBehaviour:
   Boss: {fileID: 11400000, guid: 14e9950d2ead52a46a0abbb7f16bff2a, type: 2}
   Family: 2
   Variant: 2
+  Sovereign:
+    Moves:
+    - Pattern: 8
+      Phase: 1
+      Weight: 5
+      Cooldown: 1.3
+      Reach: 4.3
+    - Pattern: 12
+      Phase: 1
+      Weight: 5
+      Cooldown: 2
+      Reach: 4.2
+    - Pattern: 9
+      Phase: 1
+      Weight: 3
+      Cooldown: 5
+      Reach: 7
+    - Pattern: 10
+      Phase: 1
+      Weight: 2
+      Cooldown: 7
+      Reach: 7
+    - Pattern: 48
+      Phase: 1
+      Weight: 3.5
+      Cooldown: 6
+      Reach: 8
+    - Pattern: 49
+      Phase: 1
+      Weight: 3
+      Cooldown: 8
+      Reach: 4.2
+    - Pattern: 50
+      Phase: 1
+      Weight: 2.4
+      Cooldown: 5
+      Reach: 8
+    - Pattern: 51
+      Phase: 1
+      Weight: 3
+      Cooldown: 9
+      Reach: 14
+    - Pattern: 52
+      Phase: 2
+      Weight: 4
+      Cooldown: 10
+      Reach: 21
+    - Pattern: 53
+      Phase: 2
+      Weight: 3
+      Cooldown: 13
+      Reach: 12
+    - Pattern: 54
+      Phase: 2
+      Weight: 2
+      Cooldown: 16
+      Reach: 6.5
+    - Pattern: 55
+      Phase: 2
+      Weight: 5
+      Cooldown: 24
+      Reach: 15
+    - Pattern: 56
+      Phase: 2
+      Weight: 5
+      Cooldown: 24
+      Reach: 15
+    - Pattern: 13
+      Phase: 2
+      Weight: 4
+      Cooldown: 10
+      Reach: 4.3
+    - Pattern: 14
+      Phase: 3
+      Weight: 4
+      Cooldown: 10
+      Reach: 4.2
+    - Pattern: 57
+      Phase: 3
+      Weight: 6
+      Cooldown: 16
+      Reach: 14
+    Finale:
+      Pattern: 58
+      Phase: 3
+      Weight: 7
+      Cooldown: 22
+      Reach: 19
+    Arsenal:
+      Timing:
+        Windup: 0.95
+        Active: 2.25
+        Recovery: 1.25
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 15
+      BlockCost: 24
+      PostureContribution: 0
+      Range: 1
+      Arc: 360
+      Parryable: 0
+      Unblockable: 0
+      IsArea: 1
+    Rain:
+      Timing:
+        Windup: 1.15
+        Active: 1.75
+        Recovery: 1.25
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 23
+      BlockCost: 24
+      PostureContribution: 0
+      Range: 2.25
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    Fracture:
+      Timing:
+        Windup: 1.25
+        Active: 0.24
+        Recovery: 1.2
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 18
+      BlockCost: 24
+      PostureContribution: 0
+      Range: 1.15
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    Guardians:
+      Timing:
+        Windup: 1.35
+        Active: 0.25
+        Recovery: 1.35
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 0
+      BlockCost: 24
+      PostureContribution: 0
+      Range: 1
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    Pillars:
+      Timing:
+        Windup: 1.35
+        Active: 0.25
+        Recovery: 1.05
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 0
+      BlockCost: 24
+      PostureContribution: 0
+      Range: 1
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    Vortex:
+      Timing:
+        Windup: 2.55
+        Active: 0.24
+        Recovery: 3.25
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 30
+      BlockCost: 24
+      PostureContribution: 0
+      Range: 4.4
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    KingdomEnd:
+      Timing:
+        Windup: 1.55
+        Active: 2.6
+        Recovery: 4
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 34
+      BlockCost: 24
+      PostureContribution: 0
+      Range: 13
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    Wave:
+      Timing:
+        Windup: 0.68
+        Active: 1.1
+        Recovery: 1.15
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 16
+      BlockCost: 24
+      PostureContribution: 0
+      Range: 0.95
+      Arc: 360
+      Parryable: 0
+      Unblockable: 0
+      IsArea: 1
+    Swords: 4
+    SwordInterval: 0.3
+    SwordSpeed: 15
+    WaveSpeed: 11
+    BoltSpeed: 11
+    BoltWidth: 0.65
+    RainInterval: 0.37
+    FinaleInterval: 0.95
+    SectorArc: 120
+    PullRadius: 7
+    PullSpeed: 2.75
+    CoreDuration: 2.9
+    CoreDamage: 1.45
+    CorePosture: 1.6
+    GuardianLifetime: 16
+    FractureLifetime: 7
+    PillarLifetime: 12
+    ProtectionPerPillar: 0.16
+    BrokenProtectionDuration: 2.6
+    BrokenProtectionDamage: 1.2
+    CalmPause: 0.48
+    LastPhasePause: 0.28
+    UltimateBreather: 6
+    FracturePrefab: {fileID: 5885265839456083709, guid: ab6d8e686f74d1c46bb132cebead8190, type: 3}
+    PillarPrefab: {fileID: 5682934828565384174, guid: 97dd9bde8d070ff4d944a81ab4617a0e, type: 3}
+    BladeGuardian: {fileID: 3295812426292945465, guid: 0e7f9c795eb49fe448b4fdc79a4dbbd9, type: 3}
+    StaffGuardian: {fileID: 8875426216379666539, guid: aabc62215d26f714ea17377b4f078a1c, type: 3}
+    SwordModels:
+    - {fileID: 7724308195049376257, guid: 8c328c27f71226f4fb7f5ede98b91db5, type: 3}
+    - {fileID: 8155504861082946646, guid: b2f5b8a14f8a7404593860e38348d351, type: 3}
+    - {fileID: 2628357738185331502, guid: 35cfcd99e945306468c196a3d5550b40, type: 3}
+    MeteorModel: {fileID: 3701789850794268468, guid: 472f4c61e053fcc44a8b55216c362b57, type: 3}
+    BoltModel: {fileID: 2186179589501570695, guid: 9d587f253d22a694f8519880e4eb93c4, type: 3}
+    VortexModel: {fileID: 7895691460956730974, guid: 35b1c0d6031cb6941a53bb9b6abc7620, type: 3}
+    ArmorShard: {fileID: 4805672123037513082, guid: 4a93b7eb4934f65458d8d5f571c17631, type: 3}
   FuryExhaustion: 4
   TerrainWarning: 4
   TerrainDuration: 3
@@ -161,6 +412,292 @@ MonoBehaviour:
     Parryable: 0
     Unblockable: 1
     IsArea: 1
+  Ash:
+    Moves: []
+    PhaseIgnitionFraction: 0.21
+    HeatLimit: 100
+    OverloadDuration: 3.4
+    OverloadDamageMultiplier: 1.35
+    OverloadPostureMultiplier: 1.6
+    PhaseOneSequencePause: {x: 0.32, y: 0.85}
+    PhaseTwoSequencePause: {x: 0.16, y: 0.54}
+    SingleSlashChance: 0.2
+    DelayedSlashChance: 0.63
+    RushLinkChance: 0.68
+    RushLinkRecovery: 0.52
+    EruptionSpacing: 4.4
+    TrailWarning: 0.5
+    TrailDuration: 1.25
+    StrafeSpeed: 2.05
+    StrafeDuration: 0.44
+    SingleSlashRecovery: 0.95
+    DescentWave:
+      Timing:
+        Windup: 0.22
+        Active: 0.12
+        Recovery: 0.35
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 20
+      BlockCost: 30
+      PostureContribution: 5
+      Range: 2.4
+      Arc: 110
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 0
+  Heath:
+    Moves:
+    - Pattern: 4
+      FirstPhase: 1
+      MinRange: 0
+      MaxRange: 3.6
+      Weight: 3
+      Cooldown: 1.7
+      ExtraHunterWeight: 0
+    - Pattern: 3
+      FirstPhase: 1
+      MinRange: 4
+      MaxRange: 14
+      Weight: 3
+      Cooldown: 4.5
+      ExtraHunterWeight: 0
+    - Pattern: 6
+      FirstPhase: 1
+      MinRange: 4
+      MaxRange: 10
+      Weight: 1.7
+      Cooldown: 5
+      ExtraHunterWeight: 0
+    - Pattern: 21
+      FirstPhase: 1
+      MinRange: 2.5
+      MaxRange: 12
+      Weight: 2.1
+      Cooldown: 5.5
+      ExtraHunterWeight: 0
+    - Pattern: 23
+      FirstPhase: 1
+      MinRange: 3.5
+      MaxRange: 17
+      Weight: 2
+      Cooldown: 8
+      ExtraHunterWeight: 0.3
+    - Pattern: 24
+      FirstPhase: 1
+      MinRange: 3
+      MaxRange: 14
+      Weight: 1.8
+      Cooldown: 9
+      ExtraHunterWeight: 0.2
+    - Pattern: 22
+      FirstPhase: 2
+      MinRange: 3
+      MaxRange: 14
+      Weight: 3.2
+      Cooldown: 17
+      ExtraHunterWeight: 0.25
+    - Pattern: 25
+      FirstPhase: 1
+      MinRange: 0
+      MaxRange: 8
+      Weight: 2
+      Cooldown: 8
+      ExtraHunterWeight: 0
+    - Pattern: 26
+      FirstPhase: 1
+      MinRange: 0
+      MaxRange: 5
+      Weight: 2.6
+      Cooldown: 5
+      ExtraHunterWeight: 0
+    - Pattern: 5
+      FirstPhase: 1
+      MinRange: 0
+      MaxRange: 5
+      Weight: 0
+      Cooldown: 3.5
+      ExtraHunterWeight: 0
+    Cast:
+      Timing:
+        Windup: 0.95
+        Active: 0.12
+        Recovery: 1.15
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 0
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 1
+      Arc: 360
+      Parryable: 0
+      Unblockable: 0
+      IsArea: 0
+    Stalk:
+      Timing:
+        Windup: 1.45
+        Active: 0.04
+        Recovery: 0.15
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 0
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 1
+      Arc: 360
+      Parryable: 0
+      Unblockable: 0
+      IsArea: 0
+    Rend:
+    - Timing:
+        Windup: 0.62
+        Active: 0.16
+        Recovery: 0.15
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 14
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 3.5
+      Arc: 100
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 0
+    - Timing:
+        Windup: 0.46
+        Active: 0.16
+        Recovery: 0.22
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 17
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 3.55
+      Arc: 115
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 0
+    - Timing:
+        Windup: 0.86
+        Active: 0.18
+        Recovery: 1.65
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 29
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 3.15
+      Arc: 125
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 0
+    BiteFinisher:
+      Timing:
+        Windup: 0.7
+        Active: 0.18
+        Recovery: 1.4
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 23
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 3.7
+      Arc: 115
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 0
+    Thorns:
+      Timing:
+        Windup: 0.9
+        Active: 0.1
+        Recovery: 0.18
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 18
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 1.18
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    Quill:
+      Timing:
+        Windup: 1.35
+        Active: 0.08
+        Recovery: 0.18
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 20
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 1.65
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    Roots:
+      Timing:
+        Windup: 1.05
+        Active: 0.38
+        Recovery: 0.15
+        AllowDodgeCancel: 0
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 0
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 1.7
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    DoubleChargeChance: 0.3
+    FuryDoubleChargeChance: 0.75
+    BiteFinisherChance: 0.45
+    FuryDoubleLeapChance: 0.55
+    BiteLinkRecovery: 0.18
+    LeapLinkRecovery: 0.75
+    FuryPause: 0.18
+    CalmPause: 0.4
+    SequencesBeforeExhaustion: 4
+    ExhaustionDuration: 2.65
+    ExhaustionDamageMultiplier: 1.15
+    FuryMoveMultiplier: 1.23
+    StalkRetreatDistance: 4.6
+    StalkSpeed: 5.1
+    RendAdvance: 1.55
+    ThornCount: 6
+    ThornSpacing: 1.9
+    ThornInterval: 0.12
+    LandingThornRadius: 4.65
+    LandingThornDelay: 0.52
+    QuillCount: 5
+    QuillSpread: 4.2
+    QuillFlight: 0.65
+    QuillHeight: 4.5
+    RootDuration: 2.1
+    RootMoveMultiplier: 0.66
+    CollisionStun: 2.2
+    CollisionCooldown: 15
+    CollisionPosture: 48
+    MinimumCollisionTravel: 2
+    MaxSummons: 2
+    SummonLifetime: 18
+    SummonFirstAttackDelay: 1.2
+    SummonPrefab: {fileID: 0}
+    ThornModel: {fileID: 0}
+    RootModel: {fileID: 0}
+    QuillModel: {fileID: 0}
   Charge:
     Timing:
       Windup: 1.2
@@ -352,6 +889,394 @@ MonoBehaviour:
   CoreDamageMultiplier: 1
   CoreArc: 120
   CoreReach: 5.2
+  Monolith:
+    Moves:
+    - Pattern: 7
+      Weight: 5
+      Cooldown: 3
+    - Pattern: 8
+      Weight: 4
+      Cooldown: 4.5
+    - Pattern: 9
+      Weight: 4
+      Cooldown: 9
+    - Pattern: 10
+      Weight: 4
+      Cooldown: 10
+    - Pattern: 27
+      Weight: 4
+      Cooldown: 7
+    - Pattern: 28
+      Weight: 4
+      Cooldown: 7
+    - Pattern: 29
+      Weight: 8
+      Cooldown: 8
+    - Pattern: 30
+      Weight: 6
+      Cooldown: 13
+    - Pattern: 31
+      Weight: 6
+      Cooldown: 16
+    - Pattern: 32
+      Weight: 7
+      Cooldown: 20
+    - Pattern: 33
+      Weight: 5
+      Cooldown: 10
+    - Pattern: 34
+      Weight: 3
+      Cooldown: 23
+    Throw:
+      Timing:
+        Windup: 2.05
+        Active: 0.2
+        Recovery: 1.65
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 27
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 2.65
+      Arc: 360
+      Parryable: 1
+      Unblockable: 1
+      IsArea: 1
+    Columns:
+      Timing:
+        Windup: 1.65
+        Active: 0.18
+        Recovery: 1.65
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 22
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 1.18
+      Arc: 360
+      Parryable: 1
+      Unblockable: 1
+      IsArea: 1
+    Beam:
+      Timing:
+        Windup: 1.6
+        Active: 1.95
+        Recovery: 2.6
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 32
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 17
+      Arc: 360
+      Parryable: 1
+      Unblockable: 1
+      IsArea: 1
+    Fragments:
+      Timing:
+        Windup: 1.5
+        Active: 0.13
+        Recovery: 1.15
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 0
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 0
+      Arc: 360
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 1
+    Fracture:
+      Timing:
+        Windup: 1.35
+        Active: 0.24
+        Recovery: 1.8
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 26
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 8
+      Arc: 360
+      Parryable: 1
+      Unblockable: 1
+      IsArea: 1
+    Armor:
+      Timing:
+        Windup: 1.3
+        Active: 0.12
+        Recovery: 1.25
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 0
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 0
+      Arc: 360
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 1
+    GraniteRock:
+      Timing:
+        Windup: 0.85
+        Active: 0.16
+        Recovery: 0.48
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 12
+      Damage: 21
+      BlockCost: 27
+      PostureContribution: 5
+      Range: 0.85
+      Arc: 360
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 1
+    Pause: 0.45
+    ThrowMinDistance: 6
+    ThrowMaxDistance: 18
+    ThrowFlight: 0.85
+    ThrowHeight: 3.2
+    MaxPillars: 4
+    PillarLifetime: 20
+    PillarSpacing: 5
+    PillarClearance: 3.15
+    DebrisLifetime: 2.2
+    BeamHalfWidth: 0.66
+    BeamMinDistance: 2.65
+    BeamHalfArc: 53
+    SectorArc: 132
+    FractureWidth: 1.2
+    GraniteCount: 4
+    GraniteSpacing: 1.65
+    GraniteInterval: 0.13
+    ArmorDuration: 8
+    ArmorResistance: 41
+    ArmoredDamageMultiplier: 0.6
+    HeavyArmorBonus: 10
+    CoreDamageMultiplier: 1.45
+    CorePostureMultiplier: 1.55
+    CoreExposureDuration: 2.25
+    PhaseTwoGraniteSweepChance: 0.55
+    PhaseTwoStompFractureChance: 0.65
+    PhaseTwoColumnWeight: 2
+    PhaseTwoColumnCooldownMultiplier: 0.72
+    FragmentPrefab: {fileID: 0}
+    MaxFragments: 3
+    FragmentLifetime: 10
+    FragmentHealthFraction: 0.03
+    FragmentCastThreshold: 0.24
+    Pillars: []
+  Crypt:
+    RecoveryBreather: 0.85
+    PhaseTwoStepCooldown: 11
+    Moves:
+    - Pattern: 0
+      Weight: 6
+      Cooldown: 4
+    - Pattern: 1
+      Weight: 5
+      Cooldown: 5
+    - Pattern: 11
+      Weight: 4
+      Cooldown: 7
+    - Pattern: 44
+      Weight: 3.5
+      Cooldown: 8
+    - Pattern: 45
+      Weight: 3
+      Cooldown: 9
+    - Pattern: 38
+      Weight: 2.5
+      Cooldown: 18
+    - Pattern: 40
+      Weight: 2.5
+      Cooldown: 10
+    - Pattern: 41
+      Weight: 3
+      Cooldown: 8
+    - Pattern: 39
+      Weight: 4
+      Cooldown: 12
+    - Pattern: 37
+      Weight: 4
+      Cooldown: 19
+    - Pattern: 42
+      Weight: 5
+      Cooldown: 14
+    - Pattern: 43
+      Weight: 6
+      Cooldown: 37
+    - Pattern: 46
+      Weight: 4
+      Cooldown: 14
+    - Pattern: 47
+      Weight: 4
+      Cooldown: 9
+    LandingDistance: 2.75
+    ArrivalWarning: 1.15
+    EchoWarning: 1.1
+    EchoSpacing: 1.1
+    SoulSpacing: 0.95
+    SoulSpeed: 3.45
+    SoulTurnSpeed: 82
+    SoulLifetime: 3.1
+    WaveSpeed: 9
+    WaveLifetime: 1.25
+    HandRadius: 1.45
+    SlowSpeedMultiplier: 0.64
+    SlowDuration: 2.4
+    Skeletons:
+    - {fileID: 0}
+    - {fileID: 0}
+    Focus: {fileID: 0}
+    MaxSummons: 3
+    SummonLifetime: 15
+    CircleLifetime: 19
+    CircleHoldout: 2.5
+    CircleRadius: 4.2
+    LinkedDamage: 1.2
+    LinkedIncomingDamage: 0.8
+    LinkedSpeed: 1.16
+    WeakenDuration: 5
+    WeakenDamage: 1.18
+    WeakenPosture: 1.35
+    SentencePosture: 37
+    Cast:
+      Timing:
+        Windup: 1.05
+        Active: 0.12
+        Recovery: 1.3
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 0
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 0
+      Arc: 360
+      Parryable: 0
+      Unblockable: 0
+      IsArea: 0
+    StepThrust:
+      Timing:
+        Windup: 2.1
+        Active: 0.18
+        Recovery: 1.35
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 26
+      BlockCost: 28
+      PostureContribution: 0
+      Range: 4.2
+      Arc: 30
+      Parryable: 1
+      Unblockable: 0
+      IsArea: 0
+    Feint:
+      Timing:
+        Windup: 2.25
+        Active: 0.22
+        Recovery: 2.05
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 37
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 4.25
+      Arc: 46
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 0
+    Echo:
+      Timing:
+        Windup: 1.1
+        Active: 0.19
+        Recovery: 0.35
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 19
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 3.55
+      Arc: 80
+      Parryable: 0
+      Unblockable: 0
+      IsArea: 0
+    Soul:
+      Timing:
+        Windup: 1.15
+        Active: 0.12
+        Recovery: 1.35
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 13
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 0.52
+      Arc: 360
+      Parryable: 0
+      Unblockable: 0
+      IsArea: 1
+    Wave:
+      Timing:
+        Windup: 0.7
+        Active: 0.12
+        Recovery: 1.1
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 15
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 1.25
+      Arc: 360
+      Parryable: 0
+      Unblockable: 0
+      IsArea: 1
+    Hands:
+      Timing:
+        Windup: 1.3
+        Active: 0.2
+        Recovery: 1.4
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 12
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 1.45
+      Arc: 360
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 1
+    Sentence:
+      Timing:
+        Windup: 2.65
+        Active: 0.21
+        Recovery: 2.5
+        AllowDodgeCancel: 1
+        DodgeCancelFrom: 0.5
+      StaminaCost: 0
+      Damage: 46
+      BlockCost: 22
+      PostureContribution: 0
+      Range: 4.35
+      Arc: 110
+      Parryable: 0
+      Unblockable: 1
+      IsArea: 0
   ExecutionLinkRecovery: 0.75
   SecondPunch:
     Timing:

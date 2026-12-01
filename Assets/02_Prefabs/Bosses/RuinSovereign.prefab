@@ -1,5 +1,56 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &742501005201028557
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4162627220093300348}
+  - component: {fileID: 1658781186781752643}
+  m_Layer: 0
+  m_Name: Volume 7
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4162627220093300348
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 742501005201028557}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4243925876643523134}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1658781186781752643
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 742501005201028557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
 --- !u!1 &2619570603972870001
 GameObject:
   m_ObjectHideFlags: 0
@@ -90,6 +141,312 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &2699464235768477027
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4111006743649178661}
+  - component: {fileID: 2770544401960101940}
+  m_Layer: 0
+  m_Name: Volume 4
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4111006743649178661
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2699464235768477027}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4243925876643523134}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2770544401960101940
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2699464235768477027}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
+--- !u!1 &3552307853809315804
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4502144010947005740}
+  - component: {fileID: 3967884238393447424}
+  m_Layer: 0
+  m_Name: Volume 5
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4502144010947005740
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3552307853809315804}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4243925876643523134}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3967884238393447424
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3552307853809315804}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
+--- !u!1 &3630870548038965621
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6263600245897119657}
+  - component: {fileID: 9113583159770062034}
+  m_Layer: 0
+  m_Name: Volume 3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6263600245897119657
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3630870548038965621}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4243925876643523134}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &9113583159770062034
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3630870548038965621}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
+--- !u!1 &4441456070102489269
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7461109229972988133}
+  - component: {fileID: 5092701857741038219}
+  m_Layer: 0
+  m_Name: Volume 1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7461109229972988133
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4441456070102489269}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4243925876643523134}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5092701857741038219
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4441456070102489269}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
+--- !u!1 &4891726517257227620
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2798296071893052349}
+  - component: {fileID: 6413844376606829011}
+  m_Layer: 0
+  m_Name: Volume 6
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2798296071893052349
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4891726517257227620}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4243925876643523134}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6413844376606829011
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4891726517257227620}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
+--- !u!1 &5183418049453771216
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7623898983903204403}
+  - component: {fileID: 3298957236303743104}
+  m_Layer: 0
+  m_Name: Volume 2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7623898983903204403
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5183418049453771216}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4243925876643523134}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3298957236303743104
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5183418049453771216}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
 --- !u!1 &5437850814148587610
 GameObject:
   m_ObjectHideFlags: 0
@@ -270,6 +627,96 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &8367192255685008972
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4243925876643523134}
+  m_Layer: 0
+  m_Name: Ruin attack volumes
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4243925876643523134
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8367192255685008972}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1245215672639148034}
+  - {fileID: 7461109229972988133}
+  - {fileID: 7623898983903204403}
+  - {fileID: 6263600245897119657}
+  - {fileID: 4111006743649178661}
+  - {fileID: 4502144010947005740}
+  - {fileID: 2798296071893052349}
+  - {fileID: 4162627220093300348}
+  m_Father: {fileID: 6278966977514569257}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &9196102464868392121
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1245215672639148034}
+  - component: {fileID: 832166649265311796}
+  m_Layer: 0
+  m_Name: Volume 0
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1245215672639148034
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9196102464868392121}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 4243925876643523134}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &832166649265311796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9196102464868392121}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
 --- !u!1001 &4978439974517561725
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -390,6 +837,42 @@ PrefabInstance:
       propertyPath: definition
       value:
       objectReference: {fileID: 11400000, guid: 6b46499ced585e04e88af54b361a8b46, type: 2}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: ruinHitboxes.Array.size
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'ruinHitboxes.Array.data[0]'
+      value:
+      objectReference: {fileID: 832166649265311796}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'ruinHitboxes.Array.data[1]'
+      value:
+      objectReference: {fileID: 5092701857741038219}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'ruinHitboxes.Array.data[2]'
+      value:
+      objectReference: {fileID: 3298957236303743104}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'ruinHitboxes.Array.data[3]'
+      value:
+      objectReference: {fileID: 9113583159770062034}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'ruinHitboxes.Array.data[4]'
+      value:
+      objectReference: {fileID: 2770544401960101940}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'ruinHitboxes.Array.data[5]'
+      value:
+      objectReference: {fileID: 3967884238393447424}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'ruinHitboxes.Array.data[6]'
+      value:
+      objectReference: {fileID: 6413844376606829011}
+    - target: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'ruinHitboxes.Array.data[7]'
+      value:
+      objectReference: {fileID: 1658781186781752643}
     - target: {fileID: 4497164194944742712, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value:
@@ -506,6 +989,42 @@ PrefabInstance:
       propertyPath: SortKey
       value: 1889521791
       objectReference: {fileID: 0}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: NetworkedBehaviours.Array.size
+      value: 13
+      objectReference: {fileID: 0}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[5]'
+      value:
+      objectReference: {fileID: 832166649265311796}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[6]'
+      value:
+      objectReference: {fileID: 5092701857741038219}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[7]'
+      value:
+      objectReference: {fileID: 3298957236303743104}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[8]'
+      value:
+      objectReference: {fileID: 9113583159770062034}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[9]'
+      value:
+      objectReference: {fileID: 2770544401960101940}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[10]'
+      value:
+      objectReference: {fileID: 3967884238393447424}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[11]'
+      value:
+      objectReference: {fileID: 6413844376606829011}
+    - target: {fileID: 8828972994194139235, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      propertyPath: 'NetworkedBehaviours.Array.data[12]'
+      value:
+      objectReference: {fileID: 1658781186781752643}
     - target: {fileID: 8897071344160208867, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value:
@@ -537,6 +1056,9 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 1312139539096053588, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4243925876643523134}
     - targetCorrespondingSourceObject: {fileID: 2439850686174121370, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8525191672284548172}
@@ -546,10 +1068,48 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 2439850686174121370, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4817045588472212224}
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 5541871660495688894, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6467887495367104699}
   m_SourcePrefab: {fileID: 100100000, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+--- !u!1 &720107747774762435 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5541871660495688894, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+  m_PrefabInstance: {fileID: 4978439974517561725}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &6467887495367104699
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 720107747774762435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b4e6fb833cfbc44d99434f4abdba26b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.SovereignIndicators
+  boss: {fileID: 8698837165019728795}
+  boundaryMaterial: {fileID: 2100000, guid: e3e21bcc8de1a5e48a2213b6e613d2d1, type: 2}
+--- !u!4 &6278966977514569257 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1312139539096053588, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+  m_PrefabInstance: {fileID: 4978439974517561725}
+  m_PrefabAsset: {fileID: 0}
 --- !u!4 &7262880690828448999 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2439850686174121370, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
   m_PrefabInstance: {fileID: 4978439974517561725}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &8698837165019728795 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 4444633469515911910, guid: 3c79e423cfa7e834493939452d83edd9, type: 3}
+  m_PrefabInstance: {fileID: 4978439974517561725}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 720107747774762435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5de28efd6bbd59241b811e7122186953, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.BossController

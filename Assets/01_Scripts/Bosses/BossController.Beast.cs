@@ -208,7 +208,7 @@ namespace ContractSlayers
             if (count == motionHits.Length) return transform.position;
             float distance = offset.magnitude;
             for (int i = 0; i < count; i++)
-                if (motionHits[i].collider.GetComponentInParent<Combatant>() == null)
+                if (EncounterObstacle.BlocksPath(motionHits[i].collider))
                 {
                     float clipped = Mathf.Max(0, motionHits[i].distance - .08f);
                     if (clipped >= distance) continue;

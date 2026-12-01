@@ -124,7 +124,7 @@ namespace ContractSlayers
                 !input.Presses.IsSet(HunterButton.Dodge) && !input.Presses.IsSet(HunterButton.Heal) &&
                 !input.Presses.IsSet(HunterButton.Ability) && !input.Buttons.IsSet(HunterButton.Block);
             if (!input.Buttons.IsSet(HunterButton.Interact)) RescueReleaseRequired = false;
-            if (IsRescuing && RescueHeld) { kcc.Move(Vector3.zero); return; }
+            if (IsRescuing && RescueHeld) { kcc.Move(EncounterPullVelocity); return; }
             Vector3 movementOrigin = kcc.Position;
             bool techniqueHandledAction = UpdateTechnique(input, direction);
             bool stepped = techniqueHandledAction && EquippedAbility == ActiveAbility.ReturnStep;
@@ -169,7 +169,7 @@ namespace ContractSlayers
                 if (Action == HunterAction.Block) Face(Quaternion.Euler(0, input.CameraYaw, 0) * Vector3.forward, false);
                 else if (direction.sqrMagnitude > 0.001f) Face(direction, false);
             }
-            kcc.Move(velocity);
+            kcc.Move(velocity + (!stepped && Action != HunterAction.Dodge ? EncounterPullVelocity : Vector3.zero));
             // Resolve test hits after this tick's defensive intent and KCC displacement.
             if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveTrainingTick();
             if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveExpeditionTick(input, movementOrigin);

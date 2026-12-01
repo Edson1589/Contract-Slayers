@@ -96,10 +96,12 @@ namespace ContractSlayers
         public void DrawWarning(BossState state, BossPattern pattern, Vector3 origin, Vector3 impact, Quaternion rotation, int elapsed, float delta, int step = 0)
         {
             bool visible = state is (BossState.Preparation or BossState.Attacking) &&
-                (monolithMarkers == null || !monolithMarkers.HasGroundTelegraphs);
+                (monolithMarkers == null || !monolithMarkers.HasGroundTelegraphs) &&
+                (!boss.IsSovereign || boss.Sovereign.Cast(boss.Definition.ActionPattern(pattern, step)) == null);
             warning.enabled = visible; innerFront.enabled = false;
             if (!visible) return;
             var attack = boss.Definition.Attack(pattern, step);
+            var original = pattern;
             bool sector = boss.IsMonolith && (pattern is BossPattern.SectorStomp or BossPattern.StompFracture);
             pattern = boss.Definition.ActionPattern(pattern, step);
             if (boss.IsMonolith && pattern is BossPattern.MonolithThrow or BossPattern.MonolithColumns or BossPattern.CoreBeam or
@@ -123,7 +125,8 @@ namespace ContractSlayers
             if (wave || slam)
             {
                 float radius = wave && state == BossState.Attacking ? GuardianRules.WaveRadius(boss.Definition, elapsed, delta, step) : attack.Range;
-                float arc = wave && sector ? boss.Definition.Monolith.SectorArc : 360;
+                float arc = !wave ? 360 : sector ? boss.Definition.Monolith.SectorArc :
+                    boss.IsSovereign ? boss.SovereignPulseArc(original, step) : 360;
                 float outer = radius + (wave && state == BossState.Attacking ? boss.Definition.WaveThickness * .5f : 0);
                 if (arc < 360)
                 {

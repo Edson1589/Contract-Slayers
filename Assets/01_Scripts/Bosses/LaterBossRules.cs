@@ -9,6 +9,10 @@ namespace ContractSlayers
             BossPattern.FrontalPair => BossPattern.Punch,
             BossPattern.RoyalWaveChain => step == 0 ? BossPattern.Sweep : step == 1 ? BossPattern.Stomp : BossPattern.DoubleSlam,
             BossPattern.RoyalAreaChain => step < 2 ? BossPattern.Punch : step == 2 ? BossPattern.DoubleSlam : BossPattern.Stomp,
+            BossPattern.RuinSweep => step == 0 ? BossPattern.Sweep : BossPattern.RuinWave,
+            BossPattern.RuinPairMagic => step == 0 ? BossPattern.Punch : BossPattern.Stomp,
+            BossPattern.RuinFractureChain => step == 0 ? BossPattern.DoubleSlam : BossPattern.RuinFracture,
+            BossPattern.RuinSectorPulse => BossPattern.Stomp,
             _ => pattern
         };
         public static BossPattern Sequence(BossVariant variant, int sequence, int phase, int difficulty)
@@ -24,7 +28,8 @@ namespace ContractSlayers
             IsRoyalChain(pattern) ? state == BossState.Recovery && step == count - 1 : GuardianRules.CoreOpen(state, pattern, step, count);
 
         public static int Strikes(BossPattern pattern) => pattern == BossPattern.RoyalAreaChain ? 4 :
-            pattern == BossPattern.RoyalWaveChain ? 3 : pattern == BossPattern.FrontalPair ? 2 : 1;
+            pattern == BossPattern.RoyalWaveChain ? 3 :
+            pattern is BossPattern.FrontalPair or BossPattern.RuinSweep or BossPattern.RuinPairMagic or BossPattern.RuinFractureChain ? 2 : 1;
         public static bool ShouldTransition(float health, float maximum, int phase) => health > 0 &&
             (phase == 1 && health <= maximum * .55f || phase == 2 && health <= maximum * .20f);
         public static float Recovery(BossCombatDefinition data, BossPattern pattern, int step) =>

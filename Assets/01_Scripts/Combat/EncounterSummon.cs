@@ -18,6 +18,8 @@ namespace ContractSlayers
         [SerializeField] private LineRenderer warning;
         [SerializeField] private Renderer visualBody;
         [SerializeField] private bool returnsToOwner;
+        [SerializeField, Min(0)] private float rangedSpacing;
+        [SerializeField, Range(.1f, 1f)] private float incomingDamageMultiplier = 1;
         [Networked] private NetworkObject Owner { get; set; }
         [Networked] internal NetworkId LinkedFocus { get; private set; }
         [Networked] private NetworkObject Target { get; set; }
@@ -55,8 +57,9 @@ namespace ContractSlayers
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack, bool weakPoint)
         {
             var boss = OwnerBoss;
-            return CircleBuff(boss) ? new HitResolution(DamageOutcome.Hit, attack.Damage * boss.Crypt.LinkedIncomingDamage,
-                postureContribution: attack.PostureContribution) : base.ResolveHit(source, attack, weakPoint);
+            return new HitResolution(DamageOutcome.Hit, attack.Damage *
+                (CircleBuff(boss) ? boss.Crypt.LinkedIncomingDamage : incomingDamageMultiplier),
+                postureContribution: attack.PostureContribution);
         }
 
         public void Initialize(NetworkRunner runner, NetworkObject owner, int ordinal, float lifetime, float attackDelay,
@@ -81,7 +84,7 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority || Health <= 0 || !Striking ||
                 !TryGetTarget(Target, out _)) return;
-            if (CombatRules.Window(attack.Timing, Runner.Tick.Raw - AttackTick, Runner.DeltaTime) == ActionWindow.Active)
+            if (rangedSpacing == 0 && CombatRules.Window(attack.Timing, Runner.Tick.Raw - AttackTick, Runner.DeltaTime) == ActionWindow.Active)
                 hitbox.Resolve(attack);
         }
 
@@ -121,11 +124,17 @@ namespace ContractSlayers
             float distance = offset.magnitude;
             if (distance < .001f) return;
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), turnSpeed * Runner.DeltaTime);
-            if (distance <= attack.Range * .86f)
+            bool sovereign = owner != null && owner.IsSovereign;
+            bool retreat = rangedSpacing > 0 && distance < rangedSpacing;
+            bool inRange = !retreat && distance <= attack.Range * .86f;
+            bool lineClear = inRange && !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up);
+            if (inRange && (lineClear || !sovereign))
             {
                 if (Cooldown.ExpiredOrNotRunning(Runner) && CombatRules.InArc(transform.forward, offset, 40) &&
-                    !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up) &&
-                    (owner == null || !owner.IsExecutioner || owner.ReserveCryptSummonAttack(attack.Timing)))
+                    lineClear && (owner == null || !owner.IsExecutioner || owner.ReserveCryptSummonAttack(attack.Timing)) &&
+                    (!sovereign || (rangedSpacing > 0 ?
+                        owner.QueueRuinGuardianBolt(transform.position, offset / distance, attack) :
+                        owner.ReserveRuinGuardianAttack(attack.Timing))))
                 {
                     Striking = true;
                     AttackTick = Runner.Tick.Raw;
@@ -133,14 +142,15 @@ namespace ContractSlayers
                 }
                 return;
             }
-            Vector3 forward = offset / distance;
+            Vector3 forward = offset / distance * (retreat ? -1 : 1);
             float speed = CircleBuff(owner) ? moveSpeed * owner.Crypt.LinkedSpeed : moveSpeed;
-            float stride = Mathf.Min(speed * Runner.DeltaTime, distance - attack.Range * .8f);
+            float stride = Mathf.Min(speed * Runner.DeltaTime,
+                retreat ? rangedSpacing - distance : sovereign && !lineClear ? distance : distance - attack.Range * .8f);
             float direct = ClearTravel(forward, stride);
             bool clearApproach = direct >= stride * .5f;
-            if (owner != null && owner.IsExecutioner)
+            if (sovereign || owner != null && owner.IsExecutioner)
             {
-                float lookAhead = Mathf.Min(distance - attack.Range * .8f, 1.45f);
+                float lookAhead = sovereign && (retreat || inRange) ? .95f : Mathf.Min(distance - attack.Range * .8f, 1.45f);
                 clearApproach = ClearTravel(forward, lookAhead) >= lookAhead * .75f;
             }
             if (clearApproach) transform.position += forward * direct;
@@ -160,7 +170,7 @@ namespace ContractSlayers
                 casts, stride + .06f, 5, QueryTriggerInteraction.Ignore);
             if (count == casts.Length) return 0;
             for (int i = 0; i < count; i++)
-                if (casts[i].collider.GetComponentInParent<Combatant>() == null)
+                if (EncounterObstacle.BlocksPath(casts[i].collider))
                     stride = Mathf.Min(stride, Mathf.Max(0, casts[i].distance - .06f));
             return stride;
         }
@@ -230,7 +240,7 @@ namespace ContractSlayers
 
         public override void Render()
         {
-            if (returnsToOwner) return;
+            if (returnsToOwner || rangedSpacing > 0) return;
             float clock = HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime;
             var window = CombatRules.Window(attack.Timing, CombatRules.RenderElapsedTicks(AttackTick, clock, Runner.DeltaTime), Runner.DeltaTime);
             RenderHeathEffects(clock, window);

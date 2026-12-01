@@ -25,7 +25,7 @@ namespace ContractSlayers
         internal int StoneArmorEndTick => MonolithArmor.Expiry.TargetTick.GetValueOrDefault();
         public int StoneArmorBrokenTick => MonolithArmor.BreakTick;
         public Vector3 StoneArmorBreakPosition => MonolithArmor.BreakPoint;
-        internal override BoxCollider ActiveWeakPoint => IsMonolith && CoreExposed ? monolithCore : null;
+        internal override BoxCollider ActiveWeakPoint => (IsMonolith || IsSovereign) && CoreExposed ? monolithCore : null;
         public Vector3 MonolithCoreCenter => monolithCore.transform.TransformPoint(monolithCore.center);
         internal bool MonolithCoreVisuallyExposed => VisualState == BossState.Recovery && CoreExposure.TargetTick is int end &&
             VisualElapsedTicks < end - StartedTick;

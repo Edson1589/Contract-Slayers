@@ -8,7 +8,9 @@ namespace ContractSlayers
         Thorns, PackCall, QuillRain, TrappingRoots, PredatorStalk, SavageRend,
         GraniteLine, SectorStomp, MonolithThrow, MonolithColumns, CoreBeam, LivingFragments, EarthFracture,
         StoneArmor, GraniteSweep, StompFracture, CryptLegion, CryptStep, CryptEchoes, CryptSouls, CryptHands,
-        CryptSentence, CryptCircle, CryptWave, CryptFeint, CryptReplay, CryptRiposte }
+        CryptSentence, CryptCircle, CryptWave, CryptFeint, CryptReplay, CryptRiposte,
+        RuinSweep, RuinPairMagic, RuinSectorPulse, RuinArsenal, RuinRain, RuinFracture,
+        RuinFractureChain, RuinGuardians, RuinPillars, RuinVortex, RuinFinale, RuinWave }
     public enum BossFamily { Humanoid, Quadruped, Guardian }
     public enum BossVariant { Standard, Executioner, Sovereign }
 
@@ -18,6 +20,8 @@ namespace ContractSlayers
         public BossDefinition Boss;
         public BossFamily Family;
         public BossVariant Variant;
+        [Header("Ruin Sovereign")]
+        public SovereignCombat Sovereign = new SovereignCombat();
         public bool IsAshGuardian => Family == BossFamily.Humanoid && Variant == BossVariant.Standard;
         public bool IsMonolith => Family == BossFamily.Guardian && Variant == BossVariant.Standard;
         public bool IsPhase4B => IsMonolith || Variant == BossVariant.Executioner;
@@ -144,7 +148,7 @@ namespace ContractSlayers
             BossPattern.QuillRain => Heath.Quill, BossPattern.TrappingRoots => Heath.Roots,
             BossPattern.PredatorStalk => Heath.Stalk, BossPattern.SavageRend => Heath.Rend[step],
             BossPattern.Combo => Combo[step], BossPattern.Thrust => Thrust, BossPattern.Overhead => Overhead,
-            var action => Ash.Move(action)?.Attack ?? Overhead
+            var action => (Variant == BossVariant.Sovereign ? Sovereign.Cast(action) : null) ?? Ash.Move(action)?.Attack ?? Overhead
         };
         public static int StrikeCount(BossPattern pattern, int phase) => pattern == BossPattern.Combo ? (phase == 1 ? 2 : 3) : 1;
         public int Strikes(BossPattern pattern, int phase, int difficulty) =>

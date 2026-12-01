@@ -6,13 +6,22 @@ namespace ContractSlayers
     {
         public bool IsGuardian => definition.Family == BossFamily.Guardian;
         public bool CoreExposed => IsMonolith ? State == BossState.Recovery && !CoreExposure.ExpiredOrNotRunning(Runner) :
+            IsSovereign ? State == BossState.Recovery && !CoreExposure.ExpiredOrNotRunning(Runner) :
             IsGuardian && LaterBossRules.CoreOpen(State, Pattern, Step, StrikeCount);
-        public bool CoreVisuallyExposed => IsGuardian && LaterBossRules.CoreOpen(VisualState, Pattern, Step, StrikeCount);
+        public bool CoreVisuallyExposed => IsSovereign ? MonolithCoreVisuallyExposed :
+            IsGuardian && LaterBossRules.CoreOpen(VisualState, Pattern, Step, StrikeCount);
 
         private void PrepareGuardianStrike()
         {
             MotionOrigin = transform.position;
             MotionRotation = transform.rotation;
+            if (IsSovereign && ActionPattern == BossPattern.DoubleSlam && LivingTarget())
+            {
+                // Bias the two sectors toward the committed hunter while keeping the fracture line beyond the corridor.
+                float lead = Mathf.Clamp(Vector3.Distance(MotionOrigin, Target.transform.position) - 3.2f, 0, 1.1f);
+                if (lead > .05f && TryCryptGround(MotionOrigin + transform.forward * lead, out var center))
+                    MotionOrigin = center;
+            }
             MotionDestination = ActionPattern == BossPattern.DoubleSlam && !IsSovereign ? GuardianRules.SlamCenter(MotionOrigin, MotionRotation, definition.SlamOffset, Step) : MotionOrigin;
             ashHitbox.transform.SetPositionAndRotation(MotionDestination, MotionRotation);
             ashHitbox.BeginStrike();
@@ -27,7 +36,7 @@ namespace ContractSlayers
                 ashHitbox.transform.SetPositionAndRotation(MotionOrigin, MotionRotation);
                 ashHitbox.ResolveRing(Attack, GuardianRules.WaveRadius(definition, ElapsedTicks - 1, Runner.DeltaTime, Step),
                     GuardianRules.WaveRadius(definition, ElapsedTicks, Runner.DeltaTime, Step), definition.WaveThickness,
-                    IsMonolith ? MonolithWaveArc : 360);
+                    IsMonolith ? MonolithWaveArc : IsSovereign ? SovereignPulseArc(Pattern, Step) : 360);
             }
             else if (ActionPattern == BossPattern.DoubleSlam)
             {

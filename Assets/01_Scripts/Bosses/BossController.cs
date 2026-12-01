@@ -102,6 +102,7 @@ namespace ContractSlayers
             if (IsBeast) RestoreBeast();
             if (IsMonolith) { ClearMonolithEncounter(); ResetMonolithCadence(); }
             if (IsExecutioner) ClearCryptEncounter();
+            if (IsSovereign) ResetSovereignCadence();
             TransitionPending = false; TransitionAfterTick = 0;
             AttemptStartedTick = AttemptEndedTick = 0;
             Pattern = IsGuardian ? BossPattern.Punch : IsBeast ? BossPattern.Charge : BossPattern.Combo;
@@ -140,6 +141,7 @@ namespace ContractSlayers
                 if (monolithCore != null && monolithCore.enabled && !CoreExposed) monolithCore.enabled = false;
             }
             if (IsBeast) UpdateRearThreat();
+            if (IsSovereign && monolithCore != null) monolithCore.enabled = CoreExposed;
             if (State == BossState.Staggered || State == BossState.PhaseTransition || State == BossState.Overloaded || State == BossState.BeastExhausted)
             {
                 float duration = State == BossState.Staggered ? (IsBeast && BeastCollisionStunned ? Heath.CollisionStun : definition.PostureBreakDuration) :
@@ -160,7 +162,7 @@ namespace ContractSlayers
             }
             if (InSequence)
             {
-                if (!IsAshGuardian && !LivingTarget())
+                if (!IsAshGuardian && !IsSovereign && !LivingTarget())
                 {
                     if (IsExecutioner) CancelHazard();
                     CancelSequence();
@@ -196,6 +198,8 @@ namespace ContractSlayers
                     CoreExposure = TickTimer.CreateFromSeconds(Runner, Mathf.Min(RecoverySeconds, Monolith.CoreExposureDuration));
                     if (monolithCore != null) monolithCore.enabled = true;
                 }
+                if (IsSovereign && window == ActionWindow.Recovery && State != BossState.Recovery)
+                    OpenSovereignCore();
                 State = window == ActionWindow.Windup ? BossState.Preparation : window == ActionWindow.Active ? BossState.Attacking : BossState.Recovery;
                 if (IsBeast) AdvanceBeastMotion();
                 if (IsAshGuardian) AdvanceAshMotion();
@@ -224,6 +228,7 @@ namespace ContractSlayers
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), definition.TurnSpeed * Runner.DeltaTime);
             if (IsMonolith) { ApproachMonolith(offset, distance); return; }
             if (IsExecutioner) { ApproachCrypt(offset, distance); return; }
+            if (IsSovereign) { ApproachSovereign(offset, distance); return; }
             var nextPattern = definition.Sequence(SequenceNumber, Phase, Difficulty);
             float stoppingDistance = definition.PreferredDistance;
             if (BossRules.NeedsApproach(distance, stoppingDistance))
@@ -266,8 +271,9 @@ namespace ContractSlayers
                 ResolveBeastHazards();
                 ResolveBeastSummons();
             }
+            if (IsSovereign && Health > 0 && !TransitionPending) ResolveSovereignEncounter();
             if (IsAshGuardian) ResolveAshCombat();
-            else if (State == BossState.Attacking)
+            else if (State == BossState.Attacking && (!IsSovereign || Health > 0 && !TransitionPending && Sovereign.Cast(ActionPattern) == null))
             {
                 if (IsGuardian) ResolveGuardianAttack();
                 else if (IsBeast) ResolveBeastAttack();
@@ -349,6 +355,7 @@ namespace ContractSlayers
             if (IsExecutioner) PrepareCryptStrike();
             if (IsBeast) PrepareBeastStrike();
             if (IsGuardian) PrepareGuardianStrike();
+            if (IsSovereign) PrepareSovereignStrike();
         }
         private void Enter(BossState state) { State = state; StartedTick = Runner.Tick.Raw; }
         private void CancelSequence()
@@ -359,10 +366,12 @@ namespace ContractSlayers
             ClearBeastMotion(false);
             if (IsMonolith) ClearMonolithHazards();
             if (IsExecutioner) ClearCryptStrike(false);
+            if (IsSovereign) CloseSovereignCore();
             Enter(BossState.Idle);
             float pause = IsAshGuardian ? Ash.NextSequencePause(Phase, StartedTick, SequenceNumber, Attempt) :
                 IsBeast ? (Phase == 2 ? Heath.FuryPause : Heath.CalmPause) : IsMonolith ? Monolith.Pause :
-                IsExecutioner ? Crypt.RecoveryBreather : definition.PauseSeconds(Difficulty);
+                IsExecutioner ? Crypt.RecoveryBreather : IsSovereign ? (Phase == 3 ? Sovereign.LastPhasePause : Sovereign.CalmPause) :
+                definition.PauseSeconds(Difficulty);
             Pause = TickTimer.CreateFromSeconds(Runner, pause);
         }
 
@@ -370,19 +379,21 @@ namespace ContractSlayers
         {
             if (!EncounterEnabled || AttemptFinished || State == BossState.PhaseTransition || IsExecutioner && CryptVanished)
                 return new HitResolution(DamageOutcome.Rejected);
-            bool coreHit = CoreExposed && (IsMonolith ? weakPoint :
+            bool coreHit = CoreExposed && (IsMonolith || IsSovereign ? weakPoint :
                 GuardianRules.AtCore(source.transform.position, transform.position, transform.forward, definition.CoreArc, definition.CoreReach));
             float multiplier = AshOverload ? Ash.OverloadDamageMultiplier :
                 State == BossState.Staggered ? definition.VulnerableDamageMultiplier :
                 State == BossState.BeastExhausted ? Heath.ExhaustionDamageMultiplier :
-                coreHit ? (IsMonolith ? Monolith.CoreDamageMultiplier : definition.CoreDamageMultiplier) : 1;
+                coreHit ? (IsMonolith ? Monolith.CoreDamageMultiplier : IsSovereign ? Sovereign.CoreDamage : definition.CoreDamageMultiplier) : 1;
             if (StoneArmored) multiplier *= Monolith.ArmoredDamageMultiplier;
             if (CryptWeakened) multiplier = Mathf.Max(multiplier, Crypt.WeakenDamage);
+            if (IsSovereign) multiplier *= SovereignIncomingMultiplier();
             float damage = attack.Damage * multiplier * EncounterConditionRules.IncomingDamageMultiplier(Fury.Stage);
             var hunter = source.GetComponentInParent<HunterController>();
             float posture = CombatRules.RoundApplied((hunter != null ? hunter.SwordPosture(attack, InFinalRecovery) : attack.PostureContribution) *
                 definition.HeavyPostureMultiplier * (AshOverload ? Ash.OverloadPostureMultiplier : 1) *
                 (IsMonolith && coreHit ? Monolith.CorePostureMultiplier : 1) *
+                (IsSovereign && coreHit ? Sovereign.CorePosture : 1) *
                 (CryptWeakened ? Crypt.WeakenPosture : 1));
             if (IsAshGuardian || IsPhase4B || IsSovereign)
             {
@@ -398,7 +409,7 @@ namespace ContractSlayers
             var attacker = source.GetComponentInParent<HunterController>();
             attacker?.RecordContribution(result.Damage, Health <= 0 || IsExhausted || NeedsPhaseTransition(Health) ? 0 :
                 BossRules.EffectivePosture(Posture, result.PostureContribution, MaxPosture, State));
-            if (result.Damage > 0 && (IsMonolith ? result.WeakPoint : CoreExposed)) attacker?.RecordCoreHit();
+            if (result.Damage > 0 && (IsMonolith || IsSovereign ? result.WeakPoint : CoreExposed)) attacker?.RecordCoreHit();
             if (IsMonolith) AbradeMonolithArmor(result, attacker, source);
             if (result.Damage > 0 && IsExecutioner && CryptCombat.DescendingChain(Pattern) && Step == 1 && InFinalRecovery)
                 attacker?.RecordCryptRecovery(SequenceId);
@@ -468,7 +479,7 @@ namespace ContractSlayers
             Phase++; Posture = 0; TransitionPending = false; TransitionAfterTick = 0;
             if (IsMonolith) ClearMonolithEncounter();
             if (IsExecutioner) { ClearCryptEncounter(); CryptPactTick = Runner.Tick.Raw; }
-            if (IsSovereign) SequenceNumber = 0;
+            if (IsSovereign) { SequenceNumber = 0; ResetSovereignCadence(); SovereignPhaseTick = Runner.Tick.Raw; }
             if (IsAshGuardian) RestoreAshCombat();
             if (IsBeast)
             {
@@ -521,6 +532,7 @@ namespace ContractSlayers
             Target = null;
             if (IsMonolith) ClearMonolithEncounter();
             if (IsExecutioner) ClearCryptEncounter();
+            if (IsSovereign) ClearRuinActors();
             CancelHazard();
             ClearCondition();
             Enter(BossState.Idle);
@@ -559,6 +571,7 @@ namespace ContractSlayers
             }
             if (IsBeast) ClearBeastHazards();
             if (IsMonolith) ClearMonolithHazards();
+            if (IsSovereign) ClearSovereignStrike();
             ClearBeastMotion();
         }
         private void ExpireAsh()
@@ -576,6 +589,7 @@ namespace ContractSlayers
                 TrialSession.Active.Room.ConfirmVictory(AttemptId.ToString());
             if (IsMonolith) ClearMonolithEncounter();
             if (IsExecutioner) ClearCryptEncounter();
+            if (IsSovereign) ClearRuinActors();
             CancelHazard();
             if (IsBeast)
             {

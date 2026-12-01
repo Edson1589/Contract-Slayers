@@ -63,7 +63,7 @@ namespace ContractSlayers
             if (count == areaSightHits.Length) return true;
             // Hunters and the boss cannot shield other hunters from a ground area.
             for (int i = 0; i < count; i++)
-                if (areaSightHits[i].collider.GetComponentInParent<Combatant>() == null) return true;
+                if (EncounterObstacle.BlocksPath(areaSightHits[i].collider)) return true;
             return false;
         }
 
@@ -129,7 +129,7 @@ namespace ContractSlayers
                 if (owner is HunterController hunter && result.Damage > 0)
                 {
                     hunter.RecordImpact(point, couldBreakPosture && bossTarget.State == BossState.Staggered,
-                        bossTarget != null && bossTarget.IsMonolith && result.WeakPoint);
+                        bossTarget != null && (bossTarget.IsMonolith || bossTarget.IsSovereign) && result.WeakPoint);
                     if (bossTarget != null) hunter.RecordChargeCounterattack(bossTarget);
                 }
                 bool parryCouldBreak = result.Outcome == DamageOutcome.Parried && owner is BossController parriedBoss &&
