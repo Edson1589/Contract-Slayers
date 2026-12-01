@@ -1,143 +1,283 @@
+
+using System;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace ContractSlayers
 {
-    public sealed class SovereignIndicators : MonoBehaviour
+    [DefaultExecutionOrder(100)]
+    public sealed partial class SovereignIndicators : MonoBehaviour
     {
         [SerializeField] private BossController boss;
         [SerializeField] private Material boundaryMaterial;
-        private readonly LineRenderer[] boundaries = new LineRenderer[SovereignCombat.HazardCapacity];
-        private readonly GameObject[] shown = new GameObject[SovereignCombat.HazardCapacity];
-        private readonly GameObject[] shownModel = new GameObject[SovereignCombat.HazardCapacity];
-        private readonly System.Collections.Generic.Dictionary<GameObject, System.Collections.Generic.Stack<GameObject>> models = new();
-        private readonly Vector3[] points = new Vector3[35];
+        [SerializeField] private SovereignVfxRig rigPrefab;
+        [SerializeField] private Transform body, coreAnchor, leftFist, rightFist, leftFoot, rightFoot;
+        [SerializeField] private Renderer coreShutter;
+
+        private static readonly Color Garnet = new(.23f, .016f, .085f);
+        private static readonly Color Crimson = new(1.45f, .075f, .23f);
+        private static readonly Color Magenta = new(.76f, .14f, .58f);
+        private static readonly Color Gold = new(1.30f, .64f, .22f);
+        private static readonly Color Ivory = new(1.65f, .92f, .65f);
+        private static readonly Color WarningGold = new(1, .69f, .21f);
+        private static readonly Color WarningRed = new(1, .33f, .19f);
+        private static readonly Color WarningParry = new(.41f, .83f, 1);
+        private static readonly Color StaffTint = new(.72f, .37f, 1.24f);
+        private static readonly Color BladeTint = new(.59f, .81f, .94f);
+        private static readonly Color Stone = new(.32f, .25f, .32f);
+        private static readonly int Tint = Shader.PropertyToID("_Tint");
+        private static readonly int Edge = Shader.PropertyToID("_Edge");
+        private static readonly int Control = Shader.PropertyToID("_Control");
+        private static readonly int Rule = Shader.PropertyToID("_Rule");
+        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly int Mineral = Shader.PropertyToID("_Mineral");
+        private static readonly int SpectralEdge = Shader.PropertyToID("_Core");
+        private static readonly int Fade = Shader.PropertyToID("_Fade");
+        private static readonly int Reveal = Shader.PropertyToID("_Reveal");
+        private static readonly int Height = Shader.PropertyToID("_CryptHeight");
+
+        private const float ContactLinger = .24f;
+        private const float DefeatDuration = 2.12f;
+        private SovereignVfxRig rig;
+        private MaterialPropertyBlock paint;
+        private Transform localRoot;
+        private float clock, delta;
+        private int tick, attempt = int.MinValue, phase = 1;
+        private bool reduced, presenting, victory, hasOpaqueTexture;
+        private int cameraCue;
+        private float cameraCueTime, cameraCueAmplitude;
+        private Vector3 cameraCuePoint;
+        private float Power => phase == 3 ? 1.26f : phase == 2 ? 1.05f : .80f;
+        private Vector3 Floor => boss.SovereignArenaCenter;
+        private Vector3 Ground => new(transform.position.x, Floor.y, transform.position.z);
+        private Vector3 CorePoint => coreAnchor.position + body.forward * .33f;
+
+        internal bool IsConfigured => isActiveAndEnabled && boss != null && boundaryMaterial != null &&
+            body != null && coreAnchor != null && leftFist != null && rightFist != null && leftFoot != null &&
+            rightFoot != null && coreShutter != null && rigPrefab != null && rigPrefab.Ready;
 
         private void Awake()
         {
-            for (int i = 0; i < boundaries.Length; i++)
-            {
-                var line = new GameObject("Ruin danger boundary").AddComponent<LineRenderer>();
-                line.transform.SetParent(transform, false);
-                line.sharedMaterial = boundaryMaterial;
-                line.shadowCastingMode = ShadowCastingMode.Off;
-                line.receiveShadows = false;
-                line.widthMultiplier = .075f;
-                line.enabled = false;
-                boundaries[i] = line;
-            }
+            if (!IsConfigured) return;
+            paint = new MaterialPropertyBlock();
+            rig = Instantiate(rigPrefab, transform);
+            localRoot = rig.transform;
+            rig.keyLight.enabled = false;
+            BuildPool();
+            BuildTelegraphs();
+            BuildActors();
+            BuildRegalia();
         }
 
         private void LateUpdate()
         {
-            if (boss.Object == null || !boss.Object.IsValid || !boss.EncounterEnabled || boss.AttemptFinished)
+            if (rig == null) return;
+            if (boss.Object == null || !boss.Object.IsValid || !boss.EncounterEnabled ||
+                boss.AttemptFinished && boss.Result != AttemptPhase.Victory)
             {
-                for (int i = 0; i < boundaries.Length; i++) Hide(i);
+                if (presenting) ResetView();
                 return;
             }
-            float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
-            int tick = Mathf.FloorToInt(clock / boss.Runner.DeltaTime);
-            for (int i = 0; i < boundaries.Length; i++) Draw(i, boss.RuinHazards[i], tick);
+
+            clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
+            delta = boss.Runner.DeltaTime;
+            tick = Mathf.FloorToInt(clock / delta + .0001f);
+            reduced = UiFeedback.ReducedMotion;
+            hasOpaqueTexture = !reduced && UniversalRenderPipeline.asset != null &&
+                UniversalRenderPipeline.asset.supportsCameraOpaqueTexture;
+            if (!presenting || attempt != boss.Attempt)
+            {
+                ResetView();
+                presenting = true;
+                attempt = boss.Attempt;
+                PrimeFeet();
+            }
+
+            var state = boss.VisualState;
+            distortionPriority = 0;
+            refraction.Hide();
+            if (boss.Result == AttemptPhase.Victory)
+            {
+                if (!victory)
+                {
+                    victory = true;
+                    ClearTelegraphs();
+                    ClearPool();
+                }
+                DrawActors(true);
+                DrawDefeat();
+            }
+            else
+            {
+                UpdatePhase();
+                DrawActors(state == BossState.PhaseTransition);
+                DrawAttack(state);
+                float protectionAge = Age(boss.SovereignProtectionBrokenTick);
+                DrawHazards(state is BossState.PhaseTransition or BossState.Staggered ||
+                    boss.SovereignProtectionBrokenTick > 0 && protectionAge is >= 0 and < .14f);
+                DrawRegalia(state);
+            }
+            UpdatePool();
         }
 
         private void OnDisable()
         {
-            for (int i = 0; i < boundaries.Length; i++) Hide(i);
+            if (rig != null) ResetView();
         }
 
-        private void Draw(int index, RuinHazard hazard, int tick)
+        private void ResetView()
         {
-            var volume = hazard.Volume;
-            if (hazard.Kind == RuinHazardKind.None || tick < hazard.WarningTick || tick >= volume.EndTick)
-            {
-                Hide(index);
-                return;
-            }
-
-            bool active = tick >= volume.StartTick;
-            var line = boundaries[index];
-            line.startColor = line.endColor = active ? new Color(1, .22f, .16f) : new Color(1, .77f, .32f);
-            Vector3 origin = volume.Origin + Vector3.up * .065f;
-            bool projectile = volume.Shape == ElementalShape.Box;
-            if (projectile)
-            {
-                Vector3 start = active ? volume.Position(tick - 1) : volume.Origin;
-                Vector3 end = active ? volume.Position(tick) : volume.Destination;
-                Vector3 side = volume.Rotation * Vector3.right * volume.Size.x * .5f;
-                start += Vector3.up * .065f;
-                end += Vector3.up * .065f;
-                points[0] = start + side; points[1] = end + side; points[2] = end - side;
-                points[3] = start - side; points[4] = points[0];
-                DrawLine(line, 5);
-            }
-            else
-            {
-                bool sector = hazard.Kind == RuinHazardKind.Sector;
-                DrawArc(line, origin, volume.Rotation, volume.Size.x, sector ? boss.Sovereign.SectorArc : 360);
-            }
-
-            var tuning = boss.Sovereign;
-            GameObject model = hazard.Kind switch
-            {
-                RuinHazardKind.Sword when tuning.SwordModels is { Length: > 0 } => tuning.SwordModels[hazard.Variant % tuning.SwordModels.Length],
-                RuinHazardKind.Wave or RuinHazardKind.Bolt when active => tuning.BoltModel,
-                RuinHazardKind.Meteor => tuning.MeteorModel,
-                RuinHazardKind.Vortex => tuning.VortexModel,
-                _ => null
-            };
-            SetModel(index, model);
-            if (shown[index] == null) return;
-            if (projectile)
-            {
-                Vector3 position = active ? volume.Position(tick) : volume.Origin;
-                float height = !active && hazard.Kind == RuinHazardKind.Sword ? 1.75f + (hazard.Variant % 3) * .30f : .92f;
-                shown[index].transform.SetPositionAndRotation(position + Vector3.up * height, volume.Rotation * Quaternion.Euler(90, 0, 0));
-            }
-            else
-            {
-                float lift = hazard.Kind == RuinHazardKind.Meteor ?
-                    Mathf.Lerp(6, .55f, Mathf.Clamp01(1 - (volume.StartTick - tick) * boss.Runner.DeltaTime / .65f)) : 1.1f;
-                shown[index].transform.SetPositionAndRotation(volume.Origin + Vector3.up * lift, volume.Rotation);
-            }
+            presenting = victory = false;
+            phase = 1;
+            ClearTelegraphs();
+            ClearActors();
+            ClearRegalia();
+            ClearPool();
+            cameraCueAmplitude = 0;
         }
 
-        private void DrawArc(LineRenderer line, Vector3 center, Quaternion rotation, float radius, float arc)
+        private float Age(int stamp) => clock - stamp * delta;
+
+        internal bool HasCameraBloom => isActiveAndEnabled && rig != null && rig.bloom.weight > .02f;
+        internal bool IsShowingDefeat => IsConfigured && boss.Object != null && boss.Object.IsValid &&
+            boss.Result == AttemptPhase.Victory && (boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime) -
+            boss.StartedTick * boss.Runner.DeltaTime < (UiFeedback.ReducedMotion ? 1.46f : DefeatDuration);
+
+        private void CameraPulse(Vector3 point, float strength)
         {
-            bool sector = arc < 360;
-            int start = sector ? 1 : 0;
-            for (int i = 0; i <= 32; i++)
-                points[i + start] = center + rotation * Quaternion.Euler(0, -arc * .5f + arc * i / 32, 0) * Vector3.forward * radius;
-            if (sector) points[0] = points[34] = center;
-            DrawLine(line, sector ? 35 : 33);
+            if (reduced) return;
+            cameraCue++;
+            cameraCueTime = Time.unscaledTime;
+            cameraCueAmplitude = strength;
+            cameraCuePoint = point;
         }
 
-        private void DrawLine(LineRenderer line, int count)
+        internal bool TakeCameraPulse(Vector3 viewer, ref int seen, out float strength)
         {
-            line.positionCount = count;
-            for (int i = 0; i < count; i++) line.SetPosition(i, points[i]);
+            strength = 0;
+            if (seen == cameraCue) return false;
+            seen = cameraCue;
+            if (!presenting || Time.unscaledTime - cameraCueTime > .16f) return false;
+            strength = cameraCueAmplitude * Mathf.Clamp01(1 - Vector3.Distance(cameraCuePoint, viewer) / 12);
+            return strength > 0;
+        }
+
+        internal static bool ReachedNewStamp(int stamp, int renderTick, ref int last)
+        {
+            if (stamp <= last || stamp > renderTick) return false;
+            last = stamp;
+            return true;
+        }
+
+        private bool CanPlayContact => rig != null && isActiveAndEnabled && boss.Object != null && boss.Object.IsValid &&
+            boss.EncounterEnabled && !boss.AttemptFinished;
+
+        public bool PlayHit(Vector3 point, Vector3 direction, HunterImpact impact, bool weakPoint)
+        {
+            if (!CanPlayContact) return false;
+            bool onBoss = (point - transform.position).sqrMagnitude < 33 && point.y <= transform.position.y + 5.6f;
+            var actor = ActorAt(point);
+            if (!onBoss && actor == null) return false;
+
+            if (actor != null) onBoss = false;
+            bool coreHit = onBoss && weakPoint;
+            Color edge = coreHit ? Ivory : actor != null && actor.IsGuardian ? actor.Hue : Crimson;
+            int count = impact >= HunterImpact.Heavy ? 11 : 6;
+            Emit(rig.sparks, point, direction * 2.4f + Vector3.up * .8f, edge, .13f, .31f, count);
+            Emit(rig.chips, point, direction * 1.3f + Vector3.up, Stone, .09f, .48f, coreHit ? 9 : 4);
+            if (coreHit)
+            {
+                coreHitUntil = Time.time + .34f;
+                Burst(rig.lens, point, Quaternion.LookRotation(direction.sqrMagnitude > .01f ? direction : body.forward),
+                    Vector3.one * .16f, Vector3.one * .58f, .30f, Magenta, Ivory, 2);
+            }
+            return true;
+        }
+
+        public bool PlayDefense(Vector3 point, Vector3 facing, DamageOutcome outcome)
+        {
+            if (!CanPlayContact) return false;
+            bool parried = outcome == DamageOutcome.Parried;
+            bool blocked = outcome is DamageOutcome.Blocked or DamageOutcome.GuardBroken;
+            Color color = parried ? WarningParry : blocked ? Gold : Crimson;
+            Emit(rig.sparks, point, facing * (parried ? 3.8f : 2.1f) + Vector3.up, color, .12f, .24f, parried ? 15 : 8);
+            if (parried || blocked)
+                Burst(rig.seal, point, Quaternion.LookRotation(facing) * Quaternion.Euler(90, 0, 0),
+                    Vector3.one * .24f, Vector3.one * (parried ? .85f : .62f), .27f, Garnet, color);
+            return true;
+        }
+
+        private sealed class Layer
+        {
+            internal readonly Transform Transform;
+            internal readonly MeshFilter Filter;
+            internal readonly MeshRenderer Renderer;
+
+            internal Layer(Transform parent, string name, Mesh mesh, Material material)
+            {
+                var go = new GameObject(name);
+                Transform = go.transform;
+                Transform.SetParent(parent, false);
+                Filter = go.AddComponent<MeshFilter>();
+                Filter.sharedMesh = mesh;
+                Renderer = go.AddComponent<MeshRenderer>();
+                Renderer.sharedMaterial = material;
+                Renderer.shadowCastingMode = ShadowCastingMode.Off;
+                Renderer.receiveShadows = false;
+                Renderer.lightProbeUsage = LightProbeUsage.Off;
+                Renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                Renderer.enabled = false;
+            }
+
+            internal void Place(Vector3 point, Quaternion rotation, Vector3 scale)
+            {
+                Transform.SetPositionAndRotation(point, rotation);
+                Transform.localScale = scale;
+                Renderer.enabled = true;
+            }
+
+            internal void Hide() => Renderer.enabled = false;
+        }
+
+        private LineRenderer MakeLine(string name, Material material, float width)
+        {
+            var line = new GameObject(name).AddComponent<LineRenderer>();
+            line.transform.SetParent(localRoot, false);
+            line.sharedMaterial = material;
+            line.shadowCastingMode = ShadowCastingMode.Off;
+            line.receiveShadows = false;
+            line.widthMultiplier = width;
+            line.numCornerVertices = 2;
+            line.enabled = false;
+            return line;
+        }
+
+        private void PaintLine(LineRenderer line, Color color)
+        {
+            line.startColor = line.endColor = color;
+            paint.Clear();
+            paint.SetColor(BaseColor, color);
+            line.SetPropertyBlock(paint);
             line.enabled = true;
         }
 
-        private void Hide(int index)
+        private void Energy(Layer layer, Vector3 point, Quaternion rotation, Vector3 scale, Color ink,
+            Color edge, float opacity, float speed = 1, float profile = 0, float seed = 0)
         {
-            if (boundaries[index] != null) boundaries[index].enabled = false;
-            SetModel(index, null);
+            if (opacity <= .005f) { layer.Hide(); return; }
+            layer.Place(point, rotation, scale);
+            paint.Clear();
+            paint.SetColor(Tint, ink);
+            paint.SetColor(Edge, edge);
+            paint.SetVector(Control, new Vector4(opacity, speed, profile, seed));
+            layer.Renderer.SetPropertyBlock(paint);
         }
 
-        private void SetModel(int index, GameObject prefab)
+        private static Color Opacity(Color c, float alpha)
         {
-            if (prefab == shownModel[index]) return;
-            if (shown[index] != null)
-            {
-                shown[index].SetActive(false);
-                models[shownModel[index]].Push(shown[index]);
-            }
-            shownModel[index] = prefab;
-            shown[index] = null;
-            if (prefab == null) return;
-            if (!models.TryGetValue(prefab, out var free)) models.Add(prefab, free = new());
-            shown[index] = free.Count > 0 ? free.Pop() : Instantiate(prefab, transform);
-            shown[index].SetActive(true);
+            c.a = alpha;
+            return c;
         }
     }
 }

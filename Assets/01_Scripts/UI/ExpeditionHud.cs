@@ -102,12 +102,16 @@ namespace ContractSlayers
         private void OnMenuChanged(bool open)
         {
             if (changing) return;
+            if (ShowingSovereignDefeat()) return;
             if (IsFinished()) Show(ExpeditionScreen.Result);
             else if (!session.IsRunning) Show(ExpeditionScreen.Main);
             else Show(open ? ExpeditionScreen.Pause : ExpeditionScreen.None);
         }
         private bool IsFinished() => session.Boss != null && session.Boss.AttemptFinished ||
             !session.IsRunning && session.ConfirmedResult != null;
+
+        private bool ShowingSovereignDefeat() => session.IsRunning && session.Boss != null && session.Boss.IsSovereign &&
+            session.Boss.TryGetComponent<SovereignIndicators>(out var effects) && effects.IsShowingDefeat;
 
         public void ShowService(RefugeService service)
         {
@@ -495,7 +499,11 @@ namespace ContractSlayers
             else if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options && screen != ExpeditionScreen.Join && screen != ExpeditionScreen.Help &&
                 !(screen == ExpeditionScreen.Result && IsFinished())) Show(IsFinished() ? ExpeditionScreen.Result : ExpeditionScreen.Main);
             else if (ready && (screen == ExpeditionScreen.Main || screen == ExpeditionScreen.Join)) Show(session.IsOnline ? ExpeditionScreen.Room : ExpeditionScreen.None);
-            if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
+            if (ready && IsFinished() && ShowingSovereignDefeat())
+            {
+                if (screen != ExpeditionScreen.None) Show(ExpeditionScreen.None);
+            }
+            else if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
             else if (!IsFinished() && screen == ExpeditionScreen.Result) Show(ExpeditionScreen.None);
             if (ready && session.IsRefuge && !session.IsOnline && !session.PracticeOffered)
             { session.PracticeOffered = true; Show(ExpeditionScreen.Training); }

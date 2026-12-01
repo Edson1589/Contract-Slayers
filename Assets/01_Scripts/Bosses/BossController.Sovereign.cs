@@ -24,6 +24,19 @@ namespace ContractSlayers
         private readonly Vector3[] ruinTargets = new Vector3[4];
 
         internal SovereignCombat Sovereign => definition.Sovereign;
+        internal Vector3 SovereignArenaCenter => SpawnPosition;
+
+        internal NetworkObject SovereignVisualActor(RuinHazardKind kind, int slot)
+        {
+            var id = kind switch
+            {
+                RuinHazardKind.Fracture => RuinWalls[slot],
+                RuinHazardKind.Pillar => RuinPillars[slot],
+                RuinHazardKind.Guardian => RuinGuardians[slot],
+                _ => default
+            };
+            return Runner.TryFindObject(id, out var actor) && actor != null && actor.IsValid ? actor : null;
+        }
 
         internal float SovereignPulseArc(BossPattern pattern, int step) =>
             pattern == BossPattern.RuinSectorPulse || pattern == BossPattern.RuinPairMagic && step == 1 ? Sovereign.SectorArc : 360;

@@ -1,5 +1,6 @@
 using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Rendering.Universal;
 
 namespace ContractSlayers
 {
@@ -26,6 +27,11 @@ namespace ContractSlayers
         private int lastMonolithImpactTick;
         private BossController ashGuardian;
         private BossController monolith;
+        private SovereignIndicators sovereign;
+        private UniversalAdditionalCameraData sovereignCamera;
+        private LayerMask previousVolumeMask;
+        private bool previousPostProcessing;
+        private int lastSovereignCue;
         private float shakeStarted;
         private float shakeStrength;
         public bool IsLocked { get; private set; }
@@ -40,6 +46,13 @@ namespace ContractSlayers
             var boss = target != null ? target.GetComponentInParent<BossController>() : null;
             ashGuardian = boss != null && boss.IsAshGuardian ? boss : null;
             monolith = boss != null && boss.IsMonolith ? boss : null;
+            var nextSovereign = boss != null && boss.IsSovereign ? boss.GetComponent<SovereignIndicators>() : null;
+            if (sovereign != nextSovereign)
+            {
+                UpdateSovereignPost(false);
+                sovereign = nextSovereign;
+                lastSovereignCue = 0;
+            }
             lastAshImpactTick = 0;
             lastMonolithImpactTick = 0;
         }
@@ -72,6 +85,7 @@ namespace ContractSlayers
 
         private void LateUpdate()
         {
+            UpdateSovereignPost(hunter != null && sovereign != null && sovereign.HasCameraBloom && !UiFeedback.ReducedMotion);
             if (hunter != null)
             {
                 input.CombatBlocked = !hunter.IsStanding;
@@ -106,6 +120,28 @@ namespace ContractSlayers
             }
             // KCC renders in Fusion's Update; evaluate Cinemachine after the rendered target and local pivot.
             brain.ManualUpdate();
+        }
+
+        private void OnDisable() => UpdateSovereignPost(false);
+
+        private void UpdateSovereignPost(bool enabled)
+        {
+            if (enabled && sovereignCamera == null)
+            {
+                var camera = brain.GetComponent<Camera>();
+                if (camera == null) return;
+                sovereignCamera = camera.GetUniversalAdditionalCameraData();
+                previousVolumeMask = sovereignCamera.volumeLayerMask;
+                previousPostProcessing = sovereignCamera.renderPostProcessing;
+                sovereignCamera.volumeLayerMask = previousVolumeMask.value | (1 << LayerMask.NameToLayer("TransparentFX"));
+                sovereignCamera.renderPostProcessing = true;
+            }
+            else if (!enabled && sovereignCamera != null)
+            {
+                sovereignCamera.volumeLayerMask = previousVolumeMask;
+                sovereignCamera.renderPostProcessing = previousPostProcessing;
+                sovereignCamera = null;
+            }
         }
 
         private void ApplyImpactShake()
@@ -149,6 +185,12 @@ namespace ContractSlayers
                         shakeStrength = strength;
                     }
                 }
+            }
+            if (sovereign != null && sovereign.TakeCameraPulse(pivot.position, ref lastSovereignCue, out float ruinStrength) &&
+                !(newImpact && hunter.ImpactKind >= HunterImpact.Heavy))
+            {
+                shakeStarted = Time.unscaledTime;
+                shakeStrength = ruinStrength;
             }
             float progress = (Time.unscaledTime - shakeStarted) / 0.14f;
             if (shakeStrength > 0 && progress < 1)

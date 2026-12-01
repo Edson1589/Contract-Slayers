@@ -21,11 +21,16 @@ namespace ContractSlayers
         [SerializeField] private AudioClip breakCue;
         private MaterialPropertyBlock properties;
         private MonolithMarkers monolithMarkers;
+        private SovereignIndicators sovereignIndicators;
         private BossState lastState;
         private int lastTick = -1;
         private int lastAttempt;
 
-        private void Awake() => TryGetComponent(out monolithMarkers);
+        private void Awake()
+        {
+            TryGetComponent(out monolithMarkers);
+            if (boss.IsSovereign) TryGetComponent(out sovereignIndicators);
+        }
 
         private void LateUpdate()
         {
@@ -97,6 +102,7 @@ namespace ContractSlayers
         {
             bool visible = state is (BossState.Preparation or BossState.Attacking) &&
                 (monolithMarkers == null || !monolithMarkers.HasGroundTelegraphs) &&
+                (sovereignIndicators == null || !sovereignIndicators.IsConfigured) &&
                 (!boss.IsSovereign || boss.Sovereign.Cast(boss.Definition.ActionPattern(pattern, step)) == null);
             warning.enabled = visible; innerFront.enabled = false;
             if (!visible) return;

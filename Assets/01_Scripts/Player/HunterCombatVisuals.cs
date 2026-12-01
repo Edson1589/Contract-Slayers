@@ -52,7 +52,8 @@ namespace ContractSlayers
                         (AshEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
                          HeathEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
                          MonolithEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
-                         CryptEffects()?.PlayDefense(point, transform.forward, outcome) == true);
+                         CryptEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
+                         SovereignEffects()?.PlayDefense(point, transform.forward, outcome) == true);
                     if (shield && !specialized)
                     {
                         bool parried = outcome == DamageOutcome.Parried;
@@ -111,7 +112,8 @@ namespace ContractSlayers
             if (AshEffects()?.PlayHit(point, towardHunter, impact) == true ||
                 HeathEffects()?.PlayHit(point, towardHunter, impact) == true ||
                 MonolithEffects()?.PlayHit(point, towardHunter, impact, hunter.ImpactWasWeakPoint) == true ||
-                CryptEffects()?.PlayHit(point, towardHunter, impact) == true) return;
+                CryptEffects()?.PlayHit(point, towardHunter, impact) == true ||
+                SovereignEffects()?.PlayHit(point, towardHunter, impact, hunter.ImpactWasWeakPoint) == true) return;
             if (!EnsureParticles()) return;
 
             bool reducedMotion = UiFeedback.ReducedMotion;
@@ -166,6 +168,12 @@ namespace ContractSlayers
             var boss = ActiveBoss();
             return boss != null && boss.IsExecutioner && boss.EncounterEnabled && !boss.AttemptFinished &&
                 boss.TryGetComponent<CryptMarkers>(out var effects) ? effects : null;
+        }
+
+        private SovereignIndicators SovereignEffects()
+        {
+            var boss = ActiveBoss();
+            return boss != null && boss.IsSovereign && boss.TryGetComponent<SovereignIndicators>(out var effects) ? effects : null;
         }
 
         private bool EnsureParticles()
