@@ -18,7 +18,7 @@ namespace ContractSlayers.Editor
             crypt.Boss.MaxHealth = 2850; crypt.Boss.MaxPosture = 175;
             foreach (var data in new[] { monolith, crypt })
             {
-                data.TransitionDuration = 1.2f; data.PostureBreakDuration = 3; data.SequencePause = 0;
+                data.TransitionDuration = 1.2f; data.PostureBreakDuration = 3;
                 data.VulnerableDamageMultiplier = data.CoreDamageMultiplier = 1;
                 data.HeavyPostureMultiplier = data.ParryPostureMultiplier = 1;
                 EditorUtility.SetDirty(data.Boss); EditorUtility.SetDirty(data);

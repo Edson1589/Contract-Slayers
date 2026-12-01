@@ -37,28 +37,18 @@ namespace ContractSlayers.Editor
         private static void CheckRules(BossCombatDefinition data)
         {
             var heath = data.Heath;
-            Check(heath.Moves.Length <= HeathFangCombat.MoveCapacity && heath.Moves.Select(m => m.Pattern).Distinct().Count() == 10 &&
-                heath.Moves.All(m => m.Cooldown > 0 && m.MaxRange > m.MinRange), "Unique contextual moves fit the replicated cooldown table.");
-            var pack = heath.Moves.Single(m => m.Pattern == BossPattern.PackCall);
-            var chargeMove = heath.Moves.Single(m => m.Pattern == BossPattern.Charge);
-            Check(BeastRules.Weight(pack, 1, 7, 1, BossPattern.Bite, BossPattern.Charge) == 0 &&
-                BeastRules.Weight(pack, 2, 7, 4, BossPattern.Bite, BossPattern.Charge) > pack.Weight &&
-                BeastRules.Weight(chargeMove, 2, 1, 4, BossPattern.Bite, BossPattern.Leap) == 0 &&
-                BeastRules.Weight(chargeMove, 2, 7, 4, BossPattern.Charge, BossPattern.Leap) < chargeMove.Weight,
-                "Phase, target range, hunter count and attack history change the weights.");
-            Check(BeastRules.SequenceLength(heath, BossPattern.Charge, 1, 0) == 2 &&
-                BeastRules.SequenceLength(heath, BossPattern.Charge, 1, .999f) == 1 &&
-                BeastRules.SequenceLength(heath, BossPattern.Bite, 2, 0) == 3 &&
-                BeastRules.SequenceLength(heath, BossPattern.Leap, 1, 0) == 1 &&
-                BeastRules.SequenceLength(heath, BossPattern.Leap, 2, 0) == 2 &&
-                BeastRules.SequenceLength(heath, BossPattern.SavageRend, 1, 0) == 3 &&
-                data.ActionPattern(BossPattern.PredatorStalk, 1) == BossPattern.Leap, "Branches declare their strike counts and reuse the committed leap.");
+            Check(data.Tactics.Moves.Length == 10 && data.Tactics.Moves.Any(move => move.Pattern == BossPattern.PackCall),
+                "The pack is in the shared arsenal.");
+            Check(data.Strikes(BossPattern.Charge) == 2 && data.Strikes(BossPattern.Bite) == 3 &&
+                data.Strikes(BossPattern.Leap) == 2 && data.Strikes(BossPattern.SavageRend) == 3 &&
+                data.ActionPattern(BossPattern.PredatorStalk, 1) == BossPattern.Leap,
+                "Optional extensions and the authored claw sequence fit the combo limit.");
             Check(data.Boss.MaxHealth == 2650 && data.Boss.MaxPosture == 165 && Mathf.Approximately(data.TransitionDuration, 1.2f), "v0.2 Heath base stats and transition.");
             Check(Mathf.Approximately(data.Charge.Timing.Windup, .78f) && Mathf.Approximately(data.ChargeLinkRecovery, .65f) && Mathf.Approximately(data.Leap.Timing.Windup, .90f) &&
                 data.LeapFlightSeconds < data.Leap.Timing.Windup && data.ChargeWidth >= data.BodyRadius * 2, "Readable and physically consistent telegraphs.");
             Check(data.Charge.Damage == 30 && data.Bites[0].Damage == 15 && data.Bites[1].Damage == 19 && data.Tail.Damage == 23 && data.Leap.Damage == 33,
                 "v0.2 charge/bite/tail/leap damage.");
-            Check(Mathf.Approximately(data.Bites[0].Timing.Windup, .48f) && Mathf.Approximately(data.Bites[0].Timing.Active + data.Recovery(BossPattern.Bite, 0, 1, 0) + data.Bites[1].Timing.Windup, .40f) &&
+            Check(Mathf.Approximately(data.Bites[0].Timing.Windup, .48f) && Mathf.Approximately(data.Bites[0].Timing.Active + data.Recovery(BossPattern.Bite, 0) + data.Bites[1].Timing.Windup, .40f) &&
                 Mathf.Approximately(data.Bites[1].Timing.Recovery, .95f) && Mathf.Approximately(data.Tail.Timing.Windup, .66f) && Mathf.Approximately(data.Tail.Timing.Recovery, 1.10f) &&
                 Mathf.Approximately(data.Leap.Timing.Recovery, 1.45f), "Bite follow-up and closing recoveries match v0.2.");
             Check(data.Charge.Unblockable && !data.Charge.Parryable && data.Leap.IsArea && data.Leap.Unblockable &&
@@ -77,7 +67,8 @@ namespace ContractSlayers.Editor
                 !BeastRules.CanCrash(heath.MinimumCollisionTravel * .5f, heath.MinimumCollisionTravel, true) &&
                 BeastRules.CanCrash(heath.MinimumCollisionTravel, heath.MinimumCollisionTravel, true) &&
                 heath.CollisionCooldown > heath.CollisionStun && heath.CollisionPosture > 0 &&
-                heath.ExhaustionDuration > heath.CalmPause && heath.FuryPause < heath.CalmPause,
+                heath.ExhaustionDuration > data.Tactics.Phases[0].Pause.y &&
+                data.Tactics.Phases[1].Pause.y < data.Tactics.Phases[0].Pause.y,
                 "Short dashes cannot farm stone stuns and fury still has a vulnerable break.");
             Check(BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.back * 3, data.Tail.Range) &&
                 !BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.forward * 3, data.Tail.Range) &&
@@ -102,10 +93,10 @@ namespace ContractSlayers.Editor
                 Check(BeastRules.MotionProgress(BossPattern.Leap, data.Leap.Timing, landing, delta, data.LeapFlightSeconds) == 1 &&
                     CombatRules.Window(data.Leap.Timing, landing - 1, delta) == ActionWindow.Windup &&
                     CombatRules.Window(data.Leap.Timing, landing, delta) == ActionWindow.Active, "Landing damage begins only after the marked warning/flight.");
-                float finalRecovery = data.Recovery(BossPattern.Charge, 1, 2, 0, 2);
-                Check(data.Recovery(BossPattern.Charge, 0, 1, 0, 2) == data.ChargeLinkRecovery &&
+                float finalRecovery = data.Recovery(BossPattern.Charge, 1, 2);
+                Check(data.Recovery(BossPattern.Charge, 0, 2) == data.ChargeLinkRecovery &&
                     finalRecovery == data.Charge.Timing.Recovery &&
-                    data.Recovery(BossPattern.Charge, 0, 1, 0, 1) == finalRecovery,
+                    data.Recovery(BossPattern.Charge, 0, 1) == finalRecovery,
                     "A linked pass gets a fresh windup and the final pass gets a full punish window.");
             }
             var apex = BeastRules.MotionPosition(BossPattern.Leap, origin, destination, .5f, data.LeapHeight);
@@ -113,9 +104,9 @@ namespace ContractSlayers.Editor
                 BeastRules.MotionPosition(BossPattern.Leap, origin, destination, 1, data.LeapHeight) == destination, "Leap height is authoritative and landing returns to ground exactly.");
             Check(BossRules.ShouldTransition(50, 100, 1) && !BossRules.ShouldTransition(50, 100, 2) && !BossRules.ShouldTransition(0, 100, 1), "One transition; lethal damage takes precedence.");
             var guardian = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
-            Check(guardian.IsAshGuardian && guardian.Ash.Move(BossPattern.BurningRush).FirstPhase == 2 &&
-                guardian.Recovery(BossPattern.Overhead, 0, 2, 1) == guardian.Overhead.Timing.Recovery,
-                "The v0.2 Guardian has one encounter; other families retain their pending legacy variants.");
+            Check(guardian.IsAshGuardian && guardian.Tactics.Moves.Any(move => move.Pattern == BossPattern.BurningRush) &&
+                guardian.Recovery(BossPattern.Overhead, 0) == guardian.Overhead.Timing.Recovery,
+                "Ash keeps its rush and full overhead recovery.");
         }
 
         private static void CheckAssets(BossCombatDefinition data)

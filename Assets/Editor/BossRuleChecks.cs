@@ -37,8 +37,7 @@ namespace ContractSlayers.Editor
             Check(BossRules.AddPosture(90, 30, 100) == 100 && BossRules.AddPosture(20, float.NaN, 100) == 20 &&
                 BossRules.AddPosture(20, -1, 100) == 20, "Posture must clamp and reject invalid contributions.");
             Check(data.PostureBreakDuration == 3, "A posture break must expose the boss for three seconds.");
-            Check(data.Combo.Length == 3 && BossCombatDefinition.StrikeCount(BossPattern.Combo, 1) == 2 &&
-                BossCombatDefinition.StrikeCount(BossPattern.Combo, 2) == 3, "Combo phases have incorrect strike counts.");
+            Check(data.Combo.Length == 3 && data.Strikes(BossPattern.Combo) == 3, "Guardian has three authored slash beats.");
             Check(data.Combo[2].Timing.Windup > data.Combo[1].Timing.Windup, "The third strike must have a deliberate delay.");
             Check(data.Overhead.Timing.Windup > data.Thrust.Timing.Windup && data.Overhead.Timing.Recovery >= (data.IsAshGuardian ? 1.65f : 2),
                 "The overhead must have a slow warning and a real punish window.");

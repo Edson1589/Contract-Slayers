@@ -45,7 +45,7 @@ namespace ContractSlayers
                         {
                             float radius = sample == 0 && i < targets ? 0 : 5.3f + .35f * (sample % 3);
                             Vector3 point = aim + MotionRotation * Quaternion.Euler(0, 45 * (i + sample), 0) * Vector3.forward * radius;
-                            if (!TryCryptGround(point, out var floor) || !RuinSpace(floor, config.Rain.Range * 2 + 1)) continue;
+                            if (!TryArenaGround(point, out var floor) || !RuinSpace(floor, config.Rain.Range * 2 + 1)) continue;
                             AddRuinHazard(RuinHazardKind.Meteor, floor, MotionRotation, config.Rain.Range, 0,
                                 impact + RuinTicks(i * config.RainInterval), RuinTicks(.18f), StartedTick);
                             break;
@@ -70,7 +70,7 @@ namespace ContractSlayers
                     QueueRuinFormation(RuinHazardKind.Guardian, 2, 5.2f, impact);
                     break;
                 case BossPattern.RuinVortex:
-                    if (TryCryptGround(target, out var vortex))
+                    if (TryArenaGround(target, out var vortex))
                         AddRuinHazard(RuinHazardKind.Vortex, vortex, MotionRotation, config.Vortex.Range, 0,
                             impact, RuinTicks(.18f), StartedTick);
                     break;
@@ -106,7 +106,7 @@ namespace ContractSlayers
         }
 
         private bool TryRuinPlacement(Vector3 point, out Vector3 ground) =>
-            TryCryptGround(point, out ground) && (ground - MotionOrigin).sqrMagnitude > 10 &&
+            TryArenaGround(point, out ground) && (ground - MotionOrigin).sqrMagnitude > 10 &&
             CryptClear(ground);
 
         private bool RuinWallHasExit(Vector3 center, Vector3 right, Vector3 forward)
@@ -114,8 +114,8 @@ namespace ContractSlayers
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 Vector3 end = center + sign * right * 5.2f;
-                if (!TryCryptGround(end - forward * 1.6f, out var entrance) ||
-                    !TryCryptGround(end + forward * 1.6f, out var exit)) continue;
+                if (!TryArenaGround(end - forward * 1.6f, out var entrance) ||
+                    !TryArenaGround(end + forward * 1.6f, out var exit)) continue;
                 ashHitbox.transform.position = entrance;
                 if (!ashHitbox.AreaHasCover(Runner.GetPhysicsScene(), exit + Vector3.up)) return true;
             }
@@ -124,7 +124,7 @@ namespace ContractSlayers
 
         private bool CanCastRuinVortex(Vector3 proposed)
         {
-            if (!TryCryptGround(proposed, out var center)) return false;
+            if (!TryArenaGround(proposed, out var center)) return false;
             foreach (var player in Runner.ActivePlayers)
             {
                 if (!Runner.TryGetPlayerObject(player, out var obj) || !obj.TryGetComponent<HunterController>(out var hunter) || !hunter.IsStanding) continue;
@@ -139,7 +139,7 @@ namespace ContractSlayers
                     var direction = Quaternion.Euler(0, 45 * i, 0) * away;
                     var end = origin + direction * (Sovereign.Vortex.Range + 1.3f);
                     escape = (end - center).sqrMagnitude > Mathf.Pow(Sovereign.Vortex.Range + .85f, 2) &&
-                        TryCryptGround(origin + (end - origin) * .5f, out _) && TryCryptGround(end, out var ground) &&
+                        TryArenaGround(origin + (end - origin) * .5f, out _) && TryArenaGround(end, out var ground) &&
                         !ashHitbox.AreaHasCover(Runner.GetPhysicsScene(), ground + Vector3.up);
                 }
                 if (!escape) return false;
@@ -242,7 +242,7 @@ namespace ContractSlayers
             {
                 Vector3 from = volume.Position(tick - 1), to = volume.Position(tick);
                 strike.transform.SetPositionAndRotation(from, volume.Rotation);
-                if (!TryCryptGround(to, out var floor) || strike.AreaHasCover(Runner.GetPhysicsScene(), floor + Vector3.up)) return false;
+                if (!TryArenaGround(to, out var floor) || strike.AreaHasCover(Runner.GetPhysicsScene(), floor + Vector3.up)) return false;
                 volume.Resolve(strike, hazard.Kind == RuinHazardKind.Sword ? Sovereign.Arsenal :
                     hazard.Kind == RuinHazardKind.Wave ? Sovereign.Wave : Sovereign.StaffGuardian.GetComponent<EncounterSummon>().VisualAttack, tick);
                 return hazard.Kind == RuinHazardKind.Wave || strike.LastOutcome == DamageOutcome.Rejected;
@@ -327,18 +327,9 @@ namespace ContractSlayers
             if (guardian != null) RuinGuardians.Set(slot, guardian.Id);
         }
 
-        internal bool ReserveRuinGuardianAttack(ActionTiming timing)
-        {
-            if (!EncounterEnabled || AttemptFinished || State is BossState.PhaseTransition or BossState.Staggered ||
-                InSequence && !SovereignCombat.AllowsGuardianAttack(Pattern) ||
-                !RuinGuardianLock.ExpiredOrNotRunning(Runner) || HasRuinHazards()) return false;
-            RuinGuardianLock = TickTimer.CreateFromSeconds(Runner, timing.Windup + timing.Active + .95f);
-            return true;
-        }
-
         internal bool QueueRuinGuardianBolt(Vector3 origin, Vector3 forward, AttackDefinition attack)
         {
-            if (!ReserveRuinGuardianAttack(attack.Timing)) return false;
+            if (!ReserveSummonAttack(attack.Timing)) return false;
             return StartRuinProjectile(RuinHazardKind.Bolt, origin, forward, Sovereign.BoltSpeed, attack.Range + 2,
                 Sovereign.BoltWidth, Runner.Tick.Raw + RuinTicks(attack.Timing.Windup), Runner.Tick.Raw, 0);
         }

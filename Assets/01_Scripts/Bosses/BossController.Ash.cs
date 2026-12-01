@@ -1,4 +1,3 @@
-using System;
 using Fusion;
 using UnityEngine;
 
@@ -8,13 +7,9 @@ namespace ContractSlayers
     {
         public const int AshVolumeCapacity = 5;
         [Networked, Capacity(AshVolumeCapacity)] private NetworkArray<ElementalVolume> AshVolumes => default;
-        [Networked, Capacity(AshGuardianCombat.MoveCapacity)] private NetworkArray<int> AshReadyTicks => default;
         [Networked] public int AshVolumeCount { get; private set; }
         [Networked] public float AshHeat { get; private set; }
         [Networked] public bool AshRushParried { get; private set; }
-        [Networked] private int AshStrikeCount { get; set; }
-        [Networked] private BossPattern AshPrevious { get; set; }
-        [Networked] private BossPattern AshLast { get; set; }
         [Networked] private TickTimer AshStrafe { get; set; }
         [Networked] public int AshStrafeDirection { get; private set; }
         [Networked] public int AshHeavyImpactTick { get; private set; }
@@ -26,86 +21,12 @@ namespace ContractSlayers
 
         private void RestoreAshCombat()
         {
-            AshReadyTicks.Clear();
             AshVolumeCount = 0;
             AshHeat = 0;
-            AshStrikeCount = 1;
             AshStrafeDirection = 0;
             AshStrafe = TickTimer.None;
             AshRushParried = false;
             AshHeavyImpactTick = 0;
-        }
-
-        private void ApproachAshSequence(Vector3 offset, float distance)
-        {
-            if (AshVolumeCount > 0) return;
-            float angle = Vector3.Angle(transform.forward, offset);
-            if (angle <= 22 && TryChooseAshMove(distance, angle)) return;
-            if (angle > 22)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), definition.TurnSpeed * Runner.DeltaTime);
-            if (!BossRules.NeedsApproach(distance, definition.PreferredDistance)) return;
-            State = BossState.Approach;
-            Move(offset.normalized, Mathf.Min(definition.MoveSpeed * Runner.DeltaTime, distance - definition.PreferredDistance));
-        }
-
-        private bool TryChooseAshMove(float distance, float angle)
-        {
-            var moves = Ash.Moves;
-            int count = Mathf.Min(moves.Length, AshReadyTicks.Length);
-            int tick = Runner.Tick.Raw;
-            float roll = AshGuardianCombat.Roll(tick, SequenceNumber, Attempt);
-            bool onFlank = angle >= 14 || AshHasFlankingHunter();
-            Span<float> weights = stackalloc float[AshGuardianCombat.MoveCapacity];
-            float total = 0;
-            for (int i = 0; i < count; i++)
-            {
-                var move = moves[i];
-                float weight = move.SelectionWeight(distance, Phase, ParticipantCount, onFlank, tick, AshReadyTicks[i],
-                    SequenceNumber > 0 ? AshLast : (BossPattern)(-1), SequenceNumber > 1 ? AshPrevious : (BossPattern)(-1));
-                if (weight > 0 && !AshMoveHasEscape(move)) weight = 0;
-                weights[i] = weight;
-                total += weight;
-            }
-            float ticket = roll * total;
-            for (int i = 0; i < count; i++)
-            {
-                ticket -= weights[i];
-                if (ticket >= 0) continue;
-                var move = moves[i];
-                AshGuardCommit(move, distance, angle, tick);
-                AshReadyTicks.Set(i, tick + CombatRules.Ticks(move.Cooldown, Runner.DeltaTime));
-                return true;
-            }
-            return false;
-        }
-
-        private bool AshHasFlankingHunter()
-        {
-            if (ParticipantCount <= 1) return false;
-            foreach (var player in Runner.ActivePlayers)
-                if (Runner.TryGetPlayerObject(player, out var obj) && obj != Target &&
-                    obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding)
-                {
-                    var offset = Vector3.ProjectOnPlane(obj.transform.position - transform.position, Vector3.up);
-                    if (offset.sqrMagnitude <= 20 && Vector3.Dot(transform.forward, offset.normalized) < .45f) return true;
-                }
-            return false;
-        }
-
-        private void AshGuardCommit(AshGuardianMove move, float distance, float angle, int tick)
-        {
-            float roll = AshGuardianCombat.Roll(tick, SequenceNumber, Attempt + 17);
-            AshStrikeCount = move.Pattern == BossPattern.Combo ? AshGuardianCombat.SlashCount(Phase, distance, angle,
-                definition.Combo[0].Range, roll, Ash.SingleSlashChance, Ash.DelayedSlashChance) :
-                move.Pattern == BossPattern.BurningRush && AshHeat + move.Heat < Ash.HeatLimit &&
-                distance <= move.Travel + .8f && roll < Ash.RushLinkChance ? 2 : 1;
-            AshPrevious = AshLast;
-            AshLast = move.Pattern;
-            AshRushParried = false;
-            AshStrafeDirection = 0;
-            var offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
-            if (offset.sqrMagnitude > .001f) transform.rotation = Quaternion.LookRotation(offset);
-            BeginSequence(move.Pattern);
         }
 
         private bool AshMoveHasEscape(AshGuardianMove move)
@@ -137,7 +58,7 @@ namespace ContractSlayers
         private bool HasAshTravelExit(AshGuardianMove move, Vector3 direction)
         {
             var destination = ClipBossDestination(transform.position + direction * move.Travel);
-            if ((destination - transform.position).sqrMagnitude < 4) return false;
+            if ((destination - transform.position).sqrMagnitude < 4 || !TryArenaGround(destination, out _)) return false;
             var side = Vector3.Cross(Vector3.up, direction) * (move.Width * .5f + .8f);
             return HasAshLaneExit(Runner.GetPhysicsScene(), transform.position, destination, side);
         }
@@ -149,8 +70,8 @@ namespace ContractSlayers
             {
                 var point = Vector3.Lerp(from, to, .12f + i * .36f);
                 ashHitbox.transform.position = point;
-                right &= !ashHitbox.AreaHasCover(physics, point + side + Vector3.up);
-                left &= !ashHitbox.AreaHasCover(physics, point - side + Vector3.up);
+                right &= TryArenaGround(physics, point + side, from.y, out var rightFloor) && !ashHitbox.AreaHasCover(physics, rightFloor + Vector3.up);
+                left &= TryArenaGround(physics, point - side, from.y, out var leftFloor) && !ashHitbox.AreaHasCover(physics, leftFloor + Vector3.up);
             }
             return right || left;
         }
@@ -161,8 +82,10 @@ namespace ContractSlayers
             var physics = Runner.GetPhysicsScene();
             int open = 0;
             for (int i = 0; i < 8; i++)
-                if (!ashHitbox.AreaHasCover(physics, point + Vector3.up + Quaternion.Euler(0, i * 45, 0) * Vector3.forward * radius))
-                    open++;
+            {
+                var exit = point + Quaternion.Euler(0, i * 45, 0) * Vector3.forward * radius;
+                if (TryArenaGround(exit, out var floor) && !ashHitbox.AreaHasCover(physics, floor + Vector3.up)) open++;
+            }
             return open;
         }
 
@@ -307,7 +230,7 @@ namespace ContractSlayers
         private void RepositionAsh()
         {
             if (!LivingTarget() || AshVolumeCount > 0 || AshHeat >= Ash.HeatLimit) return;
-            AshStrafeDirection = AshGuardianCombat.Roll(Runner.Tick.Raw, SequenceNumber, Attempt + 31) < .5f ? -1 : 1;
+            AshStrafeDirection = TacticalRoll(31) < .5f ? -1 : 1;
             AshStrafe = TickTimer.CreateFromSeconds(Runner, Ash.StrafeDuration);
         }
 
@@ -323,7 +246,7 @@ namespace ContractSlayers
             var radial = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up).normalized;
             if (radial.sqrMagnitude < .001f) return;
             State = BossState.Approach;
-            Move(Vector3.Cross(Vector3.up, radial) * AshStrafeDirection, Ash.StrafeSpeed * Runner.DeltaTime);
+            MoveWithDetour(Vector3.Cross(Vector3.up, radial) * AshStrafeDirection, Ash.StrafeSpeed * Aggression.MoveMultiplier);
         }
     }
 }

@@ -19,7 +19,7 @@ namespace ContractSlayers
             {
                 // Bias the two sectors toward the committed hunter while keeping the fracture line beyond the corridor.
                 float lead = Mathf.Clamp(Vector3.Distance(MotionOrigin, Target.transform.position) - 3.2f, 0, 1.1f);
-                if (lead > .05f && TryCryptGround(MotionOrigin + transform.forward * lead, out var center))
+                if (lead > .05f && TryArenaGround(MotionOrigin + transform.forward * lead, out var center))
                     MotionOrigin = center;
             }
             MotionDestination = ActionPattern == BossPattern.DoubleSlam && !IsSovereign ? GuardianRules.SlamCenter(MotionOrigin, MotionRotation, definition.SlamOffset, Step) : MotionOrigin;

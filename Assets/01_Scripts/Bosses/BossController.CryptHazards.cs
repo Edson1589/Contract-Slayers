@@ -7,13 +7,6 @@ namespace ContractSlayers
     {
         private readonly PlayerRef[] cryptSoulTargets = new PlayerRef[4];
 
-        private bool HasCryptHazards()
-        {
-            for (int i = 0; i < CryptHazards.Length; i++)
-                if (CryptHazards[i].Kind != CryptHazardKind.None) return true;
-            return false;
-        }
-
         private void AddCryptHazard(CryptHazardKind kind, Vector3 position, Vector3 direction,
             float delay, float life, PlayerRef target = default)
         {
@@ -57,7 +50,7 @@ namespace ContractSlayers
         private void PrepareCryptHands()
         {
             float delay = Mathf.Max(Crypt.Cast.Timing.Windup, Crypt.Hands.Timing.Windup);
-            if (TryCryptGround(Target.transform.position, out var first))
+            if (TryArenaGround(Target.transform.position, out var first))
                 AddCryptHazard(CryptHazardKind.Hands, first, transform.forward, delay, Crypt.Hands.Timing.Active + .4f);
             if (ParticipantCount < 2) return;
             foreach (var player in Runner.ActivePlayers)
@@ -66,7 +59,7 @@ namespace ContractSlayers
                     !obj.TryGetComponent<HunterController>(out var hunter) || !hunter.IsStanding ||
                     Vector3.Distance(obj.transform.position, transform.position) > 11 ||
                     !CryptCombat.HasSpace(obj.transform.position, Target.transform.position, Crypt.HandRadius * 2 + 1) ||
-                    !TryCryptGround(obj.transform.position, out var point)) continue;
+                    !TryArenaGround(obj.transform.position, out var point)) continue;
                 AddCryptHazard(CryptHazardKind.Hands, point, -transform.forward, delay + .85f, Crypt.Hands.Timing.Active + .4f);
                 break;
             }
@@ -125,7 +118,7 @@ namespace ContractSlayers
                 }
                 var attack = soul ? Crypt.Soul : Crypt.Wave;
                 var next = hazard.Position + hazard.Direction * ((soul ? Crypt.SoulSpeed : Crypt.WaveSpeed) * Runner.DeltaTime);
-                if (!TryCryptGround(next, out var ground) ||
+                if (!TryArenaGround(next, out var ground) ||
                     strike.AreaHasCover(physics, ground + hazard.Direction * .28f + Vector3.up))
                 {
                     CryptHazards.Set(i, default);

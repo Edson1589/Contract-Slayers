@@ -153,27 +153,26 @@ namespace ContractSlayers.Editor
             var data = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BeastSetup.DataPath);
             foreach (float delta in new[] { 1 / 30f, 1 / 60f, 1 / 120f })
                 for (int difficulty = 0; difficulty <= 2; difficulty++)
-                    for (int phase = 1; phase <= 2; phase++)
-                        foreach (var pattern in new[] { BossPattern.Charge, BossPattern.Bite, BossPattern.Tail, BossPattern.Leap })
-                            for (int step = 0; step < (difficulty == 2 && pattern == BossPattern.Charge ? 2 : data.Strikes(pattern, phase, difficulty)); step++)
-                            {
-                                var timing = data.Attack(pattern, step).Timing;
-                                float recovery = data.Recovery(pattern, step, phase, difficulty);
-                                if (difficulty == 2 && pattern == BossPattern.Charge)
-                                    recovery = EncounterConditionRules.ChargeRecovery(EncounterCondition.ContinuousStalking, pattern, step, 2,
-                                        step == 0 ? data.ChargeLinkRecovery : recovery);
-                                int windup = CombatRules.Ticks(timing.Windup, delta), active = CombatRules.Ticks(timing.Active, delta);
-                                int recoveryTicks = CombatRules.Ticks(recovery, delta);
-                                Require(BeastVisuals.AttackAnimationTime(timing, recovery, windup - 1, delta) < .4f &&
-                                    Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup, delta), .4f) &&
-                                    Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup + active, delta), .6f) &&
-                                    Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery,
-                                        windup + active + recoveryTicks, delta), recoveryTicks > 0 ? 1 : .6f),
-                                    "Attack sections drift from tick windows.");
-                                Require(clips.ContainsKey(BeastVisuals.AnimationName(BossState.Attacking, pattern, step)), "Missing difficulty/phase animation.");
-                            }
+                    foreach (var pattern in new[] { BossPattern.Charge, BossPattern.Bite, BossPattern.Tail, BossPattern.Leap })
+                        for (int step = 0; step < (difficulty == 2 && pattern == BossPattern.Charge ? 2 : data.Strikes(pattern)); step++)
+                        {
+                            var timing = data.Attack(pattern, step).Timing;
+                            float recovery = data.Recovery(pattern, step);
+                            if (difficulty == 2 && pattern == BossPattern.Charge)
+                                recovery = EncounterConditionRules.ChargeRecovery(EncounterCondition.ContinuousStalking, pattern, step, 2,
+                                    step == 0 ? data.ChargeLinkRecovery : recovery);
+                            int windup = CombatRules.Ticks(timing.Windup, delta), active = CombatRules.Ticks(timing.Active, delta);
+                            int recoveryTicks = CombatRules.Ticks(recovery, delta);
+                            Require(BeastVisuals.AttackAnimationTime(timing, recovery, windup - 1, delta) < .4f &&
+                                Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup, delta), .4f) &&
+                                Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup + active, delta), .6f) &&
+                                Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery,
+                                    windup + active + recoveryTicks, delta), recoveryTicks > 0 ? 1 : .6f),
+                                "Attack sections drift from tick windows.");
+                            Require(clips.ContainsKey(BeastVisuals.AnimationName(BossState.Attacking, pattern, step)), "Missing encounter animation.");
+                        }
             CheckPoses(animator, clips);
-            Debug.Log("Colmillo animation checks passed: clips/references, tick windows at 30/60/120 Hz, all difficulty steps, sampled skinning and fixed root. No gameplay or multiplayer executed.");
+            Debug.Log("Colmillo animation checks passed: clips/references, tick windows at 30/60/120 Hz, all authored steps, sampled skinning and fixed root. No gameplay or multiplayer executed.");
         }
 
         private static void CheckPoses(Animator original, System.Collections.Generic.Dictionary<string, AnimationClip> clips)

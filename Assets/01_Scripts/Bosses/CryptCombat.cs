@@ -16,38 +16,11 @@ namespace ContractSlayers
     }
 
     [System.Serializable]
-    public sealed class CryptMoveTuning
-    {
-        public BossPattern Pattern;
-        [Min(0)] public float Weight;
-        [Min(.1f)] public float Cooldown;
-
-        public CryptMoveTuning(BossPattern pattern, float weight, float cooldown)
-        {
-            Pattern = pattern; Weight = weight; Cooldown = cooldown;
-        }
-    }
-
-    [System.Serializable]
     public sealed class CryptCombat
     {
         public const int HazardCapacity = 3;
         public const int SummonCapacity = 3;
-        public const int MoveCount = 14;
 
-        [Header("Cadence")]
-        [Min(.5f)] public float RecoveryBreather = .85f;
-        [Min(.1f)] public float PhaseTwoStepCooldown = 11;
-        public CryptMoveTuning[] Moves =
-        {
-            new(BossPattern.Combo, 6, 4), new(BossPattern.Thrust, 5, 5),
-            new(BossPattern.Execution, 4, 7), new(BossPattern.CryptWave, 3.5f, 8),
-            new(BossPattern.CryptFeint, 3, 9), new(BossPattern.CryptStep, 2.5f, 18),
-            new(BossPattern.CryptSouls, 2.5f, 10), new(BossPattern.CryptHands, 3, 8),
-            new(BossPattern.CryptEchoes, 4, 12), new(BossPattern.CryptLegion, 4, 19),
-            new(BossPattern.CryptSentence, 5, 14), new(BossPattern.CryptCircle, 6, 37),
-            new(BossPattern.CryptReplay, 4, 14), new(BossPattern.CryptRiposte, 4, 9)
-        };
         [Min(.1f)] public float LandingDistance = 2.75f;
         [Min(.1f)] public float ArrivalWarning = 1.15f;
         [Min(.1f)] public float EchoWarning = 1.1f;
@@ -116,10 +89,6 @@ namespace ContractSlayers
 
         public static bool DescendingChain(BossPattern pattern) =>
             pattern is BossPattern.Execution or BossPattern.CryptFeint or BossPattern.CryptReplay;
-
-        public static bool PhaseAllows(BossPattern pattern, int phase) => phase >= 2 ||
-            pattern is not (BossPattern.CryptEchoes or BossPattern.CryptSentence or BossPattern.CryptCircle or
-                BossPattern.CryptReplay or BossPattern.CryptRiposte);
 
         public float StepReappearTime => Mathf.Min(ArrivalWarning, Mathf.Max(.1f, StepThrust.Timing.Windup - .65f));
 

@@ -1,0 +1,118 @@
+using Fusion;
+
+namespace ContractSlayers
+{
+    public sealed partial class BossController
+    {
+        [Networked] private TickTimer SummonAttackWindow { get; set; }
+
+        private BossThreat ReadThreats(out int pressure)
+        {
+            var threats = BossThreat.None;
+            pressure = 0;
+            int tick = Runner.Tick.Raw;
+            if (AshVolumeCount > 0 || AshPresent || TerrainMask != 0)
+            {
+                threats |= BossThreat.Area;
+                pressure += AshVolumeCount + (AshPresent ? 2 : 0) + (TerrainMask != 0 ? 1 : 0);
+            }
+
+            if (IsBeast)
+            {
+                for (int i = 0; i < BeastHazardCount; i++)
+                {
+                    var hazard = BeastHazards[i];
+                    if (!BeastHazardLive(hazard, tick)) continue;
+                    threats |= hazard.Kind == HeathHazardKind.Roots ? BossThreat.Control :
+                        hazard.Kind == HeathHazardKind.Quill ? BossThreat.Projectile : BossThreat.Area;
+                    pressure++;
+                }
+                AddActors(BeastSummons, BossThreat.Summon, ref threats, ref pressure);
+            }
+            if (IsMonolith)
+            {
+                for (int i = 0; i < MonolithHazardCount; i++)
+                {
+                    if (tick >= MonolithHazards[i].Volume.EndTick) continue;
+                    threats |= BossThreat.Area;
+                    pressure++;
+                }
+                AddActors(MonolithPillars, BossThreat.Obstacle, ref threats, ref pressure);
+                AddActors(MonolithSummons, BossThreat.Summon, ref threats, ref pressure);
+            }
+            if (IsExecutioner)
+            {
+                for (int i = 0; i < CryptHazards.Length; i++)
+                {
+                    var hazard = CryptHazards[i];
+                    if (hazard.Kind == CryptHazardKind.None || tick >= hazard.EndTick) continue;
+                    threats |= hazard.Kind == CryptHazardKind.Hands ? BossThreat.Control :
+                        hazard.Kind is CryptHazardKind.Soul or CryptHazardKind.Wave ? BossThreat.Projectile : BossThreat.Area;
+                    pressure++;
+                }
+                AddActors(CryptSummons, BossThreat.Summon, ref threats, ref pressure);
+                if (CryptFocusId != default) { threats |= BossThreat.Summon; pressure++; }
+            }
+            if (IsSovereign)
+            {
+                for (int i = 0; i < RuinHazards.Length; i++)
+                {
+                    var hazard = RuinHazards[i];
+                    if (hazard.Kind == RuinHazardKind.None || tick >= hazard.Volume.EndTick) continue;
+                    threats |= hazard.Kind switch
+                    {
+                        RuinHazardKind.Sword or RuinHazardKind.Wave or RuinHazardKind.Bolt => BossThreat.Projectile,
+                        RuinHazardKind.Vortex => BossThreat.Control | BossThreat.Ultimate,
+                        RuinHazardKind.Sector => BossThreat.Ultimate,
+                        RuinHazardKind.Guardian => BossThreat.Summon,
+                        RuinHazardKind.Pillar => BossThreat.Obstacle,
+                        _ => BossThreat.Area
+                    };
+                    pressure++;
+                }
+                AddActors(RuinWalls, BossThreat.Obstacle, ref threats, ref pressure);
+                AddActors(RuinPillars, BossThreat.Obstacle, ref threats, ref pressure);
+                AddActors(RuinGuardians, BossThreat.Summon, ref threats, ref pressure);
+            }
+            if (IsBeast || IsExecutioner)
+                foreach (var player in Runner.ActivePlayers)
+                    if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) &&
+                        hunter.IsStanding && hunter.EncounterSlowed)
+                    {
+                        threats |= BossThreat.Control;
+                        pressure++;
+                    }
+            if (!SummonAttackWindow.ExpiredOrNotRunning(Runner)) { threats |= BossThreat.SummonStrike; pressure++; }
+            return threats;
+        }
+
+        private void AddActors(NetworkArray<NetworkId> ids, BossThreat kind, ref BossThreat threats, ref int pressure)
+        {
+            for (int i = 0; i < ids.Length; i++)
+            {
+                if (!Runner.TryFindObject(ids[i], out var actor) || !actor.IsValid) continue;
+                if (actor.TryGetComponent<EncounterObstacle>(out var obstacle) && !obstacle.ProvidesCover ||
+                    actor.TryGetComponent<EncounterSummon>(out var summon) && summon.Health <= 0) continue;
+                threats |= kind;
+                pressure++;
+            }
+        }
+
+        internal bool ReserveSummonAttack(ActionTiming timing)
+        {
+            if (AttacksSuspended || InSequence && !InFinalRecovery) return false;
+
+            var threats = ReadThreats(out int pressure);
+            if ((threats & ~(BossThreat.Summon | BossThreat.Obstacle)) != 0) return false;
+            int standing = 0;
+            foreach (var player in Runner.ActivePlayers)
+                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding)
+                    standing++;
+            if (pressure + 1 > Aggression.PressureBudget(standing)) return false;
+
+            // Leave one readable warning before another actor can commit damage.
+            SummonAttackWindow = TickTimer.CreateFromSeconds(Runner, timing.Windup + timing.Active + .3f);
+            return true;
+        }
+    }
+}

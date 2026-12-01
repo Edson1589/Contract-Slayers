@@ -107,6 +107,15 @@ namespace ContractSlayers
                 ReturnToOwner();
                 return;
             }
+            if (owner != null && owner.AttacksSuspended)
+            {
+                if (Striking)
+                {
+                    Striking = false;
+                    Cooldown = TickTimer.CreateFromSeconds(Runner, cooldown);
+                }
+                return;
+            }
             if (Striking)
             {
                 if (!TryGetTarget(Target, out _) ||
@@ -131,10 +140,9 @@ namespace ContractSlayers
             if (inRange && (lineClear || !sovereign))
             {
                 if (Cooldown.ExpiredOrNotRunning(Runner) && CombatRules.InArc(transform.forward, offset, 40) &&
-                    lineClear && (owner == null || !owner.IsExecutioner || owner.ReserveCryptSummonAttack(attack.Timing)) &&
-                    (!sovereign || (rangedSpacing > 0 ?
+                    lineClear && (owner == null || (sovereign && rangedSpacing > 0 ?
                         owner.QueueRuinGuardianBolt(transform.position, offset / distance, attack) :
-                        owner.ReserveRuinGuardianAttack(attack.Timing))))
+                        owner.ReserveSummonAttack(attack.Timing))))
                 {
                     Striking = true;
                     AttackTick = Runner.Tick.Raw;

@@ -46,7 +46,7 @@ namespace ContractSlayers.Editor
             Check(m.Boss.MaxHealth == 3000 && m.Boss.MaxPosture == 200 && c.Boss.MaxHealth == 2850 && c.Boss.MaxPosture == 175, "GDD base health/posture.");
             foreach (var data in new[] { m, c })
             {
-                Near(data.TransitionDuration, 1.2f); Near(data.SequencePause, 0); Near(data.PostureBreakDuration, 3);
+                Near(data.TransitionDuration, 1.2f); Near(data.PostureBreakDuration, 3);
                 Near(data.HeavyPostureMultiplier, 1); Near(data.VulnerableDamageMultiplier, 1); Near(data.CoreDamageMultiplier, 1);
                 foreach (int size in Enumerable.Range(1, 4))
                     Near(CooperationRules.ScaledStat(data.Boss.MaxHealth, size), CombatRules.RoundApplied(data.Boss.MaxHealth * CooperationRules.ParticipantScale(size)));
@@ -55,12 +55,12 @@ namespace ContractSlayers.Editor
             }
             Strike(m.Punch, 28, .88f, 1); Strike(m.Sweep, 25, .72f, .95f); Strike(m.Stomp, 23, .95f, 1.25f);
             Strike(m.DoubleSlam, 38, 1.15f, 2.05f); Check(m.DoubleSlam.Unblockable && !m.Stomp.Unblockable && !m.Stomp.Parryable && m.Stomp.BlockCost == 50, "Hammer and special wave defense.");
-            Check(Enumerable.Range(0, 4).Select(i => m.Sequence(i, 1, 0)).Distinct().Count() == 4, "All four Monolith patterns in phase one.");
-            Check(m.Strikes(BossPattern.Stomp, 1, 0) == 1 && m.Strikes(BossPattern.Stomp, 2, 0) == 2 &&
+            Check(m.Tactics.Moves.Length == 12, "The Monolith arsenal contains all twelve patterns.");
+            Check(m.VariableStrikes(BossPattern.Stomp) && m.Strikes(BossPattern.Stomp) == 2 &&
                 GuardianRules.CoreOpen(BossState.Recovery, BossPattern.DoubleSlam, 1, 2), "Paired pulse and final core window.");
             Strike(c.Combo[0], 22, .56f, .85f); Strike(c.Thrust, 26, .72f, 1.05f); Strike(c.Overhead, 37, 1.35f, 1.45f); Strike(c.Sweep, 25, .70f, 1.75f);
-            Check(c.Thrust.Parryable && c.Overhead.Unblockable && !c.Sweep.Unblockable && c.Strikes(BossPattern.Execution, 1, 0) == 1 &&
-                c.Strikes(BossPattern.Execution, 2, 0) == 2 && c.Strikes(BossPattern.Combo, 2, 0) == 1, "Distinct Crypt sequence, thrust and delayed sweep.");
+            Check(c.Thrust.Parryable && c.Overhead.Unblockable && !c.Sweep.Unblockable && c.Strikes(BossPattern.Execution) == 2 &&
+                c.Strikes(BossPattern.Combo) == 1, "Distinct Crypt sequence, thrust and delayed sweep.");
             Near(c.AshWarning, c.Overhead.Timing.Windup); Near(c.AshDuration, 2.2f); Near(c.AshDamage.Damage, 14);
             var blocked = CombatRules.ResolveDefense(m.Stomp, false, true, true, true, 100, .2f, 35);
             Check(blocked.Outcome == DamageOutcome.Blocked && blocked.StaminaCost == 50, "Waves block at base 50 and never parry.");

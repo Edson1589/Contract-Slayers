@@ -15,15 +15,6 @@ namespace ContractSlayers
             BossPattern.RuinSectorPulse => BossPattern.Stomp,
             _ => pattern
         };
-        public static BossPattern Sequence(BossVariant variant, int sequence, int phase, int difficulty)
-        {
-            if (variant == BossVariant.Executioner)
-                return (sequence % 3) switch { 0 => BossPattern.Combo, 1 => BossPattern.Thrust, _ => BossPattern.Execution };
-            if (phase >= 3) return sequence % 2 == 0 ? BossPattern.RoyalWaveChain : BossPattern.RoyalAreaChain;
-            if (phase == 2 && sequence % 2 == 0) return BossPattern.RoyalWaveChain;
-            return (sequence % 3) switch
-            { 0 => BossPattern.Sweep, 1 => BossPattern.FrontalPair, _ => BossPattern.Stomp };
-        }
         public static bool CoreOpen(BossState state, BossPattern pattern, int step, int count) =>
             IsRoyalChain(pattern) ? state == BossState.Recovery && step == count - 1 : GuardianRules.CoreOpen(state, pattern, step, count);
 

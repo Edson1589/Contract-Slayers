@@ -162,21 +162,19 @@ namespace ContractSlayers.Editor
                 Require(clip.length > 0 && clip.events.Length == 0 && clip.isLooping == Loops(clip.name), "Invalid clip settings: " + clip.name);
             var data = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             foreach (float delta in new[] { 1/30f, 1/60f, 1/120f })
-                for (int difficulty = 0; difficulty <= 2; difficulty++)
-                    for (int phase = 1; phase <= 2; phase++)
-                        foreach (var pattern in new[] { BossPattern.Combo, BossPattern.Thrust, BossPattern.Overhead })
-                            for (int count = 2; count <= 3; count++)
-                                for (int step = 0; step < (pattern == BossPattern.Combo ? count : 1); step++)
-                                {
-                                    var timing = data.Attack(pattern, step).Timing;
-                                    float recovery = data.Recovery(pattern, step, phase, difficulty, count);
-                                    int windup = CombatRules.Ticks(timing.Windup, delta), active = CombatRules.Ticks(timing.Active, delta);
-                                    Require(BeastVisuals.AttackAnimationTime(timing, recovery, windup-1, delta) < .4f &&
-                                        Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup, delta), .4f) &&
-                                        Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup+active, delta), .6f) &&
-                                        Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup+active+CombatRules.Ticks(recovery,delta), delta), recovery == 0 ? .6f : 1), "Attack poses drift from tick windows.");
-                                    Require(clips.ContainsKey(BossVisuals.AnimationName(BossState.Attacking, pattern, step, false)), "An encounter step has no animation.");
-                                }
+                foreach (var pattern in new[] { BossPattern.Combo, BossPattern.Thrust, BossPattern.Overhead })
+                    for (int count = 1; count <= 3; count++)
+                        for (int step = 0; step < (pattern == BossPattern.Combo ? count : 1); step++)
+                        {
+                            var timing = data.Attack(pattern, step).Timing;
+                            float recovery = data.Recovery(pattern, step, count);
+                            int windup = CombatRules.Ticks(timing.Windup, delta), active = CombatRules.Ticks(timing.Active, delta);
+                            Require(BeastVisuals.AttackAnimationTime(timing, recovery, windup-1, delta) < .4f &&
+                                Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup, delta), .4f) &&
+                                Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup+active, delta), .6f) &&
+                                Mathf.Approximately(BeastVisuals.AttackAnimationTime(timing, recovery, windup+active+CombatRules.Ticks(recovery,delta), delta), recovery == 0 ? .6f : 1), "Attack poses drift from tick windows.");
+                            Require(clips.ContainsKey(BossVisuals.AnimationName(BossState.Attacking, pattern, step, false)), "An encounter step has no animation.");
+                        }
             Require(BossVisuals.AnimationName(BossState.Preparation, BossPattern.Combo, 0, true) !=
                 BossVisuals.AnimationName(BossState.Preparation, BossPattern.Combo, 0, false), "Legendary two/three-strike windups must differ.");
             Require(BossVisuals.AnimationName(BossState.Dead, BossPattern.Combo, 0, true) == "Death" &&

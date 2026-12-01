@@ -73,7 +73,7 @@ namespace ContractSlayers.Editor
             data = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(royal ? GuardianSetup.DataPath : BossSetup.DataPath));
             data.Boss = boss; data.Variant = royal ? BossVariant.Sovereign : BossVariant.Executioner;
             data.DetectionRange = 60; data.MoveSpeed = royal ? 1.8f : 2.4f; data.TurnSpeed = royal ? 100 : 160;
-            data.PreferredDistance = royal ? 3.4f : 2.7f; data.SequencePause = royal ? 1.1f : .9f;
+            data.PreferredDistance = royal ? 3.4f : 2.7f;
             if (royal)
             {
                 Configure(data.Sweep, 34, 6.2f, 240, 1.7f, .3f, 2.2f);

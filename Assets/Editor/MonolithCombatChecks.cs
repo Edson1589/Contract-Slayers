@@ -15,16 +15,15 @@ namespace ContractSlayers.Editor
             MonolithCombatSetup.RequireEditMode();
             var definition = MonolithCombatSetup.Load<BossCombatDefinition>(GuardianSetup.DataPath);
             var data = definition.Monolith;
-            Check(definition.IsMonolith && data.Moves.Length == MonolithCombat.MoveCount &&
-                data.Moves.Select(move => move.Pattern).Distinct().Count() == data.Moves.Length &&
-                data.Moves.All(move => move.Weight > 0 && move.Cooldown > 0), "Unique configurable attack weights and cooldowns.");
+            var tactics = definition.Tactics;
+            Check(definition.IsMonolith && tactics.Moves.Length == 12, "The shared catalog contains Monolith?s twelve moves.");
             Check(BossRules.ShouldTransition(1500, 3000, 1) && !BossRules.ShouldTransition(1501, 3000, 1) &&
                 !BossRules.ShouldTransition(1500, 3000, 2), "One transition at half health.");
-            Check(definition.Strikes(BossPattern.Stomp, 2, 0) == 2 &&
-                definition.ActionPattern(BossPattern.StompFracture, 1) == BossPattern.EarthFracture &&
-                definition.ActionPattern(BossPattern.GraniteSweep, 1) == BossPattern.Sweep, "Original wave pair and two distinct linked skills.");
+            Check(definition.Strikes(BossPattern.Stomp) == 2 &&
+                tactics.Links.Any(link => link.From == BossPattern.SectorStomp && link.To == BossPattern.EarthFracture) &&
+                tactics.Links.Any(link => link.From == BossPattern.GraniteLine && link.To == BossPattern.Sweep), "Original wave pair and two distinct linked skills.");
             Check(MonolithCombat.Exposes(BossPattern.DoubleSlam, 1, 2) && !MonolithCombat.Exposes(BossPattern.DoubleSlam, 0, 2) &&
-                MonolithCombat.Exposes(BossPattern.CoreBeam, 0, 1) && MonolithCombat.Exposes(BossPattern.StompFracture, 1, 2) &&
+                MonolithCombat.Exposes(BossPattern.CoreBeam, 0, 1) && MonolithCombat.Exposes(BossPattern.EarthFracture, 0, 1) &&
                 !MonolithCombat.Exposes(BossPattern.Punch, 0, 1), "Only final heavy recovery exposes the core.");
             Check(definition.Punch.Parryable && !definition.Sweep.Parryable && !definition.Stomp.Unblockable &&
                 definition.DoubleSlam.Unblockable && data.Throw.Unblockable && data.Columns.Unblockable &&

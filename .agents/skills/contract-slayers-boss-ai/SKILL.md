@@ -7,10 +7,12 @@ description: Implement Contract Slayers five unique boss encounters, attack sequ
 
 Read [boss encounter rules](references/boss-rules.md) for [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), November 9, 2026, sections 3.2, 4, and 5. Preserve five unique encounters and three reusable families. Balance timings are provisional; telegraph fairness and the encounter rules are design constraints.
 
+Use the [current boss tactics guide](references/tactics.md) for attack availability, branching chains, cadence and pressure. The full arsenal uses the same eligibility rules in every phase. Health thresholds change aggression and presentation.
+
 ## Inspect and choose the smallest extension
 
 - Locate the boss prefab, Animator, Behavior graph and blackboard, NavMesh setup, network components, and current attack selection code.
-- Reuse the current state machine or Behavior graph. Do not introduce a second competing AI controller merely because Unity Behavior is installed.
+- Extend the existing `BossController` and `BossCombatDefinition.Tactics` tables. Do not introduce a second competing AI controller merely because Unity Behavior is installed.
 - Check installed package documentation and actual graph APIs before generating custom Behavior nodes. Do not confuse Unity Behavior with obsolete behavior-tree packages.
 - Use the available official AI Navigation skill for NavMesh operations. Use MCP orchestration for requested scene/graph edits; inspect the active scene and dependencies before changing them.
 

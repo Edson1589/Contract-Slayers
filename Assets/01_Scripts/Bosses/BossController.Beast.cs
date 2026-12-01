@@ -10,29 +10,22 @@ namespace ContractSlayers
         [Networked] public Quaternion MotionRotation { get; private set; }
         [Networked] private NetworkObject RearHunter { get; set; }
         [Networked] private int RearStartedTick { get; set; }
-        [Networked] private int BeastStrikeCount { get; set; }
-        [Networked] private int BeastPrevious { get; set; }
-        [Networked] private int BeastOlder { get; set; }
         [Networked] private int BeastBurst { get; set; }
         [Networked] private int BeastOrbitSign { get; set; }
         [Networked] private TickTimer BeastCollisionCooldown { get; set; }
         [Networked] public NetworkBool BeastCollisionStunned { get; private set; }
         [Networked] public int BeastFuryStartedTick { get; private set; }
         [Networked] private NetworkBool BeastChargeWillCrash { get; set; }
-        [Networked, Capacity(HeathFangCombat.MoveCapacity)] private NetworkArray<TickTimer> BeastCooldowns => default;
         private readonly RaycastHit[] motionHits = new RaycastHit[32];
-        private readonly float[] beastWeights = new float[HeathFangCombat.MoveCapacity];
         private HeathFangCombat Heath => definition.Heath;
 
         private void RestoreBeast()
         {
-            BeastStrikeCount = 1;
-            BeastPrevious = BeastOlder = BeastBurst = 0;
+            BeastBurst = 0;
             BeastOrbitSign = 1;
             BeastCollisionCooldown = TickTimer.None;
             BeastCollisionStunned = false;
             BeastFuryStartedTick = 0;
-            for (int i = 0; i < BeastCooldowns.Length; i++) BeastCooldowns.Set(i, TickTimer.None);
             ClearBeastSummons();
         }
 
@@ -48,126 +41,8 @@ namespace ContractSlayers
                 { RearHunter = obj; RearStartedTick = Runner.Tick.Raw; break; }
         }
 
-        private void ApproachBeastSequence()
-        {
-            Result = AttemptPhase.Combat;
-            var offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
-            float distance = offset.magnitude;
-            if (distance > definition.DetectionRange) { Target = null; State = BossState.Idle; return; }
-            if (BeastHazardCount > 0) return;
-            if (BeastBurst >= Heath.SequencesBeforeExhaustion)
-            {
-                BeastBurst = 0;
-                Target = null;
-                Enter(BossState.BeastExhausted);
-                return;
-            }
-            int tail = FindBeastMove(BossPattern.Tail);
-            if (tail >= 0 && BeastCooldowns[tail].ExpiredOrNotRunning(Runner) && RearHunter != null && RearHunter.IsValid &&
-                Runner.Tick.Raw - RearStartedTick >= CombatRules.Ticks(definition.RearThreatSeconds, Runner.DeltaTime))
-            {
-                Target = RearHunter;
-                StartBeastSequence(tail);
-                return;
-            }
-            if (offset.sqrMagnitude > 0.001f)
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), definition.TurnSpeed * Runner.DeltaTime);
-            if (Vector3.Angle(transform.forward, offset) <= 12)
-            {
-                int move = ChooseBeastMove(distance);
-                if (move >= 0) { StartBeastSequence(move); return; }
-            }
-
-            State = BossState.Approach;
-            Vector3 direction = distance > definition.PreferredDistance ? offset.normalized :
-                Vector3.Cross(Vector3.up, offset.normalized) * BeastOrbitSign;
-            float speed = definition.MoveSpeed * (Phase == 2 ? Heath.FuryMoveMultiplier : 1);
-            MoveBeast(direction, speed);
-        }
-
-        private int FindBeastMove(BossPattern pattern)
-        {
-            for (int i = 0; i < Mathf.Min(Heath.Moves.Length, BeastCooldowns.Length); i++)
-                if (Heath.Moves[i].Pattern == pattern) return i;
-            return -1;
-        }
-
-        private int ChooseBeastMove(float distance)
-        {
-            int standing = 0;
-            foreach (var player in Runner.ActivePlayers)
-                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding)
-                    standing++;
-
-            float total = 0;
-            int count = Mathf.Min(Heath.Moves.Length, BeastCooldowns.Length);
-            for (int i = 0; i < count; i++)
-            {
-                var move = Heath.Moves[i];
-                beastWeights[i] = BeastCooldowns[i].ExpiredOrNotRunning(Runner) && move.Pattern != BossPattern.Tail &&
-                    (move.Pattern != BossPattern.PackCall || OpenBeastSummonSlots() >= 2) ?
-                    BeastRules.Weight(move, Phase, distance, standing, (BossPattern)(BeastPrevious - 1), (BossPattern)(BeastOlder - 1)) : 0;
-                total += beastWeights[i];
-            }
-            if (total <= 0) return -1;
-            float roll = BeastRoll(0) * total;
-            for (int i = 0; i < count; i++)
-            {
-                roll -= beastWeights[i];
-                if (roll < 0) return i;
-            }
-            return -1;
-        }
-
-        private float BeastRoll(int salt)
-        {
-            unchecked
-            {
-                uint hash = (uint)(Runner.Tick.Raw * 374761393 + SequenceId * 668265263 + Attempt * 1442695041 + salt);
-                hash = (hash ^ (hash >> 13)) * 1274126177;
-                return ((hash ^ (hash >> 16)) & 0xffff) / 65536f;
-            }
-        }
-
-        private void StartBeastSequence(int index)
-        {
-            var move = Heath.Moves[index];
-            BeastCooldowns.Set(index, TickTimer.CreateFromSeconds(Runner, move.Cooldown));
-            BeastOlder = BeastPrevious;
-            BeastPrevious = (int)move.Pattern + 1;
-            BeastStrikeCount = BeastRules.SequenceLength(Heath, move.Pattern, Phase, BeastRoll(7919));
-            BeastOrbitSign = BeastRoll(3821) < .5f ? -1 : 1;
-            if (Phase == 2) BeastBurst++;
-            BeginSequence(move.Pattern);
-        }
-
-        private void MoveBeast(Vector3 direction, float speed)
-        {
-            if (direction.sqrMagnitude < .001f) return;
-            float stride = speed * Runner.DeltaTime;
-            Vector3 origin = transform.position;
-            Vector3 destination = ClipBossDestination(origin + direction * stride);
-            if ((destination - origin).sqrMagnitude < stride * stride * .25f)
-            {
-                Vector3 side = Vector3.Cross(Vector3.up, direction) * BeastOrbitSign;
-                destination = ClipBossDestination(origin + (side + direction * .15f).normalized * stride);
-                if ((destination - origin).sqrMagnitude < stride * stride * .04f)
-                    destination = ClipBossDestination(origin - side * stride);
-                if ((destination - origin).sqrMagnitude < stride * stride * .04f)
-                    destination = ClipBossDestination(origin - direction * stride);
-            }
-            transform.position = destination;
-        }
-
         private void PrepareBeastStrike()
         {
-            // Only the second scrape can select a different hunter. Every pass locks its line before damage.
-            if (Pattern == BossPattern.Charge && Step == 1)
-            {
-                var previous = Target;
-                SelectTarget();
-                if (!LivingTarget()) Target = previous;
-            }
             ashHitbox.BeginStrike();
             MotionOrigin = MotionDestination = transform.position;
             BeastChargeWillCrash = false;
@@ -191,6 +66,26 @@ namespace ContractSlayers
             MotionRotation = transform.rotation;
             if (Pattern == BossPattern.Tail) RearHunter = null;
             PrepareBeastHazards();
+        }
+
+        private bool BeastMotionHasExit(BossPattern move, Vector3 offset)
+        {
+            float length = offset.magnitude;
+            if (length < 2.25f) return false;
+            var forward = offset / length;
+            if (move == BossPattern.Charge)
+            {
+                if (length > definition.ChargeDistance + 3) return false;
+                var from = transform.position;
+                var end = ClipBossDestination(from + forward * definition.ChargeDistance);
+                if (Vector3.Distance(from, end) < Mathf.Min(Heath.MinimumCollisionTravel, length - .5f) ||
+                    !TryArenaGround(end, out _)) return false;
+                return HasAshLaneExit(Runner.GetPhysicsScene(), from, end,
+                    Vector3.Cross(Vector3.up, forward) * (definition.ChargeWidth * .5f + .8f));
+            }
+            if (length > definition.LeapDistance + definition.Leap.Range) return false;
+            var landing = ClipBossDestination(BeastRules.Destination(transform.position, transform.position + offset, definition.LeapDistance));
+            return BeastFloor(landing, out _) && OpenAshRadialLanes(landing, definition.Leap.Range + .85f) >= 2;
         }
 
         private Vector3 ClipBossDestination(Vector3 destination) => ClipBossDestination(destination, out _);
@@ -227,7 +122,8 @@ namespace ContractSlayers
                 float retreat = ElapsedTicks < CombatRules.Ticks(Attack.Timing.Windup * .4f, Runner.DeltaTime) &&
                     offset.magnitude < Heath.StalkRetreatDistance ? .95f : .15f;
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), definition.TurnSpeed * Runner.DeltaTime);
-                MoveBeast((Vector3.Cross(Vector3.up, offset.normalized) * BeastOrbitSign - offset.normalized * retreat).normalized, Heath.StalkSpeed);
+                MoveWithDetour((Vector3.Cross(Vector3.up, offset.normalized) * BeastOrbitSign - offset.normalized * retreat).normalized,
+                    Heath.StalkSpeed * Aggression.MoveMultiplier);
                 return;
             }
             if (ActionPattern == BossPattern.SavageRend)
@@ -252,6 +148,7 @@ namespace ContractSlayers
                 hitbox.BeginStrike();
                 ClearBeastHazards();
                 ClearBeastMotion();
+                EndCombo();
                 Enter(BossState.Staggered);
             }
         }

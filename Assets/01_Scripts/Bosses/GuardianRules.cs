@@ -4,12 +4,6 @@ namespace ContractSlayers
 {
     public static class GuardianRules
     {
-        public static BossPattern Pattern(int sequence, int phase, int difficulty)
-        {
-            return (sequence % 4) switch
-            { 0 => BossPattern.Punch, 1 => BossPattern.Sweep, 2 => BossPattern.Stomp, _ => BossPattern.DoubleSlam };
-        }
-
         public static float WaveRadius(BossCombatDefinition data, int elapsed, float delta, int step = 0)
         {
             var timing = data.Attack(BossPattern.Stomp, step).Timing;

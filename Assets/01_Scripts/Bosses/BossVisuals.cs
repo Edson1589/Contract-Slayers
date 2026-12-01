@@ -156,15 +156,19 @@ namespace ContractSlayers
             string name = AnimationName(state, boss.ActionPattern, boss.Step, boss.Difficulty == 2 && boss.StrikeCount == 3);
             if (boss.IsExecutioner && boss.CryptCasting && boss.InSequence) name = "Idle";
             if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Sweep && boss.InSequence) name = "Slash2";
-            if (boss.IsAshGuardian && state == BossState.Approach && boss.AshStrafeDirection != 0)
-                name = boss.AshStrafeDirection < 0 ? "CombatLeft" : "CombatRight";
+            if (state == BossState.Approach)
+            {
+                int strafe = boss.AshStrafeDirection != 0 ? boss.AshStrafeDirection : boss.ApproachStrafe;
+                string strafeState = strafe < 0 ? "CombatLeft" : "CombatRight";
+                if (strafe != 0 && animator.HasState(0, Animator.StringToHash("Base Layer." + strafeState))) name = strafeState;
+            }
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
             float time = boss.InSequence ? BeastVisuals.AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
                 boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 4) :
                 state == BossState.Staggered ? Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration) :
                 state == BossState.Overloaded ? Mathf.Min(.78f, elapsed / boss.Definition.Ash.OverloadDuration * 1.4f) :
                 state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
-                Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed / 1.2f : 1 / 3f), 1);
+                Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed * boss.PursuitMoveMultiplier / 1.2f : 1 / 3f), 1);
             if (boss.IsAshGuardian && boss.InSequence) time = AshPoseTime(boss.ActionPattern, time);
             if (boss.IsAshGuardian && boss.Pattern == BossPattern.Combo && boss.Step == 2 && state == BossState.Preparation)
                 time = .4f * Mathf.Clamp01(elapsed / .15f);

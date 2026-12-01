@@ -23,43 +23,10 @@ namespace ContractSlayers
     }
 
     [Serializable]
-    public sealed class HeathMove
-    {
-        public BossPattern Pattern;
-        [Range(1, 2)] public int FirstPhase = 1;
-        [Min(0)] public float MinRange;
-        [Min(1)] public float MaxRange;
-        [Min(0)] public float Weight = 1;
-        [Min(0)] public float Cooldown;
-        [Min(0)] public float ExtraHunterWeight;
-
-        public HeathMove(BossPattern pattern, float minRange, float maxRange, float cooldown,
-            float weight = 1, int phase = 1, float extraHunterWeight = 0)
-        {
-            Pattern = pattern; MinRange = minRange; MaxRange = maxRange; Cooldown = cooldown;
-            Weight = weight; FirstPhase = phase; ExtraHunterWeight = extraHunterWeight;
-        }
-    }
-
-    [Serializable]
     public sealed class HeathFangCombat
     {
         public const int HazardCapacity = 8;
-        public const int MoveCapacity = 10;
         public const int SummonCapacity = 4;
-        public HeathMove[] Moves =
-        {
-            new HeathMove(BossPattern.Bite, 0, 3.6f, 1.7f, 3),
-            new HeathMove(BossPattern.Charge, 4, 14, 4.5f, 3),
-            new HeathMove(BossPattern.Leap, 4, 10, 5, 1.7f),
-            new HeathMove(BossPattern.Thorns, 2.5f, 12, 5.5f, 2.1f),
-            new HeathMove(BossPattern.QuillRain, 3.5f, 17, 8, 2, extraHunterWeight: .3f),
-            new HeathMove(BossPattern.TrappingRoots, 3, 14, 9, 1.8f, extraHunterWeight: .2f),
-            new HeathMove(BossPattern.PackCall, 3, 14, 17, 3.2f, 2, .25f),
-            new HeathMove(BossPattern.PredatorStalk, 0, 8, 8, 2),
-            new HeathMove(BossPattern.SavageRend, 0, 5, 5, 2.6f),
-            new HeathMove(BossPattern.Tail, 0, 5, 3.5f, 0)
-        };
         public AttackDefinition Cast = Strike(0, 1, 360, .95f, .12f, 1.15f);
         public AttackDefinition Stalk = Strike(0, 1, 360, 1.45f, .04f, .15f);
         public AttackDefinition[] Rend =
@@ -73,18 +40,13 @@ namespace ContractSlayers
         public AttackDefinition Quill = Strike(20, 1.65f, 360, 1.35f, .08f, .18f, unblockable: true, area: true);
         public AttackDefinition Roots = Strike(0, 1.7f, 360, 1.05f, .38f, .15f, unblockable: true, area: true);
 
-        [Range(0, 1)] public float DoubleChargeChance = .30f;
-        [Range(0, 1)] public float FuryDoubleChargeChance = .75f;
+        [Range(0, 1)] public float DoubleChargeChance = .75f;
         [Range(0, 1)] public float BiteFinisherChance = .45f;
-        [Range(0, 1)] public float FuryDoubleLeapChance = .55f;
+        [Range(0, 1)] public float DoubleLeapChance = .55f;
         [Min(.1f)] public float BiteLinkRecovery = .18f;
         [Min(.1f)] public float LeapLinkRecovery = .75f;
-        [Min(.05f)] public float FuryPause = .18f;
-        [Min(.1f)] public float CalmPause = .4f;
-        [Min(1)] public int SequencesBeforeExhaustion = 4;
         [Min(.1f)] public float ExhaustionDuration = 2.65f;
         [Min(1)] public float ExhaustionDamageMultiplier = 1.15f;
-        [Min(1)] public float FuryMoveMultiplier = 1.23f;
         [Min(0)] public float StalkRetreatDistance = 4.6f;
         [Min(.1f)] public float StalkSpeed = 5.1f;
         [Min(.1f)] public float RendAdvance = 1.55f;

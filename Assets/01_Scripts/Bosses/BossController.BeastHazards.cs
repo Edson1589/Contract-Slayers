@@ -14,19 +14,20 @@ namespace ContractSlayers
 
         private void PrepareBeastHazards()
         {
-            if (BeastHazardCount > 0) return;
+            if (!CreatesBeastHazards(ActionPattern) || HasLiveBeastHazards()) return;
+            ClearBeastHazards();
             int tick = Runner.Tick.Raw;
             Vector3 forward = MotionRotation * Vector3.forward;
             Vector3 right = MotionRotation * Vector3.right;
             int windup = CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime);
-            if (ActionPattern == BossPattern.Leap && Phase == 2)
+            if (ActionPattern == BossPattern.Leap)
             {
                 int landing = tick + windup + CombatRules.Ticks(Heath.LandingThornDelay, Runner.DeltaTime);
                 for (int i = 0; i < 6; i++)
                     AddBeastHazard(HeathHazardKind.Thorns, MotionDestination + Quaternion.Euler(0, i * 60, 0) *
                         forward * Heath.LandingThornRadius, landing);
             }
-            else if (Pattern == BossPattern.Thorns || Pattern == BossPattern.Charge && Phase == 2 && Step == 0)
+            else if (Pattern == BossPattern.Thorns || Pattern == BossPattern.Charge && Step == 0)
             {
                 bool linked = Pattern == BossPattern.Charge;
                 int first = tick + (linked ? windup + CombatRules.Ticks(Attack.Timing.Active + Heath.LandingThornDelay, Runner.DeltaTime) :
@@ -53,7 +54,6 @@ namespace ContractSlayers
                 int impact = tick + CombatRules.Ticks(Heath.Roots.Timing.Windup, Runner.DeltaTime);
                 var center = Target.transform.position;
                 AddBeastHazard(HeathHazardKind.Roots, center, impact);
-                if (Phase == 1) return;
                 foreach (var player in Runner.ActivePlayers)
                 {
                     if (BeastHazardCount >= 3) break;
@@ -65,6 +65,19 @@ namespace ContractSlayers
                 for (int sign = -1; sign <= 1 && BeastHazardCount < 3; sign += 2)
                     AddBeastHazard(HeathHazardKind.Roots, center + (right * sign + forward * .8f) * (Heath.Roots.Range * 2.6f), impact);
             }
+        }
+
+        private static bool CreatesBeastHazards(BossPattern move) => move is BossPattern.Leap or BossPattern.Charge or
+            BossPattern.Thorns or BossPattern.QuillRain or BossPattern.TrappingRoots;
+
+        private bool BeastHazardLive(HeathHazard hazard, int now) =>
+            now < hazard.ImpactTick + CombatRules.Ticks(Heath.HazardAttack(hazard.Kind).Timing.Active, Runner.DeltaTime);
+
+        private bool HasLiveBeastHazards()
+        {
+            for (int i = 0; i < BeastHazardCount; i++)
+                if (BeastHazardLive(BeastHazards[i], Runner.Tick.Raw)) return true;
+            return false;
         }
 
         private bool AddBeastHazard(HeathHazardKind kind, Vector3 position, int impact, int launch = 0)
@@ -172,6 +185,9 @@ namespace ContractSlayers
                 leftIndex = i;
             }
         }
+
+        private bool CanCallPack() => OpenBeastSummonSlots() >= 2 &&
+            !float.IsNaN(SummonPoint(-1).x) && !float.IsNaN(SummonPoint(1).x);
 
         private Vector3 SummonPoint(int side)
         {

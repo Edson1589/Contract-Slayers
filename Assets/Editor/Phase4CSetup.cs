@@ -13,7 +13,7 @@ namespace ContractSlayers.Editor
             var data = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(FinalBossSetup.SovereignData);
             if (data == null || data.Variant != BossVariant.Sovereign) throw new InvalidOperationException("Retain the existing Sovereign definition.");
             data.Boss.MaxHealth = 3600; data.Boss.MaxPosture = 230;
-            data.TransitionDuration = 1.2f; data.PostureBreakDuration = 3; data.SequencePause = 0;
+            data.TransitionDuration = 1.2f; data.PostureBreakDuration = 3;
             data.VulnerableDamageMultiplier = data.CoreDamageMultiplier = 1;
             data.HeavyPostureMultiplier = data.ParryPostureMultiplier = 1;
             Configure(data.Sweep, 28, .74f, .20f, .95f);

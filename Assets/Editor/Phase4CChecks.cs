@@ -56,18 +56,15 @@ namespace ContractSlayers.Editor
             var first = BossPattern.RoyalWaveChain; var second = BossPattern.RoyalAreaChain;
             Check(d.ActionPattern(first, 0) == BossPattern.Sweep && d.ActionPattern(first, 1) == BossPattern.Stomp && d.ActionPattern(first, 2) == BossPattern.DoubleSlam &&
                 d.Attack(second, 0) == d.Punch && d.Attack(second, 1) == d.SecondPunch && d.ActionPattern(second, 2) == BossPattern.DoubleSlam && d.ActionPattern(second, 3) == BossPattern.Stomp, "Both exact chains retain the frontal pair.");
-            for (int n = 0; n < 12; n++)
-            {
-                Check(d.Sequence(n, 1, 0) == new[] { BossPattern.Sweep, BossPattern.FrontalPair, BossPattern.Stomp }[n % 3], "Phase-one rotation.");
-                Check(d.Sequence(n, 3, 0) == (n % 2 == 0 ? first : second), "Last phase alternates both chains.");
-            }
+            Check(d.Tactics.Moves.Any(move => move.Pattern == first) && d.Tactics.Moves.Any(move => move.Pattern == second),
+                "Both royal chains belong to the full arsenal.");
             foreach (var pattern in new[] { first, second })
-                for (int step = 0; step < d.Strikes(pattern, 3, 0); step++)
+                for (int step = 0; step < d.Strikes(pattern); step++)
                 {
-                    int count = d.Strikes(pattern, 3, 0);
+                    int count = d.Strikes(pattern);
                     Check(LaterBossRules.CoreOpen(BossState.Recovery, pattern, step, count) == (step == count - 1) &&
                         !LaterBossRules.CoreOpen(BossState.Preparation, pattern, step, count), "Only final recovery exposes core.");
-                    Near(d.Recovery(pattern, step, 3, 0), step == count - 1 ? (pattern == first ? 2.20f : 2.35f) : pattern == second && step == 0 ? 0 : .30f);
+                    Near(d.Recovery(pattern, step), step == count - 1 ? (pattern == first ? 2.20f : 2.35f) : pattern == second && step == 0 ? 0 : .30f);
                 }
             foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
             {

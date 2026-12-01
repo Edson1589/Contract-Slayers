@@ -20,6 +20,7 @@ namespace ContractSlayers
         public BossDefinition Boss;
         public BossFamily Family;
         public BossVariant Variant;
+        public BossTactics Tactics = new BossTactics();
         [Header("Ruin Sovereign")]
         public SovereignCombat Sovereign = new SovereignCombat();
         public bool IsAshGuardian => Family == BossFamily.Humanoid && Variant == BossVariant.Standard;
@@ -32,12 +33,10 @@ namespace ContractSlayers
         public int[] TerrainMasks = { 9, 6, 3, 12 };
         public AttackDefinition TerrainDamage = new AttackDefinition
         { Damage = 20, StaminaCost = 0, PostureContribution = 0, Unblockable = true, IsArea = true };
-        [Range(0.5f, 1)] public float DifficultRecoveryMultiplier = 0.8f;
         [Min(1)] public float DetectionRange = 24;
         [Min(0.1f)] public float MoveSpeed = 2.6f;
         [Min(1)] public float TurnSpeed = 180;
         [Min(0.5f)] public float PreferredDistance = 2.3f;
-        [Min(0)] public float SequencePause = 0.75f;
         [Min(0.1f)] public float RecentDamageMemory = 8f;
         [Min(0)] public float RecentDamageWeight = 4f;
         [Min(0.1f)] public float TransitionDuration = 2.5f;
@@ -121,7 +120,7 @@ namespace ContractSlayers
         [Min(.1f)] public float RoyalCoreRecovery = 4.5f;
 
         public BossPattern ActionPattern(BossPattern pattern, int step) =>
-            IsMonolith ? MonolithCombat.Action(pattern, step) :
+            IsMonolith ? MonolithCombat.Action(pattern) :
             Variant == BossVariant.Executioner ? CryptCombat.Action(pattern, step) :
             pattern == BossPattern.BurningRush && step == 1 ? BossPattern.Overhead :
             pattern == BossPattern.PredatorStalk && step > 0 ? BossPattern.Leap : LaterBossRules.ActionPattern(pattern, step);
@@ -150,40 +149,43 @@ namespace ContractSlayers
             BossPattern.Combo => Combo[step], BossPattern.Thrust => Thrust, BossPattern.Overhead => Overhead,
             var action => (Variant == BossVariant.Sovereign ? Sovereign.Cast(action) : null) ?? Ash.Move(action)?.Attack ?? Overhead
         };
-        public static int StrikeCount(BossPattern pattern, int phase) => pattern == BossPattern.Combo ? (phase == 1 ? 2 : 3) : 1;
-        public int Strikes(BossPattern pattern, int phase, int difficulty) =>
-            IsMonolith && (pattern is BossPattern.GraniteSweep or BossPattern.StompFracture) ? 2 :
-            Variant == BossVariant.Sovereign ? LaterBossRules.Strikes(pattern) :
-            Family == BossFamily.Quadruped ? (pattern == BossPattern.Bite || pattern == BossPattern.Charge && phase == 2 ? 2 : 1) :
-            LaterBossRules.IsRoyalChain(pattern) ? 3 :
-            pattern == BossPattern.CryptRiposte ? 2 :
-            CryptCombat.DescendingChain(pattern) ? (phase == 2 ? 2 : 1) :
-            pattern == BossPattern.FrontalPair || pattern == BossPattern.DoubleSlam ? 2 :
-            pattern == BossPattern.Combo && Variant == BossVariant.Executioner ? 1 :
-            pattern == BossPattern.Stomp && Variant == BossVariant.Sovereign ? 1 :
-            pattern == BossPattern.Stomp || pattern == BossPattern.Charge ? (phase == 2 ? 2 : 1) :
-            pattern == BossPattern.Bite ? (difficulty == 1 ? 3 : 2) :
-            pattern == BossPattern.Combo && difficulty == 1 ? 3 : StrikeCount(pattern, phase);
-        public float Recovery(BossPattern pattern, int step, int phase, int difficulty, int strikeCount = 0) =>
-            IsMonolith && MonolithCombat.CooldownPattern(pattern) == BossPattern.GraniteLine && step == 0 ? Mathf.Max(Punch.Timing.Recovery,
-                Monolith.GraniteRock.Timing.Windup + (Monolith.GraniteCount - 1) * Monolith.GraniteInterval + Monolith.GraniteRock.Timing.Active) :
-            IsAshGuardian ? BossRules.AshRecovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
-            Variant == BossVariant.Sovereign ? LaterBossRules.Recovery(this, pattern, step) :
-            IsMonolith && pattern == BossPattern.Stomp ? (phase == 2 ? (step == 0 ? 0 : 1.45f) : 1.25f) :
-            Family == BossFamily.Quadruped ? BeastRules.Recovery(this, pattern, step, strikeCount > 0 ? strikeCount : Strikes(pattern, phase, difficulty)) :
-            (LaterBossRules.IsRoyalChain(pattern) ? (step == 2 ? RoyalCoreRecovery : RoyalLinkRecovery) :
-                CryptCombat.DescendingChain(pattern) && step == 0 && phase == 2 ? ExecutionLinkRecovery :
-                pattern == BossPattern.CryptRiposte && step == 0 ? ExecutionLinkRecovery :
-                pattern == BossPattern.FrontalPair && step == 0 ? PairLinkRecovery :
-                pattern == BossPattern.Stomp && step + 1 < Strikes(pattern, phase, difficulty) ? PulseLinkRecovery :
-                pattern == BossPattern.DoubleSlam && step == 0 ? SlamLinkRecovery :
-                pattern == BossPattern.Charge && step + 1 < Strikes(pattern, phase, difficulty) ? ChargeLinkRecovery : Attack(pattern, step).Timing.Recovery) *
-            (difficulty == 1 ? DifficultRecoveryMultiplier : 1);
-        public float PauseSeconds(int difficulty) => SequencePause * (difficulty == 1 ? DifficultRecoveryMultiplier : 1);
-        public BossPattern Sequence(int sequence, int phase, int difficulty) => Variant != BossVariant.Standard ? LaterBossRules.Sequence(Variant, sequence, phase, difficulty) :
-            Family == BossFamily.Guardian ? GuardianRules.Pattern(sequence, phase, difficulty) :
-            Family == BossFamily.Quadruped ? BeastRules.Pattern(sequence, phase, difficulty) :
-            (BossPattern)(sequence % 3);
+        public int Strikes(BossPattern pattern)
+        {
+            if (Variant == BossVariant.Sovereign) return LaterBossRules.Strikes(pattern);
+            if (Variant == BossVariant.Executioner)
+                return CryptCombat.DescendingChain(pattern) || pattern == BossPattern.CryptRiposte ? 2 : 1;
+            if (Family == BossFamily.Quadruped)
+                return pattern switch
+                {
+                    BossPattern.Bite or BossPattern.SavageRend => 3,
+                    BossPattern.Charge or BossPattern.Leap or BossPattern.PredatorStalk => 2,
+                    _ => 1
+                };
+            if (IsMonolith) return pattern is BossPattern.Stomp or BossPattern.DoubleSlam ? 2 : 1;
+            return pattern == BossPattern.Combo ? 3 : pattern == BossPattern.BurningRush ? 2 : 1;
+        }
+
+        public bool VariableStrikes(BossPattern pattern) => IsAshGuardian ? pattern is BossPattern.Combo or BossPattern.BurningRush :
+            IsMonolith ? pattern == BossPattern.Stomp : Family == BossFamily.Quadruped &&
+            pattern is BossPattern.Bite or BossPattern.Charge or BossPattern.Leap;
+
+        public float Recovery(BossPattern pattern, int step, int strikeCount = 0)
+        {
+            int count = strikeCount > 0 ? strikeCount : Strikes(pattern);
+            if (IsAshGuardian) return BossRules.AshRecovery(this, pattern, step, count);
+            if (Family == BossFamily.Quadruped) return BeastRules.Recovery(this, pattern, step, count);
+            if (Variant == BossVariant.Sovereign) return LaterBossRules.Recovery(this, pattern, step);
+            if (IsMonolith)
+            {
+                if (pattern == BossPattern.GraniteLine) return Mathf.Max(Punch.Timing.Recovery,
+                    Monolith.GraniteRock.Timing.Windup + (Monolith.GraniteCount - 1) * Monolith.GraniteInterval + Monolith.GraniteRock.Timing.Active);
+                if (pattern == BossPattern.Stomp) return step == 1 ? 1.45f : count == 2 ? 0 : 1.25f;
+                if (pattern == BossPattern.DoubleSlam && step == 0 && count > 1) return SlamLinkRecovery;
+            }
+            if (Variant == BossVariant.Executioner && step == 0 && count > 1 &&
+                (CryptCombat.DescendingChain(pattern) || pattern == BossPattern.CryptRiposte)) return ExecutionLinkRecovery;
+            return Attack(pattern, step).Timing.Recovery;
+        }
         private static AttackDefinition Strike(float damage, float range, float arc, float windup, float active,
             float recovery, bool parryable = false, bool unblockable = false) => new AttackDefinition
         {

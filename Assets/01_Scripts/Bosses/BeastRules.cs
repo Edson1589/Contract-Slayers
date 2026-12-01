@@ -4,11 +4,6 @@ namespace ContractSlayers
 {
     public static class BeastRules
     {
-        public static BossPattern Pattern(int sequence, int phase, int difficulty)
-        {
-            if (phase == 2 && sequence % 3 == 2) return BossPattern.Leap;
-            return sequence % 2 == 0 ? BossPattern.Charge : BossPattern.Bite;
-        }
         public static float Recovery(BossCombatDefinition data, BossPattern pattern, int step, int strikeCount)
         {
             if (pattern is BossPattern.Thorns or BossPattern.QuillRain or BossPattern.TrappingRoots) return data.Heath.Cast.Timing.Recovery;
@@ -19,23 +14,6 @@ namespace ContractSlayers
                 if (pattern == BossPattern.Bite && step == 1) return data.Heath.BiteLinkRecovery;
             }
             return data.Attack(pattern, step).Timing.Recovery;
-        }
-
-        public static int SequenceLength(HeathFangCombat data, BossPattern pattern, int phase, float roll) => pattern switch
-        {
-            BossPattern.Charge => roll < (phase == 2 ? data.FuryDoubleChargeChance : data.DoubleChargeChance) ? 2 : 1,
-            BossPattern.Bite => roll < data.BiteFinisherChance ? 3 : 2,
-            BossPattern.Leap => phase == 2 && roll < data.FuryDoubleLeapChance ? 2 : 1,
-            BossPattern.PredatorStalk => 2,
-            BossPattern.SavageRend => 3,
-            _ => 1
-        };
-
-        public static float Weight(HeathMove move, int phase, float distance, int standing, BossPattern previous, BossPattern older)
-        {
-            if (phase < move.FirstPhase || distance < move.MinRange || distance > move.MaxRange || move.Weight <= 0) return 0;
-            float history = move.Pattern == previous ? .16f : move.Pattern == older ? .48f : 1;
-            return (move.Weight + Mathf.Max(0, standing - 1) * move.ExtraHunterWeight) * history;
         }
 
         public static bool CanCrash(float distance, float minimum, bool cooldownReady) => cooldownReady && distance >= minimum;

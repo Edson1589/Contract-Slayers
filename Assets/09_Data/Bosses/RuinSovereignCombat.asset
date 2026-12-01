@@ -15,94 +15,342 @@ MonoBehaviour:
   Boss: {fileID: 11400000, guid: 14e9950d2ead52a46a0abbb7f16bff2a, type: 2}
   Family: 2
   Variant: 2
-  Sovereign:
+  Tactics:
     Moves:
     - Pattern: 8
-      Phase: 1
+      Category: 0
+      MinimumDistance: 0
+      MaximumDistance: 5.35
       Weight: 5
       Cooldown: 1.3
-      Reach: 4.3
+      Group: 0
+      SharedCooldown: 0
+      Threats: 0
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 95
+      LinkRecoveryFraction: 0.72
     - Pattern: 12
-      Phase: 1
+      Category: 0
+      MinimumDistance: 0
+      MaximumDistance: 4.75
       Weight: 5
       Cooldown: 2
-      Reach: 4.2
+      Group: 0
+      SharedCooldown: 0
+      Threats: 0
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 28
+      LinkRecoveryFraction: 0.78
     - Pattern: 9
-      Phase: 1
+      Category: 2
+      MinimumDistance: 0
+      MaximumDistance: 8
       Weight: 3
       Cooldown: 5
-      Reach: 7
+      Group: 2
+      SharedCooldown: 2.3
+      Threats: 2
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 180
+      LinkRecoveryFraction: 1
     - Pattern: 10
-      Phase: 1
+      Category: 2
+      MinimumDistance: 0
+      MaximumDistance: 7
       Weight: 2
       Cooldown: 7
-      Reach: 7
+      Group: 2
+      SharedCooldown: 3.2
+      Threats: 2
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 36
+      LinkRecoveryFraction: 1
     - Pattern: 48
-      Phase: 1
+      Category: 6
+      MinimumDistance: 0
+      MaximumDistance: 7.5
       Weight: 3.5
       Cooldown: 6
-      Reach: 8
+      Group: 1
+      SharedCooldown: 2.4
+      Threats: 1
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 42
+      LinkRecoveryFraction: 0.84
     - Pattern: 49
-      Phase: 1
+      Category: 2
+      MinimumDistance: 0
+      MaximumDistance: 4.65
       Weight: 3
       Cooldown: 8
-      Reach: 4.2
+      Group: 2
+      SharedCooldown: 2.7
+      Threats: 2
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 28
+      LinkRecoveryFraction: 1
     - Pattern: 50
-      Phase: 1
+      Category: 2
+      MinimumDistance: 0
+      MaximumDistance: 9.5
       Weight: 2.4
       Cooldown: 5
-      Reach: 8
+      Group: 2
+      SharedCooldown: 2.4
+      Threats: 2
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 51
+      LinkRecoveryFraction: 0.83
     - Pattern: 51
-      Phase: 1
+      Category: 1
+      MinimumDistance: 2.6
+      MaximumDistance: 14
       Weight: 3
       Cooldown: 9
-      Reach: 14
+      Group: 1
+      SharedCooldown: 3.3
+      Threats: 1
+      Pressure: 4
+      CanCastThroughCover: 0
+      FacingLimit: 49
+      LinkRecoveryFraction: 0.9
     - Pattern: 52
-      Phase: 2
+      Category: 2
+      MinimumDistance: 2
+      MaximumDistance: 21
       Weight: 4
       Cooldown: 10
-      Reach: 21
+      Group: 2
+      SharedCooldown: 3.4
+      Threats: 2
+      Pressure: 4
+      CanCastThroughCover: 1
+      FacingLimit: 70
+      LinkRecoveryFraction: 1
     - Pattern: 53
-      Phase: 2
+      Category: 5
+      MinimumDistance: 2.8
+      MaximumDistance: 12
       Weight: 3
       Cooldown: 13
-      Reach: 12
+      Group: 2
+      SharedCooldown: 3.1
+      Threats: 6
+      Pressure: 4
+      CanCastThroughCover: 1
+      FacingLimit: 46
+      LinkRecoveryFraction: 1
     - Pattern: 54
-      Phase: 2
+      Category: 5
+      MinimumDistance: 0
+      MaximumDistance: 6.5
       Weight: 2
       Cooldown: 16
-      Reach: 6.5
+      Group: 2
+      SharedCooldown: 3.5
+      Threats: 6
+      Pressure: 4
+      CanCastThroughCover: 0
+      FacingLimit: 30
+      LinkRecoveryFraction: 1
     - Pattern: 55
-      Phase: 2
-      Weight: 5
+      Category: 4
+      MinimumDistance: 0
+      MaximumDistance: 15
+      Weight: 2.8
       Cooldown: 24
-      Reach: 15
+      Group: 3
+      SharedCooldown: 15
+      Threats: 16
+      Pressure: 2
+      CanCastThroughCover: 1
+      FacingLimit: 98
+      LinkRecoveryFraction: 1
     - Pattern: 56
-      Phase: 2
-      Weight: 5
+      Category: 5
+      MinimumDistance: 0
+      MaximumDistance: 15
+      Weight: 2.5
       Cooldown: 24
-      Reach: 15
+      Group: 2
+      SharedCooldown: 4.2
+      Threats: 4
+      Pressure: 3
+      CanCastThroughCover: 1
+      FacingLimit: 104
+      LinkRecoveryFraction: 1
     - Pattern: 13
-      Phase: 2
-      Weight: 4
+      Category: 6
+      MinimumDistance: 0
+      MaximumDistance: 4.65
+      Weight: 2.5
       Cooldown: 10
-      Reach: 4.3
+      Group: 2
+      SharedCooldown: 3.4
+      Threats: 2
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 37
+      LinkRecoveryFraction: 1
     - Pattern: 14
-      Phase: 3
-      Weight: 4
+      Category: 6
+      MinimumDistance: 0
+      MaximumDistance: 4.65
+      Weight: 2.4
       Cooldown: 10
-      Reach: 4.2
+      Group: 2
+      SharedCooldown: 3.5
+      Threats: 2
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 29
+      LinkRecoveryFraction: 1
     - Pattern: 57
-      Phase: 3
-      Weight: 6
+      Category: 7
+      MinimumDistance: 0
+      MaximumDistance: 14
+      Weight: 1.4
       Cooldown: 16
-      Reach: 14
-    Finale:
-      Pattern: 58
-      Phase: 3
-      Weight: 7
+      Group: 5
+      SharedCooldown: 14
+      Threats: 40
+      Pressure: 1
+      CanCastThroughCover: 1
+      FacingLimit: 80
+      LinkRecoveryFraction: 1
+    - Pattern: 58
+      Category: 7
+      MinimumDistance: 0
+      MaximumDistance: 19
+      Weight: 1.05
       Cooldown: 22
-      Reach: 19
+      Group: 5
+      SharedCooldown: 15
+      Threats: 32
+      Pressure: 3
+      CanCastThroughCover: 1
+      FacingLimit: 100
+      LinkRecoveryFraction: 1
+    - Pattern: 59
+      Category: 1
+      MinimumDistance: 3
+      MaximumDistance: 13.5
+      Weight: 2.9
+      Cooldown: 5.6
+      Group: 1
+      SharedCooldown: 2.8
+      Threats: 1
+      Pressure: 1
+      CanCastThroughCover: 0
+      FacingLimit: 25
+      LinkRecoveryFraction: 0.85
+    Links:
+    - From: 8
+      To: 12
+      Chance: 0.91
+      Weight: 1.25
+    - From: 8
+      To: 51
+      Chance: 0.72
+      Weight: 1
+    - From: 12
+      To: 9
+      Chance: 0.85
+      Weight: 1.3
+    - From: 12
+      To: 50
+      Chance: 0.75
+      Weight: 1.1
+    - From: 51
+      To: 8
+      Chance: 0.93
+      Weight: 1.3
+    - From: 51
+      To: 12
+      Chance: 0.8
+      Weight: 1.2
+    - From: 53
+      To: 52
+      Chance: 0.93
+      Weight: 1.3
+    - From: 53
+      To: 48
+      Chance: 0.74
+      Weight: 1
+    - From: 54
+      To: 52
+      Chance: 0.86
+      Weight: 1.2
+    - From: 52
+      To: 59
+      Chance: 0.68
+      Weight: 1
+    - From: 59
+      To: 8
+      Chance: 0.8
+      Weight: 1.1
+    - From: 57
+      To: 8
+      Chance: 0.88
+      Weight: 1.15
+    - From: 57
+      To: 51
+      Chance: 0.76
+      Weight: 1
+    - From: 50
+      To: 10
+      Chance: 0.85
+      Weight: 1.1
+    - From: 56
+      To: 8
+      Chance: 0.69
+      Weight: 1
+    Phases:
+    - MoveMultiplier: 1.11
+      SpacingMultiplier: 1
+      CooldownMultiplier: 1
+      SpecialWeight: 1
+      ComboChance: 0.52
+      LinkTimeMultiplier: 1
+      DecisionInterval: 0.15
+      Pause: {x: 0.15, y: 0.3}
+      SoloPressure: 7
+      ExtraHunterPressure: 1
+      AttacksBeforeRest: 4
+    - MoveMultiplier: 1.25
+      SpacingMultiplier: 0.94
+      CooldownMultiplier: 0.91
+      SpecialWeight: 1.19
+      ComboChance: 0.7
+      LinkTimeMultiplier: 0.92
+      DecisionInterval: 0.115
+      Pause: {x: 0.09, y: 0.2}
+      SoloPressure: 8
+      ExtraHunterPressure: 1
+      AttacksBeforeRest: 4
+    - MoveMultiplier: 1.39
+      SpacingMultiplier: 0.88
+      CooldownMultiplier: 0.83
+      SpecialWeight: 1.38
+      ComboChance: 0.84
+      LinkTimeMultiplier: 0.85
+      DecisionInterval: 0.085
+      Pause: {x: 0.05, y: 0.13}
+      SoloPressure: 9
+      ExtraHunterPressure: 1
+      AttacksBeforeRest: 4
+    MaximumRepeat: 1
+    MaximumComboStrikes: 5
+    RepeatWindow: 10
+    StrafeSpeed: 0.67
+  Sovereign:
     Arsenal:
       Timing:
         Windup: 0.95
@@ -251,9 +499,6 @@ MonoBehaviour:
     ProtectionPerPillar: 0.16
     BrokenProtectionDuration: 2.6
     BrokenProtectionDamage: 1.2
-    CalmPause: 0.48
-    LastPhasePause: 0.28
-    UltimateBreather: 6
     FracturePrefab: {fileID: 5885265839456083709, guid: ab6d8e686f74d1c46bb132cebead8190, type: 3}
     PillarPrefab: {fileID: 5682934828565384174, guid: 97dd9bde8d070ff4d944a81ab4617a0e, type: 3}
     BladeGuardian: {fileID: 3295812426292945465, guid: 0e7f9c795eb49fe448b4fdc79a4dbbd9, type: 3}
@@ -286,12 +531,10 @@ MonoBehaviour:
     Parryable: 1
     Unblockable: 1
     IsArea: 1
-  DifficultRecoveryMultiplier: 0.8
   DetectionRange: 60
   MoveSpeed: 1.8
   TurnSpeed: 100
   PreferredDistance: 3.4
-  SequencePause: 0
   RecentDamageMemory: 8
   RecentDamageWeight: 4
   TransitionDuration: 1.2
@@ -419,8 +662,6 @@ MonoBehaviour:
     OverloadDuration: 3.4
     OverloadDamageMultiplier: 1.35
     OverloadPostureMultiplier: 1.6
-    PhaseOneSequencePause: {x: 0.32, y: 0.85}
-    PhaseTwoSequencePause: {x: 0.16, y: 0.54}
     SingleSlashChance: 0.2
     DelayedSlashChance: 0.63
     RushLinkChance: 0.68
@@ -448,77 +689,6 @@ MonoBehaviour:
       Unblockable: 0
       IsArea: 0
   Heath:
-    Moves:
-    - Pattern: 4
-      FirstPhase: 1
-      MinRange: 0
-      MaxRange: 3.6
-      Weight: 3
-      Cooldown: 1.7
-      ExtraHunterWeight: 0
-    - Pattern: 3
-      FirstPhase: 1
-      MinRange: 4
-      MaxRange: 14
-      Weight: 3
-      Cooldown: 4.5
-      ExtraHunterWeight: 0
-    - Pattern: 6
-      FirstPhase: 1
-      MinRange: 4
-      MaxRange: 10
-      Weight: 1.7
-      Cooldown: 5
-      ExtraHunterWeight: 0
-    - Pattern: 21
-      FirstPhase: 1
-      MinRange: 2.5
-      MaxRange: 12
-      Weight: 2.1
-      Cooldown: 5.5
-      ExtraHunterWeight: 0
-    - Pattern: 23
-      FirstPhase: 1
-      MinRange: 3.5
-      MaxRange: 17
-      Weight: 2
-      Cooldown: 8
-      ExtraHunterWeight: 0.3
-    - Pattern: 24
-      FirstPhase: 1
-      MinRange: 3
-      MaxRange: 14
-      Weight: 1.8
-      Cooldown: 9
-      ExtraHunterWeight: 0.2
-    - Pattern: 22
-      FirstPhase: 2
-      MinRange: 3
-      MaxRange: 14
-      Weight: 3.2
-      Cooldown: 17
-      ExtraHunterWeight: 0.25
-    - Pattern: 25
-      FirstPhase: 1
-      MinRange: 0
-      MaxRange: 8
-      Weight: 2
-      Cooldown: 8
-      ExtraHunterWeight: 0
-    - Pattern: 26
-      FirstPhase: 1
-      MinRange: 0
-      MaxRange: 5
-      Weight: 2.6
-      Cooldown: 5
-      ExtraHunterWeight: 0
-    - Pattern: 5
-      FirstPhase: 1
-      MinRange: 0
-      MaxRange: 5
-      Weight: 0
-      Cooldown: 3.5
-      ExtraHunterWeight: 0
     Cast:
       Timing:
         Windup: 0.95
@@ -661,18 +831,13 @@ MonoBehaviour:
       Parryable: 0
       Unblockable: 1
       IsArea: 1
-    DoubleChargeChance: 0.3
-    FuryDoubleChargeChance: 0.75
+    DoubleChargeChance: 0.75
     BiteFinisherChance: 0.45
-    FuryDoubleLeapChance: 0.55
+    DoubleLeapChance: 0.55
     BiteLinkRecovery: 0.18
     LeapLinkRecovery: 0.75
-    FuryPause: 0.18
-    CalmPause: 0.4
-    SequencesBeforeExhaustion: 4
     ExhaustionDuration: 2.65
     ExhaustionDamageMultiplier: 1.15
-    FuryMoveMultiplier: 1.23
     StalkRetreatDistance: 4.6
     StalkSpeed: 5.1
     RendAdvance: 1.55
@@ -890,43 +1055,6 @@ MonoBehaviour:
   CoreArc: 120
   CoreReach: 5.2
   Monolith:
-    Moves:
-    - Pattern: 7
-      Weight: 5
-      Cooldown: 3
-    - Pattern: 8
-      Weight: 4
-      Cooldown: 4.5
-    - Pattern: 9
-      Weight: 4
-      Cooldown: 9
-    - Pattern: 10
-      Weight: 4
-      Cooldown: 10
-    - Pattern: 27
-      Weight: 4
-      Cooldown: 7
-    - Pattern: 28
-      Weight: 4
-      Cooldown: 7
-    - Pattern: 29
-      Weight: 8
-      Cooldown: 8
-    - Pattern: 30
-      Weight: 6
-      Cooldown: 13
-    - Pattern: 31
-      Weight: 6
-      Cooldown: 16
-    - Pattern: 32
-      Weight: 7
-      Cooldown: 20
-    - Pattern: 33
-      Weight: 5
-      Cooldown: 10
-    - Pattern: 34
-      Weight: 3
-      Cooldown: 23
     Throw:
       Timing:
         Windup: 2.05
@@ -1039,7 +1167,6 @@ MonoBehaviour:
       Parryable: 1
       Unblockable: 0
       IsArea: 1
-    Pause: 0.45
     ThrowMinDistance: 6
     ThrowMaxDistance: 18
     ThrowFlight: 0.85
@@ -1064,10 +1191,6 @@ MonoBehaviour:
     CoreDamageMultiplier: 1.45
     CorePostureMultiplier: 1.55
     CoreExposureDuration: 2.25
-    PhaseTwoGraniteSweepChance: 0.55
-    PhaseTwoStompFractureChance: 0.65
-    PhaseTwoColumnWeight: 2
-    PhaseTwoColumnCooldownMultiplier: 0.72
     FragmentPrefab: {fileID: 0}
     MaxFragments: 3
     FragmentLifetime: 10
@@ -1075,51 +1198,6 @@ MonoBehaviour:
     FragmentCastThreshold: 0.24
     Pillars: []
   Crypt:
-    RecoveryBreather: 0.85
-    PhaseTwoStepCooldown: 11
-    Moves:
-    - Pattern: 0
-      Weight: 6
-      Cooldown: 4
-    - Pattern: 1
-      Weight: 5
-      Cooldown: 5
-    - Pattern: 11
-      Weight: 4
-      Cooldown: 7
-    - Pattern: 44
-      Weight: 3.5
-      Cooldown: 8
-    - Pattern: 45
-      Weight: 3
-      Cooldown: 9
-    - Pattern: 38
-      Weight: 2.5
-      Cooldown: 18
-    - Pattern: 40
-      Weight: 2.5
-      Cooldown: 10
-    - Pattern: 41
-      Weight: 3
-      Cooldown: 8
-    - Pattern: 39
-      Weight: 4
-      Cooldown: 12
-    - Pattern: 37
-      Weight: 4
-      Cooldown: 19
-    - Pattern: 42
-      Weight: 5
-      Cooldown: 14
-    - Pattern: 43
-      Weight: 6
-      Cooldown: 37
-    - Pattern: 46
-      Weight: 4
-      Cooldown: 14
-    - Pattern: 47
-      Weight: 4
-      Cooldown: 9
     LandingDistance: 2.75
     ArrivalWarning: 1.15
     EchoWarning: 1.1

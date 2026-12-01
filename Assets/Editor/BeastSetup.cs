@@ -28,7 +28,7 @@ namespace ContractSlayers.Editor
             Require(boss != null && data != null && AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath) != null,
                 "Adapt the existing heath encounter; do not replace its authored assets.");
             boss.MaxHealth = 2650; boss.MaxPosture = 165;
-            data.TransitionDuration = 1.2f; data.SequencePause = 0;
+            data.TransitionDuration = 1.2f;
             data.Charge.Damage = 30; data.Charge.Timing.Windup = .78f; data.Charge.Timing.Recovery = 1.30f; data.ChargeLinkRecovery = .65f;
             data.Bites[0].Damage = 15; data.Bites[0].Timing.Windup = .48f; data.Bites[0].Timing.Recovery = 0;
             data.Bites[1].Damage = 19; data.Bites[1].Timing.Windup = .40f - data.Bites[0].Timing.Active; data.Bites[1].Timing.Recovery = .95f;

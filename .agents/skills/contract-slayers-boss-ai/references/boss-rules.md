@@ -24,16 +24,16 @@ Each volume hits a target once unless separate pulses are announced. B = blockab
 
 Resolve death before phase transition before posture break. Transitions interrupt remaining attacks, clear prior hazards, reset posture, ignore incoming impacts, and announce for 1.2 s without dealing damage. Latch every threshold. A nonlethal hit crossing multiple thresholds queues their transitions in order before attacking again. A threshold crossed during a break enters transition after the crossing impact action ends. Breaks last 3 s and ignore new posture contributions; posture has no decay within a phase and effective credit stops at the threshold.
 
-## Attack starting values
+## Original attack starting values
 
-Damage is before mitigation. Windup starts at the cue; recovery follows the closing impact. Read the source encounter section before altering sequence timing.
+Use the [current boss tactics guide](tactics.md) and each combat asset for the active arsenal and cadence. The GDD values below record the starting timings. Damage is before mitigation. Windup starts at the cue; recovery follows the closing impact. Read the source encounter section before altering sequence timing.
 
 | Boss / attack | Windup and follow-up | Damage / defense | Closing recovery |
 | --- | --- | --- | --- |
 | I Tajo doble | 0.60 s; second at +0.45 s | 18 + 20, B | 0.90 s |
 | I Estocada | 0.72 s; forward tip and flash | 24, D | 1.05 s |
 | I Descendente | 0.95 s; raised sword and marked axis | 34, U | 1.65 s |
-| I Remate tardío | Phase 2 raised elbow after second slash; +0.82 s | 26, B | 1.35 s |
+| I Remate tardío | Raised elbow after second slash; +0.82 s | 26, B | 1.35 s |
 | II Embestida | 0.78 s; scrape and fixed straight line | 30, U | 1.30 s single; 1.55 s after pair |
 | II Mordisco doble | 0.48 s; second at +0.40 s | 15 + 19, B | 0.95 s |
 | II Barrido de cola | 0.66 s; hip rotation | 23, B | 1.10 s |
@@ -45,7 +45,7 @@ Damage is before mitigation. Windup starts at the cue; recovery follows the clos
 | IV Tajo horizontal | 0.56 s; dragged blade and turn | 22, B | 0.85 s |
 | IV Estocada baja | 0.72 s; low blade and flash | 26, D | 1.05 s |
 | IV Descendente demorado | 1.35 s; held blade and audible release | 37, U | 1.45 s in phase 1 |
-| IV Barrido de salida | Phase 2 after overhead; pivot 0.70 s | 25, B | 1.75 s |
+| IV Barrido de salida | After overhead; pivot 0.70 s | 25, B | 1.75 s |
 | V Barrido de trono | 0.74 s; outer shoulder turn | 28, B | 0.95 s alone |
 | V Doble impacto frontal | 0.86 s; second at +0.62 s with own cue | 25 B + 33 U | 1.45 s when closing |
 | V Pulso de ruina | 1.05 s; lit core and ring | 27, U | 1.35 s when closing |
@@ -53,11 +53,11 @@ Damage is before mitigation. Windup starts at the cue; recovery follows the clos
 
 ## Sequence identity and safe routes
 
-- **I:** phase, spacing, pressure, per-move cooldown and two-move history govern selection. A ready attack can repeat with reduced weight. Roll the pause after recovery and preserve the full attack tell and recovery. Announce the committed one-, two-, or three-hit slash. Fire waves, columns, explosion and trail use fixed warnings. A successful rush parry cancels travel and the announced overhead link. Maintain a continuous escape lane and clear active hazards before choosing a new sequence.
-- **II:** use the [Colmillo combat sheet](../../../../Docs/Design/Heath_Fang_Combat.md) for the approved redesign and current tuning. Choose by spacing, phase, rear pressure, hunter count, cooldowns, and two-move history. A linked charge may retarget only before its fresh warning. A stone collision cancels the sequence and grants a bounded stun and posture contribution. Phase II adds the pack, linked hazards, and exhaustion. Keep each ground cast on a shared hit registry and count only validated charge evasion and boss counterattack pairs for the emblem.
-- **III:** use the [Centinela combat sheet](../../../../Docs/Design/Monolith_Sentinel_Combat.md) for the approved redesign and active defense flags. Preserve the phase-2 radial pair, with its second pulse 0.95 s after the first, for Entre las ondas. Sector waves leave a lateral exit. Validate temporary pillar spacing, physical cover and beam occlusion in the arena. Only a sword contact with the exposed chest applies the weak-point bonuses. Bound stone armor and fragment healing. Each returning fragment heals a fraction of the boss's scaled maximum health once. Preserve the phase and posture state, and clear networked obstacles and summons at encounter boundaries.
-- **IV:** use the [Verdugo combat sheet](../../../../Docs/Design/Crypt_Executioner_Combat.md) and CryptExecutionerCombat.asset for the approved redesign. Keep the 50% pact, distinct landing and thrust warnings, independent staggered echo windows, and bounded projectiles. The single destructible focus owns linked skeleton buffs and cleanup. Preserve the real overhead dodge followed by a same-sequence sweep-recovery hit for Paso de cripta. Keep future presentation hooks driven by replicated state.
-- **V:** use the [Soberano combat sheet](../../../../Docs/Design/Ruin_Sovereign_Combat.md) for the approved redesign and current tuning. Keep the original attacks and both royal recovery opportunities. Select moves by phase, spacing, hunter count, cooldowns, recent moves and active threats. Commit projectile lanes before release, preserve escape routes for fractures and sector casts, and clear the field before either ultimate. Breakable pillars protect the boss only while active. Reuse the chest hitbox for core exposure and keep all encounter effects under State Authority.
+- **I:** Fire waves, columns, blast and trail have committed warnings. Rush parry cancels travel and its linked descent. Heat forces a vulnerability window. Check a continuous escape lane before committing travelling attacks.
+- **II:** Keep the [Colmillo combat sheet](../../../../Docs/Design/Heath_Fang_Combat.md) for its authored tells and defenses. Linked charges announce fresh lanes. A stone collision cancels the sequence and grants a stun and posture contribution. Pack, roots, thorn variants and exhaustion are available from phase one.
+- **III:** Use the [Centinela combat sheet](../../../../Docs/Design/Monolith_Sentinel_Combat.md) for defenses and timing. The radial pair can occur in either phase, and its second pulse has a fresh cue. Preserve cover, beam occlusion and bounded healing. Localized sword contact applies the chest bonuses during exposure.
+- **IV:** Use the [Verdugo combat sheet](../../../../Docs/Design/Crypt_Executioner_Combat.md) for the pact, separate landing and thrust warnings, staggered echoes and linked skeleton buffs. Preserve a validated overhead dodge and same-sequence sweep-recovery hit for Paso de cripta.
+- **V:** Use the [Soberano combat sheet](../../../../Docs/Design/Ruin_Sovereign_Combat.md) for existing moves and tells. Preserve projectile lanes, safe routes and both royal recoveries. The final phase weights each royal chain until its closing recovery appears. The two ultimates share a cooldown and require a clear field.
 
 ## Personal identity events
 

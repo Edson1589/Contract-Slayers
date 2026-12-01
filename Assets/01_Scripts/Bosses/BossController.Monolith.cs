@@ -10,14 +10,10 @@ namespace ContractSlayers
         [Networked] private TemporaryArmor MonolithArmor { get; set; }
         [Networked] public int MonolithHazardCount { get; private set; }
         [Networked, Capacity(MonolithCombat.HazardCapacity)] public NetworkArray<MonolithHazard> MonolithHazards => default;
-        [Networked, Capacity(MonolithCombat.MoveCount)] private NetworkArray<TickTimer> MonolithCooldowns => default;
         [Networked, Capacity(MonolithCombat.PillarCapacity)] private NetworkArray<NetworkId> MonolithPillars => default;
         [Networked, Capacity(MonolithCombat.SummonCapacity)] private NetworkArray<NetworkId> MonolithSummons => default;
-        [Networked] private BossPattern LastMonolithMove { get; set; }
-        [Networked] private BossPattern PreviousMonolithMove { get; set; }
         [Networked] public Vector3 MonolithBeamEnd { get; private set; }
 
-        private readonly float[] monolithWeights = new float[MonolithCombat.MoveCount];
         private readonly Collider[] monolithOverlaps = new Collider[24];
         public bool IsMonolith => definition.IsMonolith;
         public bool StoneArmored => IsMonolith && MonolithArmor.Active(Runner);
@@ -31,7 +27,7 @@ namespace ContractSlayers
             VisualElapsedTicks < end - StartedTick;
         private MonolithCombat Monolith => definition.Monolith;
         public Vector3 MonolithChest => MotionOrigin + MotionRotation * new Vector3(0, 2.55f, 1.24f);
-        public float MonolithWaveArc => Pattern is BossPattern.SectorStomp or BossPattern.StompFracture ? Monolith.SectorArc : 360;
+        public float MonolithWaveArc => Pattern == BossPattern.SectorStomp ? Monolith.SectorArc : 360;
 
         public AttackDefinition MonolithHazardAttack(MonolithHazardKind kind) => kind switch
         {
@@ -40,110 +36,6 @@ namespace ContractSlayers
             MonolithHazardKind.Fracture => Monolith.Fracture,
             _ => Monolith.GraniteRock
         };
-
-        private void ApproachMonolith(Vector3 offset, float distance)
-        {
-            if (Vector3.Angle(transform.forward, offset) <= 8 && ChooseMonolithMove(distance, out var pattern))
-            {
-                BeginSequence(pattern);
-                return;
-            }
-            if (distance < definition.PreferredDistance) { State = BossState.Idle; return; }
-            Vector3 origin = transform.position;
-            Vector3 forward = offset.normalized;
-            float stride = Mathf.Min(definition.MoveSpeed * Runner.DeltaTime, distance - definition.PreferredDistance);
-            Vector3 direction = forward;
-            if ((ClipBossDestination(origin + forward * 1.8f) - origin).sqrMagnitude < 1.2f)
-            {
-                Vector3 left = Quaternion.Euler(0, -62, 0) * forward;
-                Vector3 right = Quaternion.Euler(0, 62, 0) * forward;
-                direction = (ClipBossDestination(origin + left * 2) - origin).sqrMagnitude >=
-                    (ClipBossDestination(origin + right * 2) - origin).sqrMagnitude ? left : right;
-            }
-            State = BossState.Approach;
-            transform.position = ClipBossDestination(origin + direction * stride);
-        }
-
-        private bool ChooseMonolithMove(float distance, out BossPattern pattern)
-        {
-            pattern = default;
-            float total = 0;
-            int count = Mathf.Min(Monolith.Moves.Length, MonolithCooldowns.Length);
-            int cover = 0, nearby = 0;
-            for (int i = 0; i < MonolithPillars.Length; i++)
-                if (TryPillar(i, out var pillar) && pillar.ProvidesCover &&
-                    (pillar.transform.position - transform.position).sqrMagnitude < definition.Sweep.Range * definition.Sweep.Range) cover++;
-            foreach (var player in Runner.ActivePlayers)
-                if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) &&
-                    hunter.IsStanding && (obj.transform.position - transform.position).sqrMagnitude < 49) nearby++;
-
-            for (int i = 0; i < count; i++)
-            {
-                var move = Monolith.Moves[i];
-                float weight = MonolithCooldowns[i].ExpiredOrNotRunning(Runner) && move.Pattern != LastMonolithMove ?
-                    move.Weight * (move.Pattern == PreviousMonolithMove ? .25f : 1) : 0;
-                if (weight > 0)
-                    weight *= move.Pattern switch
-                    {
-                        BossPattern.Punch => distance <= definition.Punch.Range + .25f ? 1 : 0,
-                        BossPattern.Sweep => distance <= definition.Sweep.Range || cover > 0 ? 1 + cover * 1.2f : 0,
-                        BossPattern.Stomp => distance <= definition.Stomp.Range * .78f ? (nearby > 1 ? 1.3f : 1) : 0,
-                        BossPattern.DoubleSlam => distance <= 5.4f ? 1 : 0,
-                        BossPattern.GraniteLine => distance <= 8.2f ? 1 : 0,
-                        BossPattern.SectorStomp => distance is > 2.5f and <= 10.5f ? 1 : 0,
-                        BossPattern.MonolithThrow => distance >= Monolith.ThrowMinDistance && distance <= Monolith.ThrowMaxDistance &&
-                            BeastFloor(Target.transform.position, out _) ? 1 : 0,
-                        BossPattern.MonolithColumns => distance <= 15 && FreePillarSlots() > 0 ? (Phase == 2 ? Monolith.PhaseTwoColumnWeight : 1) : 0,
-                        BossPattern.CoreBeam => Phase == 2 && distance >= Monolith.BeamMinDistance && distance <= Monolith.Beam.Range ?
-                            (cover > 0 ? 1.3f : .8f) : 0,
-                        BossPattern.LivingFragments => Phase == 2 && Posture >= MaxPosture * Monolith.FragmentCastThreshold &&
-                            Monolith.FragmentPrefab != null && FreeFragmentSlots() > 0 ? 1 : 0,
-                        BossPattern.EarthFracture => distance <= Monolith.Fracture.Range ? (Phase == 2 ? 1.4f : 1) : 0,
-                        BossPattern.StoneArmor => !StoneArmored && distance <= 9 && Posture < MaxPosture * .72f ? 1 : 0,
-                        _ => 0
-                    };
-                monolithWeights[i] = weight;
-                total += weight;
-            }
-
-            if (total <= 0) return false;
-            float roll = MonolithCombat.Roll(Runner.Tick.Raw, SequenceNumber, Attempt) * total;
-            for (int i = 0; i < count; i++)
-            {
-                if (monolithWeights[i] <= 0) continue;
-                roll -= monolithWeights[i];
-                if (roll > 0) continue;
-                var move = Monolith.Moves[i];
-                float cooldown = move.Pattern == BossPattern.MonolithColumns && Phase == 2 ?
-                    move.Cooldown * Monolith.PhaseTwoColumnCooldownMultiplier : move.Cooldown;
-                MonolithCooldowns.Set(i, TickTimer.CreateFromSeconds(Runner, cooldown));
-                PreviousMonolithMove = LastMonolithMove;
-                LastMonolithMove = move.Pattern;
-                pattern = move.Pattern;
-                float branch = MonolithCombat.Roll(Runner.Tick.Raw + 193, SequenceNumber, Attempt);
-                if (Phase == 2 && move.Pattern == BossPattern.SectorStomp && distance <= Monolith.Fracture.Range &&
-                    branch < Monolith.PhaseTwoStompFractureChance && CommitMonolithLink(BossPattern.EarthFracture))
-                    pattern = BossPattern.StompFracture;
-                if (Phase == 2 && move.Pattern == BossPattern.GraniteLine && distance <= definition.Sweep.Range &&
-                    branch < Monolith.PhaseTwoGraniteSweepChance && CommitMonolithLink(BossPattern.Sweep))
-                    pattern = BossPattern.GraniteSweep;
-                return true;
-            }
-            return false;
-        }
-
-        private bool CommitMonolithLink(BossPattern followUp)
-        {
-            if (followUp == PreviousMonolithMove) return false;
-            for (int i = 0; i < Mathf.Min(Monolith.Moves.Length, MonolithCooldowns.Length); i++)
-            {
-                var move = Monolith.Moves[i];
-                if (move.Pattern != followUp || move.Weight <= 0 || !MonolithCooldowns[i].ExpiredOrNotRunning(Runner)) continue;
-                MonolithCooldowns.Set(i, TickTimer.CreateFromSeconds(Runner, move.Cooldown));
-                return true;
-            }
-            return false;
-        }
 
         private void PrepareMonolithStrike()
         {
@@ -170,7 +62,7 @@ namespace ContractSlayers
                         AddMonolithHazard(MonolithHazardKind.Fracture, center, facing, Monolith.FractureWidth, length - 1.1f, impact);
                     }
                     break;
-                case BossPattern.Punch when Pattern is BossPattern.GraniteLine or BossPattern.GraniteSweep:
+                case BossPattern.Punch when Pattern == BossPattern.GraniteLine:
                     int first = impact + CombatRules.Ticks(Monolith.GraniteRock.Timing.Windup, Runner.DeltaTime);
                     for (int i = 0; i < Mathf.Clamp(Monolith.GraniteCount, 2, 4); i++)
                     {
@@ -201,18 +93,26 @@ namespace ContractSlayers
         private void PrepareMonolithColumns(int impact)
         {
             Vector3 center = Target.transform.position;
-            int limit = Mathf.Min(FreePillarSlots(), Phase == 1 ? 2 : ParticipantCount >= 3 ? 4 : 3);
+            int limit = Mathf.Min(FreePillarSlots(), ParticipantCount >= 3 ? 4 : 2);
             for (int i = 0; i < 10 && MonolithHazardCount < limit; i++)
             {
-                Vector3 offset = i == 0 ? Vector3.zero : MotionRotation * Quaternion.Euler(0, (i - 1) * 45, 0) *
-                    Vector3.forward * (i == 9 ? 3 : 5.3f);
-                if (!CanPlacePillar(center + offset, out var ground)) continue;
+                if (!CanPlacePillar(ColumnCandidate(center, MotionRotation, i), out var ground)) continue;
                 bool overlaps = false;
                 for (int j = 0; j < MonolithHazardCount; j++)
                     if ((MonolithHazards[j].Volume.Origin - ground).sqrMagnitude < Monolith.PillarSpacing * Monolith.PillarSpacing) overlaps = true;
                 if (!overlaps) AddMonolithHazard(MonolithHazardKind.Pillar, ground, MotionRotation, Monolith.Columns.Range * 2, 0, impact);
             }
         }
+
+        private bool CanPlaceColumns()
+        {
+            for (int i = 0; i < 10; i++)
+                if (CanPlacePillar(ColumnCandidate(Target.transform.position, transform.rotation, i), out _)) return true;
+            return false;
+        }
+
+        private static Vector3 ColumnCandidate(Vector3 center, Quaternion facing, int index) => index == 0 ? center :
+            center + facing * Quaternion.Euler(0, (index - 1) * 45, 0) * Vector3.forward * (index == 9 ? 3 : 5.3f);
 
         private bool CanPlacePillar(Vector3 point, out Vector3 ground)
         {
@@ -428,12 +328,6 @@ namespace ContractSlayers
                 MonolithSummons.Set(i, default);
                 BeastSummonExits.Set(i, default);
             }
-        }
-
-        private void ResetMonolithCadence()
-        {
-            for (int i = 0; i < MonolithCooldowns.Length; i++) MonolithCooldowns.Set(i, TickTimer.None);
-            LastMonolithMove = PreviousMonolithMove = default;
         }
     }
 }

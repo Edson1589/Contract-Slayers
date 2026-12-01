@@ -41,8 +41,10 @@ namespace ContractSlayers
             float seconds = elapsed * boss.Runner.DeltaTime;
             bool exposed = boss.CoreVisuallyExposed || state == BossState.PhaseTransition;
             bool shutterOpen = boss.IsMonolith ? boss.MonolithCoreVisuallyExposed || state == BossState.PhaseTransition : exposed;
+            float relax = Mathf.Clamp01((seconds - timing.Windup - timing.Active) / .3f);
             ApplyPose(state, boss.ActionPattern, boss.Step, Mathf.Clamp01(seconds / timing.Windup),
-                Mathf.Clamp01((seconds - timing.Windup) / timing.Active), exposed, seconds, shutterOpen);
+                Mathf.Clamp01((seconds - timing.Windup) / timing.Active), exposed, seconds, shutterOpen,
+                boss.PursuitMoveMultiplier, relax);
             DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, elapsed, boss.Runner.DeltaTime, boss.Step);
             if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
             if (lastState != state || lastTick != boss.StartedTick)
@@ -57,7 +59,7 @@ namespace ContractSlayers
 
         // Presentation samples replicated ticks; the root, defense and damage remain simulation-owned.
         public void ApplyPose(BossState state, BossPattern pattern, int step, float preparation, float impact, bool exposed, float seconds,
-            bool? shutterOpen = null)
+            bool? shutterOpen = null, float walkRate = 1, float relax = 1)
         {
             bool preparing = state == BossState.Preparation, attacking = state == BossState.Attacking;
             body.localPosition = new Vector3(0, attacking && pattern == BossPattern.DoubleSlam ? -.4f * impact : 0, 0);
@@ -86,7 +88,34 @@ namespace ContractSlayers
                 leftArm.localRotation = Quaternion.Euler(0, 0, -55 * swing);
                 rightArm.localRotation = Quaternion.Euler(0, 0, 55 * swing);
             }
-            float walk = state == BossState.Approach ? Mathf.Sin(seconds * 7) * 18 : 0;
+            bool beam = pattern == BossPattern.CoreBeam;
+            bool throwRock = pattern == BossPattern.MonolithThrow;
+            bool cast = beam || throwRock || pattern is BossPattern.MonolithColumns or BossPattern.EarthFracture or
+                BossPattern.LivingFragments or BossPattern.StoneArmor || boss.IsSovereign && boss.Sovereign.Cast(pattern) != null;
+            if (cast && state is (BossState.Preparation or BossState.Attacking or BossState.Recovery))
+            {
+                float lift = preparing ? Mathf.SmoothStep(0, 1, preparation) : attacking ? 1 : 1 - relax;
+                if (beam)
+                {
+                    body.localRotation = Quaternion.Euler(-12 * lift,
+                        (preparing ? -1 : Mathf.Lerp(-1, 1, impact)) * boss.Definition.Monolith.BeamHalfArc * .38f * lift, 0);
+                    leftArm.localRotation = Quaternion.Euler(-55 * lift, 20 * lift, -26 * lift);
+                    rightArm.localRotation = Quaternion.Euler(-55 * lift, -20 * lift, 26 * lift);
+                }
+                else if (throwRock)
+                {
+                    float arm = preparing ? 126 : Mathf.Lerp(126, 35, impact);
+                    rightArm.localRotation = Quaternion.Euler(arm * lift, -18 * lift, 27 * lift);
+                    leftArm.localRotation = Quaternion.Euler(38 * lift, 0, -18 * lift);
+                }
+                else
+                {
+                    float spread = SovereignCombat.Ultimate(pattern) ? 108 : boss.IsSovereign ? 76 : 45;
+                    leftArm.localRotation = Quaternion.Euler(-35 * lift, 18 * lift, -spread * lift);
+                    rightArm.localRotation = Quaternion.Euler(-35 * lift, -18 * lift, spread * lift);
+                }
+            }
+            float walk = state == BossState.Approach ? Mathf.Sin(seconds * 7 * walkRate) * 18 : 0;
             leftLeg.localRotation = Quaternion.Euler(walk, 0, 0);
             rightLeg.localRotation = Quaternion.Euler(pattern == BossPattern.Stomp && preparing ? -65 * preparation : -walk, 0, 0);
             if (state == BossState.PhaseTransition) leftArm.localRotation = rightArm.localRotation = Quaternion.Euler(90, 0, 0);
@@ -108,7 +137,7 @@ namespace ContractSlayers
             if (!visible) return;
             var attack = boss.Definition.Attack(pattern, step);
             var original = pattern;
-            bool sector = boss.IsMonolith && (pattern is BossPattern.SectorStomp or BossPattern.StompFracture);
+            bool sector = boss.IsMonolith && pattern == BossPattern.SectorStomp;
             pattern = boss.Definition.ActionPattern(pattern, step);
             if (boss.IsMonolith && pattern is BossPattern.MonolithThrow or BossPattern.MonolithColumns or BossPattern.CoreBeam or
                 BossPattern.LivingFragments or BossPattern.EarthFracture or BossPattern.StoneArmor)

@@ -56,7 +56,7 @@ namespace ContractSlayers
             float windup = Mathf.Clamp01(elapsed / boss.Attack.Timing.Windup);
             float impact = Mathf.Clamp01((elapsed - boss.Attack.Timing.Windup) / boss.Attack.Timing.Active);
             if (animator != null) Animate(state);
-            else ApplyPose(state, boss.Pattern, windup, impact, elapsed);
+            else ApplyPose(state, boss.ActionPattern, windup, impact, elapsed);
             if (effects != null && effects.HasGroundTelegraphs)
                 warning.enabled = direction.enabled = false;
             else
@@ -71,9 +71,10 @@ namespace ContractSlayers
             if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
             if (lastState != state || lastTick != boss.StartedTick)
             {
-                bool legacyAttack = boss.Pattern is BossPattern.Charge or BossPattern.Leap or BossPattern.Tail or BossPattern.Bite;
-                var sound = state == BossState.Preparation && legacyAttack ? (boss.Pattern == BossPattern.Charge || boss.Pattern == BossPattern.Leap ? chargeCue :
-                    boss.Pattern == BossPattern.Tail ? tailCue : biteCue) : state == BossState.Attacking && legacyAttack ? impactCue :
+                var action = boss.ActionPattern;
+                bool legacyAttack = action is BossPattern.Charge or BossPattern.Leap or BossPattern.Tail or BossPattern.Bite;
+                var sound = state == BossState.Preparation && legacyAttack ? (action == BossPattern.Charge || action == BossPattern.Leap ? chargeCue :
+                    action == BossPattern.Tail ? tailCue : biteCue) : state == BossState.Attacking && legacyAttack ? impactCue :
                     state == BossState.PhaseTransition || state == BossState.Staggered || state == BossState.Dead ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
                 lastState = state; lastTick = boss.StartedTick;
@@ -121,7 +122,7 @@ namespace ContractSlayers
                 boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 3) :
                 state == BossState.Staggered ? Mathf.Clamp01(elapsed / (boss.BeastCollisionStunned ? boss.Definition.Heath.CollisionStun : boss.Definition.PostureBreakDuration)) :
                 state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
-                Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed / 1.7f : 1 / 3f), 1);
+                Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed * boss.PursuitMoveMultiplier / 1.7f : 1 / 3f), 1);
             // A flinch may not hide a committed attack's warning or active pose.
             if ((state == BossState.Idle || state == BossState.Approach || state == BossState.Recovery) && clock - hitTime < .6f)
             { name = "Hit"; time = Mathf.Clamp01((clock - hitTime) / .6f); }

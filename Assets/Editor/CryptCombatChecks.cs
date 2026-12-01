@@ -27,13 +27,10 @@ namespace ContractSlayers.Editor
             Check(definition.Variant == BossVariant.Executioner && definition.Boss.MaxHealth == 2850 &&
                 !BossRules.ShouldTransition(1426, 2850, 1) && BossRules.ShouldTransition(1425, 2850, 1) &&
                 !BossRules.ShouldTransition(1425, 2850, 2), "The pact begins once at half health.");
-            Check(crypt.Moves.Length == CryptCombat.MoveCount && crypt.Moves.All(move => move.Weight > 0 && move.Cooldown > 0) &&
-                crypt.Moves.Select(move => move.Pattern).Distinct().Count() == CryptCombat.MoveCount &&
-                crypt.PhaseTwoStepCooldown < crypt.Moves.Single(move => move.Pattern == BossPattern.CryptStep).Cooldown,
-                "Each move has authored tuning and phase two enables faster spectral steps.");
+            var moves = definition.Tactics.Moves;
             foreach (var move in new[] { BossPattern.CryptEchoes, BossPattern.CryptCircle, BossPattern.CryptSentence,
                 BossPattern.CryptReplay, BossPattern.CryptRiposte })
-                Check(!CryptCombat.PhaseAllows(move, 1) && CryptCombat.PhaseAllows(move, 2), "Phase gate for " + move);
+                Check(moves.Any(entry => entry.Pattern == move), "Shared arsenal includes " + move);
             Check(crypt.StepThrust.Parryable && !crypt.StepThrust.Unblockable && crypt.StepThrust.Damage == definition.Thrust.Damage &&
                 crypt.Hands.Unblockable && crypt.Sentence.Unblockable && !crypt.Echo.Parryable && !crypt.Echo.Unblockable &&
                 crypt.Soul.IsArea && !crypt.Soul.Unblockable && crypt.Wave.IsArea && !crypt.Wave.Unblockable, "Shared defense flags.");
@@ -41,14 +38,14 @@ namespace ContractSlayers.Editor
                 definition.ActionPattern(BossPattern.CryptReplay, 1) == BossPattern.Sweep &&
                 definition.ActionPattern(BossPattern.CryptRiposte, 0) == BossPattern.Combo &&
                 definition.ActionPattern(BossPattern.CryptRiposte, 1) == BossPattern.Thrust &&
-                definition.Strikes(BossPattern.CryptFeint, 2, 0) == 2 && definition.Strikes(BossPattern.CryptRiposte, 2, 0) == 2,
+                definition.Strikes(BossPattern.CryptFeint) == 2 && definition.Strikes(BossPattern.CryptRiposte) == 2,
                 "The feint and new branches retain separate windups and recovery.");
             Check(!CryptCombat.ShouldInterrupt(16, 20, 37) && CryptCombat.ShouldInterrupt(17, 20, 37) &&
                 !CryptCombat.ShouldInterrupt(37, 0, 37), "Only effective posture during the charge can interrupt it.");
             Check(!CryptCombat.HasSpace(Vector3.zero, new Vector3(1.25f, 3, 0), 1.4f) &&
                 CryptCombat.HasSpace(Vector3.zero, new Vector3(1.45f, .1f, 0), 1.4f), "Landing checks planar hunter clearance.");
             Check(crypt.MaxSummons is >= 2 and <= CryptCombat.SummonCapacity && crypt.SummonLifetime < crypt.CircleLifetime &&
-                crypt.CircleLifetime < crypt.Moves.Single(move => move.Pattern == BossPattern.CryptCircle).Cooldown &&
+                crypt.CircleLifetime < moves.Single(move => move.Pattern == BossPattern.CryptCircle).Cooldown &&
                 crypt.LinkedDamage > 1 && crypt.LinkedSpeed > 1 && crypt.LinkedIncomingDamage < 1 &&
                 crypt.WeakenDamage > 1 && crypt.WeakenPosture > 1 && crypt.SoulLifetime <= 4 &&
                 crypt.SlowSpeedMultiplier < 1 && crypt.SlowDuration > 0, "Bounded minions, source, homing and slow with measurable buffs.");

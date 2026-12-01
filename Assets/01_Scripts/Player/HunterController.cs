@@ -45,6 +45,7 @@ namespace ContractSlayers
         [Networked] public int SpeedPoints { get; private set; }
         [Networked] private int LastInputSequence { get; set; }
         [Networked] private TickTimer MovementSlowTimer { get; set; }
+        internal bool EncounterSlowed => !MovementSlowTimer.ExpiredOrNotRunning(Runner);
         [Networked] private float MovementSlowMultiplier { get; set; }
         private TrialSession trial;
         private static readonly int SpeedId = Animator.StringToHash("Speed");

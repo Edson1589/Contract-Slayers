@@ -22,16 +22,15 @@ namespace ContractSlayers.Editor
 
         private static void CheckRules(BossCombatDefinition data, SovereignCombat tuning)
         {
-            var moves = tuning.Moves.Append(tuning.Finale).ToArray();
-            Require(tuning.Moves.Length <= SovereignCombat.MoveCapacity && moves.Select(m => m.Pattern).Distinct().Count() == moves.Length,
+            var moves = data.Tactics.Moves;
+            Require(moves.Length == 18 && moves.Select(move => move.Pattern).Distinct().Count() == moves.Length,
                 "Every move must have one cooldown slot.");
-            foreach (var pattern in new[] { BossPattern.Sweep, BossPattern.FrontalPair, BossPattern.Stomp, BossPattern.DoubleSlam, BossPattern.RuinArsenal })
-                Require(moves.Any(m => m.Pattern == pattern && m.Phase == 1), pattern + " is available in all phases.");
-            foreach (var pattern in new[] { BossPattern.RuinFracture, BossPattern.RuinPillars, BossPattern.RuinGuardians, BossPattern.RuinRain })
-                Require(moves.Any(m => m.Pattern == pattern && m.Phase == 2), pattern + " unlocks in phase two.");
             foreach (var pattern in new[] { BossPattern.RuinVortex, BossPattern.RuinFinale })
-                Require(moves.Any(m => m.Pattern == pattern && m.Phase == 3) && !SovereignCombat.AllowsSecondary(pattern) &&
-                    !SovereignCombat.AllowsGuardianAttack(pattern), pattern + " unlocks in phase three and runs alone.");
+            {
+                var ultimate = moves.Single(move => move.Pattern == pattern);
+                Require(ultimate.Group == BossCooldownGroup.Ultimate && ultimate.SharedCooldown >= 12 &&
+                    !BossTacticsRules.FitsPressure(10, 1, BossThreat.Obstacle, ultimate), pattern + " shares a cooldown and requires a clear field.");
+            }
 
             int phase = 1;
             Require(LaterBossRules.ShouldTransition(15, 100, phase++), "A deep nonlethal hit triggers phase two.");
