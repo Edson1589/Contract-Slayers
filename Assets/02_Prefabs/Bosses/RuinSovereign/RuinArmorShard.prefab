@@ -29,10 +29,10 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7348866757772215400}
+  - {fileID: 6804649105107042860}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &7095089281341711235
+--- !u!1001 &6477373853607175623
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -91,9 +91,17 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: e03e666d6ae87a14f83acee4ed55532d, type: 3}
       propertyPath: 'm_Materials.Array.data[2]'
       value:
-      objectReference: {fileID: 2100000, guid: 4a8824792cf9f12449984b67df26deaf, type: 2}
+      objectReference: {fileID: 2100000, guid: 613114d7f9bf4594a87f02eed635aa2a, type: 2}
     - target: {fileID: -7511558181221131132, guid: e03e666d6ae87a14f83acee4ed55532d, type: 3}
       propertyPath: 'm_Materials.Array.data[3]'
+      value:
+      objectReference: {fileID: 2100000, guid: f6f7d3a1aa31ef84d9dab22fb28cf79b, type: 2}
+    - target: {fileID: -7511558181221131132, guid: e03e666d6ae87a14f83acee4ed55532d, type: 3}
+      propertyPath: 'm_Materials.Array.data[4]'
+      value:
+      objectReference: {fileID: 2100000, guid: 4a8824792cf9f12449984b67df26deaf, type: 2}
+    - target: {fileID: -7511558181221131132, guid: e03e666d6ae87a14f83acee4ed55532d, type: 3}
+      propertyPath: 'm_Materials.Array.data[5]'
       value:
       objectReference: {fileID: 2100000, guid: 5861908effb06254b831e97c471239c8, type: 2}
     - target: {fileID: 919132149155446097, guid: e03e666d6ae87a14f83acee4ed55532d, type: 3}
@@ -105,8 +113,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e03e666d6ae87a14f83acee4ed55532d, type: 3}
---- !u!4 &7348866757772215400 stripped
+--- !u!4 &6804649105107042860 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: e03e666d6ae87a14f83acee4ed55532d, type: 3}
-  m_PrefabInstance: {fileID: 7095089281341711235}
+  m_PrefabInstance: {fileID: 6477373853607175623}
   m_PrefabAsset: {fileID: 0}

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Fusion;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -16,6 +17,38 @@ namespace ContractSlayers.Editor
         internal const string Art = "Assets/05_Art/Bosses/RuinSovereign/";
         internal const string Prefabs = "Assets/02_Prefabs/Bosses/RuinSovereign/";
         private const string Materials = "Assets/03_Materials/Bosses/RuinSovereign/";
+        private const string RetinueAnimation = "Assets/04_Animations/Bosses/RuinSovereign/";
+        internal static readonly string[] RetinueModels =
+        {
+            "ThroneGuardianBlade", "ThroneGuardianStaff", "FractureCrystal", "CorruptionPillar",
+            "RuinSword1", "RuinSword2", "RuinSword3", "CataclysmShard", "RuinBolt", "RuinVortex", "RuinArmorShard"
+        };
+
+        [MenuItem("Contract Slayers/Setup/Ruin Sovereign retinue art (Edit Mode)")]
+        public static void ApplyRetinueArt()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode)
+                throw new InvalidOperationException("Edit Mode is required.");
+            var palette = CreatePalette();
+            foreach (var name in RetinueModels)
+            {
+                string prefabPath = Prefabs + name + ".prefab";
+                var root = PrefabUtility.LoadPrefabContents(prefabPath);
+                try
+                {
+                    var previous = root.transform.Find(name);
+                    var model = ImportModel(name, root.transform, palette);
+                    model.transform.SetAsFirstSibling();
+                    if (root.TryGetComponent<EncounterObstacle>(out var obstacle))
+                        SetReferences(obstacle, ("standing", model));
+                    if (previous != null) UnityEngine.Object.DestroyImmediate(previous.gameObject);
+                    if (PrefabUtility.SaveAsPrefabAsset(root, prefabPath) == null)
+                        throw new InvalidOperationException("Could not save art in " + prefabPath);
+                }
+                finally { PrefabUtility.UnloadPrefabContents(root); }
+            }
+            Debug.Log("All eleven Ruin Sovereign retinue visuals are bound in Edit Mode.");
+        }
 
         [MenuItem("Contract Slayers/Setup Ruin Sovereign combat")]
         public static void Apply()
@@ -172,24 +205,99 @@ namespace ContractSlayers.Editor
 
         private static GameObject NewRoot(string name, Scene stage, Dictionary<string, Material> palette, out GameObject model)
         {
+            var root = new GameObject(name);
+            SceneManager.MoveGameObjectToScene(root, stage);
+            model = ImportModel(name, root.transform, palette);
+            return root;
+        }
+
+        private static GameObject ImportModel(string name, Transform parent, Dictionary<string, Material> palette)
+        {
             var path = Art + name + ".fbx";
             var importer = AssetImporter.GetAtPath(path) as ModelImporter ??
                 throw new InvalidOperationException("Missing Blender FBX " + path);
-            if (importer.importAnimation || importer.animationType != ModelImporterAnimationType.None || !importer.bakeAxisConversion)
+            bool guardian = name.StartsWith("ThroneGuardian", StringComparison.Ordinal);
+            var type = guardian ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
+            if (importer.importAnimation != guardian || importer.animationType != type || !importer.bakeAxisConversion)
             {
-                importer.importAnimation = false;
-                importer.animationType = ModelImporterAnimationType.None;
+                importer.importAnimation = guardian;
+                importer.animationType = type;
                 importer.bakeAxisConversion = true;
+                if (guardian)
+                {
+                    importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
+                    importer.animationCompression = ModelImporterAnimationCompression.Off;
+                    importer.optimizeGameObjects = false;
+                }
                 importer.SaveAndReimport();
             }
-            var root = new GameObject(name);
-            SceneManager.MoveGameObjectToScene(root, stage);
-            model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path), stage);
-            model.transform.SetParent(root.transform, false);
-            foreach (var renderer in model.GetComponentsInChildren<MeshRenderer>())
+            if (guardian) ConfigureTakes(importer);
+            var model = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(path), parent.gameObject.scene);
+            model.name = name;
+            model.transform.SetParent(parent, false);
+            foreach (var renderer in model.GetComponentsInChildren<Renderer>())
                 renderer.sharedMaterials = renderer.sharedMaterials.Select(material =>
                     material != null && palette.TryGetValue(material.name, out var replacement) ? replacement : palette["RuinObsidian"]).ToArray();
-            return root;
+            if (guardian)
+            {
+                // The guardian FBXs face Blender's -Y. Mount the imported rigs along the actor's +Z.
+                model.transform.localRotation = Quaternion.Euler(0, 180, 0) * model.transform.localRotation;
+                BindGuardian(model, path);
+            }
+            return model;
+        }
+
+        private static void ConfigureTakes(ModelImporter importer)
+        {
+            var takes = importer.defaultClipAnimations;
+            if (takes.Length != 10) throw new InvalidOperationException("A throne guardian requires ten authored takes: " + importer.assetPath);
+            foreach (var take in takes)
+            {
+                int start = take.name.LastIndexOf("GD_", StringComparison.Ordinal);
+                if (start < 0) throw new InvalidOperationException("Unexpected guardian take " + take.name);
+                take.name = take.name.Substring(start + 3);
+                take.loopTime = take.name is "Idle" or "Advance" or "Retreat" or "Left" or "Right";
+                take.lockRootHeightY = take.lockRootPositionXZ = take.lockRootRotation = true;
+                take.keepOriginalOrientation = take.keepOriginalPositionY = take.keepOriginalPositionXZ = true;
+                if (take.name == "Strike")
+                    take.events = new[]
+                    {
+                        new AnimationEvent { functionName = "GuardianContact", time = SovereignGuardianVisual.Contact },
+                        new AnimationEvent { functionName = "GuardianRecovery", time = SovereignGuardianVisual.Recovery }
+                    };
+            }
+            importer.clipAnimations = takes;
+            importer.SaveAndReimport();
+        }
+
+        private static void BindGuardian(GameObject model, string path)
+        {
+            string controllerPath = RetinueAnimation + model.name + ".controller";
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(controllerPath) ??
+                AnimatorController.CreateAnimatorControllerAtPath(controllerPath);
+            var stateMachine = controller.layers[0].stateMachine;
+            int index = 0;
+            foreach (var clip in AssetDatabase.LoadAllAssetsAtPath(path).OfType<AnimationClip>().Where(c => !c.name.StartsWith("__")))
+            {
+                var state = stateMachine.states.FirstOrDefault(entry => entry.state.name == clip.name).state;
+                state ??= stateMachine.AddState(clip.name, new Vector3(300 + index % 3 * 208, 60 + index / 3 * 67, 0));
+                state.motion = clip;
+                if (clip.name == "Idle") stateMachine.defaultState = state;
+                EditorUtility.SetDirty(state);
+                index++;
+            }
+            EditorUtility.SetDirty(controller);
+            AssetDatabase.SaveAssetIfDirty(controller);
+            var animator = model.GetComponent<Animator>();
+            if (animator == null || animator.avatar == null || !animator.avatar.isValid)
+                throw new InvalidOperationException("Missing Generic guardian avatar: " + path);
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = animator.fireEvents = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            var visuals = model.AddComponent<SovereignGuardianVisual>();
+            Transform Bone(string name) => SovereignVisualSetup.Bone(model.transform, name);
+            SetReferences(visuals, ("weapon", Bone("WeaponSocket")), ("heart", Bone("HeartSocket")),
+                ("leftSole", Bone("Sole.L")), ("rightSole", Bone("Sole.R")));
         }
 
         private static Transform Child(Transform root, string name)

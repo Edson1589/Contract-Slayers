@@ -19,6 +19,7 @@ namespace ContractSlayers
             internal EncounterObstacle Obstacle;
             internal EncounterFocus Focus;
             internal EncounterSummon Guardian;
+            internal SovereignGuardianVisual Motion;
             internal Renderer[] Original;
             internal bool[] OriginalHidden;
             internal ModelView Model;
@@ -27,9 +28,9 @@ namespace ContractSlayers
             internal Color Hue;
             internal Vector3 Point;
             internal Quaternion Rotation;
-            internal float Age, Wear, Exit;
+            internal float Age, Wear, Exit, Expiry;
             internal int LastStrike;
-            internal bool Visible, Ending, Departed;
+            internal bool Visible, Ending, Departed, Broken;
             internal bool IsGuardian => Kind == RuinHazardKind.Guardian;
             internal bool IsPillar => Kind == RuinHazardKind.Pillar;
             internal bool IsStaff => IsGuardian && Slot == 1;
@@ -106,7 +107,8 @@ namespace ContractSlayers
                     }
             }
 
-            internal void Spectral(Color hue, float floor, float height, float reveal, float opacity, MaterialPropertyBlock paint)
+            internal void Spectral(Color hue, float floor, float height, float reveal, float opacity, MaterialPropertyBlock paint,
+                float ruinTint = .58f)
             {
                 paint.Clear();
                 paint.SetColor(SpectralEdge, hue);
@@ -116,7 +118,7 @@ namespace ContractSlayers
                 for (int i = 0; i < renderers.Length; i++)
                     for (int j = 0; j < tones[i].Length; j++)
                     {
-                        paint.SetColor(Tint, Color.Lerp(tones[i][j], Garnet * .70f, .58f));
+                        paint.SetColor(Tint, Color.Lerp(tones[i][j], Garnet * .70f, ruinTint));
                         renderers[i].SetPropertyBlock(paint, j);
                     }
             }
@@ -137,18 +139,22 @@ namespace ContractSlayers
         private ActorView BuildActor(RuinHazardKind kind, int slot, NetworkObject source, Color hue)
         {
             var model = VisualModel(source);
-            var clone = Instantiate(model, localRoot);
+            var mount = new GameObject(model.name + " presentation").transform;
+            mount.SetParent(localRoot, false);
+            var clone = Instantiate(model, mount, false);
             var view = new ActorView
             {
                 Kind = kind,
                 Slot = slot,
                 Hue = hue,
-                Model = new ModelView(clone, kind == RuinHazardKind.Guardian ? rig.apparition : rig.mineral),
+                Model = new ModelView(mount.gameObject, kind == RuinHazardKind.Guardian ? rig.apparition : rig.mineral),
+                Motion = clone.GetComponent<SovereignGuardianVisual>(),
                 Portal = new Layer(localRoot, "Ruin emergence seal", rig.seal, rig.energy),
                 Aura = new Layer(localRoot, "Ruin actor aura", rig.helix, rig.energy),
                 Cut = new Layer(localRoot, "Ruin actor filament", rig.fissure, rig.energy)
             };
             if (view.IsPillar) view.Link = MakeLine("Pillar to core", rig.ribbon, .095f);
+            if (view.IsStaff) view.Link = MakeLine("Staff discharge", rig.ribbon, .045f);
             return view;
         }
 
@@ -170,16 +176,22 @@ namespace ContractSlayers
                 if (alive)
                     DrawActor(view);
                 else if (view.Visible)
-                    FadeActor(view);
+                    FadeActor(view, view.IsGuardian && GuardianBreaks(dismiss, exists, view.Expiry - clock,
+                        exists && view.Guardian.Health <= 0));
             }
         }
+
+        // Remote peers can receive the despawn before seeing the final health value.
+        internal static bool GuardianBreaks(bool dismiss, bool exists, float remaining, bool lethal) =>
+            !dismiss && (lethal || !exists && remaining > .12f);
 
         private void TrackActor(ActorView view, NetworkObject obj)
         {
             view.RestoreOriginal();
             view.Source = obj;
             view.Id = obj.Id;
-            view.Ending = view.Departed = false;
+            view.Ending = view.Departed = view.Broken = false;
+            view.Expiry = 0;
             view.Visible = true;
             view.LastStrike = int.MinValue;
             view.Wear = 0;
@@ -259,12 +271,14 @@ namespace ContractSlayers
 
         private void DrawGuardian(ActorView view)
         {
+            if (view.Link != null) view.Link.enabled = false;
             var actor = view.Guardian;
             view.Age = Mathf.Max(0, Age(actor.VisualStartTick));
-            float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(view.Age / .57f));
+            float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(view.Age / SovereignGuardianVisual.FormSeconds));
             float remaining = actor.VisualRemaining(clock);
+            view.Expiry = clock + remaining;
             float fade = Mathf.Clamp01(remaining / .48f);
-            int elapsed = tick - actor.VisualStrikeTick;
+            int elapsed = CombatRules.RenderElapsedTicks(actor.VisualStrikeTick, clock, delta);
             var timing = actor.VisualAttack.Timing;
             var window = CombatRules.Window(timing, elapsed, delta);
             bool ready = actor.VisualStriking && window == ActionWindow.Windup;
@@ -273,41 +287,50 @@ namespace ContractSlayers
             var point = view.Point;
             var facing = view.Rotation;
             var front = facing * Vector3.forward;
-            view.Model.Root.transform.SetPositionAndRotation(point + Vector3.down * (.32f * (1 - rise)), facing);
-            view.Model.Root.transform.localScale = Vector3.one;
+            view.Model.Root.transform.SetPositionAndRotation(point + Vector3.down * (.21f * (1 - rise)), facing);
             var color = view.Hue;
             float recentHit = Age(actor.FeedbackTick - CombatRules.Ticks(.65f, delta));
-            if (actor.FeedbackTick > 0 && recentHit is >= 0 and < .15f)
+            if (actor.FeedbackTick <= 0) recentHit = float.NegativeInfinity;
+            if (recentHit is >= 0 and < .15f)
                 color = Color.Lerp(color, Ivory, 1 - recentHit / .15f);
-            view.Model.Spectral(color, point.y, 2.25f, Mathf.Min(.13f + .87f * rise, .09f + .91f * fade),
-                (.64f + .22f * rise) * fade, paint);
+            var sole = view.Motion.Draw(actor, view.Age, clock, delta, recentHit);
+            if (sole != null && !reduced)
+            {
+                Vector3 plant = sole.position;
+                plant.y = point.y + .042f;
+                Emit(rig.dust, plant, Vector3.up * .64f, Opacity(view.Hue, .29f), .14f, .33f, 3);
+            }
+            view.Model.Spectral(color, point.y, 2.48f, Mathf.Min(.13f + .87f * rise, .09f + .91f * fade),
+                (.75f + .18f * rise) * fade, paint, .24f);
 
             Energy(view.Portal, point + Vector3.up * .053f, facing * Quaternion.Euler(0, clock * 33, 0),
                 Vector3.one * (view.IsStaff ? 1.30f : 1.05f), Garnet, view.Hue, (1 - rise) * .94f, 1.3f);
-            var center = point + Vector3.up * (view.IsStaff ? 1.36f : 1.05f);
+            var center = view.Motion.HeartPoint;
+            var tip = view.Motion.WeaponPoint;
             Energy(view.Aura, center, facing * Quaternion.Euler(view.IsStaff ? 16 : -11, clock * (view.IsStaff ? 131 : 64), 0),
-                new Vector3(.53f + warm * .23f, .68f + warm * .31f, .53f + warm * .23f), Garnet, view.Hue,
-                (.26f + warm * .34f) * fade, view.IsStaff ? -1.8f : 1.35f);
+                new Vector3(.37f + warm * .18f, .49f + warm * .25f, .37f + warm * .18f), Garnet, view.Hue,
+                (.17f + warm * .30f) * fade, view.IsStaff ? -1.8f : 1.35f);
             if (ready || active)
             {
                 view.Cut.Filter.sharedMesh = view.IsStaff ? rig.lens : rig.crescent;
-                var position = center + front * (view.IsStaff ? .43f : .22f);
+                var position = view.IsStaff ? tip : Vector3.Lerp(center, tip, .81f);
                 Energy(view.Cut, position, facing * Quaternion.Euler(0, view.IsStaff ? clock * 86 : warm * 33, view.IsStaff ? 18 : 14),
-                    Vector3.one * (view.IsStaff ? .13f + warm * .30f : .45f + warm * 1.14f),
-                    Garnet, view.Hue, active ? .88f : warm * .69f, 2.1f, view.IsStaff ? 2 : 0);
+                    Vector3.one * (view.IsStaff ? .12f + warm * .20f : .25f + warm * .62f),
+                    Garnet, view.Hue, active ? .82f : warm * .49f, 2.1f, view.IsStaff ? 2 : 0);
             }
             int impact = actor.VisualStrikeTick + CombatRules.Ticks(timing.Windup, delta);
-            if (active && !view.IsStaff && Age(impact) < ContactLinger && ReachedNewStamp(impact, tick, ref view.LastStrike))
-                Emit(rig.sparks, center + front * 1.1f, front * 3, view.Hue, .10f, .29f, 7);
+            if (active && Age(impact) < ContactLinger && ReachedNewStamp(impact, tick, ref view.LastStrike))
+                Emit(rig.sparks, tip, front * (view.IsStaff ? 2.2f : 3), view.Hue, .10f, .29f, 7);
         }
 
-        private void FadeActor(ActorView view)
+        private void FadeActor(ActorView view, bool broken)
         {
             if (!view.Ending)
             {
                 view.Exit = Time.time;
                 view.Ending = view.Departed = true;
-                if (view.IsPillar) view.Link.enabled = false;
+                view.Broken = broken;
+                if (view.Link != null) view.Link.enabled = false;
                 var point = view.Point + Vector3.up * (view.IsGuardian ? .91f : .52f);
                 Emit(rig.sparks, point, Vector3.up * 1.65f, view.Hue, .13f, .40f, view.IsPillar ? 14 : 8);
                 if (view.IsGuardian)
@@ -319,14 +342,18 @@ namespace ContractSlayers
                 }
             }
 
-            float fade = 1 - Mathf.Clamp01((Time.time - view.Exit) / (view.IsGuardian ? .65f : .57f));
+            float age = Time.time - view.Exit;
+            float fade = 1 - Mathf.Clamp01(age / (view.IsGuardian ? SovereignGuardianVisual.ExitSeconds : .57f));
             if (fade <= 0)
             {
                 HideActor(view);
                 return;
             }
             if (view.IsGuardian)
-                view.Model.Spectral(view.Hue, view.Point.y - .13f, 2.24f, fade, fade * .82f, paint);
+            {
+                view.Motion.DrawExit(view.Broken, age, clock);
+                view.Model.Spectral(view.Hue, view.Point.y - .13f, 2.48f, fade, fade * .88f, paint, .24f);
+            }
             else
                 view.Model.MineralPose(view.Point, view.Rotation, new Vector3(1, .55f + fade * .45f, 1),
                     view.Hue, fade, Mathf.Max(view.Wear, .72f), fade * .55f, view.IsPillar, paint);
@@ -353,7 +380,7 @@ namespace ContractSlayers
             view.RestoreOriginal();
             view.Model.Root.SetActive(false);
             view.Portal.Hide(); view.Aura.Hide(); view.Cut.Hide();
-            if (view.IsPillar) view.Link.enabled = false;
+            if (view.Link != null) view.Link.enabled = false;
             view.Visible = view.Ending = false;
         }
 

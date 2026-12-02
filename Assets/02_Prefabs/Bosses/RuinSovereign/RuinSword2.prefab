@@ -29,10 +29,10 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 8355158022772072933}
+  - {fileID: 4081155064194751880}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &8392953275240465934
+--- !u!1001 &4551333365820701283
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -83,23 +83,23 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 6920180a7ab760041bfdbe2b3af3d840, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value:
-      objectReference: {fileID: 2100000, guid: 4a8824792cf9f12449984b67df26deaf, type: 2}
+      objectReference: {fileID: 2100000, guid: 2528c9711335a6d409f47714a0354df8, type: 2}
     - target: {fileID: -7511558181221131132, guid: 6920180a7ab760041bfdbe2b3af3d840, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value:
-      objectReference: {fileID: 2100000, guid: 5861908effb06254b831e97c471239c8, type: 2}
+      objectReference: {fileID: 2100000, guid: c94ea767efb81724c9f6fe9677336425, type: 2}
     - target: {fileID: -7511558181221131132, guid: 6920180a7ab760041bfdbe2b3af3d840, type: 3}
       propertyPath: 'm_Materials.Array.data[2]'
       value:
-      objectReference: {fileID: 2100000, guid: 2528c9711335a6d409f47714a0354df8, type: 2}
+      objectReference: {fileID: 2100000, guid: 4a8824792cf9f12449984b67df26deaf, type: 2}
     - target: {fileID: -7511558181221131132, guid: 6920180a7ab760041bfdbe2b3af3d840, type: 3}
       propertyPath: 'm_Materials.Array.data[3]'
       value:
-      objectReference: {fileID: 2100000, guid: 613114d7f9bf4594a87f02eed635aa2a, type: 2}
+      objectReference: {fileID: 2100000, guid: 5861908effb06254b831e97c471239c8, type: 2}
     - target: {fileID: -7511558181221131132, guid: 6920180a7ab760041bfdbe2b3af3d840, type: 3}
       propertyPath: 'm_Materials.Array.data[4]'
       value:
-      objectReference: {fileID: 2100000, guid: c94ea767efb81724c9f6fe9677336425, type: 2}
+      objectReference: {fileID: 2100000, guid: 613114d7f9bf4594a87f02eed635aa2a, type: 2}
     - target: {fileID: 919132149155446097, guid: 6920180a7ab760041bfdbe2b3af3d840, type: 3}
       propertyPath: m_Name
       value: RuinSword2
@@ -109,8 +109,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6920180a7ab760041bfdbe2b3af3d840, type: 3}
---- !u!4 &8355158022772072933 stripped
+--- !u!4 &4081155064194751880 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 6920180a7ab760041bfdbe2b3af3d840, type: 3}
-  m_PrefabInstance: {fileID: 8392953275240465934}
+  m_PrefabInstance: {fileID: 4551333365820701283}
   m_PrefabAsset: {fileID: 0}

@@ -112,11 +112,12 @@ namespace ContractSlayers.Editor
 
         private static void CheckModel(GameObject prefab)
         {
-            var mesh = prefab.GetComponentInChildren<MeshFilter>();
-            var renderer = mesh.GetComponent<MeshRenderer>();
-            Require(mesh.sharedMesh != null && mesh.sharedMesh.vertexCount < 6500 &&
+            var skin = prefab.GetComponentInChildren<SkinnedMeshRenderer>();
+            var renderer = (Renderer)skin ?? prefab.GetComponentInChildren<MeshRenderer>();
+            var mesh = skin != null ? skin.sharedMesh : renderer.GetComponent<MeshFilter>().sharedMesh;
+            Require(mesh != null && mesh.vertexCount < 6500 &&
                 renderer.bounds.size.y > .4f && renderer.bounds.size.y < 3.1f &&
-                AssetDatabase.GetAssetPath(mesh.sharedMesh).StartsWith(SovereignCombatSetup.Art, StringComparison.Ordinal) &&
+                AssetDatabase.GetAssetPath(mesh).StartsWith(SovereignCombatSetup.Art, StringComparison.Ordinal) &&
                 renderer.sharedMaterials.All(m => m != null && m.shader.name == "Universal Render Pipeline/Lit") &&
                 renderer.sharedMaterials.Select(m => m.name).Distinct().Count() >= 2, "Imported game-scale mesh and palette on " + prefab.name);
         }

@@ -234,6 +234,14 @@ namespace ContractSlayers
                     new Vector3(.35f, sword ? 1.27f : .66f, .35f), Garnet, hue, .58f * Power, 2.2f);
             }
             DrawTrail(view, point, hue, sword ? .32f : bolt ? .19f : half * .71f);
+            if (bolt && !reduced)
+            {
+                var staff = actors[^1];
+                float releaseAge = Age(v.StartTick);
+                if (staff.Visible && !staff.Ending && staff.LastStrike == v.StartTick && releaseAge is >= 0 and < .11f)
+                    DrawLink(staff.Link, staff.Motion.WeaponPoint, point, index + 21, .47f,
+                        .7f * (1 - releaseAge / .11f), hue);
+            }
             if (Age(v.StartTick) < ContactLinger && ReachedNewStamp(v.StartTick, tick, ref view.Released))
             {
                 Emit(rig.sparks, point, forward * 4.3f, hue, .12f, .35f, sword ? 9 : 6);
