@@ -99,8 +99,8 @@ namespace ContractSlayers
                 float expansion = 1 - (1 - t) * (1 - t);
                 var scale = Vector3.LerpUnclamped(effect.Small, effect.Large, expansion);
                 if (effect.Ground)
-                    GroundMark(effect.Layer, effect.Position, effect.Rotation, scale, effect.Arc, .82f, 0, 0,
-                        effect.Light, tail, t, true, 3);
+                    GroundMark(effect.Layer, effect.Position, effect.Rotation, new Vector2(scale.x, scale.z), GroundPattern.Echo,
+                        effect.Light, tail, t, true, effect.Arc, scale.x * .82f);
                 else
                     Energy(effect.Layer, effect.Position, effect.Rotation, scale, effect.Body, effect.Light,
                         tail, 2.1f, effect.Profile, i * .149f);

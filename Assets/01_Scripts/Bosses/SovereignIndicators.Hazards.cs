@@ -13,7 +13,6 @@ namespace ContractSlayers
         private sealed class HazardView
         {
             internal Layer Floor, Sigil, Shape, Echo;
-            internal LineRenderer Line;
             internal TrailRenderer Trail;
             internal RuinHazard Previous;
             internal int Played, Released, NextMote;
@@ -44,7 +43,6 @@ namespace ContractSlayers
                     Sigil = new Layer(localRoot, "Ruin glyph", rig.seal, rig.energy),
                     Shape = new Layer(localRoot, "Ruin foreground", rig.helix, rig.energy),
                     Echo = new Layer(localRoot, "Ruin weave", rig.helix, rig.energy),
-                    Line = MakeLine("Ruin hazard edge", boundaryMaterial, .077f),
                     Trail = trail
                 };
             }
@@ -88,7 +86,6 @@ namespace ContractSlayers
         private void HideHazard(HazardView view)
         {
             view.Floor.Hide(); view.Sigil.Hide(); view.Shape.Hide(); view.Echo.Hide();
-            view.Line.enabled = false;
             if (view.Trail.enabled)
             {
                 view.Trail.emitting = view.Trail.enabled = false;
@@ -142,7 +139,6 @@ namespace ContractSlayers
                     continue;
                 }
 
-                view.Line.enabled = false;
                 view.Floor.Hide(); view.Sigil.Hide(); view.Shape.Hide(); view.Echo.Hide();
                 var volume = hazard.Volume;
                 bool active = tick >= volume.StartTick;
@@ -168,19 +164,12 @@ namespace ContractSlayers
             Vector3 before = v.Position(tick - 1);
             Vector3 after = v.Position(tick);
             Vector3 center = active ? Vector3.Lerp(before, after, renderTick - tick) : v.Origin;
-            if (!active)
-            {
-                Vector3 low = v.Origin - forward * v.Size.y * .5f;
-                Vector3 high = v.Destination + forward * v.Size.y * .5f;
-                Lane(view.Line, low, high, v.Rotation * Vector3.right * half, WarningGold, FloorLift);
-                GroundMark(view.Floor, (low + high) * .5f, v.Rotation,
-                    new Vector3(half, 1, Vector3.Distance(low, high) * .5f), 360, 0, 0, 1, WarningGold, 1, charge, false, 0);
-            }
-            else
-            {
-                Lane(view.Line, before - forward * v.Size.y * .5f, after + forward * v.Size.y * .5f,
-                    v.Rotation * Vector3.right * half, Opacity(WarningRed, .58f), FloorLift);
-            }
+            var from = active ? before : v.Origin;
+            var to = active ? after : v.Destination;
+            // The active mark follows the same swept box as ElementalVolume.Resolve.
+            float halfLength = (v.Size.y + Vector3.Distance(from, to)) * .5f;
+            GroundMark(view.Floor, (from + to) * .5f, v.Rotation, new Vector2(half, halfLength), GroundPattern.Lane,
+                active ? WarningRed : WarningGold, active ? .76f : 1, charge, active);
 
             float height = 2.08f + (hazard.Variant % 3) * .26f + (1 - charge) * .35f;
             float launchBlend = Mathf.Clamp01(-Age(v.StartTick) / .13f);
@@ -288,9 +277,14 @@ namespace ContractSlayers
             }
 
             float arc = hazard.Kind == RuinHazardKind.Sector ? boss.Sovereign.SectorArc : 360;
-            float style = hazard.Kind == RuinHazardKind.Sector ? 3 : hazard.Kind == RuinHazardKind.Vortex ? 2 : 1;
-            GroundMark(view.Floor, point, rotation, new Vector3(radius, 1, radius), arc, 0, 0, 0, hue, 1, charge, active, style);
-            Arc(view.Line, point, rotation, radius, arc, arc < 360, hue);
+            var pattern = hazard.Kind switch
+            {
+                RuinHazardKind.Fracture => GroundPattern.Fracture,
+                RuinHazardKind.Vortex => GroundPattern.Vortex,
+                RuinHazardKind.Sector => GroundPattern.Finale,
+                _ => GroundPattern.Meteor
+            };
+            GroundMark(view.Floor, point, rotation, Vector2.one * radius, pattern, hue, 1, charge, active, arc);
             if (hazard.Kind == RuinHazardKind.Meteor)
                 DrawMeteor(view, hazard, charge, active, index, spin, radius);
             else if (hazard.Kind == RuinHazardKind.Vortex)

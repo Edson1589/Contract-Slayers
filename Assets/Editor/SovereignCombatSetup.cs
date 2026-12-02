@@ -98,7 +98,7 @@ namespace ContractSlayers.Editor
                 }
                 settings.ApplyModifiedPropertiesWithoutUndo();
                 var indicators = root.GetComponent<SovereignIndicators>() ?? root.AddComponent<SovereignIndicators>();
-                SetReferences(indicators, ("boss", owner), ("boundaryMaterial", warningMaterial));
+                SetReferences(indicators, ("boss", owner));
                 PrefabUtility.SaveAsPrefabAsset(root, FinalBossSetup.SovereignPrefab);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }

@@ -23,7 +23,7 @@ namespace ContractSlayers
             internal Renderer[] Original;
             internal bool[] OriginalHidden;
             internal ModelView Model;
-            internal Layer Portal, Aura, Cut;
+            internal Layer Portal, Aura, Cut, Strike;
             internal LineRenderer Link;
             internal Color Hue;
             internal Vector3 Point;
@@ -155,6 +155,8 @@ namespace ContractSlayers
             };
             if (view.IsPillar) view.Link = MakeLine("Pillar to core", rig.ribbon, .095f);
             if (view.IsStaff) view.Link = MakeLine("Staff discharge", rig.ribbon, .045f);
+            if (view.IsGuardian && !view.IsStaff)
+                view.Strike = new Layer(localRoot, "Throne guardian warning", rig.ground, rig.groundMaterial);
             return view;
         }
 
@@ -198,6 +200,21 @@ namespace ContractSlayers
             view.Point = obj.transform.position;
             view.Rotation = obj.transform.rotation;
             view.Original = VisualModel(obj).GetComponentsInChildren<Renderer>(true);
+            if (view.IsGuardian)
+            {
+                view.Guardian = obj.GetComponent<EncounterSummon>();
+                var fallback = view.Strike != null ? view.Guardian.VisualWarning : null;
+                if (fallback != null && System.Array.IndexOf(view.Original, fallback) < 0)
+                {
+                    System.Array.Resize(ref view.Original, view.Original.Length + 1);
+                    view.Original[^1] = fallback;
+                }
+            }
+            else
+            {
+                view.Obstacle = obj.GetComponent<EncounterObstacle>();
+                view.Focus = obj.GetComponent<EncounterFocus>();
+            }
             view.OriginalHidden = new bool[view.Original.Length];
             for (int i = 0; i < view.Original.Length; i++)
             {
@@ -205,12 +222,6 @@ namespace ContractSlayers
                 view.Original[i].forceRenderingOff = true;
             }
             view.Model.Root.SetActive(true);
-            if (view.IsGuardian) view.Guardian = obj.GetComponent<EncounterSummon>();
-            else
-            {
-                view.Obstacle = obj.GetComponent<EncounterObstacle>();
-                view.Focus = obj.GetComponent<EncounterFocus>();
-            }
 
             float lifetime = view.IsPillar ? boss.Sovereign.PillarLifetime : boss.Sovereign.FractureLifetime;
             float age = view.IsGuardian ? Age(view.Guardian.VisualStartTick) : Age(view.Obstacle.EndTick) + lifetime;
@@ -279,7 +290,8 @@ namespace ContractSlayers
             view.Expiry = clock + remaining;
             float fade = Mathf.Clamp01(remaining / .48f);
             int elapsed = CombatRules.RenderElapsedTicks(actor.VisualStrikeTick, clock, delta);
-            var timing = actor.VisualAttack.Timing;
+            var attack = actor.VisualAttack;
+            var timing = attack.Timing;
             var window = CombatRules.Window(timing, elapsed, delta);
             bool ready = actor.VisualStriking && window == ActionWindow.Windup;
             bool active = actor.VisualStriking && window == ActionWindow.Active;
@@ -287,6 +299,14 @@ namespace ContractSlayers
             var point = view.Point;
             var facing = view.Rotation;
             var front = facing * Vector3.forward;
+            if (view.Strike != null)
+            {
+                if (ready)
+                    GroundMark(view.Strike, point, facing, Vector2.one * attack.Range, GroundPattern.Strike,
+                        attack.Parryable ? WarningParry : WarningGold, .86f, warm, false, attack.Arc);
+                else
+                    view.Strike.Hide();
+            }
             view.Model.Root.transform.SetPositionAndRotation(point + Vector3.down * (.21f * (1 - rise)), facing);
             var color = view.Hue;
             float recentHit = Age(actor.FeedbackTick - CombatRules.Ticks(.65f, delta));
@@ -330,6 +350,7 @@ namespace ContractSlayers
                 view.Exit = Time.time;
                 view.Ending = view.Departed = true;
                 view.Broken = broken;
+                view.Strike?.Hide();
                 if (view.Link != null) view.Link.enabled = false;
                 var point = view.Point + Vector3.up * (view.IsGuardian ? .91f : .52f);
                 Emit(rig.sparks, point, Vector3.up * 1.65f, view.Hue, .13f, .40f, view.IsPillar ? 14 : 8);
@@ -380,6 +401,7 @@ namespace ContractSlayers
             view.RestoreOriginal();
             view.Model.Root.SetActive(false);
             view.Portal.Hide(); view.Aura.Hide(); view.Cut.Hide();
+            view.Strike?.Hide();
             if (view.Link != null) view.Link.enabled = false;
             view.Visible = view.Ending = false;
         }

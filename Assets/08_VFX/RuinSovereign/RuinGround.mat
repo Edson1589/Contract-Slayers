@@ -32,7 +32,8 @@ Material:
     m_Colors:
     - _Control: {r: 0.6, g: 0, b: 0, a: 0}
     - _Edge: {r: 1, g: 0.82, b: 0.44, a: 1}
-    - _Rule: {r: -1, g: 0, b: 0, a: 0}
+    - _Footprint: {r: 1, g: 1, b: 0, a: -1}
+    - _Rule: {r: 0, g: 0, b: 1, a: 0}
     - _Tint: {r: 1, g: 0.48, b: 0.14, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

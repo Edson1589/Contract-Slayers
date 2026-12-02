@@ -10,7 +10,6 @@ namespace ContractSlayers
     public sealed partial class SovereignIndicators : MonoBehaviour
     {
         [SerializeField] private BossController boss;
-        [SerializeField] private Material boundaryMaterial;
         [SerializeField] private SovereignVfxRig rigPrefab;
         [SerializeField] private SovereignVisuals visuals;
         [SerializeField] private SkinnedMeshRenderer modelSkin;
@@ -56,7 +55,7 @@ namespace ContractSlayers
         private Vector3 Ground => new(transform.position.x, Floor.y, transform.position.z);
         private Vector3 CorePoint => coreAnchor.position + coreAnchor.forward * .065f;
 
-        internal bool IsConfigured => isActiveAndEnabled && boss != null && boundaryMaterial != null &&
+        internal bool IsConfigured => isActiveAndEnabled && boss != null &&
             visuals != null && modelSkin != null && body != null && coreAnchor != null && crownAnchor != null &&
             leftPauldron != null && rightPauldron != null && leftFist != null && rightFist != null &&
             leftFoot != null && rightFoot != null && rigPrefab != null && rigPrefab.Ready;
@@ -255,15 +254,6 @@ namespace ContractSlayers
             line.numCornerVertices = 2;
             line.enabled = false;
             return line;
-        }
-
-        private void PaintLine(LineRenderer line, Color color)
-        {
-            line.startColor = line.endColor = color;
-            paint.Clear();
-            paint.SetColor(BaseColor, color);
-            line.SetPropertyBlock(paint);
-            line.enabled = true;
         }
 
         private void Energy(Layer layer, Vector3 point, Quaternion rotation, Vector3 scale, Color ink,

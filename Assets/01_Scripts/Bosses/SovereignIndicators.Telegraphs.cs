@@ -5,11 +5,12 @@ namespace ContractSlayers
 {
     public sealed partial class SovereignIndicators
     {
+        private enum GroundPattern { Strike, Lane, Meteor, Fracture, Vortex, Collapse, Pulse, Finale, Echo }
+
+        private static readonly int Footprint = Shader.PropertyToID("_Footprint");
+        private const float FloorLift = .055f;
         private Layer attackMark, weaponCut, secondaryCut, attackCharge;
-        private LineRenderer attackBoundary, innerBoundary;
         private int lastStrike, lastStagger;
-        private const float FloorLift = .079f;
-        private const int Segments = 40;
 
         private void BuildAttack()
         {
@@ -17,8 +18,6 @@ namespace ContractSlayers
             weaponCut = new Layer(localRoot, "Royal weapon arc", rig.crescent, rig.energy);
             secondaryCut = new Layer(localRoot, "Royal weapon echo", rig.crescent, rig.energy);
             attackCharge = new Layer(localRoot, "Royal casting sigil", rig.seal, rig.energy);
-            attackBoundary = MakeLine("Committed attack edge", boundaryMaterial, .084f);
-            innerBoundary = MakeLine("Secondary attack edge", boundaryMaterial, .064f);
         }
 
         private void HideAttack()
@@ -27,7 +26,6 @@ namespace ContractSlayers
             weaponCut.Hide();
             secondaryCut.Hide();
             attackCharge.Hide();
-            attackBoundary.enabled = innerBoundary.enabled = false;
         }
 
         internal static float HazardRadius(RuinHazard hazard) =>
@@ -40,48 +38,20 @@ namespace ContractSlayers
                 GuardianRules.WaveRadius(definition, elapsed, deltaTime, step) + halfWidth);
         }
 
-        internal static float CollapseArc(float radius) => radius <= LaterBossRules.CorridorHalfWidth ? 0 :
-            Mathf.Acos(LaterBossRules.CorridorHalfWidth / radius) * Mathf.Rad2Deg * 2;
-
-        private void GroundMark(Layer layer, Vector3 point, Quaternion facing, Vector3 scale, float arc, float inner,
-            float corridor, int form, Color color, float opacity, float charge, bool active, float style)
+        private void GroundMark(Layer layer, Vector3 point, Quaternion facing, Vector2 halfSize, GroundPattern pattern,
+            Color color, float opacity, float charge, bool active, float arc = 360, float inner = 0)
         {
-            layer.Place(point + Vector3.up * (FloorLift * .55f), facing, scale);
+            float halfArc = arc * .5f * Mathf.Deg2Rad;
+            float corridor = pattern == GroundPattern.Collapse ? LaterBossRules.CorridorHalfWidth : 0;
+            layer.Place(point + Vector3.up * FloorLift, facing, new Vector3(halfSize.x, 1, halfSize.y));
+            layer.Renderer.sortingOrder = active && pattern != GroundPattern.Echo ? 1 : 0;
             paint.Clear();
             paint.SetColor(Tint, color);
             paint.SetColor(Edge, Color.Lerp(color, Ivory, active ? .48f : .24f));
-            paint.SetVector(Rule, new Vector4(Mathf.Cos(arc * .5f * Mathf.Deg2Rad), inner, corridor, form));
-            paint.SetVector(Control, new Vector4(opacity, charge, active ? 1 : 0, style));
+            paint.SetVector(Footprint, new Vector4(halfSize.x, halfSize.y, Mathf.Sin(halfArc), Mathf.Cos(halfArc)));
+            paint.SetVector(Rule, new Vector4(inner, corridor, reduced ? 0 : 1, 0));
+            paint.SetVector(Control, new Vector4(opacity, charge, active ? 1 : 0, (float)pattern));
             layer.Renderer.SetPropertyBlock(paint);
-        }
-
-        private void Arc(LineRenderer line, Vector3 point, Quaternion facing, float radius, float angle,
-            bool wedge, Color color, bool chord = false)
-        {
-            point.y += FloorLift;
-            int offset = wedge ? 1 : 0;
-            line.positionCount = Segments + 1 + offset * 2 + (chord ? 1 : 0);
-            for (int i = 0; i <= Segments; i++)
-            {
-                float a = (i / (float)Segments - .5f) * angle * Mathf.Deg2Rad;
-                line.SetPosition(i + offset, point + facing * new Vector3(Mathf.Sin(a) * radius, 0, Mathf.Cos(a) * radius));
-            }
-            if (wedge)
-            {
-                line.SetPosition(0, point);
-                line.SetPosition(Segments + 2, point);
-            }
-            if (chord) line.SetPosition(Segments + 1, line.GetPosition(0));
-            PaintLine(line, color);
-        }
-
-        private void Lane(LineRenderer line, Vector3 from, Vector3 to, Vector3 side, Color color, float lift)
-        {
-            from.y += lift; to.y += lift;
-            line.positionCount = 5;
-            line.SetPosition(0, from + side); line.SetPosition(1, to + side);
-            line.SetPosition(2, to - side); line.SetPosition(3, from - side); line.SetPosition(4, from + side);
-            PaintLine(line, color);
         }
 
         private void DrawAttack(BossState state)
@@ -136,19 +106,16 @@ namespace ContractSlayers
                 var band = PulseBand(boss.Definition, elapsed, delta, boss.Step);
                 float outer = active ? band.y : boss.Definition.Stomp.Range + boss.Definition.WaveThickness * .5f;
                 float inner = active ? band.x : 0;
-                GroundMark(attackMark, origin, facing, new Vector3(outer, 1, outer), arc, inner / outer, 0, 0,
-                    cue, 1, charge, active, 4);
-                Arc(attackBoundary, origin, facing, outer, arc, arc < 360 && !active, cue);
-                if (inner > .05f) Arc(innerBoundary, origin, facing, inner, arc, false, Opacity(cue, .7f));
+                GroundMark(attackMark, origin, facing, Vector2.one * outer, GroundPattern.Pulse,
+                    cue, 1, charge, active, arc, inner);
                 if (active && swing < .37f)
                     Distort(rig.helix, origin + Vector3.up * .48f, facing, new Vector3(1.2f, .52f, 1.2f),
                         1, (1 - swing) * .47f);
             }
             else
             {
-                GroundMark(attackMark, origin, facing, new Vector3(radius, 1, radius), attack.Arc, 0, 0, 0,
-                    cue, active ? .73f : .84f, charge, active, 0);
-                Arc(attackBoundary, origin, facing, radius, attack.Arc, attack.Arc < 360, cue);
+                GroundMark(attackMark, origin, facing, Vector2.one * radius, GroundPattern.Strike,
+                    cue, active ? .73f : .92f, charge, active, attack.Arc);
                 DrawPhysicalCut(action, facing, active, swing, charge, attack.Parryable);
             }
 
@@ -159,14 +126,11 @@ namespace ContractSlayers
 
         private void DrawCollapse(Vector3 point, Quaternion rotation, float radius, float charge, bool active, bool contact)
         {
-            float arc = CollapseArc(radius);
-            if (arc <= 0) return;
+            if (radius <= LaterBossRules.CorridorHalfWidth) return;
             var cue = active ? WarningRed : WarningGold;
             float opacity = active && !contact ? .38f : 1;
-            GroundMark(attackMark, point, rotation, new Vector3(radius, 1, radius), 360, 0,
-                LaterBossRules.CorridorHalfWidth / radius, 2, cue, opacity, charge, active, 3);
-            Arc(attackBoundary, point, rotation, radius, arc, false, Opacity(cue, opacity), true);
-            Arc(innerBoundary, point, rotation * Quaternion.Euler(0, 180, 0), radius, arc, false, Opacity(cue, opacity), true);
+            GroundMark(attackMark, point, rotation, Vector2.one * radius, GroundPattern.Collapse,
+                cue, opacity, charge, active);
         }
 
         private void DrawPhysicalCut(BossPattern action, Quaternion facing, bool active, float swing,

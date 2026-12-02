@@ -25,7 +25,7 @@ namespace ContractSlayers.Editor
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(FinalBossSetup.SovereignPrefab);
             var rig = AssetDatabase.LoadAssetAtPath<GameObject>(SovereignVfxSetup.RigPath).GetComponent<SovereignVfxRig>();
             var wiring = new SerializedObject(prefab.GetComponent<SovereignIndicators>());
-            foreach (string name in new[] { "boss", "boundaryMaterial", "rigPrefab", "visuals", "modelSkin", "body", "coreAnchor",
+            foreach (string name in new[] { "boss", "rigPrefab", "visuals", "modelSkin", "body", "coreAnchor",
                 "crownAnchor", "leftPauldron", "rightPauldron", "leftFist", "rightFist", "leftFoot", "rightFoot" })
                 Require(wiring.FindProperty(name).objectReferenceValue != null, "Missing " + name);
 
@@ -103,17 +103,11 @@ namespace ContractSlayers.Editor
                 var rotation = Quaternion.Euler(0, 37, 0);
                 float radius = data.DoubleSlam.Range;
                 Call("DrawCollapse", view, Vector3.zero, rotation, radius, .78f, false, false);
-                foreach (string name in new[] { "attackBoundary", "innerBoundary" })
-                {
-                    var edge = (LineRenderer)Presentation.GetField(name, Internals).GetValue(view);
-                    Require(edge.enabled && edge.positionCount > 32, "Both collapse caps are visible.");
-                    for (int i = 0; i < edge.positionCount; i++)
-                    {
-                        var local = Quaternion.Inverse(rotation) * edge.GetPosition(i);
-                        Require(Mathf.Abs(local.z) > LaterBossRules.CorridorHalfWidth - .001f &&
-                            new Vector2(local.x, local.z).magnitude <= radius + .001f, "Collapse edge crossed a safe route.");
-                    }
-                }
+                var collapseMark = Mark(view, "attackMark");
+                var collapse = CheckMark(collapseMark, Vector3.zero, rotation, Vector2.one * radius);
+                Require(Mathf.Approximately(collapse.GetVector("_Rule").y, LaterBossRules.CorridorHalfWidth),
+                    "Collapse reserves the authored corridor at the center of the mark.");
+
                 var sector = new RuinHazard
                 {
                     Kind = RuinHazardKind.Sector,
@@ -122,21 +116,66 @@ namespace ContractSlayers.Editor
                 var hazards = (Array)Presentation.GetField("hazards", Internals).GetValue(view);
                 var site = hazards.GetValue(0);
                 Call("DrawSite", view, site, sector, false, .73f, 0);
-                var sectorEdge = (LineRenderer)site.GetType().GetField("Line", Internals).GetValue(site);
-                Require(sectorEdge.enabled && sectorEdge.GetPosition(0).x == 0 && sectorEdge.GetPosition(0).z == 0,
-                    "Kingdom End renders the two radial boundaries of its committed sector.");
-                for (int i = 1; i < sectorEdge.positionCount - 1; i++)
+                var sectorMark = Mark(site, "Floor");
+                var footprint = CheckMark(sectorMark, Vector3.zero, rotation, Vector2.one * sector.Volume.Size.x)
+                    .GetVector("_Footprint");
+                float halfArc = data.Sovereign.SectorArc * .5f * Mathf.Deg2Rad;
+                Require(Mathf.Approximately(footprint.z, Mathf.Sin(halfArc)) && Mathf.Approximately(footprint.w, Mathf.Cos(halfArc)),
+                    "Kingdom End clips the new rim and glyph to the committed sector.");
+
+                var lane = hazards.GetValue(1);
+                var start = new Vector3(2, .1f, 3);
+                var path = new ElementalVolume
                 {
-                    var local = Quaternion.Inverse(rotation) * sectorEdge.GetPosition(i);
-                    Require(Mathf.Abs(Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg) < data.Sovereign.SectorArc * .5f + .01f,
-                        "Kingdom End's warning crossed into a safe sector.");
-                }
+                    Shape = ElementalShape.Box, Origin = start, Destination = start + rotation * Vector3.forward * 12,
+                    Rotation = rotation, Size = new Vector2(.9f, .44f), StartTick = 100, EndTick = 132
+                };
+                var sword = new RuinHazard { Kind = RuinHazardKind.Sword, Volume = path };
+                Presentation.GetField("reduced", Internals).SetValue(view, true);
+                Presentation.GetField("delta", Internals).SetValue(view, 1f / 60f);
+                Presentation.GetField("clock", Internals).SetValue(view, 2f);
+                Presentation.GetField("tick", Internals).SetValue(view, 120);
+                Call("DrawProjectile", view, lane, sword, false, .63f, 1);
+                var laneMark = Mark(lane, "Floor");
+                var warning = CheckMark(laneMark, (path.Origin + path.Destination) * .5f, rotation,
+                    new Vector2(path.Size.x * .5f, (12 + path.Size.y) * .5f));
+                Require(Mathf.Approximately(warning.GetVector("_Rule").z, 0) &&
+                    Vector4.Distance(warning.GetVector("_Control"), new Vector4(1, .63f, 0, 1)) < .001f,
+                    "Reduced motion keeps the lane and committed progress with a static pattern.");
+                Call("DrawProjectile", view, lane, sword, true, 1f, 1);
+                var before = path.Position(119);
+                var after = path.Position(120);
+                var contact = CheckMark(laneMark, (before + after) * .5f, rotation,
+                    new Vector2(path.Size.x * .5f, (Vector3.Distance(before, after) + path.Size.y) * .5f));
+                Require(contact.GetVector("_Control").z == 1 && laneMark.sortingOrder > sectorMark.sortingOrder,
+                    "The moving contact box is distinct from a queued warning.");
                 Call("ResetView", view);
-                Require(root.GetComponentsInChildren<LineRenderer>(true)
-                    .Where(r => r.name is "Committed attack edge" or "Secondary attack edge").All(r => !r.enabled),
-                    "Ending or restarting clears attack indicators.");
+                Require(!collapseMark.enabled && !sectorMark.enabled && !laneMark.enabled,
+                    "Ending or restarting clears the ground marks.");
             }
             finally { EditorSceneManager.ClosePreviewScene(preview); }
+        }
+
+        private static MeshRenderer Mark(object target, string field)
+        {
+            var layer = target.GetType().GetField(field, Internals).GetValue(target);
+            return (MeshRenderer)layer.GetType().GetField("Renderer", Internals).GetValue(layer);
+        }
+
+        private static MaterialPropertyBlock CheckMark(MeshRenderer renderer, Vector3 center, Quaternion rotation, Vector2 halfSize)
+        {
+            var mark = renderer.transform;
+            var offset = mark.position - center;
+            Require(renderer.enabled && offset.y is > 0 and < .09f &&
+                new Vector2(offset.x, offset.z).sqrMagnitude < .000001f && Quaternion.Angle(mark.rotation, rotation) < .05f &&
+                Vector3.Distance(mark.lossyScale, new Vector3(halfSize.x, 1, halfSize.y)) < .001f,
+                "Ground mesh matches the position and extent of the committed attack.");
+            var paint = new MaterialPropertyBlock();
+            renderer.GetPropertyBlock(paint);
+            var footprint = paint.GetVector("_Footprint");
+            Require(Vector2.Distance(new Vector2(footprint.x, footprint.y), halfSize) < .001f,
+                "Ground shader uses the same extent as the mesh.");
+            return paint;
         }
 
         private static void CheckStamps()
