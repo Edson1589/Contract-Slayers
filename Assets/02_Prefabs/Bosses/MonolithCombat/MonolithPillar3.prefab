@@ -188,15 +188,19 @@ PrefabInstance:
     - target: {fileID: -7511558181221131132, guid: 8a8b67935e89e214f86c27d3a9be08b1, type: 3}
       propertyPath: 'm_Materials.Array.data[0]'
       value:
-      objectReference: {fileID: 2100000, guid: c5f9d2dab26ca9c4b8690d57db8351f7, type: 2}
+      objectReference: {fileID: 2100000, guid: 2ae3b447dc9038549a93e7df52606a56, type: 2}
     - target: {fileID: -7511558181221131132, guid: 8a8b67935e89e214f86c27d3a9be08b1, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value:
-      objectReference: {fileID: 2100000, guid: 2ae3b447dc9038549a93e7df52606a56, type: 2}
+      objectReference: {fileID: 2100000, guid: c5f9d2dab26ca9c4b8690d57db8351f7, type: 2}
     - target: {fileID: -7511558181221131132, guid: 8a8b67935e89e214f86c27d3a9be08b1, type: 3}
       propertyPath: 'm_Materials.Array.data[2]'
       value:
       objectReference: {fileID: 2100000, guid: 771a817ca4ca176439a4978eac7581aa, type: 2}
+    - target: {fileID: -7511558181221131132, guid: 8a8b67935e89e214f86c27d3a9be08b1, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value:
+      objectReference: {fileID: 2100000, guid: 7c305b78f3a972645842651c68509012, type: 2}
     - target: {fileID: 919132149155446097, guid: 8a8b67935e89e214f86c27d3a9be08b1, type: 3}
       propertyPath: m_Name
       value: MonolithPillar3

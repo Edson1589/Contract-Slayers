@@ -131,6 +131,8 @@ namespace ContractSlayers.Editor
             material.SetColor("_EmissionColor", new Color(.083f, .72f, .91f));
             material.SetFloat("_Metallic", .08f);
             material.SetFloat("_Smoothness", .23f);
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
+            MaterialEditor.FixupEmissiveFlag(material);
             material.EnableKeyword("_EMISSION");
             EditorUtility.SetDirty(material);
             AssetDatabase.SaveAssetIfDirty(material);

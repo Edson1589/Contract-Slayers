@@ -60,9 +60,11 @@ namespace ContractSlayers.Editor
             var golem = data.FragmentPrefab;
             CheckNetworked(golem, typeof(EncounterSummon));
             var summon = new SerializedObject(golem.GetComponent<EncounterSummon>());
-            Check(summon.FindProperty("returnsToOwner").boolValue && summon.FindProperty("visualBody").objectReferenceValue != null &&
-                golem.GetComponent<CapsuleCollider>().gameObject.layer == 2 && golem.GetComponentInChildren<MeshFilter>()?.sharedMesh != null,
-                "Returning golem has an ordinary combat hurtbox and authored geometry.");
+            Check(summon.FindProperty("returnsToOwner").boolValue && summon.FindProperty("visualBody").objectReferenceValue is SkinnedMeshRenderer &&
+                golem.GetComponent<CapsuleCollider>().gameObject.layer == 2 &&
+                Mathf.Approximately(summon.FindProperty("moveSpeed").floatValue, 2.3f) &&
+                Mathf.Approximately(summon.FindProperty("maxHealth").floatValue, 38f),
+                "Returning golem retains its combat role and uses the authored skeleton.");
             CheckPresentation(prefab.GetComponent<MonolithMarkers>(), markers);
 
             var stage = EditorSceneManager.NewPreviewScene();
@@ -70,6 +72,7 @@ namespace ContractSlayers.Editor
             {
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, stage);
                 CheckMotion(instance, definition);
+                CheckFragment((GameObject)PrefabUtility.InstantiatePrefab(golem.gameObject, stage));
                 var core = instance.transform.Find("Core Hurtbox").GetComponent<BoxCollider>();
                 Check(core.isTrigger && !core.enabled && instance.GetComponent<CapsuleCollider>() != null,
                     "Separate chest trigger and original solid body.");
@@ -86,6 +89,10 @@ namespace ContractSlayers.Editor
                     var box = clone.GetComponent<BoxCollider>();
                     Check(box.enabled && !box.isTrigger && clone.layer == 0 && clone.GetComponentInChildren<MeshFilter>()?.sharedMesh != null,
                         "Pillar is solid on the KCC and damage query layer.");
+                    var surface = clone.GetComponentInChildren<MeshRenderer>().bounds;
+                    Check(Vector3.Distance(surface.center, box.bounds.center) < .05f &&
+                        Vector3.Distance(surface.size, box.bounds.size) < .08f,
+                        "The visible plinth and crown align with the existing cover box.");
                     Check(box.Raycast(new Ray(new Vector3(0, 2.15f, -4), Vector3.forward), out _, 8) &&
                         !box.Raycast(new Ray(new Vector3(2, 2.15f, -4), Vector3.forward), out _, 8),
                         "Pillar clips a beam through the center and leaves a side lane.");
@@ -93,6 +100,75 @@ namespace ContractSlayers.Editor
             }
             finally { EditorSceneManager.ClosePreviewScene(stage); }
             Debug.Log("Monolith combat: PASS (rules, presentation, imported prefabs, network baking, chest contact and physical cover).");
+        }
+
+        private static void CheckFragment(GameObject instance)
+        {
+            var visual = instance.GetComponentInChildren<MonolithFragmentVisual>();
+            Check(visual != null && visual.IsConfigured && visual.GetComponentInChildren<NetworkObject>() == null,
+                "The fragment and its exit copy share an independently animatable presentation.");
+            var animator = visual.GetComponent<Animator>();
+            var skin = visual.GetComponentInChildren<SkinnedMeshRenderer>();
+            var capsule = instance.GetComponent<CapsuleCollider>();
+            Check(animator.avatar != null && animator.avatar.isValid && !animator.applyRootMotion &&
+                skin.sharedMesh.subMeshCount <= 4 && skin.sharedMaterials.Any(mat => mat.IsKeywordEnabled("_EMISSION")) &&
+                Mathf.Approximately(capsule.radius, .39f) && Mathf.Approximately(capsule.height, 1.2f),
+                "The fragment uses a valid emissive rig and its existing capsule.");
+            var clips = animator.runtimeAnimatorController.animationClips.ToDictionary(clip => clip.name);
+            Check(clips.Keys.ToHashSet().SetEquals(new[] { "Form", "Idle", "Run", "Shatter", "Absorb" }) &&
+                clips["Run"].isLooping && clips["Idle"].isLooping &&
+                Mathf.Abs(clips["Form"].length - MonolithFragmentVisual.FormSeconds) < .022f &&
+                Mathf.Abs(clips["Absorb"].length - MonolithFragmentVisual.ExitSeconds) < .022f &&
+                Mathf.Abs(clips["Shatter"].length - MonolithFragmentVisual.ExitSeconds) < .022f,
+                "All five authored takes match their presentation windows.");
+
+            var references = new SerializedObject(visual);
+            Transform Bone(string field) => (Transform)references.FindProperty(field).objectReferenceValue;
+            var run = clips["Run"];
+            for (int side = 0; side < 2; side++)
+            {
+                var sole = Bone(side == 0 ? "leftSole" : "rightSole");
+                float phase = side * .5f;
+                run.SampleAnimation(visual.gameObject, run.length * phase);
+                var origin = sole.position;
+                for (int contact = 1; contact <= 5; contact++)
+                {
+                    float travel = contact * .10f;
+                    run.SampleAnimation(visual.gameObject, run.length * Mathf.Repeat(phase + travel, 1));
+                    Check(Vector3.Distance(origin, sole.position + Vector3.forward * (MonolithFragmentVisual.Stride * travel)) < .055f &&
+                        Mathf.Abs(sole.position.y - instance.transform.position.y) < .045f,
+                        "A planted fragment sole holds its ground throughout the run cycle.");
+                }
+            }
+
+            var core = Bone("core");
+            clips["Form"].SampleAnimation(visual.gameObject, 0);
+            float assemblyHeight = core.position.y;
+            clips["Form"].SampleAnimation(visual.gameObject, clips["Form"].length);
+            Check(core.position.y - assemblyHeight > .065f && instance.transform.position == Vector3.zero,
+                "Formation rises on its own rig while the network actor remains at the spawn point.");
+            var mesh = new Mesh();
+            try
+            {
+                Vector2 Height()
+                {
+                    skin.BakeMesh(mesh);
+                    var world = mesh.vertices.Select(vertex => skin.transform.TransformPoint(vertex).y).ToArray();
+                    return new Vector2(world.Min(), world.Max());
+                }
+                clips["Idle"].SampleAnimation(visual.gameObject, 0);
+                Vector2 idle = Height();
+                float idleHeight = idle.y - idle.x;
+                Check(idleHeight is > 1f and < 1.24f && idle.x > -.04f, "The golem fits its grounded combat scale.");
+                foreach (string name in new[] { "Shatter", "Absorb" })
+                {
+                    clips[name].SampleAnimation(visual.gameObject, clips[name].length * .96f);
+                    Vector2 exit = Height();
+                    Check(exit.y - exit.x < idleHeight * .60f && instance.transform.position == Vector3.zero,
+                        "The exit pose contracts its render rig on " + name);
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(mesh); }
         }
 
         private static void CheckMotion(GameObject instance, BossCombatDefinition definition)

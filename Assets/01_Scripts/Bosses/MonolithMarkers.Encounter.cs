@@ -32,10 +32,12 @@ namespace ContractSlayers
             for (int i = 0; i < pillars.Length; i++)
                 pillars[i] = new PillarView(MakeMesh("Pillar ring", rig.shockFront, rig.waveMaterial),
                     MakeMesh("Pillar surface cracks", rig.slate, rig.fissureMaterial));
+            var fragmentModel = Data.FragmentPrefab.GetComponentInChildren<MonolithFragmentVisual>(true);
             for (int i = 0; i < fragments.Length; i++)
             {
                 var view = fragments[i] = new FragmentView(MakeMesh("Fragment wake", rig.shockFront, rig.waveMaterial),
-                    MakeMesh("Fragment transfer", rig.beamSleeve, rig.beamMaterial));
+                    MakeMesh("Fragment transfer", rig.beamSleeve, rig.beamMaterial),
+                    MakeProp(fragmentModel.gameObject).GetComponent<MonolithFragmentVisual>());
                 for (int j = 0; j < view.Shards.Length; j++)
                     view.Shards[j] = MakeMesh("Forming fragment", rig.crystal, rig.crystalMaterial);
             }
@@ -148,19 +150,23 @@ namespace ContractSlayers
                     DrawFragment(view, fragment, i);
                 else
                 {
-                    view.Reset();
+                    view.Actor = null;
                     view.Ring.enabled = false;
                     foreach (var shard in view.Shards) shard.enabled = false;
                 }
 
                 var gone = boss.MonolithFragmentExit(i);
                 float age = Age(gone.Tick);
-                if (gone.Tick <= 0 || age < 0 || age >= .48f)
+                if (gone.Tick <= 0 || age < 0 || age >= MonolithFragmentVisual.ExitSeconds)
                 {
+                    view.Exit.gameObject.SetActive(false);
                     view.Transfer.enabled = false;
                     continue;
                 }
-                Vector3 point = gone.Position + Vector3.up * .5f;
+                view.Exit.transform.SetPositionAndRotation(gone.Position, view.Facing);
+                view.Exit.gameObject.SetActive(true);
+                view.Exit.DrawExit(gone.Killed, age, clock);
+                Vector3 point = view.Exit.CorePoint;
                 if (AcceptEvent(gone.Tick, age, .30f, ref view.ExitStamp))
                 {
                     if (gone.Killed)
@@ -176,7 +182,7 @@ namespace ContractSlayers
                 }
                 if (!gone.Killed)
                 {
-                    float transfer = Mathf.Clamp01(age / .48f);
+                    float transfer = Mathf.Clamp01(age / MonolithFragmentVisual.ExitSeconds);
                     Connect(view.Transfer, Vector3.Lerp(point, CorePoint, transfer * .86f), CorePoint,
                         .20f * (1 - transfer) + .025f, Mineral, .84f * (1 - transfer), 1.6f);
                 }
@@ -188,9 +194,20 @@ namespace ContractSlayers
         {
             if (view.Actor != fragment || view.Id != fragment.Object.Id) view.Attach(fragment);
             float age = Mathf.Max(0, Age(fragment.VisualStartTick));
-            float formation = Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / .58f));
+            float formation = Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / MonolithFragmentVisual.FormSeconds));
             var point = fragment.transform.position;
-            if (view.Body != null) view.Body.localScale = view.BodyScale * Mathf.Lerp(.32f, 1, formation);
+            view.Facing = fragment.transform.rotation;
+            float traveled = Vector3.ProjectOnPlane(point - view.LastPosition, Vector3.up).magnitude;
+            view.LastPosition = point;
+            float previous = view.Gait;
+            if (age >= MonolithFragmentVisual.FormSeconds && traveled > .001f)
+            {
+                view.Gait += Mathf.Min(.20f, traveled) / MonolithFragmentVisual.Stride;
+                view.LastMove = clock;
+            }
+            if (fragment.Health < view.Health) view.Hit = clock;
+            view.Health = fragment.Health;
+            view.Body.Draw(age, clock, view.Gait, clock - view.LastMove < .10f, clock - view.Hit, reduced);
             if (age < .28f && !view.Arrived)
             {
                 view.Arrived = true;
@@ -203,7 +220,7 @@ namespace ContractSlayers
             for (int i = 0; i < view.Shards.Length; i++)
             {
                 var shard = view.Shards[i];
-                shard.enabled = !reduced || formation < .7f;
+                shard.enabled = formation < (reduced ? .70f : .99f);
                 if (!shard.enabled) continue;
                 float turn = i * 120 + (reduced ? 0 : clock * 207) + index * 35;
                 Vector3 orbitPoint = point + Vector3.up * (.54f + .19f * Mathf.Sin(turn * Mathf.Deg2Rad * 2)) +
@@ -212,12 +229,11 @@ namespace ContractSlayers
                     Mineral, .7f, 1.1f);
             }
 
-            if ((point - view.LastPosition).sqrMagnitude < .14f || clock < view.NextFoot || reduced) return;
-            view.LastPosition = point;
-            view.NextFoot = clock + .17f;
-            Emit(rig.dust, point + Vector3.up * .08f, -fragment.transform.forward * .32f + Vector3.up * .23f,
-                .7f, .18f, .45f, .26f, 2, Clay);
-            Emit(rig.sparks, point + Vector3.up * .55f, -fragment.transform.forward * 1.0f, .8f, .18f, .32f, .09f, 3, Mineral);
+            bool left = MonolithVisuals.CrossedFootContact(previous, view.Gait, 0);
+            if (reduced || !left && !MonolithVisuals.CrossedFootContact(previous, view.Gait, .5f)) return;
+            Vector3 sole = view.Body.SolePoint(left);
+            Emit(rig.dust, sole + Vector3.up * .04f, -fragment.transform.forward * .32f + Vector3.up * .23f,
+                .7f, .14f, .36f, .21f, 2, Clay);
         }
 
         private void DrawArmor(BossState state, float elapsed)
@@ -479,18 +495,21 @@ namespace ContractSlayers
         {
             internal readonly MeshRenderer Ring, Transfer;
             internal readonly MeshRenderer[] Shards = new MeshRenderer[3];
+            internal readonly MonolithFragmentVisual Exit;
             internal EncounterSummon Actor;
             internal Fusion.NetworkId Id;
-            internal Transform Body;
-            internal Vector3 BodyScale, LastPosition;
-            internal float NextFoot;
+            internal MonolithFragmentVisual Body;
+            internal Vector3 LastPosition;
+            internal Quaternion Facing = Quaternion.identity;
+            internal float Gait, Hit, Health, LastMove;
             internal int ExitStamp;
             internal bool Arrived;
 
-            internal FragmentView(MeshRenderer ring, MeshRenderer transfer)
+            internal FragmentView(MeshRenderer ring, MeshRenderer transfer, MonolithFragmentVisual exit)
             {
                 Ring = ring;
                 Transfer = transfer;
+                Exit = exit;
             }
 
             internal void Attach(EncounterSummon actor)
@@ -499,17 +518,20 @@ namespace ContractSlayers
                 Actor = actor;
                 Id = actor.Object.Id;
                 LastPosition = actor.transform.position;
-                Body = actor.VisualBody != null ? actor.VisualBody.transform : null;
-                if (Body != null) BodyScale = Body.localScale;
+                Facing = actor.transform.rotation;
+                Health = actor.Health;
+                Body = actor.VisualBody.GetComponentInParent<MonolithFragmentVisual>();
             }
 
             internal void Reset()
             {
-                if (Body != null) Body.localScale = BodyScale;
+                Exit.gameObject.SetActive(false);
                 Body = null;
                 Actor = null;
                 Arrived = false;
-                NextFoot = 0;
+                Gait = 0;
+                Hit = LastMove = float.NegativeInfinity;
+                Facing = Quaternion.identity;
             }
         }
     }

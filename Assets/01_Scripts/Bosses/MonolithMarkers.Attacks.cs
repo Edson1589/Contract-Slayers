@@ -96,17 +96,19 @@ namespace ContractSlayers
                 }
                 if (i < rocks.Length && rockVisible)
                 {
-                    float rise = Mathf.Clamp01(age / .16f);
+                    float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / .16f));
                     float sink = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.36f, .65f, age));
                     var rock = rocks[i].transform;
-                    rock.SetPositionAndRotation(volume.Origin + Vector3.up * (-.46f * (1 - rise) - .72f * sink), volume.Rotation);
+                    rock.SetPositionAndRotation(volume.Origin + Vector3.up * (-.46f * (1 - rise) - .72f * sink),
+                        volume.Rotation * Quaternion.Euler(-11 * (1 - rise) + 8 * sink, 0, 0));
                     rock.localScale = new Vector3(1, Mathf.Lerp(.4f, 1, rise) * (1 - .72f * sink), 1);
                 }
                 if (i < furrows.Length && scarVisible)
                 {
                     var scar = furrows[i].transform;
                     scar.SetPositionAndRotation(volume.Origin + Vector3.up * (.012f - .12f * Mathf.SmoothStep(0, 1, age / .47f)), volume.Rotation);
-                    scar.localScale = new Vector3(volume.Size.x, 1, volume.Size.y);
+                    float opening = Mathf.SmoothStep(.66f, 1, Mathf.Clamp01(age / .09f));
+                    scar.localScale = new Vector3(volume.Size.x * opening, 1, volume.Size.y);
                 }
 
                 if (hazard.Kind == MonolithHazardKind.Impact && age < 0)
