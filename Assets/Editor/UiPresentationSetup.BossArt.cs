@@ -26,7 +26,6 @@ namespace ContractSlayers.Editor
                 (t.name.StartsWith("Sentinel_", StringComparison.Ordinal) || t.name.StartsWith("Ruin_", StringComparison.Ordinal) || t.name == "Crypt_AxeHead"));
             var parts = groups.ToDictionary(group => group.name, group => BakeArmorPart(group, library));
             RequireParts(parts.Count == 19, "The armor model must contain nineteen named parts.");
-            SetBossGeometry("MonolithSentinel", "Sentinel_", parts);
             SetBossGeometry("RuinSovereign", "Ruin_", parts);
             SetBossGeometry("CryptExecutioner", "Crypt_", parts);
             AssetDatabase.SaveAssets();

@@ -7,35 +7,26 @@ namespace ContractSlayers
         private readonly PillarView[] pillars = new PillarView[MonolithCombat.PillarCapacity];
         private readonly FragmentView[] fragments = new FragmentView[MonolithCombat.SummonCapacity];
         private readonly MeshRenderer[] orbit = new MeshRenderer[6];
-        private MeshRenderer[] seams;
-        private float[] breakupOrder;
         private GameObject armor, armorDebris;
         private MeshRenderer armorSeams;
+        private MaterialPropertyBlock coreEmission;
         private Vector3 armorScale, armorDebrisScale;
-        private int transitionStamp, stunStamp, fatigueStamp, summonStamp, armorStamp, breakStamp, deathStamp, footBeat;
+        private int transitionStamp, stunStamp, fatigueStamp, summonStamp, armorStamp, breakStamp, deathStamp, collapseStamp, footBeat;
         private bool woreArmor, exposed;
         private float exposedChanged, coreHitUntil;
-        private Vector3 footOrigin;
 
         private void PrepareEncounterEffects()
         {
             armor = MakeProp(armorPrefab);
             armorDebris = MakeProp(debrisPrefab);
+            armor.transform.SetParent(chestMount, false);
+            armor.transform.localPosition = Vector3.down * 2.57f;
+            armor.transform.localScale = new Vector3(.80f, .86f, .71f);
             armorScale = armor.transform.localScale;
             armorDebrisScale = armorDebris.transform.localScale;
             var armorMesh = armor.GetComponentInChildren<MeshFilter>(true);
             if (armorMesh != null) armorSeams = MakeSeams("Armor fissures", armorMesh);
 
-            seams = new MeshRenderer[bodyPieces.Length];
-            breakupOrder = new float[bodyPieces.Length];
-            for (int i = 0; i < bodyPieces.Length; i++)
-            {
-                var piece = bodyPieces[i];
-                if (!piece.TryGetComponent<MeshFilter>(out var filter)) continue;
-                breakupOrder[i] = Mathf.Clamp01(.90f - piece.transform.localPosition.y * .07f + i * .011f);
-                if (piece.name is "Torso" or "ShoulderMantle" or "Waist" or "StoneFist" or "Shin")
-                    seams[i] = MakeSeams("Unstable mineral seams", filter);
-            }
             for (int i = 0; i < orbit.Length; i++)
                 orbit[i] = MakeMesh("Suspended mineral", rig.slate, rig.stoneMaterial);
             for (int i = 0; i < pillars.Length; i++)
@@ -61,15 +52,14 @@ namespace ContractSlayers
         {
             System.Array.Clear(hazardStamps, 0, hazardStamps.Length);
             impactStamp = extractionStamp = swipeStamp = 0;
-            transitionStamp = stunStamp = fatigueStamp = summonStamp = armorStamp = breakStamp = deathStamp = 0;
+            transitionStamp = stunStamp = fatigueStamp = summonStamp = armorStamp = breakStamp = deathStamp = collapseStamp = 0;
             nextBurst = 0;
             nextBeamContact = 0;
             beamHitsSurface = false;
             woreArmor = exposed = false;
             exposedChanged = -10;
             coreHitUntil = 0;
-            footBeat = int.MinValue;
-            footOrigin = boss != null ? boss.transform.position : Vector3.zero;
+            footBeat = visual.Footfall;
             foreach (var fragment in fragments) fragment.ExitStamp = 0;
         }
 
@@ -290,7 +280,7 @@ namespace ContractSlayers
             bool calling = state == BossState.Preparation && boss.ActionPattern == BossPattern.LivingFragments;
             float rise = transition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
                 forging || calling ? Mathf.Clamp01(elapsed / WindupSeconds) : 1;
-            if (transition && AcceptEvent(boss.StartedTick, elapsed - boss.Definition.TransitionDuration * .62f, .28f, ref transitionStamp))
+            if (transition && AcceptEvent(boss.StartedTick, elapsed - boss.Definition.TransitionDuration * visual.PhaseSurge, .28f, ref transitionStamp))
             {
                 Burst(boss.transform.position, 5.5f, 2.45f, .8f, Mineral, boss.transform.rotation);
                 Burst(boss.transform.position, 3.2f, 1.62f, .56f, Ice, boss.transform.rotation * Quaternion.Euler(0, 74, 0));
@@ -319,18 +309,6 @@ namespace ContractSlayers
                 Emit(rig.sparks, CorePoint, Vector3.down * 1.0f, 1.7f, .31f, .44f, .13f, 11, Ice);
             }
 
-            for (int i = 0; i < seams.Length; i++)
-            {
-                var seam = seams[i];
-                if (seam == null) continue;
-                seam.enabled = unstable || staggered;
-                if (!seam.enabled) continue;
-                float pulse = reduced ? .5f : .5f + .5f * Mathf.Sin(clock * 5.5f - i * .76f);
-                Paint(seam, transition || staggered ? Mineral : Deep,
-                    transition ? rise * (.32f + pulse * .54f) : .23f + pulse * .18f,
-                    transition ? Mathf.Lerp(.48f, 2.05f, rise) : .94f + .28f * pulse, 1);
-            }
-
             for (int i = 0; i < orbit.Length; i++)
             {
                 var shard = orbit[i];
@@ -346,25 +324,19 @@ namespace ContractSlayers
                 MeshAt(shard, center, Quaternion.Euler(angle * .67f, angle, 36 + i * 17), Vector3.one * size,
                     Slate, .94f, .85f + rise * .15f);
             }
-            DrawFootsteps(state, elapsed);
+            DrawFootsteps();
         }
 
-        private void DrawFootsteps(BossState state, float elapsed)
+        private void DrawFootsteps()
         {
-            int beat = Mathf.FloorToInt((elapsed * 7 + Mathf.PI * .5f) / Mathf.PI);
-            if (state == BossState.Approach && lastState == BossState.Approach && beat > footBeat &&
-                (boss.transform.position - footOrigin).sqrMagnitude > .17f)
-            {
-                var foot = beat % 2 == 0 ? leftFoot : rightFoot;
-                var point = foot.position;
-                point.y = boss.transform.position.y;
-                Emit(rig.dust, point + Vector3.up * .12f, -body.forward * .53f + Vector3.up * .30f,
-                    1.07f, .36f, .55f, .53f, 6, Clay);
-                Burst(point, .89f, .57f, .37f, Deep, boss.transform.rotation, cracks: false);
-                footOrigin = boss.transform.position;
-            }
-            if (state != BossState.Approach || lastState != BossState.Approach) footOrigin = boss.transform.position;
-            footBeat = beat;
+            if (visual.Footfall == footBeat) return;
+            footBeat = visual.Footfall;
+            var foot = visual.LeftFootfall ? leftFoot : rightFoot;
+            var point = foot.position;
+            point.y = boss.transform.position.y;
+            Emit(rig.dust, point + Vector3.up * .12f, -body.forward * .53f + Vector3.up * .30f,
+                1.07f, .36f, .55f, .53f, 6, Clay);
+            Burst(point, .89f, .57f, .37f, Deep, boss.transform.rotation, cracks: false);
         }
 
         private void DrawCore(BossState state, float elapsed)
@@ -390,18 +362,17 @@ namespace ContractSlayers
             float brightness = hit ? 2.8f : casting || instability ? Mathf.Lerp(.84f, 2.6f, charge) :
                 open ? 1.96f : transfer ? 1.74f : boss.Phase == 2 ? .95f : .52f;
 
-            MeshAt(coreCrystal, center, Quaternion.LookRotation(body.forward, body.up) * Quaternion.Euler(0, clock * (reduced ? 0 : 37), 18),
-                Vector3.one * (.40f + .15f * spread + .15f * charge), tint, .72f, brightness * (.84f + .16f * pulse));
-            float halo = .52f + .30f * spread + .26f * charge;
-            var vertical = Quaternion.LookRotation(body.up, body.forward);
-            Ring(coreHalo, center + body.forward * .08f, vertical, halo * .69f, halo, 360, tint,
-                .18f + .48f * Mathf.Max(spread, charge) + (boss.Phase == 2 ? .10f : 0), brightness);
+            SetCoreEmission(tint, brightness * (.84f + .16f * pulse));
+            float halo = .30f + .20f * spread + .25f * charge;
+            var vertical = Quaternion.LookRotation(coreAnchor.up, coreAnchor.forward);
+            Ring(coreHalo, center + coreAnchor.forward * .055f, vertical, halo * .77f, halo, 360, tint,
+                .09f + .42f * Mathf.Max(spread, charge) + (boss.Phase == 2 ? .09f : 0), brightness);
 
             coreMark.enabled = open;
             if (open)
             {
                 // The diamond frames the replicated weak point; the crystal follows the animated chest.
-                var target = boss.MonolithCoreCenter + boss.transform.forward * .415f;
+                var target = boss.MonolithCoreCenter + boss.transform.forward * .37f;
                 PaintLine(coreMark, Ice);
                 coreMark.SetPosition(0, target + Vector3.up * .51f);
                 coreMark.SetPosition(1, target + boss.transform.right * .47f);
@@ -418,6 +389,13 @@ namespace ContractSlayers
             }
         }
 
+        private void SetCoreEmission(Color tint, float brightness)
+        {
+            coreEmission ??= new MaterialPropertyBlock();
+            coreEmission.SetColor(EmissionColor, tint * brightness);
+            stone.SetPropertyBlock(coreEmission);
+        }
+
         private void DrawDefeat(float elapsed)
         {
             float collapse = Mathf.SmoothStep(0, 1, Mathf.Clamp01(elapsed / .77f));
@@ -425,15 +403,19 @@ namespace ContractSlayers
             if (AcceptEvent(boss.StartedTick, elapsed - .22f, .30f, ref deathStamp))
             {
                 Emit(rig.sparks, center, Vector3.up * 1.7f, 5.1f, .42f, .71f, .23f, 26, Ice);
-                Burst(boss.transform.position, 4.5f, 2.43f, .92f, Mineral, boss.transform.rotation);
-                GroundDebris(boss.transform.position, 2.7f, 6.4f, 22);
             }
-            coreCrystal.enabled = elapsed < .77f;
-            if (coreCrystal.enabled)
-                MeshAt(coreCrystal, center, body.rotation * Quaternion.Euler(14, 90 * collapse, 0),
-                    Vector3.one * Mathf.Lerp(.77f, .07f, collapse), Ice, 1 - collapse * .48f, Mathf.Lerp(2.9f, .3f, collapse));
-            Ring(coreHalo, center, Quaternion.LookRotation(body.up, body.forward), .79f * (1 - collapse),
-                1.17f * (1 - collapse), 360, Ice, .75f * (1 - collapse), 1.9f);
+            if (AcceptEvent(boss.StartedTick, elapsed - visual.CollapseSeconds, .27f, ref collapseStamp))
+            {
+                var point = (leftFist.position + rightFist.position) * .5f;
+                point.y = boss.transform.position.y;
+                Burst(point, 3.2f, 2.43f, .84f, Mineral, boss.transform.rotation);
+                GroundDebris(point, 2.4f, 6.4f, 22);
+            }
+            SetCoreEmission(Ice, 1.7f * (1 - collapse));
+            if (elapsed < .77f)
+                Ring(coreHalo, center, Quaternion.LookRotation(coreAnchor.up, coreAnchor.forward), .27f * (1 - collapse),
+                    .63f * (1 - collapse), 360, Ice, .65f * (1 - collapse), 1.9f);
+            else coreHalo.enabled = false;
             rig.coreLight.enabled = elapsed < .77f;
             if (rig.coreLight.enabled)
             {
@@ -442,28 +424,6 @@ namespace ContractSlayers
                 rig.coreLight.intensity = 2.3f * (1 - collapse);
             }
 
-            for (int i = 0; i < bodyPieces.Length; i++)
-            {
-                var piece = bodyPieces[i];
-                if (!originalBodyVisibility[i] || !piece.TryGetComponent<MeshFilter>(out _)) continue;
-                float threshold = Mathf.Lerp(.45f, 1.68f, breakupOrder[i]);
-                bool visible = elapsed < threshold;
-                if (piece.enabled && !visible && elapsed < DefeatDuration && elapsed - threshold < .24f)
-                {
-                    Emit(rig.chips, piece.bounds.center, Vector3.up * .78f, 4.1f, .31f, .71f, .23f, 6, Slate);
-                    Emit(rig.dust, piece.bounds.center, Vector3.up * .47f, 1.4f, .34f, .63f, .69f, 3, Clay);
-                }
-                piece.enabled = visible;
-                if (seams[i] == null) continue;
-                seams[i].enabled = visible;
-                if (visible) Paint(seams[i], Mineral, .64f, Mathf.Lerp(1.2f, 2.1f, collapse), .4f);
-            }
-        }
-
-        private void RestoreBody()
-        {
-            for (int i = 0; i < bodyPieces.Length; i++)
-                if (bodyPieces[i] != null) bodyPieces[i].enabled = originalBodyVisibility[i];
         }
 
         private sealed class PillarView

@@ -11,28 +11,29 @@ namespace ContractSlayers
         [SerializeField] private Material signal;
         [SerializeField] private GameObject projectilePrefab, granitePrefab, fracturePrefab, armorPrefab, debrisPrefab;
         [SerializeField] private MonolithVfxRig rigPrefab;
-        [SerializeField] private Transform body, coreAnchor, leftFist, rightFist, leftFoot, rightFoot;
+        [SerializeField] private Transform body, coreAnchor, chestMount, leftFist, rightFist, leftFoot, rightFoot;
+        [SerializeField] private MonolithVisuals visual;
+        [SerializeField] private SkinnedMeshRenderer stone;
+        [SerializeField] private Vector3 projectileReleaseOffset;
 
         private static readonly int Tint = Shader.PropertyToID("_Tint");
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int Control = Shader.PropertyToID("_Control");
-        private static readonly Color Mineral = new(.12f, .90f, .73f);
-        private static readonly Color Deep = new(.07f, .52f, .51f);
-        private static readonly Color Ice = new(.55f, 1, .96f);
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
+        private static readonly Color Mineral = new(.12f, .90f, 1f);
+        private static readonly Color Deep = new(.07f, .42f, .61f);
+        private static readonly Color Ice = new(.55f, .99f, 1f);
         private static readonly Color Warning = new(1, .79f, .23f);
         private static readonly Color Slate = new(.40f, .48f, .55f);
         private static readonly Color Clay = new(.64f, .47f, .29f, .56f);
-        private const float DefeatDuration = 2.5f;
 
         private readonly List<Renderer> effectRenderers = new(90);
         private readonly List<GameObject> propInstances = new(12);
         private readonly System.Random variation = new();
         private readonly BurstSlot[] bursts = new BurstSlot[12];
         private MaterialPropertyBlock paint;
-        private MeshRenderer coreCrystal, coreHalo;
+        private MeshRenderer coreHalo;
         private MonolithVfxRig rig;
-        private MeshRenderer[] bodyPieces;
-        private bool[] originalBodyVisibility;
         private LineRenderer coreMark;
         private BossState lastState;
         private int attempt, tick, nextBurst;
@@ -40,10 +41,11 @@ namespace ContractSlayers
         private float clock, delta, intensity;
         private bool reduced;
         private MonolithCombat Data => boss.Definition.Monolith;
-        private Vector3 CorePoint => coreAnchor.position + body.forward * .43f;
+        private Vector3 CorePoint => coreAnchor.position;
 
         public bool IsConfigured => boss != null && signal != null && rigPrefab != null && rigPrefab.IsConfigured &&
-            body != null && coreAnchor != null && leftFist != null && rightFist != null && leftFoot != null && rightFoot != null &&
+            body != null && coreAnchor != null && chestMount != null && visual != null && stone != null &&
+            leftFist != null && rightFist != null && leftFoot != null && rightFoot != null &&
             projectilePrefab != null && granitePrefab != null && fracturePrefab != null && armorPrefab != null && debrisPrefab != null;
 
         private void LateUpdate()
@@ -102,13 +104,9 @@ namespace ContractSlayers
             if (rig != null) return true;
             if (!IsConfigured) return false;
             paint = new MaterialPropertyBlock();
-            bodyPieces = body.GetComponentsInChildren<MeshRenderer>(true);
-            originalBodyVisibility = new bool[bodyPieces.Length];
-            for (int i = 0; i < bodyPieces.Length; i++) originalBodyVisibility[i] = bodyPieces[i].enabled;
             rig = Instantiate(rigPrefab, transform);
             rig.name = "Monolith presentation";
             rig.Clear();
-            coreCrystal = MakeMesh("Core crystal", rig.crystal, rig.crystalMaterial);
             coreHalo = MakeMesh("Core halo", rig.shockFront, rig.waveMaterial);
             coreMark = MakeLine("Exposed core diamond", .065f, 4);
             for (int i = 0; i < bursts.Length; i++)
@@ -132,7 +130,7 @@ namespace ContractSlayers
             if (rig == null) return;
             ClearTransients();
             ResetActors();
-            RestoreBody();
+            stone.SetPropertyBlock(null);
             ResetEventStamps();
             lastState = BossState.Idle;
             showing = false;

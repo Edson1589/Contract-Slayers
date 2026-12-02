@@ -60,24 +60,16 @@ namespace ContractSlayers.Editor
                     core = node.transform;
                 }
                 var weak = core.GetComponent<BoxCollider>();
-                weak.center = new Vector3(0, 2.31f, 1.48f);
-                weak.size = new Vector3(.82f, .93f, .76f);
                 weak.isTrigger = true;
                 weak.enabled = false;
                 SetReferences(boss, ("monolithCore", weak));
 
                 var markers = bossRoot.GetComponent<MonolithMarkers>() ?? bossRoot.AddComponent<MonolithMarkers>();
-                var guardian = new SerializedObject(bossRoot.GetComponent<GuardianVisuals>());
-                Transform Anchor(string field) => (Transform)guardian.FindProperty(field).objectReferenceValue;
-                Transform Piece(string field, string name) =>
-                    Anchor(field).GetComponentsInChildren<Transform>(true).Single(piece => piece.name == name);
                 SetReferences(markers, ("boss", boss), ("signal", Load<Material>(Vfx + "MonolithBoundary.mat")),
                     ("projectilePrefab", props[0]), ("granitePrefab", props[1]), ("fracturePrefab", props[2]),
                     ("armorPrefab", props[3]), ("debrisPrefab", props[4]),
-                    ("rigPrefab", Load<GameObject>(Vfx + "MonolithVfx.prefab").GetComponent<MonolithVfxRig>()),
-                    ("body", Anchor("body")), ("coreAnchor", ((Renderer)guardian.FindProperty("core").objectReferenceValue).transform),
-                    ("leftFist", Piece("leftArm", "StoneFist")), ("rightFist", Piece("rightArm", "StoneFist")),
-                    ("leftFoot", Piece("leftLeg", "Foot")), ("rightFoot", Piece("rightLeg", "Foot")));
+                    ("rigPrefab", Load<GameObject>(Vfx + "MonolithVfx.prefab").GetComponent<MonolithVfxRig>()));
+                MonolithVisualSetup.Bind(bossRoot, markers, weak);
                 if (PrefabUtility.SaveAsPrefabAsset(bossRoot, GuardianSetup.PrefabPath) == null)
                     throw new InvalidOperationException("Could not save the Monolith boss prefab.");
             }
@@ -186,7 +178,7 @@ namespace ContractSlayers.Editor
             return root;
         }
 
-        private static void SetReferences(UnityEngine.Object target, params (string Name, UnityEngine.Object Value)[] fields)
+        internal static void SetReferences(UnityEngine.Object target, params (string Name, UnityEngine.Object Value)[] fields)
         {
             var serialized = new SerializedObject(target);
             foreach (var field in fields) serialized.FindProperty(field.Name).objectReferenceValue = field.Value;

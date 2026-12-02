@@ -69,6 +69,7 @@ namespace ContractSlayers.Editor
             try
             {
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, stage);
+                CheckMotion(instance, definition);
                 var core = instance.transform.Find("Core Hurtbox").GetComponent<BoxCollider>();
                 Check(core.isTrigger && !core.enabled && instance.GetComponent<CapsuleCollider>() != null,
                     "Separate chest trigger and original solid body.");
@@ -92,6 +93,118 @@ namespace ContractSlayers.Editor
             }
             finally { EditorSceneManager.ClosePreviewScene(stage); }
             Debug.Log("Monolith combat: PASS (rules, presentation, imported prefabs, network baking, chest contact and physical cover).");
+        }
+
+        private static void CheckMotion(GameObject instance, BossCombatDefinition definition)
+        {
+            var animator = instance.GetComponentInChildren<Animator>();
+            Check(instance.GetComponent<GuardianVisuals>() == null && instance.GetComponent<MonolithVisuals>() != null &&
+                animator != null && animator.avatar != null && animator.avatar.isValid && !animator.applyRootMotion,
+                "The fight prefab uses the final Generic skeleton with a fixed simulation root.");
+            var clips = animator.runtimeAnimatorController.animationClips.ToDictionary(clip => clip.name);
+            Check(clips.Count == 28 && clips.Values.All(clip => AssetDatabase.GetAssetPath(clip) == MonolithVisualSetup.Motion),
+                "All 28 states use clips from the Sentinel FBX.");
+            var preview = MonolithCombatSetup.Load<GameObject>(MonolithVisualSetup.Preview);
+            var previewAnimator = preview.GetComponentInChildren<Animator>();
+            Check(previewAnimator != null && previewAnimator.runtimeAnimatorController == animator.runtimeAnimatorController &&
+                preview.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh == instance.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh,
+                "Contract preview uses the same mesh, rig and idle.");
+
+            foreach (var move in definition.Tactics.Moves)
+            {
+                int count = definition.Strikes(move.Pattern);
+                for (int step = 0; step < count; step++)
+                {
+                    string name = MonolithVisuals.ClipName(BossState.Attacking, move.Pattern, step);
+                    var clip = clips[name];
+                    float hit = MonolithVisuals.EventTime(clip, MonolithVisuals.ContactEvent, -1);
+                    float end = MonolithVisuals.EventTime(clip, MonolithVisuals.RecoveryEvent, -1);
+                    Check(hit > 0 && end > hit, "Contact and recovery markers on " + name);
+                    var timing = definition.Attack(move.Pattern, step).Timing;
+                    foreach (int rate in new[] { 30, 60, 120 })
+                    {
+                        float delta = 1f / rate;
+                        int first = CombatRules.Ticks(timing.Windup, delta);
+                        int last = first + CombatRules.Ticks(timing.Active, delta);
+                        float recovery = definition.Recovery(move.Pattern, step, count);
+                        Check(Mathf.Approximately(MonolithVisuals.AttackTime(timing, recovery, first, delta, hit, end), hit) &&
+                            Mathf.Approximately(MonolithVisuals.AttackTime(timing, recovery, last, delta, hit, end), end),
+                            "Contact and follow-through align with quantized attack windows on " + name);
+                    }
+                }
+            }
+            foreach (var link in definition.Tactics.Links)
+            {
+                string name = MonolithVisuals.ClipName(BossState.Preparation, link.To, 0, link.From);
+                Check(clips.ContainsKey(name), "A transition into every linked attack, including " + link.From + " to " + link.To);
+            }
+            Check(MonolithVisuals.ClipName(BossState.Preparation, BossPattern.Sweep, 0, BossPattern.GraniteLine) == "LinkedSweep" &&
+                MonolithVisuals.ClipName(BossState.Preparation, BossPattern.EarthFracture, 0, BossPattern.SectorStomp) == "LinkedFracture" &&
+                MonolithVisuals.ClipName(BossState.Preparation, BossPattern.Sweep, 0, BossPattern.Punch) == "Sweep",
+                "Only the intended links use the granite and fracture transition clips.");
+            Check(MonolithVisuals.CrossedFootContact(.49f, .51f, .5f) && MonolithVisuals.CrossedFootContact(.99f, 1.02f, 0) &&
+                !MonolithVisuals.CrossedFootContact(.51f, .53f, .5f), "Foot contacts cross a marker only once, including cycle wrap.");
+
+            var markers = new SerializedObject(instance.GetComponent<MonolithMarkers>());
+            Transform Anchor(string field) => (Transform)markers.FindProperty(field).objectReferenceValue;
+            var model = animator.gameObject;
+            var skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
+            var mesh = new Mesh();
+            try
+            {
+                foreach (var clip in clips.Values)
+                    for (int index = 0; index <= 8; index++)
+                    {
+                        clip.SampleAnimation(model, clip.length * index / 8f);
+                        skin.BakeMesh(mesh, false);
+                        float ground = skin.transform.TransformPoint(0, mesh.bounds.min.y, 0).y;
+                        Check(mesh.vertexCount >= 7000 && ground >= -.09f && model.transform.localPosition.sqrMagnitude < .0001f,
+                            "Skinned geometry holds at ground level with a static actor root on " + clip.name);
+                    }
+
+                foreach (string name in new[] { "Walk", "CombatLeft", "CombatRight" })
+                {
+                    var clip = clips[name];
+                    var sole = Anchor("leftFoot");
+                    var direction = name == "Walk" ? Vector3.forward : name == "CombatLeft" ? Vector3.left : Vector3.right;
+                    float stride = (name == "Walk" ? MonolithVisuals.ForwardStride : MonolithVisuals.StrafeStride) * animator.transform.lossyScale.x;
+                    clip.SampleAnimation(model, 0);
+                    Vector3 start = sole.position;
+                    for (int step = 1; step <= 6; step++)
+                    {
+                        float phase = step / 10f;
+                        clip.SampleAnimation(model, clip.length * phase);
+                        Check(Vector3.Distance(sole.position + direction * (phase * stride), start) < .09f,
+                            "The support sole remains planted through " + name);
+                    }
+                }
+
+                var toss = clips["MonolithThrow"];
+                toss.SampleAnimation(model, toss.length * MonolithVisuals.EventTime(toss, MonolithVisuals.ContactEvent, 0));
+                Check(Vector3.Distance(Anchor("rightFist").position, markers.FindProperty("projectileReleaseOffset").vector3Value) < .025f,
+                    "The boulder release matches the animated fist.");
+
+                foreach (string name in new[] { "GraniteLine", "DoubleSlam", "DoubleSlamSecond", "EarthFracture", "LinkedFracture" })
+                {
+                    var clip = clips[name];
+                    clip.SampleAnimation(model, clip.length * MonolithVisuals.EventTime(clip, MonolithVisuals.ContactEvent, 0));
+                    Check(Anchor("rightFist").position.y < .58f && (name == "GraniteLine" || Anchor("leftFist").position.y < .58f),
+                        "The painted stone fists reach the floor on " + name);
+                }
+                var weakPoint = instance.transform.Find("Core Hurtbox").GetComponent<BoxCollider>();
+                foreach (string name in new[] { "DoubleSlamSecond", "EarthFracture", "LinkedFracture", "CoreBeam" })
+                {
+                    var clip = clips[name];
+                    foreach (float sample in new[] { .64f, .80f })
+                    {
+                        clip.SampleAnimation(model, clip.length * sample);
+                        var crystal = weakPoint.transform.InverseTransformPoint(Anchor("coreAnchor").position);
+                        Check(new Bounds(weakPoint.center, weakPoint.size).Contains(crystal),
+                            "The animated crystal enters the simulation hurtbox on " + name);
+                    }
+                }
+            }
+            finally { UnityEngine.Object.DestroyImmediate(mesh); }
         }
 
         private static void CheckPresentation(MonolithMarkers presentation, SerializedObject markers)

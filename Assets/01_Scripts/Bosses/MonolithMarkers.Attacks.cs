@@ -18,7 +18,7 @@ namespace ContractSlayers
         private readonly GameObject[] rocks = new GameObject[4];
         private readonly GameObject[] furrows = new GameObject[4];
         private readonly LineRenderer[] beamArcs = new LineRenderer[2];
-        private MeshRenderer front, waveWake, beamBody, beamHeart, beamRefraction, castSigil;
+        private MeshRenderer front, waveWake, beamBody, beamHeart, beamRefraction, beamEmitter, castSigil;
         private MeshRenderer attackTelegraph;
         private GameObject projectile;
         private int impactStamp, extractionStamp, swipeStamp;
@@ -46,6 +46,7 @@ namespace ContractSlayers
             castSigil = MakeMesh("Gathering energy", rig.shockFront, rig.waveMaterial);
             beamBody = MakeMesh("Beam mineral mantle", rig.beamSleeve, rig.beamMaterial);
             beamHeart = MakeMesh("Beam luminous core", rig.beamSleeve, rig.beamMaterial);
+            beamEmitter = MakeMesh("Beam crystal connection", rig.beamSleeve, rig.beamMaterial);
             beamRefraction = MakeMesh("Beam refraction", rig.beamSleeve, rig.refractionMaterial);
             attackTelegraph = MakeMesh("Attack telegraph", rig.telegraphQuad, rig.telegraphMaterial);
             for (int i = 0; i < beamArcs.Length; i++)
@@ -129,7 +130,7 @@ namespace ContractSlayers
                 rig.armTrail.Clear();
                 swipeStamp = boss.StartedTick;
             }
-            rig.armTrail.transform.position = rightFist.position + rightFist.forward * .2f;
+            rig.armTrail.transform.position = rightFist.position;
             rig.armTrail.emitting = sweep && !reduced;
             if (!sweep && state != BossState.Recovery) rig.armTrail.Clear();
 
@@ -248,9 +249,9 @@ namespace ContractSlayers
         private void DrawThrow(ElementalVolume volume, float age, float progress, bool wasShown)
         {
             projectile.SetActive(true);
-            Vector3 start = boss.MotionOrigin + boss.MotionRotation * new Vector3(.8f, 1.85f, 1.9f);
-            float flight = 1 + age / Data.ThrowFlight;
-            Vector3 ground = new(start.x, boss.MotionOrigin.y, start.z);
+            Vector3 start = boss.MotionOrigin + boss.MotionRotation * projectileReleaseOffset;
+            float flight = 1 + age / (CombatRules.Ticks(Data.ThrowFlight, delta) * delta);
+            var ground = GroundPoint(boss.MotionOrigin + boss.MotionRotation * new Vector3(.67f, 0, 1.51f));
             if (AcceptEvent(boss.StartedTick, Age(boss.StartedTick) - .16f, .24f, ref extractionStamp))
             {
                 Burst(ground, 1.6f, 1.2f, .62f, Deep, boss.MotionRotation);
@@ -258,7 +259,7 @@ namespace ContractSlayers
             }
 
             Vector3 position = flight < 0
-                ? Vector3.Lerp(ground - Vector3.up * .55f, start, Mathf.SmoothStep(0, 1, progress * 1.67f))
+                ? Vector3.Lerp(ground - Vector3.up * .55f, rightFist.position, Mathf.SmoothStep(0, 1, progress * 1.67f))
                 : MonolithCombat.Flight(start, volume.Origin + Vector3.up * .53f, Data.ThrowHeight, flight);
             projectile.transform.SetPositionAndRotation(position, boss.MotionRotation *
                 Quaternion.Euler(Mathf.Max(0, flight) * 380, progress * 73, flight < 0 ? -15 : 20));
@@ -310,7 +311,7 @@ namespace ContractSlayers
             switch (action)
             {
                 case BossPattern.Punch:
-                    var fist = origin + rotation * Vector3.forward * (.63f * boss.Attack.Range);
+                    var fist = GroundPoint(rightFist.position);
                     Burst(fist, 1.8f, 1.8f, .61f, Mineral, rotation);
                     GroundDebris(fist, 1.49f, 5.5f, 15);
                     break;
@@ -322,16 +323,24 @@ namespace ContractSlayers
                     }
                     break;
                 case BossPattern.Stomp:
-                    GroundDebris(origin + rotation * Vector3.forward * .75f, 1.47f, 4.2f, boss.Step == 0 ? 12 : 18);
+                    GroundDebris(GroundPoint(boss.Step == 0 ? rightFoot.position : leftFoot.position),
+                        1.47f, 4.2f, boss.Step == 0 ? 12 : 18);
                     break;
                 case BossPattern.DoubleSlam:
                     bool final = boss.Step == boss.StrikeCount - 1;
                     var impact = boss.MotionDestination;
+                    GroundDebris(GroundPoint((leftFist.position + rightFist.position) * .5f), .9f, 4.9f, 9);
                     Burst(impact, boss.Attack.Range * (final ? 1.22f : 1.04f), final ? 2.8f : 1.85f,
                         final ? .81f : .59f, final ? Ice : Mineral, rotation);
                     GroundDebris(impact, boss.Attack.Range, final ? 7.2f : 5.2f, final ? 26 : 16);
                     break;
             }
+        }
+
+        private Vector3 GroundPoint(Vector3 point)
+        {
+            point.y = boss.MotionOrigin.y;
+            return point;
         }
 
         public static bool BeamVisible(Vector3 from, Vector3 to, Vector3 forward)
@@ -347,7 +356,7 @@ namespace ContractSlayers
             Vector3 to = boss.MonolithBeamEnd;
             if (!active || boss.State != BossState.Attacking || !BeamVisible(from, to, boss.MotionRotation * Vector3.forward))
             {
-                beamBody.enabled = beamHeart.enabled = beamRefraction.enabled = false;
+                beamBody.enabled = beamHeart.enabled = beamRefraction.enabled = beamEmitter.enabled = false;
                 foreach (var arc in beamArcs) arc.enabled = false;
                 nextBeamContact = 0;
                 return;
@@ -357,6 +366,9 @@ namespace ContractSlayers
             float pulse = reduced ? .88f : .88f + .12f * Mathf.Sin(clock * 29);
             Connect(beamBody, from, to, radius, Mineral, .73f, 1.55f * pulse);
             Connect(beamHeart, from, to, radius * .29f, Ice, .96f, 2.35f * pulse);
+            // Join the animated crystal to the fixed, cover-tested beam path.
+            Connect(beamEmitter, CorePoint, from + segment.normalized * Mathf.Min(.24f, segment.magnitude),
+                radius * .24f, Ice, .90f, 2.27f * pulse);
             var camera = Camera.main;
             bool opaqueTexture = camera != null && camera.TryGetComponent<UniversalAdditionalCameraData>(out var cameraData)
                 ? cameraData.requiresColorTexture

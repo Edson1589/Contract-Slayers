@@ -25,6 +25,8 @@ namespace ContractSlayers
         private BossTactics Tactics => definition.Tactics;
         private BossAggression Aggression => Tactics.Aggression(Phase);
         internal float PursuitMoveMultiplier => Aggression.MoveMultiplier;
+        internal BossPattern? LinkedFrom => PreviousComboStrikes > 0 && MoveHistory[1] > 0 ?
+            Tactics.Moves[MoveHistory[1] - 1].Pattern : null;
 
         private void ResetTactics()
         {

@@ -121,7 +121,7 @@ namespace ContractSlayers.Editor
         {
             string path = royal ? SovereignPrefab : ExecutionerPrefab;
             if (AssetDatabase.LoadAssetAtPath<GameObject>(path) != null) return;
-            var root = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(royal ? GuardianSetup.PrefabPath : BossSetup.PrefabPath), staging);
+            var root = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(royal ? MonolithVisualSetup.SovereignFamily : BossSetup.PrefabPath), staging);
             try
             {
                 root.name = royal ? "RuinSovereign" : "CryptExecutioner";
