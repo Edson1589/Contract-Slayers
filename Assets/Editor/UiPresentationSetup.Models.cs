@@ -43,6 +43,8 @@ namespace ContractSlayers.Editor
             for (int i = 0; i < models.Length; i++) entries.GetArrayElementAtIndex(i).objectReferenceValue = models[i];
         }
 
+        internal static void BakeCryptPreview() => BakeModel("Bosses/CryptExecutioner", null);
+
         private static GameObject BakeModel(string path, GameObject amulet)
         {
             var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefabs/" + path + ".prefab");

@@ -16,7 +16,7 @@ namespace ContractSlayers
         [SerializeField] private GameObject[] hands;
         [SerializeField] private GameObject debris;
         [SerializeField] private CryptVfxRig vfxPrefab;
-        [SerializeField] private Transform axe, helm, chest;
+        [SerializeField] private Transform axe, helm, chest, axeEdge, axeHeel, castingPalm;
 
         private static readonly Color Shadow = new(.042f, .014f, .08f);
         private static readonly Color Violet = new(.30f, .072f, .65f);
@@ -46,9 +46,9 @@ namespace ContractSlayers
         private CryptVfxRig rig;
         private BodyLook bossLook, debrisLook;
         private Layer[] burstLayers;
-        private TrailRenderer blade;
+        private TrailRenderer blade, heel;
         private float clock, delta;
-        private int tick, frame, burstCursor, attempt, deathStamp;
+        private int tick, frame, burstCursor, attempt, deathStamp, collapseStamp;
         private bool wasActive, won, illuminate;
         private float phasePower;
         private float Intensity => 1 + phasePower * .32f;
@@ -56,7 +56,8 @@ namespace ContractSlayers
         private Quaternion Facing => transform.rotation;
 
         public bool IsConfigured => vfxPrefab != null && vfxPrefab.IsConfigured && boss != null &&
-            axe != null && helm != null && chest != null && body != null && body.Length > 0 &&
+            axe != null && axeEdge != null && axeHeel != null && castingPalm != null &&
+            helm != null && chest != null && body != null && body.Length > 0 &&
             echo != null && soul != null && debris != null && hands != null && hands.Length == CryptCombat.HazardCapacity;
 
         private sealed class Layer
@@ -160,6 +161,7 @@ namespace ContractSlayers
             rig.name = "Crypt combat VFX";
             bossLook = new BodyLook(body, rig.apparition);
             blade = NewTrail("Executioner's axe trail");
+            heel = NewTrail("Executioner's second edge trail");
             burstLayers = new Layer[bursts.Length];
             for (int i = 0; i < bursts.Length; i++) burstLayers[i] = NewLayer("Crypt transient");
             WarmAttacks();
@@ -225,6 +227,7 @@ namespace ContractSlayers
             bossLook.Restore();
             debrisLook.Restore();
             ClearTrail(blade);
+            ClearTrail(heel);
             rig.accent.enabled = false;
             ClearAttacks();
             ClearEncounter();
@@ -237,7 +240,7 @@ namespace ContractSlayers
 
         private void ResetStamps()
         {
-            deathStamp = 0;
+            deathStamp = collapseStamp = 0;
             ResetAttackStamps();
             ResetEncounterStamps();
         }
@@ -288,6 +291,10 @@ namespace ContractSlayers
             trail.emitting = false;
             trail.Clear();
         }
+
+        // Imported sockets use positive Z along the shaft and negative Y out of the surface.
+        private static Quaternion SurfaceFacing(Transform socket) =>
+            Quaternion.LookRotation(-socket.up, socket.forward);
 
         private static void DriveTrail(TrailRenderer trail, bool visible, Vector3 point, Color color, float width)
         {

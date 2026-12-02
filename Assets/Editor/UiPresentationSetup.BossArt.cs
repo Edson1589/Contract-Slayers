@@ -27,7 +27,6 @@ namespace ContractSlayers.Editor
             var parts = groups.ToDictionary(group => group.name, group => BakeArmorPart(group, library));
             RequireParts(parts.Count == 19, "The armor model must contain nineteen named parts.");
             SetBossGeometry("RuinSovereign", "Ruin_", parts);
-            SetBossGeometry("CryptExecutioner", "Crypt_", parts);
             AssetDatabase.SaveAssets();
             for (int index = 3; index <= 5; index++) UiIllustratedSetup.RenderPortrait(index, true);
         }
@@ -111,13 +110,13 @@ namespace ContractSlayers.Editor
                     var renderer = filter.GetComponent<MeshRenderer>();
                     if (renderer == null) continue;
                     if (name == "RuinSovereign" && filter.name.StartsWith("CrownStone", StringComparison.Ordinal)) renderer.enabled = false;
-                    string key = prefix + (filter.name == "ExecutionAxeHead" ? "AxeHead" : filter.name);
+                    string key = prefix + filter.name;
                     if (!parts.TryGetValue(key, out var part)) continue;
                     filter.sharedMesh = part.mesh;
                     renderer.sharedMaterials = part.materials;
                     replaced++;
                 }
-                RequireParts(replaced == (name == "CryptExecutioner" ? 1 : 13), "Could not find every geometry socket on " + name);
+                RequireParts(replaced == 13, "Could not find every geometry socket on " + name);
                 if (PrefabUtility.SaveAsPrefabAsset(root, path) == null) throw new InvalidOperationException("Could not save " + name);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }

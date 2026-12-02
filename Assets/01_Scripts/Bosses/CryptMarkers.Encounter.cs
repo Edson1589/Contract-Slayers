@@ -14,21 +14,21 @@ namespace ContractSlayers
         private int pactStamp, atmosphericBeat, pactImpactStamp, focusBreakStamp, focusBeat;
         private Vector3 auraOrigin, lastFocusPoint;
         private NetworkId focusId, lastFocusArrival, lastFocusExit;
+        private CryptPropVisual focusVisual;
         private float lastFocusRadius;
 
         private sealed class SummonView
         {
             internal NetworkId Id, LastExit;
-            internal BodyLook Look;
-            internal readonly Mesh[] RemnantMeshes = new Mesh[8];
-            internal int RemnantCount;
-            internal readonly Layer[] Remnants = new Layer[8];
+            internal BodyLook Look, ExitLook;
+            internal CryptSkeletonVisual Actor, Exit;
             internal Layer Aura, Glyph, Warning;
             internal LineRenderer Link;
-            internal Vector3 Position, Previous;
+            internal Vector3 Position;
             internal Quaternion Rotation;
-            internal int SpawnStamp, StrikeStamp, StepBeat;
-            internal float Remaining, GoneAt;
+            internal int SpawnStamp, StrikeStamp, LastPose;
+            internal float Remaining, GoneAt, LastPhase;
+            internal bool Violent;
         }
 
         private sealed class HunterView
@@ -64,7 +64,6 @@ namespace ContractSlayers
                     Link = NewTether(),
                     GoneAt = float.NegativeInfinity
                 };
-                for (int j = 0; j < view.Remnants.Length; j++) view.Remnants[j] = NewLayer("Skeleton remnant", rig.apparition);
             }
             for (int i = 0; i < hunters.Length; i++) hunters[i] = new HunterView { Snare = NewLayer("Slow on hunter") };
         }
@@ -75,7 +74,7 @@ namespace ContractSlayers
             lastFocusArrival = lastFocusExit = default;
             foreach (var view in summons)
             {
-                view.SpawnStamp = view.StrikeStamp = view.StepBeat = 0;
+                view.SpawnStamp = view.StrikeStamp = 0;
                 view.LastExit = default;
             }
             foreach (var view in hunters) view.Object = null;
@@ -84,11 +83,14 @@ namespace ContractSlayers
         private void ClearEncounter()
         {
             focusId = default;
+            focusVisual = null;
             fragments.SetActive(false);
             foreach (var view in summons)
             {
                 view.Link.enabled = false;
                 view.Look?.Restore();
+                HideRemnant(view);
+                view.Actor = null;
                 view.Id = default;
                 view.GoneAt = float.NegativeInfinity;
             }
@@ -114,7 +116,7 @@ namespace ContractSlayers
                 }
             }
             phasePower = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, transition, age));
-            int peak = started + Ticks(transition * .64f);
+            int peak = started + Ticks(transition * CryptAnimations.PactPeak);
             if (AcceptCue(peak, Age(peak), .43f, ref pactImpactStamp))
             {
                 Portal(Ground, 5.8f, 1.42f, Lilac);
@@ -129,12 +131,13 @@ namespace ContractSlayers
             {
                 float glow = (.42f + .36f * phasePower) * (.88f + .12f * Mathf.Sin(clock * 5));
                 var sigilSize = new Vector3(.50f, 1, .45f) * (.75f + .25f * phasePower);
-                Paint(armorGlow, rig.seal, chest.position, chest.rotation * Quaternion.Euler(90, clock * -17, 0),
+                Paint(armorGlow, rig.seal, chest.position, SurfaceFacing(chest) * Quaternion.Euler(90, clock * -17, 0),
                     sigilSize, Surface.Seal, Lilac, glow);
-                Paint(eyeGlow, rig.eyes, helm.position, helm.rotation, Vector3.one * .58f,
+                Paint(eyeGlow, rig.eyes, helm.position, SurfaceFacing(helm), Vector3.one * .38f,
                     Surface.Eye, Soul, Mathf.Clamp01((phasePower - .18f) * 2));
-                Paint(axeRune, rig.seal, axe.position + transform.forward * .085f,
-                    axe.rotation * Quaternion.Euler(85, clock * -18, 0), Vector3.one * (.40f + phasePower * .25f),
+                var face = SurfaceFacing(axe);
+                Paint(axeRune, rig.seal, axe.position + face * Vector3.forward * .038f,
+                    face * Quaternion.Euler(85, clock * -18, 0), Vector3.one * (.36f + phasePower * .18f),
                     Surface.Seal, Lilac, phasePower * .72f);
                 Paint(crown, rig.veil, Ground, Quaternion.Euler(0, clock * -44, 0),
                     new Vector3(1.15f, 2.58f, 1.15f), Surface.Veil, Lilac, glow * .65f);
@@ -227,6 +230,7 @@ namespace ContractSlayers
                     Mist(lastFocusPoint + Vector3.up * .24f, 4, 1.5f, .8f);
                 }
                 focusId = default;
+                focusVisual = null;
                 return;
             }
 
@@ -236,7 +240,12 @@ namespace ContractSlayers
             float weak = 1 - Mathf.Clamp01(focus.Health / Mathf.Max(1, focus.MaxHealth));
             float beat = .88f + Mathf.Sin(clock * (4 + weak * 6)) * .12f;
             var scale = new Vector3(radiusNow, 1, radiusNow);
-            focusId = focus.Object.Id;
+            if (focusId != focus.Object.Id)
+            {
+                focusId = focus.Object.Id;
+                focusVisual = focus.GetComponentInChildren<CryptPropVisual>();
+            }
+            focusVisual?.Loop(clock);
             if (focusId != lastFocusArrival)
             {
                 Portal(ground, radiusNow, .92f, Lilac);
@@ -271,12 +280,17 @@ namespace ContractSlayers
                 if (view.Id != default) EndSummon(view, focus);
                 if (summon == null) { DrawRemnant(view); return; }
                 view.Id = summon.Object.Id;
-                view.Look = new BodyLook(summon.transform.GetComponentsInChildren<MeshRenderer>(false), rig.apparition);
-                var filters = summon.transform.GetComponentsInChildren<MeshFilter>(false);
-                view.RemnantCount = Mathf.Min(filters.Length, view.RemnantMeshes.Length);
-                for (int i = 0; i < view.RemnantCount; i++) view.RemnantMeshes[i] = filters[i].sharedMesh;
-                view.Previous = summon.transform.position;
-                view.StrikeStamp = view.StepBeat = 0;
+                view.Actor = summon.GetComponentInChildren<CryptSkeletonVisual>();
+                view.Look = new BodyLook(summon.GetComponentsInChildren<SkinnedMeshRenderer>(), rig.apparition);
+                HideRemnant(view);
+                if (view.Actor != null && (view.Exit == null || view.Exit.Controller != view.Actor.Controller))
+                {
+                    if (view.Exit != null) Destroy(view.Exit.gameObject);
+                    var exit = Make(view.Actor.gameObject, "Skeleton remnant");
+                    view.Exit = exit.GetComponent<CryptSkeletonVisual>();
+                    view.ExitLook = new BodyLook(exit.GetComponentsInChildren<SkinnedMeshRenderer>(true), rig.apparition);
+                }
+                view.StrikeStamp = view.LastPose = 0;
                 view.GoneAt = float.NegativeInfinity;
             }
 
@@ -285,8 +299,14 @@ namespace ContractSlayers
             view.Rotation = summon.transform.rotation;
             view.Remaining = summon.VisualRemaining(clock);
             float age = Age(summon.VisualStartTick);
-            float rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, .78f, age));
-            if (age < .78f)
+            var step = view.Actor != null ? view.Actor.Draw(summon, age, clock, delta) : null;
+            if (view.Actor != null)
+            {
+                view.LastPose = view.Actor.State;
+                view.LastPhase = view.Actor.Phase;
+            }
+            float rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, CryptSkeletonVisual.FormSeconds, age));
+            if (age < CryptSkeletonVisual.FormSeconds)
             {
                 Dissolve(view.Look, ground.y, 1.98f, .77f + rise * .2f, rise, Lilac);
                 Paint(view.Glyph, rig.seal, ground + Vector3.up * .074f, view.Rotation * Quaternion.Euler(0, -clock * 54, 0),
@@ -307,15 +327,12 @@ namespace ContractSlayers
             {
                 Paint(view.Aura, rig.veil, ground, Quaternion.Euler(0, clock * 77, 0),
                     new Vector3(.59f, 1.74f, .59f), Surface.Veil, Lilac, .82f);
-                DrawLink(view.Link, focus.transform.position + Vector3.up * .91f, ground + Vector3.up * 1.01f);
+                DrawLink(view.Link, focus.transform.position + Vector3.up * .91f,
+                    view.Actor != null ? view.Actor.SpiritPoint : ground + Vector3.up * 1.01f);
             }
 
-            if ((ground - view.Previous).sqrMagnitude > .00012f && tick >= view.StepBeat)
-            {
-                view.StepBeat = tick + Ticks(.16f);
-                Spirits(ground + Vector3.up * .13f, linked ? 3 : 1, .28f, .75f, linked ? Lilac : Soul);
-            }
-            view.Previous = ground;
+            if (step != null && !UiFeedback.ReducedMotion)
+                Spirits(step.position + Vector3.up * .04f, linked ? 3 : 1, .28f, .75f, linked ? Lilac : Soul);
 
             var strike = summon.VisualAttack;
             int release = summon.VisualStrikeTick + Ticks(strike.Timing.Windup);
@@ -328,8 +345,10 @@ namespace ContractSlayers
             }
             if (summon.VisualStriking && AcceptCue(release, Age(release), .22f, ref view.StrikeStamp))
             {
-                Slash(ground, view.Rotation, summon.VisualAttack.Range, .86f, linked ? Lilac : Soul, .46f);
-                Sparks(ground + Vector3.up * .91f + summon.transform.forward * .52f, linked ? Lilac : Ivory, 7, 2.1f);
+                var impact = view.Actor != null ? view.Actor.WeaponPoint : ground + Vector3.up * .91f + summon.transform.forward * .52f;
+                float height = Mathf.Clamp(impact.y - ground.y, .44f, 1.18f);
+                Slash(ground, view.Rotation, summon.VisualAttack.Range, height, linked ? Lilac : Soul, .46f);
+                Sparks(impact, linked ? Lilac : Ivory, 7, 2.1f);
             }
         }
 
@@ -337,13 +356,14 @@ namespace ContractSlayers
         {
             view.Link.enabled = false;
             view.Look?.Restore();
+            view.Actor = null;
             var id = view.Id;
             view.Id = default;
             if (id == view.LastExit) return;
             view.LastExit = id;
             view.GoneAt = clock;
             var ground = view.Position;
-            bool violent = view.Remaining > .24f;
+            bool violent = view.Violent = view.Remaining > .24f;
             Spirits(ground + Vector3.up * .65f, violent ? 10 : 4, .55f, 1.52f, Soul);
             if (violent) Shards(ground + Vector3.up * .41f, 11);
             Mist(ground + Vector3.up * .21f, 4, .55f, .72f);
@@ -354,17 +374,19 @@ namespace ContractSlayers
         private void DrawRemnant(SummonView view)
         {
             float age = clock - view.GoneAt;
-            if (age > .56f) return;
-            float fade = 1 - Mathf.InverseLerp(0, .56f, age);
-            for (int i = 0; i < view.RemnantCount; i++)
-            {
-                var mesh = view.RemnantMeshes[i];
-                if (mesh == null) continue;
-                var slot = view.Remnants[i];
-                Place(slot, mesh, view.Position - Vector3.up * (.36f * (1 - fade)), view.Rotation, Vector3.one);
-                SpectralBlock(view.Position.y - .05f, 2.0f, .76f * fade, fade, Soul, false);
-                slot.Renderer.SetPropertyBlock(properties);
-            }
+            if (view.Exit == null) return;
+            if (age >= CryptSkeletonVisual.ExitSeconds) { HideRemnant(view); return; }
+            float fade = 1 - Mathf.InverseLerp(0, CryptSkeletonVisual.ExitSeconds, age);
+            SetModel(view.Exit.gameObject, view.Position, view.Rotation);
+            view.Exit.DrawExit(view.Violent, age, clock, view.LastPose, view.LastPhase);
+            Dissolve(view.ExitLook, view.Position.y - .05f, 2, .76f * fade, fade, Soul);
+        }
+
+        private static void HideRemnant(SummonView view)
+        {
+            if (view.Exit == null || !view.Exit.gameObject.activeSelf) return;
+            view.ExitLook.Restore();
+            view.Exit.gameObject.SetActive(false);
         }
 
         private void DrawLink(LineRenderer line, Vector3 source, Vector3 subject)
@@ -455,8 +477,15 @@ namespace ContractSlayers
                 Spirits(chest.position, 28, 1.02f, 3.1f, Soul);
                 Sparks(chest.position, Lilac, 20, 4.5f);
             }
-            if (age < .33f) return;
-            float remaining = 1 - Mathf.InverseLerp(.33f, 2.95f, age);
+            float fall = CryptAnimations.DeathSeconds * CryptAnimations.Collapse;
+            int collapse = boss.AttemptEndedTick + Ticks(fall);
+            if (AcceptCue(collapse, Age(collapse), .35f, ref collapseStamp))
+            {
+                GroundImpact(Ground + Facing * Vector3.forward * .78f, 1.35f, 12, true);
+                Spirits(axe.position, 12, .68f, 1.8f, Lilac);
+            }
+            if (age < fall - .15f) return;
+            float remaining = 1 - Mathf.InverseLerp(fall - .15f, 3.05f, age);
             Dissolve(bossLook, Ground.y, 2.96f, remaining, remaining, Lilac, true);
             if (remaining > 0 && tick >= atmosphericBeat)
             {

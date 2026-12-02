@@ -29,10 +29,10 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
-  - {fileID: 7904823340692813518}
+  - {fileID: 2860792068880809227}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1001 &7654196935352078629
+--- !u!1001 &2321933570527484640
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -80,25 +80,62 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: -6986725347172116523, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: 80efcfa4ee8c5194fa74881bbab0737c, type: 2}
-    - target: {fileID: -4883086305750086276, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value: 
-      objectReference: {fileID: 2100000, guid: fe7ef878876e9804f95a08adfeb01120, type: 2}
     - target: {fileID: 919132149155446097, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
       propertyPath: m_Name
       value: GraspingHand2
       objectReference: {fileID: 0}
+    - target: {fileID: 5864590356544598972, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 80efcfa4ee8c5194fa74881bbab0737c, type: 2}
+    - target: {fileID: 5864590356544598972, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
+      propertyPath: 'm_Materials.Array.data[1]'
+      value:
+      objectReference: {fileID: 2100000, guid: 16a50914ebfea804abc1acb9ecfa48db, type: 2}
+    - target: {fileID: 5864590356544598972, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
+      propertyPath: 'm_Materials.Array.data[2]'
+      value:
+      objectReference: {fileID: 2100000, guid: 3f06b3e239d4aef4689072035dfbf495, type: 2}
+    - target: {fileID: 5864590356544598972, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
+      propertyPath: 'm_Materials.Array.data[3]'
+      value: 
+      objectReference: {fileID: 2100000, guid: fe7ef878876e9804f95a08adfeb01120, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
+      propertyPath: m_CullingMode
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2689613625627831812}
   m_SourcePrefab: {fileID: 100100000, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
---- !u!4 &7904823340692813518 stripped
+--- !u!4 &2860792068880809227 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
-  m_PrefabInstance: {fileID: 7654196935352078629}
+  m_PrefabInstance: {fileID: 2321933570527484640}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &3240414244949551025 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}
+  m_PrefabInstance: {fileID: 2321933570527484640}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2689613625627831812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3240414244949551025}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2db808a33b3c674d8b91aff731960d9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.CryptPropVisual
+  clip: {fileID: 3606781443030378442, guid: 3b107eb791d088e4e92c047b65fd771e, type: 3}

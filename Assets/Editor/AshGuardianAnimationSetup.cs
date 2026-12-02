@@ -97,28 +97,9 @@ namespace ContractSlayers.Editor
                 PrefabUtility.SaveAsPrefabAsset(prefab, BossSetup.PrefabPath);
             }
             finally { PrefabUtility.UnloadPrefabContents(prefab); }
-            PreserveExecutioner();
             AssetDatabase.SaveAssetIfDirty(controller);
             AssetDatabase.SaveAssetIfDirty(bodyMaterial); AssetDatabase.SaveAssetIfDirty(swordMaterial);
             Debug.Log("Ash Guardian: rig, 21 clips, original materials and encounter prefab configured. No Play Mode.");
-        }
-
-        private static void PreserveExecutioner()
-        {
-            // Boss IV shares Boss I's rig while retaining its axe and delayed combat presentation.
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(FinalBossSetup.ExecutionerPrefab) == null) return;
-            var prefab = PrefabUtility.LoadPrefabContents(FinalBossSetup.ExecutionerPrefab);
-            try
-            {
-                var body = prefab.transform.Find("VisualRoot");
-                body.Find("RiggedModel").gameObject.SetActive(true);
-                foreach (var renderer in body.GetComponentsInChildren<MeshRenderer>(true)) renderer.enabled = false;
-                TrialSetup.Set(prefab.GetComponent<BossVisuals>(), "animator", body.Find("RiggedModel").GetComponent<Animator>());
-                PrefabUtility.RemoveUnusedOverrides(new[] { prefab }, InteractionMode.AutomatedAction);
-                PrefabUtility.SaveAsPrefabAsset(prefab, FinalBossSetup.ExecutionerPrefab);
-            }
-            finally { PrefabUtility.UnloadPrefabContents(prefab); }
-            Phase4BSetup.AdaptExecutionerRig();
         }
 
         private static Material Material(string name, string textures, string label, string packedPath)
@@ -184,12 +165,11 @@ namespace ContractSlayers.Editor
             var executioner = AssetDatabase.LoadAssetAtPath<GameObject>(FinalBossSetup.ExecutionerPrefab);
             if (executioner != null)
             {
-                var inheritedRig = executioner.transform.Find("VisualRoot/RiggedModel");
-                var axe = inheritedRig.GetComponentsInChildren<Renderer>().Single(renderer => renderer.name == "ExecutionAxeHead");
-                Require(inheritedRig.gameObject.activeSelf && axe.enabled && axe.transform.parent.name == "SwordSocket" &&
-                    new SerializedObject(executioner.GetComponent<BossVisuals>()).FindProperty("animator").objectReferenceValue ==
-                    inheritedRig.GetComponent<Animator>() && executioner.GetComponent<AshGuardianEffects>() == null,
-                    "Boss IV must retain the shared rig and its own armed presentation.");
+                var crypt = executioner.GetComponentInChildren<Animator>();
+                Require(crypt != null &&
+                    AssetDatabase.GetAssetPath(crypt.runtimeAnimatorController) == CryptAnimationSetup.Controller &&
+                    executioner.GetComponent<AshGuardianEffects>() == null,
+                    "Boss IV must retain its dedicated animation and effects.");
             }
             Debug.Log("Ash Guardian checks passed: 21 clips, all attack steps/tick windows at 30/60/120 Hz, fixed root, finite skinning, sword grip and Boss IV compatibility. No gameplay or multiplayer.");
         }

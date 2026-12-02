@@ -81,8 +81,7 @@ namespace ContractSlayers.Editor
                     Bind("apparition", apparition);
                     Bind("warning", warning);
                     Bind("ribbon", ribbon);
-                    Bind("echoSwipe", clips.Single(clip => clip.name == "Slash2"));
-                    Bind("echoIdle", clips.Single(clip => clip.name == "Idle"));
+                    SetEchoClips(setup, clips);
                     Bind("smoke", Emitter(root.transform, "Spectral mist", smoke, 44, .05f,
                         new Vector2(.68f, 1.30f), new Vector2(.12f, .48f), ParticleSystemRenderMode.Billboard));
                     Bind("souls", Emitter(root.transform, "Loose souls", spirits, 68, -.02f,
@@ -118,28 +117,46 @@ namespace ContractSlayers.Editor
             Debug.Log("Crypt VFX integrated on the Executioner prefab in Edit Mode.");
         }
 
-        private static void BindBoss(GameObject boss, Animator animator, CryptVfxRig rig)
+        internal static void BindBoss(GameObject boss, Animator animator, CryptVfxRig rig)
         {
             var marks = new SerializedObject(boss.GetComponent<CryptMarkers>());
-            var bones = animator.GetComponentsInChildren<Transform>(true);
-            var head = bones.Single(node => node.name == "Head");
-            var torso = bones.Single(node => node.name == "Spine");
-            var axeHead = bones.Single(node => node.name == "ExecutionAxeHead");
+            var nodes = animator.GetComponentsInChildren<Transform>(true);
+            void Bind(string field, string node) => marks.FindProperty(field).objectReferenceValue =
+                nodes.Single(transform => transform.name == node);
             marks.FindProperty("vfxPrefab").objectReferenceValue = rig;
-            marks.FindProperty("axe").objectReferenceValue = axeHead;
-            marks.FindProperty("helm").objectReferenceValue = PlaceAnchor(head, "Crypt helm glint", boss.transform, new Vector3(0, 2.49f, .28f));
-            marks.FindProperty("chest").objectReferenceValue = PlaceAnchor(torso, "Crypt armor sigil", boss.transform, new Vector3(0, 2.03f, .28f));
+            Bind("axe", "ExecutionAxeHead");
+            Bind("axeEdge", "ExecutionAxeEdge");
+            Bind("axeHeel", "ExecutionAxeHeel");
+            Bind("helm", "CryptHelmGlint");
+            Bind("chest", "CryptArmorSigil");
+            Bind("castingPalm", "CryptCastingPalm");
+            var renderers = animator.GetComponentsInChildren<Renderer>();
+            var body = marks.FindProperty("body");
+            body.arraySize = renderers.Length;
+            for (int i = 0; i < renderers.Length; i++) body.GetArrayElementAtIndex(i).objectReferenceValue = renderers[i];
             marks.ApplyModifiedPropertiesWithoutUndo();
             if (PrefabUtility.SaveAsPrefabAsset(boss, FinalBossSetup.ExecutionerPrefab) == null)
                 throw new InvalidOperationException("Could not save VFX bindings on the Executioner.");
         }
 
-        private static Transform PlaceAnchor(Transform bone, string label, Transform root, Vector3 at)
+        internal static void BindEchoClips(AnimationClip[] clips)
         {
-            var anchor = bone.Find(label);
-            if (anchor == null) anchor = Child(bone, label);
-            anchor.SetPositionAndRotation(root.TransformPoint(at), root.rotation);
-            return anchor;
+            var root = PrefabUtility.LoadPrefabContents(PrefabPath);
+            try
+            {
+                var profile = new SerializedObject(root.GetComponent<CryptVfxRig>());
+                SetEchoClips(profile, clips);
+                profile.ApplyModifiedPropertiesWithoutUndo();
+                if (PrefabUtility.SaveAsPrefabAsset(root, PrefabPath) == null)
+                    throw new InvalidOperationException("Could not bind the authored Crypt echo clips.");
+            }
+            finally { PrefabUtility.UnloadPrefabContents(root); }
+        }
+
+        private static void SetEchoClips(SerializedObject profile, AnimationClip[] clips)
+        {
+            profile.FindProperty("echoSwipe").objectReferenceValue = clips.Single(clip => clip.name == "EchoSlash");
+            profile.FindProperty("echoIdle").objectReferenceValue = clips.Single(clip => clip.name == "Idle");
         }
 
         private static Transform Child(Transform parent, string name)

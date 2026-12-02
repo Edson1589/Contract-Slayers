@@ -15,6 +15,7 @@ namespace ContractSlayers
         private Layer weaponCharge, chargeSpirits, groundCharge, recovery;
         private int releaseStamp, feintStamp, chargeBeat, staggerStamp, weakenStamp, departureStamp, arrivalStamp;
         private float returnedAt = float.NegativeInfinity;
+        private float echoContact, echoRecovery;
         private NetworkBehaviour.ArrayReader<CryptHazard>? hazardReader;
         private static readonly int WarningFootprint = Shader.PropertyToID("_Footprint");
         private static readonly int WarningCue = Shader.PropertyToID("_Cue");
@@ -28,6 +29,7 @@ namespace ContractSlayers
             internal GameObject Echo, Soul, Hand;
             internal BodyLook EchoLook, HandLook;
             internal Transform EchoRig;
+            internal CryptPropVisual SoulPose, HandPose;
             internal TrailRenderer Trail;
             internal Layer Ground, Body, Eyes, Warning;
             internal int StartStamp, ReleaseStamp, ExitStamp, Release;
@@ -37,6 +39,8 @@ namespace ContractSlayers
 
         private void WarmAttacks()
         {
+            echoContact = MonolithVisuals.EventTime(rig.echoSwipe, CryptAnimations.ContactEvent, .47f);
+            echoRecovery = MonolithVisuals.EventTime(rig.echoSwipe, CryptAnimations.RecoveryEvent, .70f);
             attackWarning = NewLayer("Crypt attack warning", rig.warning);
             specialWarning = NewLayer("Crypt secondary warning", rig.warning);
             for (int i = 0; i < strips.Length; i++)
@@ -52,11 +56,14 @@ namespace ContractSlayers
             {
                 var clone = Make(echo, "Spectral echo");
                 var hand = Make(hands[i], "Grasping hands");
+                var skull = Make(soul, "Condemned soul");
                 hazards[i] = new HazardView
                 {
                     Echo = clone, EchoRig = clone.transform.GetChild(0),
                     EchoLook = new BodyLook(clone.GetComponentsInChildren<Renderer>(true), rig.apparition),
-                    Soul = Make(soul, "Condemned soul"), Hand = hand,
+                    Soul = skull, Hand = hand,
+                    SoulPose = skull.GetComponentInChildren<CryptPropVisual>(true),
+                    HandPose = hand.GetComponentInChildren<CryptPropVisual>(true),
                     HandLook = new BodyLook(hand.GetComponentsInChildren<Renderer>(true), rig.apparition),
                     Ground = NewLayer("Crypt hazard ground"), Body = NewLayer("Crypt hazard energy"),
                     Eyes = NewLayer("Soul eye glow"),
@@ -151,6 +158,7 @@ namespace ContractSlayers
                     Mist(Ground + Vector3.up * .65f, 9, .66f, 1.15f);
                     Spirits(Ground + Vector3.up * 1.25f, 14, .85f, 2.4f, Lilac);
                     ClearTrail(blade);
+                    ClearTrail(heel);
                 }
                 float fade = Mathf.InverseLerp(StepDissolve, 0, age);
                 Dissolve(bossLook, Ground.y, 2.95f, .88f * fade, fade, Lilac, true);
@@ -220,6 +228,9 @@ namespace ContractSlayers
                         new Vector2(boss.Crypt.Wave.Range, halfLength), Sigil.Wave, Danger, windup, false);
                 }
                 if (melee) DrawCharge(action, windup, sentence, feint);
+                else if (boss.CryptCasting)
+                    Paint(chargeSpirits, rig.wisp, castingPalm.position, Facing * Quaternion.Euler(-90, 0, 0),
+                        Vector3.one * Mathf.Lerp(.20f, .47f, windup), Surface.Veil, Lilac, windup * .82f);
             }
 
             int release = boss.StartedTick + Ticks(attack.Timing.Windup);
@@ -250,14 +261,16 @@ namespace ContractSlayers
                     Spirits(chest.position, 12, .7f, 1.4f, Soul);
             }
 
-            DriveTrail(blade, melee && striking, axe.position, sentence ? Lilac : Soul, sentence ? .43f : .23f);
+            bool trails = melee && striking;
+            DriveTrail(blade, trails, axeEdge.position, Lilac, sentence ? .40f : .25f);
+            DriveTrail(heel, trails && !UiFeedback.ReducedMotion, axeHeel.position, Violet * 2.1f, .13f);
         }
 
         private void DrawCharge(BossPattern action, float weight, bool sentence, bool feint)
         {
             float envelope = feint ? .13f : .19f + weight * weight * .67f;
             var point = axe.position;
-            var tipFacing = axe.rotation;
+            var tipFacing = SurfaceFacing(axe);
             var tint = action == BossPattern.Thrust ? Soul : Lilac;
             if (sentence)
             {
@@ -288,6 +301,8 @@ namespace ContractSlayers
         {
             if (boss.CryptCasting)
             {
+                Sparks(castingPalm.position, Lilac, 8, 1.65f);
+                Spirits(castingPalm.position, 5, .42f, 1.15f, Soul);
                 if (pattern is BossPattern.CryptLegion or BossPattern.CryptCircle)
                 {
                     Portal(boss.CryptDestination, pattern == BossPattern.CryptCircle ? 2.75f : 2.25f, .94f, Lilac);
@@ -297,7 +312,9 @@ namespace ContractSlayers
             }
             if (boss.CryptVanished) return;
             Vector3 front = transform.forward;
-            if (pattern == BossPattern.CryptSentence)
+            bool sentence = pattern == BossPattern.CryptSentence;
+            Sparks(axeEdge.position, Lilac, sentence ? 12 : 6, sentence ? 3.3f : 1.9f, front);
+            if (sentence)
             {
                 Slash(Ground, Facing, attack.Range * 1.12f, 1.1f, Lilac, .72f);
                 Slash(Ground + front * .3f, Facing, attack.Range * .91f, .55f, Soul, .40f);
@@ -407,8 +424,9 @@ namespace ContractSlayers
                     rig.echoIdle.SampleAnimation(view.EchoRig.gameObject, Mathf.Repeat(clock * .42f, rig.echoIdle.length));
                 else
                 {
-                    float pose = age < 0 ? Mathf.Lerp(.07f, .42f, Mathf.InverseLerp(-warn, 0, age)) :
-                        Mathf.Lerp(.42f, .96f, Mathf.InverseLerp(0, active + tail, age));
+                    float pose = age < 0 ? Mathf.Lerp(.07f, echoContact, Mathf.InverseLerp(-warn, 0, age)) :
+                        age < active ? Mathf.Lerp(echoContact, echoRecovery, Mathf.InverseLerp(0, active, age)) :
+                        Mathf.Lerp(echoRecovery, 1, Mathf.InverseLerp(active, active + tail, age));
                     rig.echoSwipe.SampleAnimation(view.EchoRig.gameObject, pose * rig.echoSwipe.length);
                 }
                 Dissolve(view.EchoLook, ground.y, 2.9f, .66f, appear * dissolve, Soul, true);
@@ -435,6 +453,8 @@ namespace ContractSlayers
             var point = view.Position + Vector3.up * (.92f + Mathf.Sin(clock * 10 + view.Release) * .075f);
             SetModel(view.Soul, point, rotation * Quaternion.Euler(8 * Mathf.Sin(clock * 8), 0, 0));
             view.Soul.transform.localScale = Vector3.one * size;
+            if (age < 0) view.SoulPose?.Pose(Mathf.InverseLerp(-.60f, 0, age) * .1f);
+            else view.SoulPose?.Loop(age, .1f);
             Paint(view.Body, rig.wisp, point - view.Direction * .34f, rotation * Quaternion.Euler(-90, 0, clock * 170),
                 new Vector3(.69f, .88f, .69f) * size, Surface.Veil, Soul, .92f);
             Paint(view.Eyes, rig.eyes, point + rotation * new Vector3(0, .065f, .235f) * size,
@@ -457,8 +477,9 @@ namespace ContractSlayers
             float radius = boss.Crypt.HandRadius;
             var point = view.Position;
             float rise = Mathf.InverseLerp(0, .14f, age);
-            float end = 1 - Mathf.InverseLerp(boss.Crypt.Hands.Timing.Active, boss.Crypt.Hands.Timing.Active + .4f, age);
-            if (age < boss.Crypt.Hands.Timing.Active)
+            float active = boss.Crypt.Hands.Timing.Active;
+            float end = 1 - Mathf.InverseLerp(active, active + .4f, age);
+            if (age < active)
                 Sector(view.Warning, point, view.Direction, radius, 360, Sigil.Hands,
                     age < 0 ? Color.Lerp(Danger, Ivory, .29f) : Danger,
                     Mathf.InverseLerp(-boss.Crypt.Hands.Timing.Windup, 0, age), age >= 0);
@@ -466,9 +487,11 @@ namespace ContractSlayers
                 Surface.Fissure, age < 0 ? Violet * 1.4f : Lilac, (.56f + rise * .40f) * end, .24f * (1 - rise));
             if (age >= 0)
             {
-                float sway = Mathf.Sin(age * 14) * 10 * end;
+                float sway = Mathf.Sin(age * 14) * 4 * end;
                 SetModel(view.Hand, point - Vector3.up * (.52f - .31f * rise + .18f * (1 - end)),
                     rotation * Quaternion.Euler(sway, 0, -sway * .53f));
+                float pose = HandPose(age, active);
+                view.HandPose?.Pose(pose);
                 Dissolve(view.HandLook, point.y - .31f, 1.46f, .88f * end, (.48f + .52f * rise) * end,
                     Color.Lerp(Ivory, Lilac, .48f));
                 Paint(view.Body, rig.veil, point, rotation, new Vector3(radius * .65f, 1.34f, radius * .65f),
@@ -476,6 +499,10 @@ namespace ContractSlayers
             }
             if (release) GroundImpact(point, radius * .92f, 11, false);
         }
+
+        internal static float HandPose(float age, float active) => age < active
+            ? Mathf.Lerp(0, .38f, Mathf.InverseLerp(0, active, age))
+            : Mathf.Lerp(.38f, 1, Mathf.InverseLerp(active, active + .4f, age));
 
         private void DrawWave(HazardView view, Quaternion rotation, float age, bool release)
         {

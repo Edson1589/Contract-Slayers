@@ -175,9 +175,8 @@ namespace ContractSlayers.Editor
             {
                 var animator = root.GetComponentInChildren<Animator>();
                 var axe = root.GetComponentsInChildren<Transform>().Single(t => t.name == "ExecutionAxeHead");
-                Near(axe.lossyScale.x, 1.35f); Near(axe.lossyScale.y, .55f); Near(axe.lossyScale.z, .25f);
-                Check(animator != null && !animator.applyRootMotion && AssetDatabase.GetAssetPath(animator.runtimeAnimatorController) == AshGuardianAnimationSetup.ControllerPath &&
-                    axe.parent.name == "SwordSocket", "Crypt reuses Guardian rig/controller and preserves axe.");
+                Check(animator != null && !animator.applyRootMotion && AssetDatabase.GetAssetPath(animator.runtimeAnimatorController) == CryptAnimationSetup.Controller &&
+                    axe.parent.name == "AxeSocket" && axe.parent.parent.name == "Right_Hand", "Crypt uses the authored model and right-hand axe clips.");
                 var visual = new SerializedObject(root.GetComponent<BossVisuals>());
                 Check(visual.FindProperty("secondAshLine").objectReferenceValue != null && visual.FindProperty("secondAshSurface").objectReferenceValue != null,
                     "Both independent Crypt strips have visual bindings.");

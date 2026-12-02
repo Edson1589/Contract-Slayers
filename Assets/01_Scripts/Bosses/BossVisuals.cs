@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public sealed class BossVisuals : MonoBehaviour
+    public sealed partial class BossVisuals : MonoBehaviour
     {
         [SerializeField] private BossController boss;
         [SerializeField] private Transform body;
@@ -43,7 +43,11 @@ namespace ContractSlayers
         private void Awake()
         {
             if (boss.IsAshGuardian) TryGetComponent(out ashEffects);
-            if (boss.IsExecutioner) TryGetComponent(out cryptEffects);
+            if (boss.IsExecutioner)
+            {
+                TryGetComponent(out cryptEffects);
+                CacheCryptClips();
+            }
         }
 
         private void LateUpdate()
@@ -66,7 +70,7 @@ namespace ContractSlayers
                 boss.Attack.Parryable ? Color.cyan : boss.Attack.Unblockable ? new Color(1, 0.3f, 0.1f) : new Color(1, 0.8f, 0.3f);
             properties ??= new MaterialPropertyBlock();
             properties.SetColor("_BaseColor", boss.Phase == 2 ? new Color(1, 0.3f, 0.08f) : new Color(0.9f, 0.65f, 0.2f));
-            crest.SetPropertyBlock(properties);
+            if (crest != null) crest.SetPropertyBlock(properties);
             if (weaponFlash != null)
             {
                 properties.SetColor("_BaseColor", state == BossState.Preparation && boss.Attack.Parryable ?
@@ -138,6 +142,11 @@ namespace ContractSlayers
 
         private void Animate(BossState state)
         {
+            if (cryptClips != null)
+            {
+                AnimateCrypt(state);
+                return;
+            }
             float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
             bool reset = lastAttempt != boss.Attempt || animationState == 0;
             if (reset)
@@ -154,8 +163,6 @@ namespace ContractSlayers
             }
             previousHealth = boss.Health;
             string name = AnimationName(state, boss.ActionPattern, boss.Step, boss.Difficulty == 2 && boss.StrikeCount == 3);
-            if (boss.IsExecutioner && boss.CryptCasting && boss.InSequence) name = "Idle";
-            if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Sweep && boss.InSequence) name = "Slash2";
             if (state == BossState.Approach)
             {
                 int strafe = boss.AshStrafeDirection != 0 ? boss.AshStrafeDirection : boss.ApproachStrafe;
@@ -174,8 +181,6 @@ namespace ContractSlayers
                 time = .4f * Mathf.Clamp01(elapsed / .15f);
             if (boss.IsAshGuardian && boss.ActionPattern == BossPattern.ChargedThrust && state == BossState.Preparation)
                 time = .38f * Mathf.Clamp01(elapsed / .48f);
-            if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Overhead && state == BossState.Preparation)
-                time = .4f * Mathf.Clamp01(elapsed / .55f);
             float turn = Mathf.DeltaAngle(previousFacing.eulerAngles.y, transform.eulerAngles.y);
             previousFacing = transform.rotation;
             // Only free states can flinch or celebrate; never hide a committed strike or its warning.
@@ -197,6 +202,11 @@ namespace ContractSlayers
             int tick = boss.InSequence || state is BossState.Staggered or BossState.Overloaded or BossState.PhaseTransition or BossState.Dead ? boss.StartedTick : 0;
             if (hash == animationState && tick == animationTick && Time.unscaledTime < hitStopUntil &&
                 (state is BossState.Recovery or BossState.Overloaded or BossState.Staggered)) time = animationTime;
+            SampleAnimation(hash, tick, clock, time, .08f);
+        }
+
+        private void SampleAnimation(int hash, int tick, float clock, float sample, float duration)
+        {
             if (hash != animationState || tick != animationTick)
             {
                 blendFrom = animationState; blendFromTime = animationTime; blendStarted = clock;
@@ -204,17 +214,16 @@ namespace ContractSlayers
             }
             animator.speed = 0;
             animator.applyRootMotion = false;
-            float blend = Mathf.Clamp01((clock - blendStarted) / .08f);
-            // Reuse the beast's render-time sampling pattern for skipped frames and remote observers.
+            float blend = Mathf.Clamp01((clock - blendStarted) / duration);
             if (blendFrom != 0 && blend < 1)
             {
                 animator.Play(blendFrom, 0, blendFromTime);
                 animator.Update(0);
-                animator.CrossFade(animationState, .08f, 0, time, blend);
+                animator.CrossFade(animationState, duration, 0, sample, blend);
             }
-            else animator.Play(animationState, 0, time);
+            else animator.Play(animationState, 0, sample);
             animator.Update(0);
-            animationTime = time;
+            animationTime = sample;
         }
 
         // Cosmetic pose preview is also used in edit mode; it never writes the network root or resolves damage.

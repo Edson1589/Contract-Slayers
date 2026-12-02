@@ -251,7 +251,7 @@ namespace ContractSlayers.Editor
                 var definition = new SerializedObject(component.GetComponent<BossController>()).FindProperty("definition").objectReferenceValue as BossCombatDefinition;
                 return definition != null && !definition.IsAshGuardian;
             }
-            if (component is BossVisuals && path == "animator")
+            if (component is BossVisuals && path == "crest")
             {
                 var definition = new SerializedObject(component.GetComponent<BossController>()).FindProperty("definition").objectReferenceValue as BossCombatDefinition;
                 return definition != null && definition.Variant == BossVariant.Executioner;

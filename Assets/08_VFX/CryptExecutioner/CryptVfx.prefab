@@ -9999,8 +9999,8 @@ MonoBehaviour:
   chips: {fileID: 7475195944019208153}
   trail: {fileID: 4456235778649148891}
   accent: {fileID: 2118007125867357161}
-  echoSwipe: {fileID: 6867422454900511967, guid: 073de6e6c91c2c74ca5a30ce015ef09a, type: 3}
-  echoIdle: {fileID: -3988071595301268876, guid: 073de6e6c91c2c74ca5a30ce015ef09a, type: 3}
+  echoSwipe: {fileID: -2403963992635715973, guid: feb8f6eb0c0c37d4d98ebec116614e8b, type: 3}
+  echoIdle: {fileID: 4620575937288028770, guid: feb8f6eb0c0c37d4d98ebec116614e8b, type: 3}
 --- !u!1 &3910210720508878080
 GameObject:
   m_ObjectHideFlags: 0

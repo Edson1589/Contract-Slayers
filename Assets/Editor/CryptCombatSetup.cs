@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace ContractSlayers.Editor
 {
-    public static class CryptCombatSetup
+    public static partial class CryptCombatSetup
     {
         internal const string Art = "Assets/05_Art/Characters/CryptExecutioner/Combat/";
         internal const string Prefabs = "Assets/02_Prefabs/Bosses/CryptCombat/";
@@ -112,7 +112,8 @@ namespace ContractSlayers.Editor
                 ("Iron", new Color(.24f,.27f,.32f), .5f), ("Patina", new Color(.45f,.28f,.16f), .35f),
                 ("Slate", new Color(.24f,.22f,.30f), 0), ("Bronze", new Color(.62f,.46f,.22f), .45f),
                 ("Soul", new Color(.30f,.83f,.69f), 0), ("Amethyst", new Color(.61f,.32f,.79f), .22f),
-                ("Socket", new Color(.14f,.09f,.15f), 0), ("Echo", new Color(.23f,.74f,.83f), .16f)
+                ("Socket", new Color(.14f,.09f,.15f), 0), ("Echo", new Color(.23f,.74f,.83f), .16f),
+                ("Cloth", new Color(.30f,.064f,.112f), 0)
             };
             var palette = new Dictionary<string, Material>();
             foreach (var entry in colors)
@@ -146,8 +147,7 @@ namespace ContractSlayers.Editor
             AddNetwork(root);
             var capsule = root.AddComponent<CapsuleCollider>();
             capsule.center = Vector3.up * .86f; capsule.radius = .32f; capsule.height = 1.72f;
-            var model = AddModel(root, name, stage, palette);
-            CombineSkeleton(root, model);
+            AddModel(root, name, stage, palette);
             var summon = root.AddComponent<EncounterSummon>();
             EnemyHitbox(root.GetComponent<MeleeHitbox>());
             var marker = Child(root.transform, "Strike warning").AddComponent<LineRenderer>();
@@ -167,35 +167,6 @@ namespace ContractSlayers.Editor
             attack.FindPropertyRelative("Timing").FindPropertyRelative("Windup").floatValue = .82f;
             properties.ApplyModifiedPropertiesWithoutUndo();
             return SaveNetwork(root);
-        }
-
-        private static void CombineSkeleton(GameObject root, GameObject model)
-        {
-            var batches = new Dictionary<Material, List<CombineInstance>>();
-            foreach (var filter in model.GetComponentsInChildren<MeshFilter>())
-            {
-                var materials = filter.GetComponent<MeshRenderer>().sharedMaterials;
-                for (int i = 0; i < filter.sharedMesh.subMeshCount; i++)
-                {
-                    var material = materials[i];
-                    if (!batches.TryGetValue(material, out var batch))
-                        batches.Add(material, batch = new List<CombineInstance>());
-                    batch.Add(new CombineInstance
-                    {
-                        mesh = filter.sharedMesh, subMeshIndex = i,
-                        transform = root.transform.worldToLocalMatrix * filter.transform.localToWorldMatrix
-                    });
-                }
-            }
-            foreach (var entry in batches)
-            {
-                var node = Child(root.transform, entry.Key.name);
-                var mesh = new Mesh { name = root.name + "_" + entry.Key.name };
-                mesh.CombineMeshes(entry.Value.ToArray(), true, true);
-                node.AddComponent<MeshFilter>().sharedMesh = SaveMesh(mesh);
-                node.AddComponent<MeshRenderer>().sharedMaterial = entry.Key;
-            }
-            UnityEngine.Object.DestroyImmediate(model);
         }
 
         private static NetworkObject MakeFocus(Scene stage, Dictionary<string, Material> palette, GameObject circle)
@@ -227,11 +198,8 @@ namespace ContractSlayers.Editor
             rig.transform.localScale = local.lossyScale;
 
             var animator = rig.GetComponent<Animator>();
-            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-            animator.applyRootMotion = false;
-            animator.Rebind();
-            animator.Play("Base Layer.Slash2", 0, .34f);
-            animator.Update(0);
+            var idle = animator.runtimeAnimatorController.animationClips.Single(clip => clip.name == "Idle");
+            idle.SampleAnimation(rig, 0);
             // Keep the posed bones and original skinning so armor and weapon stay aligned.
             UnityEngine.Object.DestroyImmediate(animator);
             foreach (var renderer in rig.GetComponentsInChildren<Renderer>())
@@ -242,30 +210,12 @@ namespace ContractSlayers.Editor
             return Save(root);
         }
 
-        private static Mesh SaveMesh(Mesh mesh)
-        {
-            string path = Prefabs + mesh.name + ".asset";
-            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (existing == null)
-            {
-                AssetDatabase.CreateAsset(mesh, path);
-                return mesh;
-            }
-            EditorUtility.CopySerialized(mesh, existing);
-            UnityEngine.Object.DestroyImmediate(mesh);
-            return existing;
-        }
-
         private static GameObject AddModel(GameObject root, string name, Scene stage, Dictionary<string, Material> palette)
         {
             string path = Art + name + ".fbx";
             var importer = (ModelImporter)AssetImporter.GetAtPath(path);
             if (importer == null) throw new InvalidOperationException("Missing Crypt FBX: " + path);
-            if (importer.importAnimation)
-            {
-                importer.importAnimation = false;
-                importer.SaveAndReimport();
-            }
+            var clips = ImportSupportClips(importer, name);
             var instance = (GameObject)PrefabUtility.InstantiatePrefab(Load<GameObject>(path), stage);
             instance.transform.SetParent(root.transform, false);
             foreach (var renderer in instance.GetComponentsInChildren<Renderer>())
@@ -274,6 +224,7 @@ namespace ContractSlayers.Editor
                     string key = material.name.Replace("MAT_Crypt_", "");
                     return palette[key];
                 }).ToArray();
+            if (clips.Length > 0) BindSupportMotion(instance, name, clips);
             return instance;
         }
 

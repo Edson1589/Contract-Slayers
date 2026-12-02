@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -36,7 +35,7 @@ namespace ContractSlayers.Editor
             Configure(crypt.Sweep, 25, .70f, .25f, 1.75f); crypt.Sweep.Arc = 180;
             crypt.ExecutionLinkRecovery = 0;
             crypt.AshWarning = crypt.Overhead.Timing.Windup; crypt.AshDuration = 2.2f; crypt.AshDamage.Damage = 14;
-            AdaptExecutionerRig();
+            BindExecutionerStrips();
             var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
             try
             {
@@ -52,7 +51,7 @@ namespace ContractSlayers.Editor
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
             AssetDatabase.SaveAssets();
-            Debug.Log("Phase4B adapted: existing encounters, shared humanoid rig, seven techniques and four recipes. No scene, profile, runner or Play Mode used.");
+            Debug.Log("Phase4B adapted: existing encounters, seven techniques and four recipes. No scene, profile, runner or Play Mode used.");
         }
 
         private static void Configure(AttackDefinition attack, float damage, float windup, float active, float recovery)
@@ -61,18 +60,11 @@ namespace ContractSlayers.Editor
             attack.Timing.Windup = windup; attack.Timing.Active = active; attack.Timing.Recovery = recovery;
         }
 
-        internal static void AdaptExecutionerRig()
+        private static void BindExecutionerStrips()
         {
             var root = PrefabUtility.LoadPrefabContents(FinalBossSetup.ExecutionerPrefab);
             try
             {
-                var body = root.transform.Find("VisualRoot"); var model = body.Find("RiggedModel");
-                Require(model != null, "The inherited Guardian rig is required.");
-                foreach (var renderer in body.GetComponentsInChildren<MeshRenderer>(true)) renderer.enabled = false;
-                model.gameObject.SetActive(true);
-                foreach (var renderer in model.GetComponentsInChildren<SkinnedMeshRenderer>(true)) renderer.enabled = true;
-                var animator = model.GetComponent<Animator>(); animator.applyRootMotion = false;
-                TrialSetup.Set(root.GetComponent<BossVisuals>(), "animator", animator);
                 var visual = root.GetComponent<BossVisuals>();
                 var line = root.transform.Find("CryptStripWarning");
                 if (line == null) { line = UnityEngine.Object.Instantiate(root.transform.Find("AshWarning"), root.transform); line.name = "CryptStripWarning"; }
@@ -80,14 +72,6 @@ namespace ContractSlayers.Editor
                 if (surface == null) { surface = UnityEngine.Object.Instantiate(root.transform.Find("AshSurface"), root.transform); surface.name = "CryptStripSurface"; }
                 TrialSetup.Set(visual, "secondAshLine", line.GetComponent<LineRenderer>());
                 TrialSetup.Set(visual, "secondAshSurface", surface);
-                var axe = body.GetComponentsInChildren<Transform>(true).First(t => t.name == "ExecutionAxeHead");
-                var socket = model.GetComponentsInChildren<Transform>(true).First(t => t.name == "SwordSocket");
-                axe.SetParent(socket, false); axe.localRotation = Quaternion.identity;
-                // Imported socket coordinates are centimeters; preserve the original axe's meter-sized silhouette.
-                float socketScale = socket.lossyScale.x;
-                axe.localPosition = new Vector3(0, 1.15f, .1f) / socketScale;
-                axe.localScale = new Vector3(1.35f, .55f, .25f) / socketScale;
-                axe.GetComponent<Renderer>().enabled = true;
                 PrefabUtility.SaveAsPrefabAsset(root, FinalBossSetup.ExecutionerPrefab);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
