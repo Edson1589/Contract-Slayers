@@ -6,11 +6,6 @@ namespace ContractSlayers
     public sealed class BeastVisuals : MonoBehaviour
     {
         [SerializeField] private BossController boss;
-        [SerializeField] private Transform body;
-        [SerializeField] private Transform jaw;
-        [SerializeField] private Transform tail;
-        [SerializeField] private Transform[] legs;
-        [SerializeField] private Renderer eyes;
         [SerializeField] private LineRenderer warning;
         [SerializeField] private LineRenderer direction;
         [SerializeField] private AudioSource audioSource;
@@ -34,6 +29,10 @@ namespace ContractSlayers
         private float animationTime;
         private float blendFromTime;
         private float blendStarted;
+        private Vector3 lastPosition;
+        private float gaitDistance;
+        private bool sampledPosition;
+        private bool stalkLeft;
 
         internal HeathFangEffects Effects => effects;
 
@@ -46,28 +45,19 @@ namespace ContractSlayers
                     effects?.Stop();
                     warning.enabled = direction.enabled = false;
                     hadObject = false;
+                    sampledPosition = false;
                 }
                 return;
             }
             hadObject = true;
-            effects?.Bind(animator, tail);
+            effects?.Bind(animator);
             var state = boss.VisualState;
-            float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
-            float windup = Mathf.Clamp01(elapsed / boss.Attack.Timing.Windup);
-            float impact = Mathf.Clamp01((elapsed - boss.Attack.Timing.Windup) / boss.Attack.Timing.Active);
             if (animator != null) Animate(state);
-            else ApplyPose(state, boss.ActionPattern, windup, impact, elapsed);
             if (effects != null && effects.HasGroundTelegraphs)
                 warning.enabled = direction.enabled = false;
             else
                 DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, boss.Step);
             effects?.Draw(boss, state);
-            if (animator == null)
-            {
-                properties ??= new MaterialPropertyBlock();
-                properties.SetColor("_BaseColor", boss.Phase == 2 ? new Color(.64f, 1, .15f) : new Color(1, .8f, .25f));
-                eyes.SetPropertyBlock(properties);
-            }
             if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
             if (lastState != state || lastTick != boss.StartedTick)
             {
@@ -94,35 +84,82 @@ namespace ContractSlayers
         {
             if (state == BossState.Dead) return "Death";
             if (state == BossState.Staggered) return "Stagger";
-            if (state == BossState.BeastExhausted) return "Idle";
+            if (state == BossState.BeastExhausted) return "Exhausted";
             if (state == BossState.PhaseTransition) return "Phase";
             if (state == BossState.Approach) return "Walk";
             if (state == BossState.Preparation || state == BossState.Attacking || state == BossState.Recovery)
                 return pattern switch
                 {
-                    BossPattern.Bite or BossPattern.SavageRend => "Bite" + (step + 1),
-                    BossPattern.PredatorStalk => step == 0 ? "Walk" : "Leap",
-                    BossPattern.Thorns or BossPattern.QuillRain or BossPattern.TrappingRoots or BossPattern.PackCall => "Idle",
+                    BossPattern.Bite => "Bite" + (step + 1),
+                    BossPattern.SavageRend => "Rend" + (step + 1),
+                    BossPattern.PredatorStalk => step == 0 ? "Stalk" : "Leap",
                     _ => pattern.ToString()
                 };
             return "Idle";
+        }
+
+        public static float LeapAnimationTime(ActionTiming timing, float recovery, int ticks, float delta, float flightSeconds)
+        {
+            int launch = CombatRules.Ticks(Mathf.Max(0, timing.Windup - flightSeconds), delta);
+            int landing = CombatRules.Ticks(timing.Windup, delta);
+            if (ticks >= landing) return AttackAnimationTime(timing, recovery, ticks, delta);
+            if (ticks < launch) return .16f * Mathf.Clamp01((float)ticks / launch);
+            return Mathf.Lerp(.16f, .4f, BeastRules.MotionProgress(BossPattern.Leap, timing, ticks, delta, flightSeconds));
         }
 
         private void Animate(BossState state)
         {
             float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
             bool reset = lastAttempt != boss.Attempt;
-            if (reset) { previousHealth = boss.Health; hitTime = -10; animationState = 0; }
+            Vector3 movement = Vector3.ProjectOnPlane(transform.position - lastPosition, Vector3.up);
+            lastPosition = transform.position;
+            if (reset || !sampledPosition || movement.sqrMagnitude > 9)
+            {
+                previousHealth = boss.Health;
+                hitTime = -10;
+                animationState = 0;
+                gaitDistance = 0;
+                sampledPosition = true;
+                movement = Vector3.zero;
+            }
             if (boss.Health < previousHealth) hitTime = clock;
             previousHealth = boss.Health;
             string name = AnimationName(state, boss.Pattern, boss.Step);
-            float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
-            bool locomotion = boss.InSequence && boss.ActionPattern == BossPattern.PredatorStalk;
-            float time = locomotion ? Mathf.Repeat(elapsed * 2, 1) : boss.InSequence ? AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
-                boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 3) :
-                state == BossState.Staggered ? Mathf.Clamp01(elapsed / (boss.BeastCollisionStunned ? boss.Definition.Heath.CollisionStun : boss.Definition.PostureBreakDuration)) :
-                state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
-                Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed * boss.PursuitMoveMultiplier / 1.7f : 1 / 3f), 1);
+            float delta = boss.Runner.DeltaTime;
+            int ticks = boss.VisualElapsedTicks;
+            float elapsed = ticks * delta;
+            bool circling = name == "Stalk" && state == BossState.Preparation;
+            float time;
+            if (state == BossState.Approach || circling)
+            {
+                // Stride lengths match the planted-paw travel authored in Blender.
+                float side = Vector3.Dot(movement, transform.right);
+                if (circling && Mathf.Abs(side) > .002f) stalkLeft = side < 0;
+                if (circling) name = stalkLeft ? "StalkLeft" : "StalkRight";
+                gaitDistance += circling ? Mathf.Abs(side) / 1.12f : movement.magnitude / 1.90f;
+                gaitDistance = time = Mathf.Repeat(gaitDistance, 1);
+            }
+            else if (boss.InSequence)
+            {
+                time = boss.ActionPattern == BossPattern.Leap ?
+                    LeapAnimationTime(boss.Attack.Timing, boss.RecoverySeconds, ticks, delta, boss.Definition.LeapFlightSeconds) :
+                    AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds, ticks, delta);
+            }
+            else
+            {
+                if (state == BossState.Staggered && boss.BeastCollisionStunned) name = "Crash";
+                if (state == BossState.Idle && boss.Phase == 2) name = "FuryIdle";
+                time = name switch
+                {
+                    "Death" => Mathf.Clamp01(elapsed / 3),
+                    "Crash" => Mathf.Clamp01(elapsed / boss.Definition.Heath.CollisionStun),
+                    "Stagger" => Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration),
+                    "Phase" => Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration),
+                    "Exhausted" => Mathf.Repeat(elapsed / 1.5f, 1),
+                    "FuryIdle" => Mathf.Repeat(clock / 2.2f, 1),
+                    _ => Mathf.Repeat(clock / 3, 1)
+                };
+            }
             // A flinch may not hide a committed attack's warning or active pose.
             if ((state == BossState.Idle || state == BossState.Approach || state == BossState.Recovery) && clock - hitTime < .6f)
             { name = "Hit"; time = Mathf.Clamp01((clock - hitTime) / .6f); }
@@ -146,22 +183,6 @@ namespace ContractSlayers
             else animator.Play(animationState, 0, time);
             animator.Update(0);
             animationTime = time;
-        }
-
-        // Cosmetic poses and preview methods never move the authoritative root or confirm damage.
-        public void ApplyPose(BossState state, BossPattern pattern, float windup, float impact, float elapsed)
-        {
-            body.localPosition = new Vector3(0, state == BossState.Dead ? -0.4f : 0, 0);
-            body.localRotation = state == BossState.Dead ? Quaternion.Euler(0, 0, 80) : state == BossState.Staggered ? Quaternion.Euler(15, 0, 0) :
-                state == BossState.Preparation && pattern == BossPattern.Charge ? Quaternion.Euler(8 * windup, 0, 0) : Quaternion.identity;
-            jaw.localRotation = Quaternion.Euler(pattern == BossPattern.Bite && state == BossState.Preparation ? 35 * windup :
-                pattern == BossPattern.Bite && state == BossState.Attacking ? Mathf.Lerp(35, -5, impact) : 0, 0, 0);
-            tail.localRotation = pattern == BossPattern.Tail && state == BossState.Preparation ? Quaternion.Euler(45 * windup, -65 * windup, 0) :
-                pattern == BossPattern.Tail && state == BossState.Attacking ? Quaternion.Euler(20, Mathf.Lerp(-65, 100, impact), 0) : Quaternion.Euler(-10, 0, 0);
-            for (int i = 0; i < legs.Length; i++)
-                legs[i].localRotation = Quaternion.Euler(state == BossState.Attacking && pattern == BossPattern.Charge ?
-                    Mathf.Sin(elapsed * 28 + i * Mathf.PI) * 32 : state == BossState.Approach ? Mathf.Sin(elapsed * 12 + i * Mathf.PI) * 20 :
-                    state == BossState.Preparation && pattern == BossPattern.Leap ? -20 * windup : 0, 0, 0);
         }
 
         public void DrawWarning(BossState state, BossPattern pattern, Vector3 origin, Vector3 destination, Quaternion rotation, int step = 0)

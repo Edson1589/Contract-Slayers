@@ -69,7 +69,8 @@ namespace ContractSlayers
             rightEye = CreateMesh("Right eye glint", flowMaterial);
             opening = CreateMesh("Vulnerability accent", flowMaterial);
             tailRibbon = CreateTrail("Tail sweep");
-            pawRibbon = CreateTrail("Paw rake");
+            leftRake = CreateTrail("Left paw rake");
+            rightRake = CreateTrail("Right paw rake");
             leftWake = CreateTrail("Left charge wake");
             rightWake = CreateTrail("Right charge wake");
             attackTelegraph = CreateTelegraph("Heath attack telegraph");
@@ -118,7 +119,8 @@ namespace ContractSlayers
         private void StopMotion()
         {
             ClearTrail(tailRibbon);
-            ClearTrail(pawRibbon);
+            ClearTrail(leftRake);
+            ClearTrail(rightRake);
             ClearTrail(leftWake);
             ClearTrail(rightWake);
         }

@@ -120,8 +120,10 @@ namespace ContractSlayers.Editor
             Check(prefab.GetComponentsInChildren<MeleeHitbox>().Length == 3 && prefab.GetComponent<Rigidbody>().isKinematic &&
                 !prefab.GetComponent<Rigidbody>().useGravity && prefab.GetComponentsInChildren<Animator>().All(a => !a.applyRootMotion), "Authority owns movement; hitboxes never add contact damage.");
             var visuals = new SerializedObject(prefab.GetComponent<BeastVisuals>());
-            Check(visuals.FindProperty("legs").arraySize == 4, "Quadruped must have four poseable legs.");
-            foreach (string field in new[] { "boss", "body", "jaw", "tail", "eyes", "warning", "direction", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue", "effects" })
+            var skin = prefab.GetComponentInChildren<SkinnedMeshRenderer>();
+            Check(skin != null && new[] { "ForeLPaw", "ForeRPaw", "HindLPaw", "HindRPaw" }
+                .All(name => skin.bones.Any(bone => bone != null && bone.name == name)), "Quadruped must have four skinned legs.");
+            foreach (string field in new[] { "boss", "animator", "warning", "direction", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue", "effects" })
                 Check(visuals.FindProperty(field).objectReferenceValue != null, "Missing visual reference: " + field);
             var combat = new SerializedObject(prefab.GetComponent<BossController>());
             Check(combat.FindProperty("terrainHitbox").objectReferenceValue is MeleeHitbox terrain && terrain.Team == CombatTeam.Enemies,
@@ -137,7 +139,9 @@ namespace ContractSlayers.Editor
             foreach (var model in new[] { data.Heath.ThornModel, data.Heath.QuillModel, data.Heath.RootModel })
                 Check(model != null && model.GetComponentInChildren<MeshFilter>().sharedMesh.vertexCount > 0 &&
                     model.GetComponentInChildren<Animator>() == null, "Blender placeholders are linked and have static mesh geometry.");
-            Check(prefab.GetComponentsInChildren<MeshFilter>().All(f => f.sharedMesh != null && AssetDatabase.Contains(f.sharedMesh)), "Low-poly meshes must persist as assets.");
+            Check(AssetDatabase.GetAssetPath(skin.sharedMesh) == BeastAnimationSetup.ModelPath &&
+                prefab.GetComponentsInChildren<MeshFilter>().All(f => f.sharedMesh != null && AssetDatabase.Contains(f.sharedMesh)),
+                "The imported skinned mesh and other visible meshes must persist as assets.");
             for (int difficulty = 0; difficulty < 1; difficulty++)
             {
                 var contract = AssetDatabase.LoadAssetAtPath<ContractDefinition>("Assets/09_Data/Contracts/" + CampaignRules.ContractId(2, difficulty) + ".asset");

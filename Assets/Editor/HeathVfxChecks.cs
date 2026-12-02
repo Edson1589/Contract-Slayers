@@ -71,6 +71,10 @@ namespace ContractSlayers.Editor
                 HeathFangEffects.QuillPosition(shot, 100, 4, out _) == (shot.Center + shot.Launch) * .5f + Vector3.up * 4 &&
                 HeathFangEffects.QuillPosition(shot, 120, 4, out var land) == shot.Center && launch.y > 0 && land.y < 0,
                 "Quill head and ribbon must follow the replicated arc to its actual landing tick.");
+            var spineOffset = new Vector3(.2f, .45f, .85f);
+            Require(HeathFangEffects.QuillPosition(shot, 80, 4, out _, spineOffset) == shot.Launch + spineOffset &&
+                HeathFangEffects.QuillPosition(shot, 120, 4, out _, spineOffset) == shot.Center,
+                "The shoulder launch socket must leave the replicated landing point intact.");
             int stamp = int.MinValue;
             Require(HeathFangEffects.AcceptStamp(120, ref stamp) && !HeathFangEffects.AcceptStamp(120, ref stamp) &&
                 !HeathFangEffects.AcceptStamp(119, ref stamp) && HeathFangEffects.AcceptStamp(121, ref stamp),

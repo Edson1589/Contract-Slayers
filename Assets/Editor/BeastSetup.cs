@@ -17,7 +17,6 @@ namespace ContractSlayers.Editor
         public const string PrefabPath = "Assets/02_Prefabs/Bosses/HeathFang.prefab";
         public const string DataPath = "Assets/09_Data/Bosses/HeathFangCombat.asset";
         public const string BossPath = "Assets/09_Data/Bosses/HeathFang.asset";
-        private const string ArtPath = "Assets/05_Art/Characters/HeathFang";
 
         [MenuItem("Contract Slayers/Adapt v0.2 Phase 4A Data")]
         public static void AdaptPhase4A()
@@ -54,7 +53,6 @@ namespace ContractSlayers.Editor
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Heath setup is edit-mode only.");
             var previous = SceneManager.GetActiveScene();
-            Directory.CreateDirectory(ArtPath);
             AssetDatabase.Refresh();
             var boss = AssetDatabase.LoadAssetAtPath<BossDefinition>(BossPath);
             if (boss == null)
@@ -74,6 +72,7 @@ namespace ContractSlayers.Editor
                 var staging = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 try { SceneManager.SetActiveScene(staging); CreateBeast(combat); }
                 finally { EditorSceneManager.CloseScene(staging, true); SceneManager.SetActiveScene(previous); }
+                BeastAnimationSetup.Apply();
             }
             CreateArena();
             for (int difficulty = 0; difficulty < 1; difficulty++)
@@ -99,27 +98,6 @@ namespace ContractSlayers.Editor
         {
             var child = new GameObject(name).transform; child.SetParent(parent, false); child.localPosition = position; return child;
         }
-        private static Mesh Shape(string name, bool cone)
-        {
-            string path = ArtPath + "/" + name + ".asset";
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (mesh != null) return mesh;
-            var shape = cone ? ShapeGenerator.GenerateCone(PivotLocation.Center, .5f, 1, 6) : ShapeGenerator.GenerateIcosahedron(PivotLocation.Center, .5f, 1);
-            try
-            {
-                foreach (var face in shape.faces) face.smoothingGroup = 0;
-                shape.ToMesh(); shape.Refresh();
-                mesh = UnityEngine.Object.Instantiate(shape.GetComponent<MeshFilter>().sharedMesh); mesh.name = name;
-                AssetDatabase.CreateAsset(mesh, path); return mesh;
-            }
-            finally { UnityEngine.Object.DestroyImmediate(shape.gameObject); }
-        }
-        private static Transform Part(string name, Transform parent, Vector3 position, Vector3 scale, Mesh mesh, Material material)
-        {
-            var part = Child(name, parent, position); part.localScale = scale; part.gameObject.layer = 2;
-            part.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh; part.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
-            return part;
-        }
         private static LineRenderer Line(string name, Transform parent)
         {
             var line = Child(name, parent, Vector3.zero).gameObject.AddComponent<LineRenderer>();
@@ -132,11 +110,6 @@ namespace ContractSlayers.Editor
         }
         private static void CreateBeast(BossCombatDefinition data)
         {
-            var fur = Mat("Assets/03_Materials/Bosses/AshIron.mat");
-            var mane = Mat("Assets/03_Materials/MVP/PracticeLeather.mat");
-            var bone = Mat("Assets/03_Materials/MVP/MutedGold.mat");
-            var glow = Mat("Assets/03_Materials/Bosses/AshEmber.mat");
-            Mesh ico = Shape("LowPolyMass", false), cone = Shape("LowPolyFang", true);
             var root = new GameObject("HeathFang") { layer = 2 };
             try
             {
@@ -145,50 +118,15 @@ namespace ContractSlayers.Editor
                 capsule.radius = data.BodyRadius; capsule.height = 2 * (data.BodyRadius + data.BodyHalfLength);
                 var rigidbody = root.AddComponent<Rigidbody>(); rigidbody.isKinematic = true; rigidbody.useGravity = false;
                 var body = Child("VisualRoot", root.transform, Vector3.zero);
-                Part("Ribcage", body, new Vector3(0, 1.35f, -.1f), new Vector3(2.1f, 1.9f, 3.5f), ico, fur);
-                Part("Shoulders", body, new Vector3(0, 1.6f, .65f), new Vector3(2.3f, 2.2f, 2.2f), ico, mane);
-                Part("Hindquarters", body, new Vector3(0, 1.2f, -1.25f), new Vector3(1.8f, 1.7f, 1.7f), ico, fur);
-                Part("Head", body, new Vector3(0, 1.75f, 1.35f), new Vector3(1.4f, 1.25f, 1.55f), ico, fur);
-                Part("Muzzle", body, new Vector3(0, 1.5f, 2.05f), new Vector3(1.15f, .7f, 1.25f), ico, fur);
-                Part("Nose", body, new Vector3(0, 1.55f, 2.62f), new Vector3(.7f, .4f, .2f), ico, mane);
-                var jaw = Child("JawPivot", body, new Vector3(0, 1.15f, 1.5f));
-                Part("LowerJaw", jaw, new Vector3(0, 0, .65f), new Vector3(1.05f, .4f, 1.5f), ico, mane);
-                var eyes = Part("Eyes", body, new Vector3(0, 1.92f, 1.95f), new Vector3(1.05f, .15f, .18f), ico, glow);
-                foreach (int side in new[] { -1, 1 })
-                {
-                    var ear = Part("Ear" + side, body, new Vector3(side * .5f, 2.45f, 1.15f), new Vector3(.45f, .9f, .5f), cone, mane);
-                    ear.localRotation = Quaternion.Euler(0, 0, side * -25);
-                    var fang = Part("Fang" + side, jaw, new Vector3(side * .54f, .35f, .9f), new Vector3(.3f, 1.1f, .3f), cone, bone);
-                    fang.localRotation = Quaternion.Euler(-18, 0, side * -15);
-                }
-                for (int i = 0; i < 5; i++)
-                    Part("ManeSpine" + i, body, new Vector3(0, 2.35f - i * .12f, .7f - i * .48f), new Vector3(.4f, .8f, .5f), cone, mane);
-                var legs = new Transform[4];
-                for (int i = 0; i < 4; i++)
-                {
-                    var leg = Child("LegPivot" + i, body, new Vector3(i % 2 == 0 ? -.75f : .75f, 1.1f, i < 2 ? .85f : -1.15f)); legs[i] = leg;
-                    Part("Shin", leg, new Vector3(0, -.35f, 0), new Vector3(.65f, 1.1f, .7f), ico, fur);
-                    Part("Paw", leg, new Vector3(0, -.95f, .15f), new Vector3(.65f, .35f, .85f), ico, mane);
-                    for (int claw = -1; claw <= 1; claw++)
-                    {
-                        var toe = Part("Claw" + claw, leg, new Vector3(claw * .18f, -.95f, .55f), new Vector3(.12f, .4f, .12f), cone, bone);
-                        toe.localRotation = Quaternion.Euler(90, 0, 0);
-                    }
-                }
-                var tail = Child("TailPivot", body, new Vector3(0, 1.5f, -1.65f));
-                Part("Tail", tail, new Vector3(0, 0, -.9f), new Vector3(.42f, .42f, 2.1f), ico, mane);
-                Part("TailTip", tail, new Vector3(0, 0, -1.9f), new Vector3(.65f, .65f, .8f), ico, fur);
                 var hitbox = root.AddComponent<MeleeHitbox>(); Enemy(hitbox);
                 var secondary = Child("SecondaryDamageOrigin", root.transform, Vector3.zero).gameObject.AddComponent<MeleeHitbox>(); Enemy(secondary);
                 var controller = root.AddComponent<BossController>();
                 TrialSetup.Set(controller, "definition", data); TrialSetup.Set(controller, "hitbox", hitbox); TrialSetup.Set(controller, "ashHitbox", secondary);
                 TrialSetup.Set(controller, "lockPoint", Child("LockPoint", body, new Vector3(0, 1.8f, .5f)));
                 var visuals = root.AddComponent<BeastVisuals>();
-                TrialSetup.Set(visuals, "boss", controller); TrialSetup.Set(visuals, "body", body); TrialSetup.Set(visuals, "jaw", jaw); TrialSetup.Set(visuals, "tail", tail);
-                TrialSetup.Set(visuals, "eyes", eyes.GetComponent<Renderer>()); TrialSetup.Set(visuals, "warning", Line("AttackBoundary", root.transform));
+                TrialSetup.Set(visuals, "boss", controller);
+                TrialSetup.Set(visuals, "warning", Line("AttackBoundary", root.transform));
                 TrialSetup.Set(visuals, "direction", Line("ChargeArrow", root.transform));
-                var fields = new SerializedObject(visuals); var array = fields.FindProperty("legs"); array.arraySize = legs.Length;
-                for (int i = 0; i < legs.Length; i++) array.GetArrayElementAtIndex(i).objectReferenceValue = legs[i]; fields.ApplyModifiedPropertiesWithoutUndo();
                 var audio = root.AddComponent<AudioSource>(); audio.playOnAwake = false; audio.volume = .3f; audio.spatialBlend = .4f; audio.maxDistance = 45;
                 TrialSetup.Set(visuals, "audioSource", audio);
                 string folder = "Assets/06_Audio/SFX/AshGuardian/";

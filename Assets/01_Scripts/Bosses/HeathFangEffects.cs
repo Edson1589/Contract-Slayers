@@ -20,8 +20,8 @@ namespace ContractSlayers
         private static readonly Color Gold = new Color(1.12f, .63f, .21f);
 
         private MeshSlot mantle, rump, mantleVeil, chargeVeil, leftEye, rightEye, opening;
-        private TrailRenderer tailRibbon, pawRibbon, leftWake, rightWake;
-        private Anchor shoulders, haunch, muzzle, eyeL, eyeR, tailTip, leftPaw, rightPaw;
+        private TrailRenderer tailRibbon, leftRake, rightRake, leftWake, rightWake;
+        private Transform shoulders, haunch, muzzle, eyeL, eyeR, tailTip, leftPaw, rightPaw;
         private int attempt = -1;
         private int strikeTick = int.MinValue, leapTick = int.MinValue, statusTick = int.MinValue, phaseBurstTick = int.MinValue;
         private int launchTick = int.MinValue;
@@ -39,50 +39,20 @@ namespace ContractSlayers
             if (IsConfigured) Warm();
         }
 
-        internal void Bind(Animator animator, Transform fallbackTail)
+        internal void Bind(Animator animator)
         {
-            if (bound) return;
+            if (bound || animator == null) return;
             bound = true;
-            var skin = animator != null ? animator.GetComponentInChildren<SkinnedMeshRenderer>() : null;
-            var bones = skin != null ? skin.bones : System.Array.Empty<Transform>();
-            Transform root = transform.parent;
-            var chest = Bone(bones, "Chest", root);
-            var body = Bone(bones, "Body", root);
-            var head = Bone(bones, "Head", root);
-            shoulders = new Anchor(root, chest, new Vector3(.13f, 2.58f, .28f));
-            haunch = new Anchor(root, body, new Vector3(-.15f, 2.05f, -.76f));
-            muzzle = new Anchor(root, Bone(bones, "Jaw", head), new Vector3(.40f, 1.99f, 2.45f));
-            eyeL = new Anchor(root, head, new Vector3(.414f, 1.761f, 2.091f),
-                Quaternion.LookRotation(new Vector3(.51f, -.30f, .79f)) * Quaternion.Euler(0, 0, -19));
-            eyeR = new Anchor(root, head, new Vector3(.058f, 1.779f, 2.049f),
-                Quaternion.LookRotation(new Vector3(-.89f, -.32f, .27f)) * Quaternion.Euler(0, 0, 17));
-            tailTip = new Anchor(root, Bone(bones, "Tail3", fallbackTail), new Vector3(-1.07f, 1.21f, -2.53f));
-            leftPaw = new Anchor(root, Bone(bones, "FrontLPaw", root), new Vector3(1.18f, .30f, 1.76f));
-            rightPaw = new Anchor(root, Bone(bones, "FrontRPaw", root), new Vector3(-.39f, .30f, 1.77f));
-        }
-
-        private static Transform Bone(Transform[] bones, string name, Transform fallback)
-        {
-            foreach (var bone in bones)
-                if (bone != null && bone.name == name) return bone;
-            return fallback;
-        }
-
-        private readonly struct Anchor
-        {
-            private readonly Transform bone;
-            private readonly Vector3 offset;
-            private readonly Quaternion rotation;
-
-            internal Anchor(Transform root, Transform bone, Vector3 position, Quaternion? facing = null)
-            {
-                this.bone = bone != null ? bone : root;
-                offset = this.bone.InverseTransformPoint(root.TransformPoint(position));
-                rotation = Quaternion.Inverse(this.bone.rotation) * root.rotation * (facing ?? Quaternion.identity);
-            }
-
-            internal Vector3 Position => bone.TransformPoint(offset);
-            internal Quaternion Rotation => bone.rotation * rotation;
+            var rig = animator.GetComponentsInChildren<Transform>(true);
+            Transform Socket(string name) => System.Array.Find(rig, item => item.name == name) ?? animator.transform;
+            shoulders = Socket("FX_Mantle");
+            haunch = Socket("FX_Haunch");
+            muzzle = Socket("FX_Muzzle");
+            eyeL = Socket("FX_EyeL");
+            eyeR = Socket("FX_EyeR");
+            tailTip = Socket("FX_TailTip");
+            leftPaw = Socket("FX_PawL");
+            rightPaw = Socket("FX_PawR");
         }
 
         internal void Draw(BossController boss, BossState state)
@@ -148,19 +118,19 @@ namespace ContractSlayers
             if (crest > .01f)
             {
                 Vector3 scale = new Vector3(1, Mathf.Lerp(.42f, 1.12f, crest), 1);
-                PaintBark(mantle, mantleQuills, shoulders.Position, shoulders.Rotation, scale, crest * 1.16f,
+                PaintBark(mantle, mantleQuills, shoulders.position, shoulders.rotation, scale, crest * 1.16f,
                     dead ? growth : 1, bodyColor, weak ? .11f : .38f + crest * .42f, flow);
-                PaintBark(rump, mantleQuills, haunch.Position, haunch.Rotation, scale * .72f, crest * 1.11f,
+                PaintBark(rump, mantleQuills, haunch.position, haunch.rotation, scale * .72f, crest * 1.11f,
                     dead ? growth : 1, bodyColor, weak ? .08f : .30f + crest * .34f, flow + .72f);
             }
             mantleVeil.Renderer.enabled = aura;
             if (aura)
-                PaintFlow(mantleVeil, briarVeil, shoulders.Position - Vector3.up * .39f, shoulders.Rotation,
+                PaintFlow(mantleVeil, briarVeil, shoulders.position - Vector3.up * .39f, shoulders.rotation,
                     new Vector3(1.48f, 1.26f, 1.56f), Surface.Aura, Jade, Lime, growth * .43f, .5f, flow);
             chargeVeil.Renderer.enabled = chargePower > .04f;
             if (chargeVeil.Renderer.enabled)
             {
-                Vector3 origin = pattern == BossPattern.PackCall ? muzzle.Position - Vector3.up * .20f : shoulders.Position - Vector3.up * .27f;
+                Vector3 origin = pattern == BossPattern.PackCall ? muzzle.position - Vector3.up * .20f : shoulders.position - Vector3.up * .27f;
                 var scale = Vector3.one * Mathf.Lerp(.45f, 1.08f, chargePower);
                 PaintFlow(chargeVeil, briarVeil, origin, Quaternion.Euler(0, flow * 38, 0), scale,
                     Surface.Aura, Jade, Ivory, chargePower * .72f, .5f, flow + .5f);
@@ -171,8 +141,8 @@ namespace ContractSlayers
             {
                 Vector3 scale = Vector3.one * Mathf.Lerp(.105f, .17f, glint);
                 Color pupil = Color.Lerp(Lime, Ivory, .26f);
-                PaintFlow(leftEye, eyeGlint, eyeL.Position, eyeL.Rotation, scale, Surface.Eye, bodyColor, pupil, glint, 0, flow);
-                PaintFlow(rightEye, eyeGlint, eyeR.Position, eyeR.Rotation, scale, Surface.Eye, bodyColor, pupil, glint, 0, flow);
+                PaintFlow(leftEye, eyeGlint, eyeL.position, eyeL.rotation, scale, Surface.Eye, bodyColor, pupil, glint, 0, flow);
+                PaintFlow(rightEye, eyeGlint, eyeR.position, eyeR.rotation, scale, Surface.Eye, bodyColor, pupil, glint, 0, flow);
             }
             opening.Renderer.enabled = weak;
             if (weak)
@@ -210,12 +180,12 @@ namespace ContractSlayers
                 else if (state == BossState.Staggered)
                 {
                     Ring(center, 2.55f, .48f, Gold, Ivory, .83f);
-                    Spray(sparks, shoulders.Position, Vector3.up * 1.4f, Ivory, .103f, .47f, 13);
+                    Spray(sparks, shoulders.position, Vector3.up * 1.4f, Ivory, .103f, .47f, 13);
                 }
                 else if (state == BossState.BeastExhausted)
                 {
                     Ring(center, 1.9f, .78f, Moss, Pale, .52f);
-                    Spray(leaves, shoulders.Position, Vector3.down * .35f, Pale, .13f, .76f, 8);
+                    Spray(leaves, shoulders.position, Vector3.down * .35f, Pale, .13f, .76f, 8);
                 }
                 else
                 {
@@ -229,7 +199,7 @@ namespace ContractSlayers
             {
                 showDeath = false;
                 Ring(center, 2.4f, .65f, Moss, Pale, .61f);
-                Spray(leaves, shoulders.Position, Vector3.up * .34f, Pale, .16f, .81f, 10);
+                Spray(leaves, shoulders.position, Vector3.up * .34f, Pale, .16f, .81f, 10);
             }
         }
 
@@ -242,19 +212,20 @@ namespace ContractSlayers
             bool second = boss.Step > 0;
             bool claw = pattern == BossPattern.SavageRend || pattern == BossPattern.Bite && boss.Step == 2;
             bool alternate = boss.Step == 1;
-            bool cutReady = active && (claw || pattern == BossPattern.Tail);
+            bool bothPaws = pattern == BossPattern.SavageRend && boss.Step == 2;
             if (ribbonTick != boss.StartedTick)
             {
                 StopMotion();
                 ribbonTick = boss.StartedTick;
             }
             Color passColor = second ? Lime : Jade;
-            DriveTrail(tailRibbon, cutReady && pattern == BossPattern.Tail, tailTip.Position,
+            DriveTrail(tailRibbon, active && pattern == BossPattern.Tail, tailTip.position,
                 boss.Phase == 2 ? Color.Lerp(Pale, Lime, .51f) : Pale, .34f);
-            DriveTrail(pawRibbon, cutReady && claw, alternate ? rightPaw.Position : leftPaw.Position, Ivory, .27f);
+            DriveTrail(leftRake, active && claw && !alternate, leftPaw.position, Ivory, .27f);
+            DriveTrail(rightRake, active && claw && (alternate || bothPaws), rightPaw.position, Ivory, .27f);
             Vector3 spread = boss.transform.right * .77f;
-            DriveTrail(leftWake, running, shoulders.Position - spread - Vector3.up * .62f, passColor, second ? .47f : .30f);
-            DriveTrail(rightWake, running, shoulders.Position + spread - Vector3.up * .62f, passColor, second ? .35f : .23f);
+            DriveTrail(leftWake, running, shoulders.position - spread - Vector3.up * .62f, passColor, second ? .47f : .30f);
+            DriveTrail(rightWake, running, shoulders.position + spread - Vector3.up * .62f, passColor, second ? .35f : .23f);
 
             if (pattern == BossPattern.Leap && flight > 0 && flight < 1 && AcceptStamp(boss.StartedTick, ref leapTick))
             {
@@ -275,14 +246,14 @@ namespace ContractSlayers
                     Spray(dust, ground - forward * .65f, -forward * 1.9f + Vector3.up * .4f, Soil, second ? .88f : .59f, .48f, 3);
                     Spray(scree, ground, -forward * 2.2f + Vector3.up, Soil, .13f, .40f, 2);
                 }
-                Vector3 point = flight > 0 && flight < 1 ? haunch.Position - Vector3.up * .5f : ground;
+                Vector3 point = flight > 0 && flight < 1 ? haunch.position - Vector3.up * .5f : ground;
                 Spray(leaves, point, -boss.transform.forward * (running ? 3 : 1.15f) + Vector3.up * .7f,
                     running ? passColor : Moss, running ? .17f : .10f, .46f, running ? 3 : 1);
             }
             else if (boss.Phase == 2 && state is not (BossState.Staggered or BossState.BeastExhausted or BossState.PhaseTransition))
             {
-                Spray(sparks, shoulders.Position + Jitter() * .40f, Vector3.up * .65f, Jade, .087f, .58f, 1);
-                Spray(leaves, haunch.Position, Vector3.down * .35f, Moss, .11f, .68f, 1);
+                Spray(sparks, shoulders.position + Jitter() * .40f, Vector3.up * .65f, Jade, .087f, .58f, 1);
+                Spray(leaves, haunch.position, Vector3.down * .35f, Moss, .11f, .68f, 1);
             }
             nextStride = Time.time + (Reduced ? .21f : running ? .064f : .12f);
         }
@@ -302,21 +273,29 @@ namespace ContractSlayers
                     GroundSpray(boss.MotionDestination, boss.Phase == 2 ? 16 : 12, 3.85f, energy);
                     break;
                 case BossPattern.PackCall:
-                    Quaternion facing = boss.MotionRotation * Quaternion.Euler(86, 0, 0);
-                    PlaceBurst(wake, flowMaterial, muzzle.Position, facing, Vector3.one * 2.15f, .59f, Surface.Wave, Jade, Lime, .85f, forward * 2.4f);
-                    PlaceBurst(wake, flowMaterial, muzzle.Position, facing, Vector3.one * 1.48f, .46f, Surface.Wave, Moss, Ivory, .60f, forward * 1.55f);
+                    Quaternion facing = muzzle.rotation * Quaternion.Euler(86, 0, 0);
+                    Vector3 howl = muzzle.forward;
+                    PlaceBurst(wake, flowMaterial, muzzle.position, facing, Vector3.one * 2.15f, .59f, Surface.Wave, Jade, Lime, .85f, howl * 2.4f);
+                    PlaceBurst(wake, flowMaterial, muzzle.position, facing, Vector3.one * 1.48f, .46f, Surface.Wave, Moss, Ivory, .60f, howl * 1.55f);
                     Ring(center, 3.35f, .63f, Jade, Pale, .49f);
-                    Spray(sparks, muzzle.Position, forward * 2.7f + Vector3.up * .46f, energy, .10f, .54f, 12);
+                    Spray(sparks, muzzle.position, howl * 2.7f + Vector3.up * .46f, energy, .10f, .54f, 12);
+                    break;
+                case BossPattern.Thorns:
+                case BossPattern.TrappingRoots:
+                    Vector3 cast = pattern == BossPattern.Thorns ? leftPaw.position :
+                        (leftPaw.position + rightPaw.position) * .5f;
+                    Spray(leaves, cast, forward * 1.4f + Vector3.up * .7f, energy, .13f, .46f, 8);
                     break;
                 case BossPattern.SavageRend:
                 case BossPattern.Bite:
                     var paw = alternate ? rightPaw : leftPaw;
-                    Vector3 point = claw ? Vector3.Lerp(paw.Position, center + forward + Vector3.up, .53f) : muzzle.Position;
                     bool end = pattern == BossPattern.SavageRend && boss.Step == 2;
+                    Vector3 point = end ? (leftPaw.position + rightPaw.position) * .5f :
+                        claw ? paw.position : muzzle.position;
                     Quaternion twist = boss.MotionRotation * Quaternion.Euler(claw ? -15 : -3, 0, alternate ? -19 : 21);
                     float reach = claw ? (end ? 2.08f : 1.75f) : 1.18f;
                     Color cut = claw ? energy : boss.Phase == 2 ? Color.Lerp(Pale, Lime, .33f) : Pale;
-                    PlaceBurst(rake, flowMaterial, point - forward * .6f, twist,
+                    PlaceBurst(rake, flowMaterial, point - forward * .18f, twist,
                         new Vector3((alternate ? -1 : 1) * reach, reach, reach), end ? .36f : .26f,
                         Surface.Cut, cut, Ivory, end ? 1 : .9f);
                     Spray(sparks, point, forward * 2.1f, Ivory, .073f, .24f, claw ? 6 : 4);
@@ -328,7 +307,7 @@ namespace ContractSlayers
                     }
                     break;
                 case BossPattern.Tail:
-                    Vector3 tip = tailTip.Position;
+                    Vector3 tip = tailTip.position;
                     tip.y = center.y;
                     Spray(dust, tip + Vector3.up * .19f, -forward, Soil, .55f, .43f, 6);
                     Spray(leaves, tip + Vector3.up * .31f, -forward + Vector3.up * .75f, Moss, .15f, .48f, 7);

@@ -13,7 +13,8 @@ namespace ContractSlayers
             internal HeathHazard Hazard;
             internal MeshSlot Telegraph, Silhouette, Crack;
             internal TrailRenderer Trail;
-            internal bool Used, Seen, Impact;
+            internal bool Used, Seen, Impact, Launched;
+            internal Vector3 LaunchOffset;
         }
 
         private void WarmHazards()
@@ -39,7 +40,8 @@ namespace ContractSlayers
 
         private static void HideHazard(HazardSlot slot)
         {
-            slot.Used = slot.Seen = slot.Impact = false;
+            slot.Used = slot.Seen = slot.Impact = slot.Launched = false;
+            slot.LaunchOffset = Vector3.zero;
             slot.Telegraph.Renderer.enabled = slot.Silhouette.Renderer.enabled = slot.Crack.Renderer.enabled = false;
             ClearTrail(slot.Trail);
         }
@@ -47,11 +49,13 @@ namespace ContractSlayers
         public static bool SameHazard(HeathHazard first, HeathHazard second) =>
             first.Kind == second.Kind && first.ImpactTick == second.ImpactTick && first.Center.Equals(second.Center);
 
-        public static Vector3 QuillPosition(HeathHazard hazard, float tick, float height, out Vector3 direction)
+        public static Vector3 QuillPosition(HeathHazard hazard, float tick, float height, out Vector3 direction,
+            Vector3 cosmeticOffset = default)
         {
             float progress = Mathf.Clamp01((tick - hazard.LaunchTick) / Mathf.Max(1, hazard.ImpactTick - hazard.LaunchTick));
-            direction = hazard.Center - hazard.Launch + Vector3.up * (4 * height * (1 - 2 * progress));
-            return Vector3.Lerp(hazard.Launch, hazard.Center, progress) + Vector3.up * (4 * progress * (1 - progress) * height);
+            Vector3 launch = hazard.Launch + cosmeticOffset;
+            direction = hazard.Center - launch + Vector3.up * (4 * height * (1 - 2 * progress));
+            return Vector3.Lerp(launch, hazard.Center, progress) + Vector3.up * (4 * progress * (1 - progress) * height);
         }
 
         private void DrawHazards(BossController boss, float tick, Color energy)
@@ -118,11 +122,17 @@ namespace ContractSlayers
             slot.Silhouette.Renderer.enabled = flying || age >= 0;
             if (projectile)
             {
-                Vector3 point = QuillPosition(hazard, tick, height, out var velocity);
+                if (flying && !slot.Launched)
+                {
+                    slot.Launched = true;
+                    if ((tick - hazard.LaunchTick) * delta < .20f)
+                        slot.LaunchOffset = shoulders.position - hazard.Launch;
+                }
+                Vector3 point = QuillPosition(hazard, tick, height, out var velocity, slot.LaunchOffset);
                 Quaternion heading = velocity.sqrMagnitude > .001f ? Quaternion.LookRotation(velocity) : facing;
                 DriveTrail(slot.Trail, flying, point - heading * Vector3.forward * .18f, energy, .23f);
                 if (flying && (tick - hazard.LaunchTick) * delta < .20f && AcceptStamp(hazard.LaunchTick, ref launchTick))
-                    Spray(sparks, shoulders.Position, Vector3.up * 3.2f, Ivory, .10f, .38f, 13);
+                    Spray(sparks, shoulders.position, Vector3.up * 3.2f, Ivory, .10f, .38f, 13);
                 if (slot.Silhouette.Renderer.enabled)
                 {
                     if (slot.Silhouette.Renderer.sharedMaterial != barkMaterial) slot.Silhouette.Renderer.sharedMaterial = barkMaterial;

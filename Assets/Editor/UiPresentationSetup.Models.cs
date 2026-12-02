@@ -44,6 +44,7 @@ namespace ContractSlayers.Editor
         }
 
         internal static void BakeCryptPreview() => BakeModel("Bosses/CryptExecutioner", null);
+        internal static void BakeHeathPreview() => BakeModel("Bosses/HeathFang", null);
 
         private static GameObject BakeModel(string path, GameObject amulet)
         {
