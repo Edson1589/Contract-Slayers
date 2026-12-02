@@ -116,6 +116,13 @@ namespace ContractSlayers
                 float size = Mathf.Lerp(1.1f, ultimate ? 3.35f : 2.05f, charge);
                 Energy(attackCharge, Ground + Vector3.up * .046f, facing * Quaternion.Euler(0, clock * 18, 0),
                     Vector3.one * size, Garnet, Gold, (ultimate ? .58f : .29f) * (1 - (active ? swing * .7f : 0)), .72f);
+                if (!active && !ultimate)
+                {
+                    var hand = action == BossPattern.RuinFracture ? leftFist : rightFist;
+                    weaponCut.Filter.sharedMesh = rig.helix;
+                    Energy(weaponCut, hand.position, hand.rotation, Vector3.one * (.24f + .35f * charge),
+                        Garnet, Crimson, .48f * charge, 1.75f);
+                }
                 return;
             }
 
@@ -142,7 +149,7 @@ namespace ContractSlayers
                 GroundMark(attackMark, origin, facing, new Vector3(radius, 1, radius), attack.Arc, 0, 0, 0,
                     cue, active ? .73f : .84f, charge, active, 0);
                 Arc(attackBoundary, origin, facing, radius, attack.Arc, attack.Arc < 360, cue);
-                DrawPhysicalCut(action, origin, facing, radius, active, swing, charge, attack.Parryable);
+                DrawPhysicalCut(action, facing, active, swing, charge, attack.Parryable);
             }
 
             int strikeTick = boss.StartedTick + contact;
@@ -162,16 +169,19 @@ namespace ContractSlayers
             Arc(innerBoundary, point, rotation * Quaternion.Euler(0, 180, 0), radius, arc, false, Opacity(cue, opacity), true);
         }
 
-        private void DrawPhysicalCut(BossPattern action, Vector3 origin, Quaternion facing, float radius, bool active, float swing,
+        private void DrawPhysicalCut(BossPattern action, Quaternion facing, bool active, float swing,
             float charge, bool parryable)
         {
             bool sweep = action == BossPattern.Sweep;
-            float height = sweep ? Mathf.Clamp(rightFist.position.y - Ground.y, .8f, 2.75f) : 1.13f;
-            Quaternion rotation = sweep ? facing * Quaternion.Euler(0, Mathf.Lerp(-72, 68, swing), -12) :
-                facing * Quaternion.Euler(65, boss.Step == 0 ? -15 : 15, 0);
-            float size = sweep ? radius * .91f : Mathf.Min(2.7f, radius * .63f);
+            bool offhand = action == BossPattern.Punch && boss.Step > 0;
+            var hand = offhand ? leftFist : rightFist;
+            var other = offhand ? rightFist : leftFist;
+            Quaternion rotation = sweep ? facing * Quaternion.Euler(0, Mathf.Lerp(-56, 54, swing), -12) :
+                facing * Quaternion.Euler(65, offhand ? -15 : 15, 0);
+            float size = sweep ? 1.36f : 1.07f;
             Color hue = parryable && !active ? WarningParry : phase == 3 ? Magenta : Crimson;
-            Vector3 center = origin + Vector3.up * height;
+            Vector3 center = hand.position;
+            weaponCut.Filter.sharedMesh = rig.crescent;
             if (active)
             {
                 Energy(weaponCut, center, rotation, new Vector3(size, 1.03f, size), Garnet, hue,
@@ -181,11 +191,9 @@ namespace ContractSlayers
             }
             else
             {
-                var hand = rightFist.position;
-                var other = leftFist.position;
-                Energy(weaponCut, hand, rightFist.rotation, Vector3.one * (.51f + charge * .35f), Garnet, hue, .25f + charge * .30f);
+                Energy(weaponCut, hand.position, hand.rotation, Vector3.one * (.42f + charge * .31f), Garnet, hue, .25f + charge * .30f);
                 if (!sweep)
-                    Energy(secondaryCut, other, leftFist.rotation, Vector3.one * (.46f + charge * .31f), Garnet, hue, charge * .41f);
+                    Energy(secondaryCut, other.position, other.rotation, Vector3.one * (.36f + charge * .28f), Garnet, hue, charge * .41f);
             }
         }
 
@@ -212,6 +220,8 @@ namespace ContractSlayers
                 return;
             }
             bool second = action == BossPattern.Punch && boss.Step > 0;
+            var fist = second ? leftFist : rightFist;
+            Emit(rig.sparks, fist.position, facing * Vector3.forward * 2.8f, second ? Ivory : hue, .12f, .36f, second ? 10 : 7);
             GroundDebris(groundHit, second ? Ivory : hue, second ? 12 : 7, second ? 1.03f : .66f);
             Ring(groundHit, facing, .15f, second ? 1.63f : .98f, 360, .34f, second ? Gold : hue, .63f);
         }

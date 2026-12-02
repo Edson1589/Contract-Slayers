@@ -194,25 +194,11 @@ namespace ContractSlayers.Editor
         private static void CheckAssets(BossCombatDefinition data)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(FinalBossSetup.SovereignPrefab); var obj = prefab.GetComponent<NetworkObject>();
-            Check(PrefabUtility.GetPrefabAssetType(prefab) == PrefabAssetType.Variant && prefab.GetComponents<BossController>().Length == 1 && prefab.GetComponent<GuardianVisuals>() != null &&
+            Check(PrefabUtility.GetPrefabAssetType(prefab) == PrefabAssetType.Variant && prefab.GetComponents<BossController>().Length == 1 && prefab.GetComponent<SovereignVisuals>() != null &&
                 prefab.GetComponent<NetworkTransform>() != null && new SerializedObject(prefab.GetComponent<BossController>()).FindProperty("definition").objectReferenceValue == data &&
                 prefab.GetComponentsInChildren<NetworkBehaviour>(true).All(b => obj.NetworkedBehaviours.Contains(b)), "Original baked heavy-family prefab and authoritative root.");
             Check(Fusion.Editor.NetworkProjectConfigUtilities.TryGetPrefabId(FinalBossSetup.SovereignPrefab, out var id) && id.IsValid, "Existing Fusion registration.");
-            var preview = EditorSceneManager.NewPreviewScene();
-            try
-            {
-                var root = (GameObject)PrefabUtility.InstantiatePrefab(prefab, preview); var visuals = root.GetComponent<GuardianVisuals>();
-                visuals.DrawWarning(BossState.Preparation, BossPattern.RoyalWaveChain, Vector3.zero, Vector3.zero, Quaternion.identity, 0, 1f / 60, 2);
-                var lines = new[] { root.transform.Find("AttackBoundary").GetComponent<LineRenderer>(), root.transform.Find("InnerWaveFront").GetComponent<LineRenderer>() };
-                Check(lines.All(l => l.enabled && l.positionCount == 34), "Two bounded collapse sectors expose corridor through shape.");
-                visuals.DrawWarning(BossState.Preparation, BossPattern.RoyalAreaChain, Vector3.zero, Vector3.zero, Quaternion.identity, 0, 1f / 60, 3);
-                Check(lines[0].positionCount == 65 && !lines[1].enabled, "Following pulse replaces collapse with no residual floor.");
-                visuals.ApplyPose(BossState.Recovery, BossPattern.Stomp, 3, 1, 1, true, 0);
-                Check(root.transform.Find("GuardianVisualRoot/CoreCoverPivot").localScale.x < .5f && root.transform.position == Vector3.zero, "Open core does not move root.");
-                visuals.ApplyPose(BossState.Preparation, BossPattern.Stomp, 1, 1, 0, false, 0);
-                Check(root.transform.Find("GuardianVisualRoot/CoreCoverPivot").localScale.x < .5f, "Pulse windup reveals the lit core before impact.");
-            }
-            finally { EditorSceneManager.ClosePreviewScene(preview); }
+            SovereignVisualChecks.CheckPrefab(prefab, data);
             var previous = SceneManager.GetActiveScene(); var scene = EditorSceneManager.OpenScene(FinalBossSetup.ThronePath, OpenSceneMode.Additive);
             try
             {

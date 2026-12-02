@@ -12,8 +12,10 @@ namespace ContractSlayers
         [SerializeField] private BossController boss;
         [SerializeField] private Material boundaryMaterial;
         [SerializeField] private SovereignVfxRig rigPrefab;
-        [SerializeField] private Transform body, coreAnchor, leftFist, rightFist, leftFoot, rightFoot;
-        [SerializeField] private Renderer coreShutter;
+        [SerializeField] private SovereignVisuals visuals;
+        [SerializeField] private SkinnedMeshRenderer modelSkin;
+        [SerializeField] private Transform body, coreAnchor, crownAnchor, leftPauldron, rightPauldron;
+        [SerializeField] private Transform leftFist, rightFist, leftFoot, rightFoot;
 
         private static readonly Color Garnet = new(.23f, .016f, .085f);
         private static readonly Color Crimson = new(1.45f, .075f, .23f);
@@ -31,6 +33,7 @@ namespace ContractSlayers
         private static readonly int Control = Shader.PropertyToID("_Control");
         private static readonly int Rule = Shader.PropertyToID("_Rule");
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
         private static readonly int Mineral = Shader.PropertyToID("_Mineral");
         private static readonly int SpectralEdge = Shader.PropertyToID("_Core");
         private static readonly int Fade = Shader.PropertyToID("_Fade");
@@ -38,7 +41,7 @@ namespace ContractSlayers
         private static readonly int Height = Shader.PropertyToID("_CryptHeight");
 
         private const float ContactLinger = .24f;
-        private const float DefeatDuration = 2.12f;
+        private const float DefeatDuration = SovereignVisuals.DeathDuration;
         private SovereignVfxRig rig;
         private MaterialPropertyBlock paint;
         private Transform localRoot;
@@ -51,11 +54,12 @@ namespace ContractSlayers
         private float Power => phase == 3 ? 1.26f : phase == 2 ? 1.05f : .80f;
         private Vector3 Floor => boss.SovereignArenaCenter;
         private Vector3 Ground => new(transform.position.x, Floor.y, transform.position.z);
-        private Vector3 CorePoint => coreAnchor.position + body.forward * .33f;
+        private Vector3 CorePoint => coreAnchor.position + coreAnchor.forward * .065f;
 
         internal bool IsConfigured => isActiveAndEnabled && boss != null && boundaryMaterial != null &&
-            body != null && coreAnchor != null && leftFist != null && rightFist != null && leftFoot != null &&
-            rightFoot != null && coreShutter != null && rigPrefab != null && rigPrefab.Ready;
+            visuals != null && modelSkin != null && body != null && coreAnchor != null && crownAnchor != null &&
+            leftPauldron != null && rightPauldron != null && leftFist != null && rightFist != null &&
+            leftFoot != null && rightFoot != null && rigPrefab != null && rigPrefab.Ready;
 
         private void Awake()
         {
@@ -91,7 +95,7 @@ namespace ContractSlayers
                 ResetView();
                 presenting = true;
                 attempt = boss.Attempt;
-                PrimeFeet();
+                footfall = visuals.Footfall;
             }
 
             var state = boss.VisualState;

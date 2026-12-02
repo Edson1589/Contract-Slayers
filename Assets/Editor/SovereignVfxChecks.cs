@@ -25,8 +25,8 @@ namespace ContractSlayers.Editor
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(FinalBossSetup.SovereignPrefab);
             var rig = AssetDatabase.LoadAssetAtPath<GameObject>(SovereignVfxSetup.RigPath).GetComponent<SovereignVfxRig>();
             var wiring = new SerializedObject(prefab.GetComponent<SovereignIndicators>());
-            foreach (string name in new[] { "boss", "boundaryMaterial", "rigPrefab", "body", "coreAnchor",
-                "coreShutter", "leftFist", "rightFist", "leftFoot", "rightFoot" })
+            foreach (string name in new[] { "boss", "boundaryMaterial", "rigPrefab", "visuals", "modelSkin", "body", "coreAnchor",
+                "crownAnchor", "leftPauldron", "rightPauldron", "leftFist", "rightFist", "leftFoot", "rightFoot" })
                 Require(wiring.FindProperty(name).objectReferenceValue != null, "Missing " + name);
 
             var references = new SerializedObject(rig);

@@ -128,16 +128,10 @@ namespace ContractSlayers.Editor
                 TrialSetup.Set(root.GetComponent<BossController>(), "definition", data);
                 foreach (var renderer in root.GetComponentsInChildren<MeshRenderer>(true))
                     if (renderer.sharedMaterial != null && (renderer.sharedMaterial.name == "AshIron" || renderer.sharedMaterial.name == "AshStone")) renderer.sharedMaterial = Skin(royal);
-                var body = root.transform.Find(royal ? "GuardianVisualRoot" : "VisualRoot");
-                var gold = AssetDatabase.LoadAssetAtPath<Material>("Assets/03_Materials/MVP/MutedGold.mat");
-                if (royal)
+                if (!royal)
                 {
-                    for (int i = -1; i <= 1; i++) Part("CrownStone" + i, body, new Vector3(i * .55f, 5.15f + (i == 0 ? .25f : 0), 0),
-                        new Vector3(.3f, i == 0 ? 1 : .7f, .4f), gold);
-                }
-                else
-                {
-                    var weapon = body.Find("WeaponPivot");
+                    var weapon = root.transform.Find("VisualRoot/WeaponPivot");
+                    var gold = AssetDatabase.LoadAssetAtPath<Material>("Assets/03_Materials/MVP/MutedGold.mat");
                     Part("ExecutionAxeHead", weapon, new Vector3(0, 1.15f, .1f), new Vector3(1.35f, .55f, .25f), gold);
                     var visual = root.GetComponent<BossVisuals>();
                     TrialSetup.Set(visual, "heavyCue", AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/06_Audio/SFX/AshGuardian/Break.wav"));

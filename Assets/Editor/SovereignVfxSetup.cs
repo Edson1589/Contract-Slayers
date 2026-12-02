@@ -102,12 +102,9 @@ namespace ContractSlayers.Editor
             try
             {
                 var indicators = boss.GetComponent<SovereignIndicators>();
-                var body = boss.transform.Find("GuardianVisualRoot");
                 var rig = AssetDatabase.LoadAssetAtPath<GameObject>(RigPath).GetComponent<SovereignVfxRig>();
-                Bind(indicators, ("rigPrefab", rig), ("body", body), ("coreAnchor", body.Find("Core")),
-                    ("coreShutter", body.Find("CoreCoverPivot/CoreShutter").GetComponent<Renderer>()),
-                    ("leftFist", body.Find("ArmPivot0/StoneFist")), ("rightFist", body.Find("ArmPivot1/StoneFist")),
-                    ("leftFoot", body.Find("LegPivot0/Foot")), ("rightFoot", body.Find("LegPivot1/Foot")));
+                Bind(indicators, ("rigPrefab", rig));
+                SovereignVisualSetup.BindIndicators(boss);
                 PrefabUtility.SaveAsPrefabAsset(boss, FinalBossSetup.SovereignPrefab);
             }
             finally { PrefabUtility.UnloadPrefabContents(boss); }

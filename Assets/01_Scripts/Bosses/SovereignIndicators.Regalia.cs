@@ -11,14 +11,9 @@ namespace ContractSlayers
         private readonly Layer[] regalia = new Layer[5];
         private readonly ModelView[] plates = new ModelView[5];
         private readonly LineRenderer[] joints = new LineRenderer[3];
-        private readonly Transform[] crownStones = new Transform[3];
-        private readonly Vector3[] crownRest = new Vector3[3];
-        private readonly Quaternion[] crownRotation = new Quaternion[3];
         private ModelView dyingBody;
-        private Renderer coreStone;
-        private int phaseStamp, brokenStamp, coreState, pillarLast, deathBeat, footSide, nextAmbient;
-        private float coreHitUntil, finaleFlashUntil, phaseFade, shieldLevel, stepTravel, deathAge;
-        private Vector3 previousGround;
+        private int phaseStamp, brokenStamp, coreState, pillarLast, deathBeat, footfall, nextAmbient;
+        private float coreHitUntil, finaleFlashUntil, phaseFade, shieldLevel, deathAge;
 
         private void BuildRegalia()
         {
@@ -31,15 +26,11 @@ namespace ContractSlayers
             leftEdge = new Layer(localRoot, "Left gauntlet vein", rig.helix, rig.energy);
             rightEdge = new Layer(localRoot, "Right gauntlet vein", rig.helix, rig.energy);
             dyingBody = new ModelView(body.gameObject, rig.apparition, false);
-            coreStone = coreAnchor.GetComponent<Renderer>();
 
             for (int i = 0; i < joints.Length; i++)
             {
                 scars[i] = new Layer(localRoot, "Ruin armor fissure", rig.fissure, rig.energy);
                 joints[i] = MakeLine("Ruin armor discharge", rig.ribbon, .052f);
-                crownStones[i] = body.Find("CrownStone" + (i - 1));
-                crownRest[i] = crownStones[i].localPosition;
-                crownRotation[i] = crownStones[i].localRotation;
             }
             for (int i = 0; i < weather.Length; i++)
                 weather[i] = new Layer(localRoot, "Throne hall corruption", rig.helix, rig.energy);
@@ -58,16 +49,13 @@ namespace ContractSlayers
             foreach (var wisp in weather) wisp.Hide();
             foreach (var crystal in regalia) crystal.Hide();
             foreach (var plate in plates) plate.Root.SetActive(false);
-            for (int i = 0; i < joints.Length; i++)
-            {
-                joints[i].enabled = false;
-                crownStones[i].SetLocalPositionAndRotation(crownRest[i], crownRotation[i]);
-            }
+            foreach (var joint in joints) joint.enabled = false;
             dyingBody.SetSurface(false);
+            modelSkin.SetPropertyBlock(null);
             rig.keyLight.enabled = false;
             rig.bloom.weight = 0;
-            coreHitUntil = finaleFlashUntil = phaseFade = shieldLevel = stepTravel = deathAge = 0;
-            coreState = pillarLast = deathBeat = footSide = 0;
+            coreHitUntil = finaleFlashUntil = phaseFade = shieldLevel = deathAge = 0;
+            coreState = pillarLast = deathBeat = 0;
             phaseStamp = brokenStamp = nextAmbient = int.MinValue;
         }
 
@@ -116,10 +104,10 @@ namespace ContractSlayers
             {
                 if (open || coreState == 1 || coreState == 2)
                 {
-                    Burst(rig.seal, CorePoint, body.rotation * Quaternion.Euler(90, 0, 0),
+                    Burst(rig.seal, CorePoint, coreAnchor.rotation * Quaternion.Euler(90, 0, 0),
                         Vector3.one * .24f, Vector3.one * (open ? .96f : .53f), open ? .48f : .30f,
                         Garnet, open ? Ivory : Crimson);
-                    Emit(rig.sparks, CorePoint, body.forward * (open ? 2.6f : 1.2f), edge, .11f, .43f, open ? 10 : 5);
+                    Emit(rig.sparks, CorePoint, coreAnchor.forward * (open ? 2.6f : 1.2f), edge, .11f, .43f, open ? 10 : 5);
                 }
                 coreState = sign;
             }
@@ -139,23 +127,22 @@ namespace ContractSlayers
         private void DrawCore(Color hue, float strength, float openness, int mode, float charge, float wave)
         {
             var point = CorePoint;
-            var rotation = body.rotation;
+            var rotation = coreAnchor.rotation;
             float pulse = .88f + wave * .18f;
-            float size = (.21f + .21f * openness + .29f * charge) * pulse;
-            if (coreStone != null && !victory)
+            float size = (.16f + .20f * openness + .20f * charge) * pulse;
+            if (!victory)
             {
-                coreStone.GetPropertyBlock(paint);
-                paint.SetColor(BaseColor, Color.Lerp(Garnet, hue * .78f, openness * .67f + charge * .24f));
-                coreStone.SetPropertyBlock(paint);
+                paint.Clear();
+                paint.SetColor(EmissionColor, Color.Lerp(Crimson, hue, openness) * (.48f + strength + charge * .65f));
+                modelSkin.SetPropertyBlock(paint);
             }
             Energy(crystalCore, point, rotation * Quaternion.Euler(25, clock * (34 + charge * 49), 12),
-                new Vector3(size, size * 1.17f, size * .71f), Garnet, hue, strength + openness * .24f, 1.26f + charge * 2, 2);
+                new Vector3(size, size * 1.17f, size * .48f), Garnet, hue, strength * .61f + openness * .23f, 1.26f + charge * 2, 2);
             var sealFacing = rotation * Quaternion.AngleAxis(clock * (32 + 40 * charge), Vector3.forward) * Quaternion.Euler(90, 0, 0);
-            Energy(coreSigil, point + body.forward * .095f, sealFacing,
+            Energy(coreSigil, point + coreAnchor.forward * .095f, sealFacing,
                 Vector3.one * (size * 1.91f), Garnet, mode == 1 ? Ivory : Gold, (.16f + openness * .44f) * pulse);
-            var shutter = coreShutter.transform.position + body.forward * .15f;
-            Energy(coreVanes, Vector3.Lerp(shutter, point, openness), rotation * Quaternion.Euler(0, -clock * 64, 0),
-                new Vector3(.56f + charge * .34f, .76f + charge * .56f, .46f),
+            Energy(coreVanes, point + coreAnchor.forward * .05f, rotation * Quaternion.Euler(0, -clock * 64, 0),
+                new Vector3(.42f + charge * .31f, .55f + charge * .46f, .29f),
                 Garnet, mode == 1 ? Crimson : hue, ((1 - openness) * .47f + charge * .39f) * pulse, -1.5f);
         }
 
@@ -185,15 +172,12 @@ namespace ContractSlayers
             for (int i = 0; i < scars.Length; i++)
             {
                 float side = i - 1;
-                var point = body.TransformPoint(new Vector3(side * .80f, i == 1 ? 3.25f : 3.46f, i == 1 ? 1.04f : .87f));
-                Energy(scars[i], point, rotation * Quaternion.Euler(89, 0, side * 37),
+                var anchor = i == 0 ? leftPauldron : i == 1 ? coreAnchor : rightPauldron;
+                var point = anchor.position + anchor.forward * .075f;
+                Energy(scars[i], point, anchor.rotation * Quaternion.Euler(89, 0, side * 37),
                     Vector3.one * (i == 1 ? .57f : .43f), Garnet, hue, phaseFade * flicker * (.36f + energy * .37f) * presence, 1.45f);
-                float drift = Mathf.Sin(clock * (1.7f + i * .32f) + i * 2.26f);
-                crownStones[i].SetLocalPositionAndRotation(
-                    crownRest[i] + new Vector3(side * .38f, .22f + drift * .12f, .11f - drift * .22f) * fracture,
-                    crownRotation[i] * Quaternion.Euler(drift * 19 * fracture, side * 21 * fracture, drift * 14 * fracture));
                 if (fracture * presence > .08f && (!reduced || i == 1))
-                    DrawLink(joints[i], crownStones[i].position, body.TransformPoint(new Vector3(side * .63f, 4.58f, .15f)),
+                    DrawLink(joints[i], point, crownAnchor.position + crownAnchor.right * (side * .46f),
                         i + 8, flicker, .66f * fracture * presence, Magenta);
                 else joints[i].enabled = false;
             }
@@ -223,7 +207,7 @@ namespace ContractSlayers
                 else Energy(regalia[i], position, spin, Vector3.one * (.15f + i * .022f), Garnet, heated,
                     (.39f + .28f * phaseFade) * presence, 1.72f, 2, i);
             }
-            var bodyCenter = body.TransformPoint(Vector3.up * 2.88f);
+            var bodyCenter = Vector3.Lerp(Ground, CorePoint - coreAnchor.forward * .28f, .94f);
             Energy(bodyAura, bodyCenter, rotation * Quaternion.Euler(0, -clock * 49, 12),
                 new Vector3(2.01f + energy * .87f, 2.72f, 2.01f + energy * .87f),
                 Garnet, heated, phaseFade * (.14f + energy * .33f) * presence, -1.56f);
@@ -254,7 +238,7 @@ namespace ContractSlayers
             }
 
             var accent = rig.keyLight;
-            accent.transform.position = Ground + Vector3.up * (4.55f + charge * 1.1f);
+            accent.transform.position = Vector3.Lerp(CorePoint, crownAnchor.position, .48f) + coreAnchor.forward * (.57f + charge * .55f);
             accent.color = Color.Lerp(new Color(.94f, .34f, .25f), new Color(.93f, .17f, .48f), phaseFade);
             accent.range = 7.2f + phaseFade * 6.6f + charge * 1.9f;
             accent.intensity = presence * (.23f + phaseFade * .61f + charge * .61f + peak * .7f) * (reduced ? .54f : 1);
@@ -262,23 +246,12 @@ namespace ContractSlayers
             rig.bloom.weight = hasOpaqueTexture ? Mathf.Clamp01(presence * (.09f + phaseFade * .23f + charge * .34f + peak * .57f)) : 0;
         }
 
-        private void PrimeFeet()
-        {
-            previousGround = Ground;
-            stepTravel = 0;
-        }
-
         private void DrawFeet(BossState state)
         {
-            var current = Ground;
-            float travel = Vector3.Distance(current, previousGround);
-            previousGround = current;
-            if (state != BossState.Approach || travel > 1.35f) { stepTravel = 0; return; }
-            stepTravel += travel;
-            if (stepTravel < .98f) return;
-            stepTravel -= .98f;
-            var foot = (footSide++ % 2 == 0 ? leftFoot : rightFoot).position;
-            foot.y = current.y;
+            if (footfall == visuals.Footfall || state != BossState.Approach) return;
+            footfall = visuals.Footfall;
+            var foot = (visuals.LeftFootfall ? leftFoot : rightFoot).position;
+            foot.y = Ground.y;
             Emit(rig.dust, foot + Vector3.up * .10f, Vector3.up * .8f, Opacity(Stone, .57f), .33f, .48f, 5, .97f);
             if (phase > 1)
                 Ring(foot, transform.rotation, .18f, .92f, 360, .37f, Magenta, .44f);
@@ -294,7 +267,7 @@ namespace ContractSlayers
             if (deathAge >= .48f)
             {
                 dyingBody.SetSurface(true);
-                dyingBody.Spectral(Color.Lerp(Crimson, Ivory, sputter), Ground.y - .20f, 4.65f,
+                dyingBody.Spectral(Color.Lerp(Crimson, Ivory, sputter), Ground.y - .20f, 4.8f,
                     reveal, Mathf.Clamp01(reveal * 1.4f), paint);
             }
             if (presence > 0)
