@@ -393,46 +393,6 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
-    - target: {fileID: 362116440288062183, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 362116440288062183, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
-    - target: {fileID: 622717330281470647, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1066973624370403745, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1538632503065986626, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 1538632503065986626, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
-    - target: {fileID: 1576592568979805039, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2298423300159738569, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2309972491511607990, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2309972491511607990, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
     - target: {fileID: 2458932202322049722, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: crest
       value:
@@ -489,46 +449,6 @@ PrefabInstance:
       propertyPath: 'cryptHitboxes.Array.data[2]'
       value:
       objectReference: {fileID: 7076206054284414005}
-    - target: {fileID: 2672188790475538284, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2672188790475538284, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
-    - target: {fileID: 3137940314027247401, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3137940314027247401, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
-    - target: {fileID: 3401701630424613072, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 3544245864273815871, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4014684895099288103, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4327457160610767816, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4533267260459706508, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 4829864351071615451, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: SortKey
       value: 3408740036
@@ -549,81 +469,9 @@ PrefabInstance:
       propertyPath: 'NetworkedBehaviours.Array.data[7]'
       value:
       objectReference: {fileID: 7076206054284414005}
-    - target: {fileID: 5330618667012156994, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5331331754885813912, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5379671494081205114, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5647457594503783182, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6301786847213655639, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6646894506014759995, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 6973465449388731233, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7296397891891039068, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 7314599325036935399, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: m_Name
       value: CryptExecutioner
-      objectReference: {fileID: 0}
-    - target: {fileID: 7722427006790724369, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7722427006790724369, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
-    - target: {fileID: 7757250614143465548, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 7757250614143465548, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
-    - target: {fileID: 7880720080088557510, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8256777216432012372, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8551757638970026428, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8776655067591389845, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 8776655067591389845, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
-    - target: {fileID: 8829611586464783335, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_IsActive
-      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8980519748492955203, guid: ea1350338002c2e42b07973972184c40, type: 3}
       propertyPath: m_Pitch
@@ -669,31 +517,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 9105261467103459049, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: m_Enabled
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 9105261467103459049, guid: ea1350338002c2e42b07973972184c40, type: 3}
-      propertyPath: 'm_Materials.Array.data[0]'
-      value:
-      objectReference: {fileID: 2100000, guid: b9ff65e1b0fac0c45b28f3323c5e389f, type: 2}
     m_RemovedComponents:
     - {fileID: 6978558544990823913, guid: ea1350338002c2e42b07973972184c40, type: 3}
     m_RemovedGameObjects:
-    - {fileID: 5330618667012156994, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 4327457160610767816, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 622717330281470647, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 8829611586464783335, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 1576592568979805039, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 3544245864273815871, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 2298423300159738569, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 6646894506014759995, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 4533267260459706508, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 5379671494081205114, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 3401701630424613072, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 4014684895099288103, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 5331331754885813912, guid: ea1350338002c2e42b07973972184c40, type: 3}
-    - {fileID: 5647457594503783182, guid: ea1350338002c2e42b07973972184c40, type: 3}
+    - {fileID: 2282876574869744637, guid: ea1350338002c2e42b07973972184c40, type: 3}
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 9025838672864055650, guid: ea1350338002c2e42b07973972184c40, type: 3}
       insertIndex: -1

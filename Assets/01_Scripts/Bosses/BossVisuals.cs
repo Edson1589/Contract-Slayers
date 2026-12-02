@@ -4,6 +4,9 @@ namespace ContractSlayers
 {
     public sealed partial class BossVisuals : MonoBehaviour
     {
+        public const float AshWalkCycleMeters = 2.8f;
+        public const float AshStrafeCycleMeters = 1.65f;
+
         [SerializeField] private BossController boss;
         [SerializeField] private Transform body;
         [SerializeField] private Transform weaponPivot;
@@ -39,6 +42,9 @@ namespace ContractSlayers
         private AshGuardianEffects ashEffects;
         private CryptMarkers cryptEffects;
         private float hitStopUntil;
+        private Vector3 ashWalkPosition;
+        private float ashWalkPhase;
+        private float lastAshWalkStep;
 
         private void Awake()
         {
@@ -113,31 +119,13 @@ namespace ContractSlayers
         public static string AnimationName(BossState state, BossPattern pattern, int step, bool legendaryTriple)
         {
             if (state == BossState.Dead) return "Death";
-            if (state is BossState.Staggered or BossState.Overloaded) return "Stagger";
+            if (state == BossState.Overloaded) return "Overload";
+            if (state == BossState.Staggered) return "Stagger";
             if (state == BossState.PhaseTransition) return "Phase";
             if (state == BossState.Approach) return "Walk";
-            if (state == BossState.Preparation || state == BossState.Attacking || state == BossState.Recovery)
-                return pattern switch
-                {
-                    BossPattern.Combo => legendaryTriple && step == 0 ? "TripleOpener" : "Slash" + (step + 1),
-                    BossPattern.ChargedThrust or BossPattern.BurningRush => "Thrust",
-                    BossPattern.AshCut => "Slash2",
-                    BossPattern.AshEruption or BossPattern.AshBlast or BossPattern.BurningTrail => "Overhead",
-                    _ => pattern.ToString()
-                };
-            return "Idle";
-        }
-
-        public static float AshPoseTime(BossPattern action, float time)
-        {
-            bool drag = action == BossPattern.BurningTrail;
-            if (!drag && action is not (BossPattern.Overhead or BossPattern.AshEruption or BossPattern.AshBlast)) return time;
-            // Sample the existing low-blade poses at contact and hold them through the drag.
-            float contact = drag ? .69f : .64f;
-            float lift = drag ? .69f : .74f;
-            if (time <= .4f) return Mathf.Lerp(0, contact, time / .4f);
-            if (time <= .6f) return Mathf.Lerp(contact, lift, (time - .4f) / .2f);
-            return Mathf.Lerp(lift, 1, (time - .6f) / .4f);
+            if (state is not (BossState.Preparation or BossState.Attacking or BossState.Recovery)) return "Idle";
+            if (pattern != BossPattern.Combo) return pattern.ToString();
+            return legendaryTriple && step == 0 ? "TripleOpener" : "Slash" + (step + 1);
         }
 
         private void Animate(BossState state)
@@ -153,6 +141,7 @@ namespace ContractSlayers
             {
                 previousHealth = boss.Health; hitTime = victoryTime = -10;
                 animationState = blendFrom = 0; previousFacing = transform.rotation; readyTime = clock;
+                ashWalkPhase = 0;
             }
             if (boss.Health < previousHealth)
             {
@@ -173,14 +162,17 @@ namespace ContractSlayers
             float time = boss.InSequence ? BeastVisuals.AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
                 boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 4) :
                 state == BossState.Staggered ? Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration) :
-                state == BossState.Overloaded ? Mathf.Min(.78f, elapsed / boss.Definition.Ash.OverloadDuration * 1.4f) :
+                state == BossState.Overloaded ? Mathf.Clamp01(elapsed / boss.Definition.Ash.OverloadDuration) :
                 state == BossState.PhaseTransition ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
                 Mathf.Repeat(clock * (state == BossState.Approach ? boss.Definition.MoveSpeed * boss.PursuitMoveMultiplier / 1.2f : 1 / 3f), 1);
-            if (boss.IsAshGuardian && boss.InSequence) time = AshPoseTime(boss.ActionPattern, time);
-            if (boss.IsAshGuardian && boss.Pattern == BossPattern.Combo && boss.Step == 2 && state == BossState.Preparation)
-                time = .4f * Mathf.Clamp01(elapsed / .15f);
-            if (boss.IsAshGuardian && boss.ActionPattern == BossPattern.ChargedThrust && state == BossState.Preparation)
-                time = .38f * Mathf.Clamp01(elapsed / .48f);
+            if (boss.IsAshGuardian && state == BossState.Preparation)
+            {
+                // Reach the held pose early, then finish the release at the active tick.
+                float raiseTime = boss.Pattern == BossPattern.Combo && boss.Step == 2 ? .15f :
+                    boss.ActionPattern == BossPattern.ChargedThrust ? .48f : 0;
+                if (raiseTime > 0)
+                    time = .34f * Mathf.Clamp01(elapsed / raiseTime) + .06f * Mathf.InverseLerp(.34f, .4f, time);
+            }
             float turn = Mathf.DeltaAngle(previousFacing.eulerAngles.y, transform.eulerAngles.y);
             previousFacing = transform.rotation;
             // Only free states can flinch or celebrate; never hide a committed strike or its warning.
@@ -198,11 +190,33 @@ namespace ContractSlayers
                 else if (state == BossState.Idle && Mathf.Abs(turn) > .05f)
                 { name = turn > 0 ? "TurnRight" : "TurnLeft"; time = Mathf.Repeat(clock / 1.2f, 1); }
             }
+            bool ashLocomotion = boss.IsAshGuardian && (name is "Walk" or "CombatLeft" or "CombatRight");
+            if (boss.IsAshGuardian)
+            {
+                var position = transform.position;
+                var step = position - ashWalkPosition;
+                ashWalkPosition = position;
+                step.y = 0;
+                float distance = reset ? 0 : step.magnitude;
+                if (reset || !ashLocomotion || distance > .0005f) lastAshWalkStep = clock;
+                if (ashLocomotion)
+                {
+                    // Match the stride authored into each in-place clip to the rendered displacement.
+                    float cycleDistance = name == "Walk" ? AshWalkCycleMeters : AshStrafeCycleMeters;
+                    ashWalkPhase = Mathf.Repeat(ashWalkPhase + distance / cycleDistance, 1);
+                    time = ashWalkPhase;
+                    if (clock - lastAshWalkStep > .15f)
+                    {
+                        name = "Idle";
+                        time = Mathf.Repeat(clock / 3, 1);
+                    }
+                }
+            }
             int hash = Animator.StringToHash("Base Layer." + name);
             int tick = boss.InSequence || state is BossState.Staggered or BossState.Overloaded or BossState.PhaseTransition or BossState.Dead ? boss.StartedTick : 0;
             if (hash == animationState && tick == animationTick && Time.unscaledTime < hitStopUntil &&
                 (state is BossState.Recovery or BossState.Overloaded or BossState.Staggered)) time = animationTime;
-            SampleAnimation(hash, tick, clock, time, .08f);
+            SampleAnimation(hash, tick, clock, time, ashLocomotion ? .16f : .08f);
         }
 
         private void SampleAnimation(int hash, int tick, float clock, float sample, float duration)

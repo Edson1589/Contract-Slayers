@@ -14,7 +14,9 @@ namespace ContractSlayers
         [SerializeField] private AshGuardianVfxRig effectsPrefab;
         [SerializeField] private AshGuardianFlame eruptionPrefab;
         [SerializeField] private AshGuardianFlame wavePrefab;
-        [SerializeField] private MeshRenderer bladeFirePrefab;
+        [SerializeField] private MeshRenderer bladeFire;
+        [SerializeField] private Transform bladeHeel;
+        [SerializeField] private Transform bladeTip;
         [SerializeField] private AudioClip kindlingCue;
         [SerializeField] private AudioClip fireCue;
         [SerializeField] private AudioClip overloadCue;
@@ -55,10 +57,6 @@ namespace ContractSlayers
         private Mesh quad;
         private AshGuardianVfxRig rig;
         private AshGuardianFlame wave;
-        private MeshRenderer bladeFire;
-        private Transform bladeBone;
-        private Vector3 bladeHeel;
-        private Vector3 bladeTip;
         private BossState lastState;
         private int lastAttempt = -1;
         private int volumeOwner = int.MinValue;
@@ -82,12 +80,13 @@ namespace ContractSlayers
             internal Color Color;
         }
 
-        public bool IsConfigured => groundMaterial != null && effectsPrefab != null && eruptionPrefab != null && wavePrefab != null;
+        public bool IsConfigured => groundMaterial != null && effectsPrefab != null && eruptionPrefab != null &&
+            wavePrefab != null && bladeFire != null && bladeHeel != null && bladeTip != null;
 
         public void Draw(BossController boss, BossState state, Renderer weapon, AudioSource audio)
         {
             if (!IsConfigured || weapon == null) return;
-            if (rig == null) CreatePool(weapon);
+            if (rig == null) CreatePool();
             if (lastAttempt != boss.Attempt)
             {
                 Clear();
@@ -113,14 +112,14 @@ namespace ContractSlayers
             bool preparing = present && state == BossState.Preparation;
             bool fireMove = boss.InSequence && boss.Definition.Ash.Move(action)?.Heat > 0;
             float heat = present ? boss.AshHeatFraction : 0;
-            Vector3 tip = bladeBone.TransformPoint(bladeTip);
-            Vector3 heel = bladeBone.TransformPoint(bladeHeel);
+            Vector3 tip = bladeTip.position;
+            Vector3 heel = bladeHeel.position;
             Vector3 forward = boss.MotionRotation * Vector3.forward;
 
             if (planted && AcceptTick(boss.StartedTick, ref lastIgnition))
             {
                 audio.PlayOneShot(awakeningCue);
-                GroundBurst(boss.transform.position + boss.transform.forward * .7f, 7, clock, Amber, 1.1f);
+                GroundBurst(new Vector3(tip.x, boss.transform.position.y, tip.z), 7, clock, Amber, 1.1f);
             }
             if ((overloaded || state == BossState.Dead || present && state == BossState.Staggered) &&
                 AcceptTick(boss.StartedTick, ref lastStateCue))
@@ -150,8 +149,8 @@ namespace ContractSlayers
 
             float charge = preparing ? Mathf.Clamp01(elapsed / Mathf.Max(.01f, boss.Attack.Timing.Windup)) : 0;
             bool parryFlash = preparing && boss.Attack.Parryable;
-            bool showBladeFire = bladeFire != null && weapon.enabled && weapon.gameObject.activeInHierarchy;
-            if (bladeFire != null) bladeFire.enabled = showBladeFire;
+            bool showBladeFire = weapon.enabled && weapon.gameObject.activeInHierarchy;
+            bladeFire.enabled = showBladeFire;
             if (showBladeFire)
             {
                 DrawBladeFire(state == BossState.Dead ? .32f : Mathf.Clamp01(.64f + heat * .23f + (lit ? .12f : 0) + charge * .13f),
@@ -514,7 +513,7 @@ namespace ContractSlayers
                 rotation = Random.Range(-65f, 65f)
             }, 1);
 
-        private void CreatePool(Renderer weapon)
+        private void CreatePool()
         {
             properties = new MaterialPropertyBlock();
             quad = new Mesh
@@ -531,41 +530,6 @@ namespace ContractSlayers
             for (int i = 0; i < rings.Length; i++) rings[i] = Marker("Ash Shockwave");
             for (int i = 0; i < columns.Length; i++) columns[i] = Instantiate(eruptionPrefab, transform);
             wave = Instantiate(wavePrefab, transform);
-
-            var sword = weapon as SkinnedMeshRenderer;
-            var mesh = sword != null ? sword.sharedMesh : null;
-            var bounds = mesh != null ? mesh.bounds : weapon.localBounds;
-            Vector3 span = bounds.extents;
-            Vector3 axis = span.y >= span.x && span.y >= span.z ? Vector3.up * span.y :
-                span.x >= span.z ? Vector3.right * span.x : Vector3.forward * span.z;
-            bladeBone = weapon.transform;
-            bladeHeel = bounds.center - axis * .83f;
-            bladeTip = bounds.center + axis * .96f;
-            var bones = sword != null ? sword.bones : null;
-            if (mesh != null && bones.Length > 0)
-            {
-                // The rigid sword is weighted to SwordSocket, after the skeleton root in the skin's bone list.
-                int socket = Array.FindIndex(bones, bone => bone != null && bone.name == "SwordSocket");
-                int index = Mathf.Max(0, socket);
-                var bindposes = mesh.bindposes;
-                if (bones[index] != null && index < bindposes.Length)
-                {
-                    bladeBone = bones[index];
-                    if (socket >= 0)
-                    {
-                        bladeHeel = bounds.center - axis * .20f;
-                        if (bladeFirePrefab != null)
-                        {
-                            bladeFire = Instantiate(bladeFirePrefab, bladeBone);
-                            bladeFire.gameObject.layer = weapon.gameObject.layer;
-                        }
-                    }
-                    var bind = bindposes[index];
-                    bladeHeel = bind.MultiplyPoint3x4(bladeHeel);
-                    bladeTip = bind.MultiplyPoint3x4(bladeTip);
-                }
-            }
-            if (bladeTip.sqrMagnitude < bladeHeel.sqrMagnitude) (bladeTip, bladeHeel) = (bladeHeel, bladeTip);
         }
 
         private MeshRenderer Marker(string label)

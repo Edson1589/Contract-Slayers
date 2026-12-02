@@ -107,11 +107,10 @@ namespace ContractSlayers.Editor
                 data.Recovery(BossPattern.BurningRush, 0, 2) == ash.RushLinkRecovery &&
                 data.Recovery(BossPattern.BurningRush, 0, 1) > ash.RushLinkRecovery,
                 "Rush cancellation or a single pass must retain a full punish window.");
-            Check(BossVisuals.AnimationName(BossState.Attacking, BossPattern.BurningTrail, 0, false) == "Overhead" &&
-                BossVisuals.AshPoseTime(BossPattern.BurningTrail, .4f) == BossVisuals.AshPoseTime(BossPattern.BurningTrail, .6f) &&
-                BossVisuals.AshPoseTime(BossPattern.Overhead, .4f) >= .6f &&
+            Check(ash.Moves.Where(move => move.Pattern != BossPattern.Combo)
+                .All(move => BossVisuals.AnimationName(BossState.Attacking, move.Pattern, 0, false) == move.Pattern.ToString()) &&
                 ash.PhaseIgnitionFraction > 0 && ash.PhaseIgnitionFraction < 1,
-                "The existing low blade pose must remain aligned with the active drag and the fire transition.");
+                "Elemental actions need dedicated animations and the ignition must occur during the phase change.");
             var charged = data.Attack(BossPattern.ChargedThrust, 0);
             Check(charged.Timing.Windup > data.Thrust.Timing.Windup && ash.OverloadDamageMultiplier > 1 && ash.OverloadPostureMultiplier > 1,
                 "Charged thrust and overload must have distinct authored timings and effects.");
@@ -183,7 +182,7 @@ namespace ContractSlayers.Editor
             var effects = root.GetComponent<AshGuardianEffects>();
             Check(effects != null, "The encounter prefab needs its elemental VFX pool.");
             var presentation = new SerializedObject(effects);
-            foreach (string name in new[] { "groundMaterial", "telegraphMaterial", "effectsPrefab", "eruptionPrefab", "wavePrefab", "bladeFirePrefab",
+            foreach (string name in new[] { "groundMaterial", "telegraphMaterial", "effectsPrefab", "eruptionPrefab", "wavePrefab", "bladeFire", "bladeHeel", "bladeTip",
                 "kindlingCue", "fireCue", "overloadCue", "releaseCue", "awakeningCue" })
                 Check(presentation.FindProperty(name).objectReferenceValue != null, "Missing elemental presentation binding: " + name);
             var shader = ((Material)presentation.FindProperty("groundMaterial").objectReferenceValue).shader;
@@ -246,25 +245,29 @@ namespace ContractSlayers.Editor
             int socket = Array.FindIndex(sword.bones, bone => bone != null && bone.name == "SwordSocket");
             Check(socket >= 0 && sword.sharedMesh.boneWeights.All(w => w.boneIndex0 == socket && Mathf.Approximately(w.weight0, 1)),
                 "The trailing embers and flame mesh must follow the rigid sword socket.");
-            var fire = (MeshRenderer)presentation.FindProperty("bladeFirePrefab").objectReferenceValue;
+            var fire = (MeshRenderer)presentation.FindProperty("bladeFire").objectReferenceValue;
+            var heel = (Transform)presentation.FindProperty("bladeHeel").objectReferenceValue;
+            var tip = (Transform)presentation.FindProperty("bladeTip").objectReferenceValue;
             var mesh = fire.GetComponent<MeshFilter>().sharedMesh;
             var material = fire.sharedMaterial;
-            Check(fire.enabled && fire.gameObject.activeSelf && fire.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off &&
+            Check(fire.transform.parent == sword.bones[socket] && heel.parent == fire.transform.parent && tip.parent == fire.transform.parent &&
+                !fire.enabled && fire.gameObject.activeSelf && fire.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.Off &&
                 fire.GetComponentInChildren<Collider>(true) == null && fire.GetComponentInChildren<NetworkObject>(true) == null,
-                "The sword flame must be an always-ready cosmetic renderer.");
+                "The cosmetic flame and both blade endpoints must follow the rigid sword socket.");
             Check(mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0) &&
                 mesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Color) && mesh.subMeshCount == 1 && mesh.GetIndexCount(0) <= 4800 &&
                 material.GetTexture("_FlowNoise") != null && material.shader.isSupported && !ShaderUtil.ShaderHasError(material.shader),
                 "The flame needs one animated URP material and a bounded mesh with flow UVs.");
 
-            var bind = sword.sharedMesh.bindposes[socket];
-            var metal = sword.sharedMesh.bounds;
-            float root = bind.MultiplyPoint3x4(metal.center - Vector3.forward * metal.extents.z).y;
-            float tip = bind.MultiplyPoint3x4(metal.center + Vector3.forward * metal.extents.z).y;
-            var flame = fire.bounds;
-            Check(flame.min.y >= Mathf.Lerp(root, tip, .37f) && flame.min.y < Mathf.Lerp(root, tip, .46f) &&
-                flame.max.y >= tip && flame.max.y < tip + (tip - root) * .14f,
-                "The flame must start above the guard and wrap the metal through the sword point.");
+            Vector3 blade = tip.position - heel.position;
+            Vector3 axis = blade.normalized;
+            var bounds = mesh.bounds;
+            Vector3 front = fire.transform.TransformPoint(new Vector3(bounds.center.x, bounds.center.y, bounds.min.z));
+            Vector3 back = fire.transform.TransformPoint(new Vector3(bounds.center.x, bounds.center.y, bounds.max.z));
+            Check(blade.magnitude > 1 && blade.magnitude < 1.4f &&
+                Vector3.Dot(back - heel.position, axis) >= -.08f && Vector3.Dot(back - heel.position, axis) < 0 &&
+                Vector3.Dot(front - tip.position, axis) > 0 && Vector3.Dot(front - tip.position, axis) < .14f,
+                "The flame must follow the segment from the guard to the sword point.");
         }
 
         private static void CheckArena(string path, BossCombatDefinition data)

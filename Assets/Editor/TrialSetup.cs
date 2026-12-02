@@ -254,14 +254,21 @@ namespace ContractSlayers.Editor
             if (component is BossVisuals && path == "crest")
             {
                 var definition = new SerializedObject(component.GetComponent<BossController>()).FindProperty("definition").objectReferenceValue as BossCombatDefinition;
-                return definition != null && definition.Variant == BossVariant.Executioner;
+                return definition != null && (definition.IsAshGuardian || definition.Variant == BossVariant.Executioner);
             }
             if (component is BossVisuals && (path == "secondAshLine" || path == "secondAshSurface"))
             {
                 var definition = component.GetComponent<BossController>().Definition;
                 return definition != null && definition.Variant != BossVariant.Executioner;
             }
-            if (component is BossController && path == "_Target") return true;
+            if (component is BossController boss)
+                return path switch
+                {
+                    "_Target" => true,
+                    "cryptBody" => !boss.IsExecutioner,
+                    "monolithCore" => !boss.IsMonolith && !boss.IsSovereign,
+                    _ => false
+                };
             if (component is HunterController && (path == "_Rescuer" || path == "_RescueTarget")) return true;
             if (component is TrialSession session && path == "privateRoomPrefab") return !session.IsExpedition;
             if (component is TrialHud && (path == "cooperativeText" || path == "cooperativePanel"))
