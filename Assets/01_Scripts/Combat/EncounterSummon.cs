@@ -48,6 +48,9 @@ namespace ContractSlayers
         internal float VisualRemaining(float clock) => Lifetime.TargetTick is int tick ? tick * Runner.DeltaTime - clock : 0;
 
         private BossController OwnerBoss => Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss) ? boss : null;
+        internal HunterVfxSurface ImpactSurface => OwnerBoss is { } boss
+            ? boss.IsBeast ? HunterVfxSurface.Flesh : boss.IsMonolith ? HunterVfxSurface.Stone : HunterVfxSurface.Spectral
+            : HunterVfxSurface.Metal;
         private bool CircleBuff(BossController boss) => boss != null && boss.IsExecutioner && boss.CryptSummonLinked(LinkedFocus);
         public override float OutgoingDamageMultiplier
         {

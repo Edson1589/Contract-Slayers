@@ -128,7 +128,7 @@ namespace ContractSlayers
                 LastPostureContribution = result.PostureContribution;
                 if (owner is HunterController hunter && result.Damage > 0)
                 {
-                    hunter.RecordImpact(point, couldBreakPosture && bossTarget.State == BossState.Staggered,
+                    hunter.RecordImpact(point, couldBreakPosture && bossTarget.State == BossState.Staggered, target,
                         bossTarget != null && (bossTarget.IsMonolith || bossTarget.IsSovereign) && result.WeakPoint);
                     if (bossTarget != null) hunter.RecordChargeCounterattack(bossTarget);
                 }
@@ -139,7 +139,7 @@ namespace ContractSlayers
                 {
                     defendingHunter.RecordDefense(result.Outcome, attackingBoss, Mathf.Max(0, attackingBoss.Posture - postureBefore), attack);
                     if (parryCouldBreak && attackingBoss.State == BossState.Staggered)
-                        defendingHunter.RecordImpact(attackingBoss.AimPoint, true);
+                        defendingHunter.RecordImpact(attackingBoss.AimPoint, true, attackingBoss);
                 }
                 if (StrikeId != strike || owner is BossController rush && rush.AshRushParried &&
                     result.Outcome == DamageOutcome.Parried) return;

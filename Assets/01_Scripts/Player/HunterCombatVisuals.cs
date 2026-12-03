@@ -2,68 +2,124 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public sealed class HunterCombatVisuals : MonoBehaviour
+    public sealed partial class HunterCombatVisuals : MonoBehaviour
     {
         [SerializeField] private HunterController hunter;
-        [SerializeField] private Transform swordPivot;
-        [SerializeField] private Transform shieldPivot;
-        [SerializeField] private Renderer actionRing;
+        [SerializeField] private Transform swordPivot, shieldPivot;
+        [SerializeField] private Transform bladeBase, bladeTip, shieldFace, flaskHand, leftFoot, rightFoot;
+        [SerializeField] private HunterVfxRig effects;
         [SerializeField] private AudioSource parryAudio;
-        [SerializeField] private AudioClip lightImpact;
-        [SerializeField] private AudioClip finisherImpact;
-        [SerializeField] private AudioClip heavyImpact;
-        [SerializeField] private Material impactMaterial;
-        private Quaternion swordRest;
-        private Quaternion shieldRest;
-        private MaterialPropertyBlock properties;
-        private int lastParrySequence = -1;
-        private int lastImpactSequence = -1;
-        private int lastTechniqueSequence = -1;
-        private int lastDefenseTick;
-        private int lastWaveTick = int.MinValue;
-        private bool bastionActive;
-        private float nextTrail;
-        private ParticleSystem impactParticles;
-        private LineRenderer returnMarker;
+        [SerializeField] private AudioClip lightImpact, finisherImpact, heavyImpact;
+        private Quaternion swordRest, shieldRest;
+        private int lastParrySequence = -1, lastImpactSequence = -1, lastTechniqueSequence = -1;
+        private int lastDefenseTick, lastFlasks, lastLoadout;
+        private int lastDodge = int.MinValue, lastRelease = int.MinValue;
+        private Vector3 previousPosition;
+        private float previousHealth, previousStamina;
+        private HunterLifeState previousLife;
+        private AttemptPhase previousPhase;
+        private bool observed, reduced, bastionActive;
+        private float now;
+        private static readonly Color Silver = new Color(.79f, .89f, 1);
+        private static readonly Color Gold = new Color(1, .77f, .39f);
+        private static readonly Color WarmSpark = new Color(1, .49f, .21f);
+        private static readonly Color Healing = new Color(.68f, 1, .53f);
 
         private void Awake()
         {
-            swordRest = swordPivot.localRotation;
-            shieldRest = shieldPivot.localRotation;
-            properties = new MaterialPropertyBlock();
+            if (swordPivot != null) swordRest = swordPivot.localRotation;
+            if (shieldPivot != null) shieldRest = shieldPivot.localRotation;
         }
 
         private void LateUpdate()
         {
-            if (hunter.Object == null || !hunter.Object.IsValid) return;
-            if (AcceptParry(hunter.ParrySequence) && parryAudio != null && parryAudio.clip != null)
-                parryAudio.PlayOneShot(parryAudio.clip);
-            if (AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence))
-                PlayImpact(hunter.ImpactKind, hunter.ImpactPoint);
-            if (hunter.FeedbackTick > lastDefenseTick)
+            if (hunter == null || hunter.Object == null || !hunter.Object.IsValid)
+            {
+                if (observed) ResetPresentation();
+                return;
+            }
+
+            var action = hunter.Action;
+            var window = hunter.VisualWindow;
+            PoseWeapons(action, window);
+            bool parry = AcceptParry(hunter.ParrySequence);
+            bool impact = AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence);
+            bool technique = AcceptSequence(ref lastTechniqueSequence, hunter.TechniqueSequence);
+            if (parry && parryAudio != null && parryAudio.clip != null) parryAudio.PlayOneShot(parryAudio.clip);
+            if (impact) PlayImpactAudio(hunter.ImpactKind);
+            if (technique && parryAudio != null && lightImpact != null) parryAudio.PlayOneShot(lightImpact, .32f);
+            if (effects == null || !effects.IsConfigured) return;
+
+            now = Time.unscaledTime;
+            reduced = UiFeedback.ReducedMotion;
+            var position = transform.position;
+            var life = hunter.Cooperation.Life;
+            var phase = hunter.Phase;
+            int loadout = LoadoutKey();
+            int flasks = hunter.FlaskUses;
+            bool ended = phase is AttemptPhase.Victory or AttemptPhase.Defeat or AttemptPhase.Abandoned;
+            bool changedLife = observed && life != previousLife;
+            bool returned = technique && hunter.EquippedAbility == ActiveAbility.ReturnStep;
+            bool clear = !observed || phase != previousPhase || loadout != lastLoadout || flasks < lastFlasks ||
+                changedLife || !returned && (position - previousPosition).sqrMagnitude > 2.4f * 2.4f;
+            if (clear)
+            {
+                effects.Clear();
+                ResetMovement(position);
+                bastionActive = false;
+            }
+            if (!observed)
             {
                 lastDefenseTick = hunter.FeedbackTick;
-                if (hunter.HasFeedback)
-                {
-                    var outcome = hunter.LastOutcome;
-                    bool shield = outcome is DamageOutcome.Blocked or DamageOutcome.Parried or DamageOutcome.GuardBroken;
-                    Vector3 point = shield ? shieldPivot.position : hunter.AimPoint;
-                    bool specialized = (shield || outcome == DamageOutcome.Hit) &&
-                        (AshEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
-                         HeathEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
-                         MonolithEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
-                         CryptEffects()?.PlayDefense(point, transform.forward, outcome) == true ||
-                         SovereignEffects()?.PlayDefense(point, transform.forward, outcome) == true);
-                    if (shield && !specialized)
-                    {
-                        bool parried = outcome == DamageOutcome.Parried;
-                        EmitTechnique(shieldPivot.position, transform.forward * 1.9f, parried ? Color.white : new Color(.75f, .83f, .96f),
-                            .18f, parried ? 8 : 4);
-                    }
-                }
+                if (action == HunterAction.Dodge) lastDodge = hunter.VisualActionStamp;
+                if (CombatRules.IsAttack(action) && window == ActionWindow.Active) lastRelease = hunter.VisualActionStamp;
             }
-            DrawTechnique();
-            var action = hunter.Action;
+            bool defense = hunter.FeedbackTick > lastDefenseTick && hunter.HasFeedback;
+            if (defense) lastDefenseTick = hunter.FeedbackTick;
+            if (observed)
+            {
+                if (impact && (!ended || phase != previousPhase)) PlayImpact(hunter.ImpactKind, hunter.ImpactPoint);
+                if (parry && !ended) PlayParry();
+                if (defense && (!ended || phase != previousPhase)) PlayDefense(hunter.LastOutcome);
+                if (changedLife && (life == HunterLifeState.Standing || previousLife == HunterLifeState.Standing))
+                    PlayLifeChange(life);
+            }
+
+            if (!ended && hunter.IsStanding)
+            {
+                if (returned) effects.ClearBlade();
+                DrawAttacks(action, window);
+                DrawHealing(action, window, observed && flasks > lastFlasks && phase == previousPhase);
+                DrawTechnique(technique, returned ? previousPosition : position);
+                DrawMovement(action, clear || returned);
+                DrawVitals();
+                DrawRescue();
+            }
+            else if (!ended && hunter.IsDowned)
+            {
+                float breath = reduced ? .54f : .51f + .12f * Mathf.Sin(now * 4);
+                effects.Hold(HunterVfxLoop.Downed, HunterVfxCue.Downed, position + Vector3.up * .055f,
+                    Quaternion.identity, 1, breath);
+            }
+            else if (technique && phase != previousPhase && phase == AttemptPhase.Victory &&
+                hunter.EquippedAbility == ActiveAbility.Corte)
+            {
+                DrawTechnique(true, position);
+            }
+
+            effects.Advance(now);
+            observed = true;
+            previousLife = life;
+            previousPhase = phase;
+            previousPosition = position;
+            previousHealth = hunter.Health;
+            previousStamina = hunter.Stamina;
+            lastFlasks = flasks;
+            lastLoadout = loadout;
+        }
+
+        private void PoseWeapons(HunterAction action, ActionWindow window)
+        {
             float swing = 0;
             if (CombatRules.IsAttack(action))
             {
@@ -72,7 +128,7 @@ namespace ContractSlayers
                 var timing = hunter.Timing;
                 int contact = CombatRules.Ticks(timing.Windup, delta);
                 int active = Mathf.Max(1, CombatRules.Ticks(timing.Active, delta));
-                swing = hunter.VisualWindow switch
+                swing = window switch
                 {
                     ActionWindow.Windup => -Mathf.Sin(Mathf.PI * elapsed / contact),
                     ActionWindow.Active => Mathf.Clamp01((float)(elapsed - contact) / active),
@@ -81,235 +137,177 @@ namespace ContractSlayers
             }
             else if (action == HunterAction.TechniqueCut)
                 swing = 1f - Mathf.Clamp01(hunter.VisualElapsedTicks * hunter.Runner.DeltaTime / .25f);
-            // Presentation reads simulation state; these pivots never move the KCC root or authorize hits.
-            bool overhead = action == HunterAction.Light3 || action == HunterAction.Heavy;
+
+            // These visual pivots do not own the KCC root or the hit volumes.
+            bool overhead = action is HunterAction.Light3 or HunterAction.Heavy;
             swordPivot.localRotation = swordRest * (overhead ? Quaternion.Euler(swing * 85, 0, 0) :
                 Quaternion.Euler(0, swing * (action == HunterAction.Light2 ? -85 : 85), -25));
             shieldPivot.localRotation = shieldRest * Quaternion.Euler(action == HunterAction.Block ? -25 : 0, 0, 0);
-            bool feedback = hunter.HasFeedback;
-            actionRing.enabled = action != HunterAction.Ready || feedback || hunter.AbilityActiveSeconds > 0;
-            Color color = action == HunterAction.Dodge && hunter.VisualWindow == ActionWindow.Active ? Color.cyan : hunter.IsVisuallyParrying ? Color.white : action == HunterAction.Heal ? Color.green :
-                action == HunterAction.Heavy ? new Color(1, 0.35f, 0.1f) : action == HunterAction.Block ? Color.blue : Color.yellow;
-            if (hunter.AbilityActiveSeconds > 0) color = TechniqueColor(hunter.EquippedAbility);
-            if (feedback && hunter.LastOutcome == DamageOutcome.Absorbed) color = new Color(.68f, .92f, 1f);
-            else if (feedback && hunter.LastOutcome == DamageOutcome.Parried) color = Color.white;
-            else if (feedback && (hunter.LastOutcome == DamageOutcome.Hit || hunter.LastOutcome == DamageOutcome.GuardBroken)) color = Color.red;
-            properties.SetColor("_BaseColor", color);
-            actionRing.SetPropertyBlock(properties);
+        }
+
+        private void DrawAttacks(HunterAction action, ActionWindow window)
+        {
+            bool attack = CombatRules.IsAttack(action);
+            bool heavy = action == HunterAction.Heavy;
+            int stamp = hunter.VisualActionStamp;
+            if (action is HunterAction.Staggered or HunterAction.Dodge or HunterAction.Heal or HunterAction.Block)
+                effects.ClearBlade();
+            var timing = hunter.Timing;
+            float elapsed = hunter.VisualElapsedTicks * hunter.Runner.DeltaTime;
+            float windup = attack ? Mathf.Clamp01(elapsed / Mathf.Max(.02f, timing.Windup)) : 0;
+            if (heavy && window == ActionWindow.Windup)
+            {
+                var charge = Vector3.Lerp(bladeBase.position, bladeTip.position, .12f);
+                effects.Hold(HunterVfxLoop.Charge, HunterVfxCue.HeavyCharge, charge,
+                    Quaternion.FromToRotation(Vector3.up, bladeTip.position - bladeBase.position),
+                    .72f + .46f * windup, (.12f + windup * windup * .72f) * MotionGain());
+            }
+            else effects.Hide(HunterVfxLoop.Charge);
+
+            bool active = attack && window == ActionWindow.Active;
+            if (active || attack && window == ActionWindow.Windup && windup >= .76f ||
+                action == HunterAction.TechniqueCut && elapsed < .16f)
+                effects.SampleBlade(action, stamp, bladeBase.position, bladeTip.position, now, hunter.AshSword,
+                    hunter.JuramentoSwing || (hunter.EquippedAbility == ActiveAbility.Impulso && hunter.AbilityActiveSeconds > 0), reduced);
+            if (active && stamp > lastRelease)
+            {
+                lastRelease = stamp;
+                var point = Vector3.Lerp(bladeBase.position, bladeTip.position, .73f);
+                var tint = hunter.AshSword ? WarmSpark : Silver;
+                bool finisher = action == HunterAction.Light3;
+                float size = heavy ? 1 : finisher ? .8f : .56f;
+                effects.Burst(heavy ? HunterVfxCue.HeavyRelease : HunterVfxCue.CutGlint, point,
+                    Facing(transform.forward), now, size, MotionGain());
+                Spray(HunterVfxParticle.Spark, point, transform.forward * 1.4f, tint, heavy ? 8 : finisher ? 5 : 3,
+                    1.55f, .065f * size, .15f);
+                if (heavy && hunter.CryptGauntlets)
+                    effects.Burst(HunterVfxCue.CryptGauntlets, swordPivot.position, Facing(transform.forward), now, .85f, MotionGain());
+                if (hunter.JuramentoSwing)
+                {
+                    float reach = hunter.Combat.GetAttack(action).Range + ActiveAbilityState.JuramentoReach(hunter.Tree);
+                    effects.Burst(HunterVfxCue.Juramento, hunter.AimPoint, SliceRotation(action), now, reach, MotionGain());
+                }
+            }
+            DrawSceneryContact(attack && (active || window == ActionWindow.Windup) || action == HunterAction.TechniqueCut && elapsed < .16f,
+                active || action == HunterAction.TechniqueCut && elapsed < .16f, stamp, heavy);
+        }
+
+        private void PlayImpactAudio(HunterImpact impact)
+        {
+            var clip = impact == HunterImpact.Light ? lightImpact : impact == HunterImpact.Finisher ? finisherImpact : heavyImpact;
+            if (parryAudio != null && clip != null)
+                parryAudio.PlayOneShot(clip, impact == HunterImpact.Light ? .65f : .85f);
         }
 
         private void PlayImpact(HunterImpact impact, Vector3 point)
         {
-            var clip = impact switch
-            {
-                HunterImpact.Light => lightImpact,
-                HunterImpact.Finisher => finisherImpact,
-                _ => heavyImpact
-            };
-            if (parryAudio != null && clip != null)
-                parryAudio.PlayOneShot(clip, impact == HunterImpact.Light ? 0.65f : 0.85f);
-            var towardHunter = (hunter.AimPoint - point).normalized;
-            if (AshEffects()?.PlayHit(point, towardHunter, impact) == true ||
-                HeathEffects()?.PlayHit(point, towardHunter, impact) == true ||
-                MonolithEffects()?.PlayHit(point, towardHunter, impact, hunter.ImpactWasWeakPoint) == true ||
-                CryptEffects()?.PlayHit(point, towardHunter, impact) == true ||
-                SovereignEffects()?.PlayHit(point, towardHunter, impact, hunter.ImpactWasWeakPoint) == true) return;
-            if (!EnsureParticles()) return;
+            bool weak = hunter.ImpactWasWeakPoint;
+            bool broken = impact == HunterImpact.PostureBreak;
+            float force = impact switch { HunterImpact.PostureBreak => 1.55f, HunterImpact.Heavy => 1.12f,
+                HunterImpact.Finisher => .88f, _ => .68f };
+            var outward = (hunter.AimPoint - point).normalized;
+            var surface = effects.Look(hunter.ImpactSurface);
+            var rotation = Facing(outward);
+            effects.Burst(weak ? HunterVfxCue.WeakPoint : HunterVfxCue.Contact, point, rotation, now, force, MotionGain());
+            if (broken)
+                effects.Burst(HunterVfxCue.PostureBreak, point + outward * .09f, rotation, now, 1, MotionGain());
+            Spray(surface.Particle, point + outward * .06f, outward * (1.7f * force) + Vector3.up * .65f,
+                surface.Fleck, Mathf.RoundToInt(7 * force), 2.55f * force, .075f * force, .22f);
+            if (surface.Dust.a > 0)
+                Spray(HunterVfxParticle.Dust, point, outward * .65f, surface.Dust, broken ? 4 : 2, .48f, .29f * force, .33f);
+            if (weak || broken)
+                Spray(HunterVfxParticle.Mote, point, outward * .95f + Vector3.up, Gold, broken ? 9 : 5, 1.65f, .095f, .28f);
+        }
 
-            bool reducedMotion = UiFeedback.ReducedMotion;
-            int count = reducedMotion ? 1 : impact switch
+        private void PlayParry()
+        {
+            var forward = transform.forward;
+            var point = shieldFace.position;
+            var rotation = Facing(forward);
+            effects.Burst(HunterVfxCue.Parry, point, rotation, now, 1, MotionGain());
+            effects.Burst(HunterVfxCue.WeakPoint, point + forward * .045f, rotation, now, 1.2f, MotionGain());
+            Spray(HunterVfxParticle.Spark, point, forward * 3.1f + Vector3.up * .9f, WarmSpark, 15, 4.1f, .093f, .23f);
+            Spray(HunterVfxParticle.Mote, point, forward * 1.35f, Gold, 8, 2.5f, .075f, .27f);
+            if (hunter.AshSword)
+                effects.Burst(HunterVfxCue.AshSword, bladeTip.position, rotation, now, .8f, MotionGain());
+        }
+
+        private void PlayDefense(DamageOutcome outcome)
+        {
+            var forward = transform.forward;
+            var rotation = Facing(forward);
+            float loss = Mathf.Max(0, previousHealth - hunter.Health);
+            float spent = Mathf.Max(0, previousStamina - hunter.Stamina);
+            float force = Mathf.Clamp01(Mathf.Max(spent / (hunter.MaxStamina * .31f), loss / (hunter.MaxHealth * .13f)));
+            switch (outcome)
             {
-                HunterImpact.PostureBreak => 14,
-                HunterImpact.Heavy => 10,
-                HunterImpact.Finisher => 6,
-                _ => 4
-            };
-            for (int i = 0; i < count; i++)
-            {
-                impactParticles.Emit(new ParticleSystem.EmitParams
-                {
-                    position = point + towardHunter * 0.04f,
-                    velocity = reducedMotion ? Vector3.zero : (towardHunter + Vector3.up + Random.insideUnitSphere) * 1.8f,
-                    startColor = impact == HunterImpact.PostureBreak ? new Color(1, 0.82f, 0.42f) : new Color(1, 0.91f, 0.74f),
-                    startSize = impact >= HunterImpact.Heavy ? 0.11f : 0.075f,
-                    startLifetime = impact >= HunterImpact.Heavy ? 0.18f : 0.12f
-                }, 1);
+                case DamageOutcome.Blocked:
+                    effects.Burst(HunterVfxCue.Block, shieldFace.position, rotation, now, .55f + .48f * force, MotionGain());
+                    Spray(HunterVfxParticle.Spark, shieldFace.position, forward * (1.4f + force), WarmSpark,
+                        4 + Mathf.RoundToInt(force * 5), 1.8f + force, .065f, .18f);
+                    if (hunter.MonolithShield)
+                        effects.Burst(HunterVfxCue.MonolithShield, shieldFace.position, rotation, now, .73f, MotionGain());
+                    break;
+                case DamageOutcome.GuardBroken:
+                    effects.Burst(HunterVfxCue.GuardBreak, shieldFace.position, rotation, now, 1, MotionGain());
+                    Spray(HunterVfxParticle.Chip, shieldFace.position, forward * 1.6f, Gold, 10, 2.8f, .084f, .30f);
+                    break;
+                case DamageOutcome.Absorbed:
+                    effects.Burst(HunterVfxCue.Block, hunter.AimPoint + forward * .53f, rotation, now, 1.08f, MotionGain());
+                    Spray(HunterVfxParticle.Mote, hunter.AimPoint + forward * .53f, forward * 1.2f, Silver, 6, 1.4f, .09f, .28f);
+                    break;
+                case DamageOutcome.Hit:
+                    effects.Burst(HunterVfxCue.Contact, hunter.AimPoint, rotation, now, .52f + .39f * force, .7f * MotionGain());
+                    if (force > .68f || hunter.Action == HunterAction.Staggered)
+                        effects.Burst(HunterVfxCue.GuardBreak, hunter.AimPoint, rotation, now, .72f, .54f * MotionGain());
+                    Spray(HunterVfxParticle.Spark, hunter.AimPoint, -forward * 1.25f, new Color(1, .33f, .23f),
+                        3 + Mathf.RoundToInt(force * 5), 1.65f, .058f, .18f);
+                    if (hunter.RuinArmor && force > .55f)
+                        effects.Burst(HunterVfxCue.RuinArmor, hunter.AimPoint, rotation, now, .68f, MotionGain());
+                    break;
+                case DamageOutcome.Evaded:
+                    Spray(HunterVfxParticle.Mote, hunter.AimPoint - forward * .26f, -forward, Silver, 3, .95f, .06f, .19f);
+                    break;
             }
         }
 
-        private BossController ActiveBoss()
+        private float MotionGain() => reduced ? .68f : 1;
+
+        private void Spray(HunterVfxParticle kind, Vector3 point, Vector3 velocity, Color color,
+            int count, float scatter, float size, float lifetime) =>
+            effects.Spray(kind, point, velocity, color, count, scatter, size, lifetime, reduced);
+
+        private static Quaternion Facing(Vector3 direction)
         {
-            var boss = TrialSession.Active?.Boss;
-            return boss != null && boss.Object != null && boss.Object.IsValid && boss.Runner == hunter.Runner ? boss : null;
+            if (direction.sqrMagnitude < .0001f) return Quaternion.identity;
+            return Quaternion.LookRotation(direction.normalized, Mathf.Abs(direction.normalized.y) > .96f ? Vector3.forward : Vector3.up);
         }
 
-        private AshGuardianEffects AshEffects()
+        private Quaternion SliceRotation(HunterAction action) => transform.rotation * (action switch
         {
-            var boss = ActiveBoss();
-            return boss != null && boss.IsAshGuardian && boss.TryGetComponent<AshGuardianEffects>(out var effects) ? effects : null;
-        }
+            HunterAction.Light2 => Quaternion.Euler(12, -10, -19),
+            HunterAction.Light3 => Quaternion.Euler(-14, 0, 44),
+            HunterAction.Heavy => Quaternion.Euler(-16, 0, 58),
+            _ => Quaternion.Euler(8, 0, 13)
+        });
 
-        private HeathFangEffects HeathEffects()
+        private int LoadoutKey() => System.HashCode.Combine(hunter.EquippedAbility, hunter.SwordRank, hunter.ShieldRank,
+            hunter.GauntletsRank, hunter.ArmorRank, hunter.BootsRank, hunter.FlaskRank,
+            (hunter.AshSword ? 1 : 0) | (hunter.HeathAmulet ? 2 : 0) | (hunter.MonolithShield ? 4 : 0) |
+            (hunter.CryptGauntlets ? 8 : 0) | (hunter.RuinArmor ? 16 : 0));
+
+        private void OnDisable() => ResetPresentation();
+
+        private void ResetPresentation()
         {
-            var boss = ActiveBoss();
-            return boss != null && boss.IsBeast && boss.EncounterEnabled && !boss.AttemptFinished &&
-                boss.TryGetComponent<BeastVisuals>(out var visuals) ? visuals.Effects : null;
-        }
-
-        private MonolithMarkers MonolithEffects()
-        {
-            var boss = ActiveBoss();
-            return boss != null && boss.IsMonolith && boss.EncounterEnabled && !boss.AttemptFinished &&
-                boss.TryGetComponent<MonolithMarkers>(out var effects) ? effects : null;
-        }
-
-        private CryptMarkers CryptEffects()
-        {
-            var boss = ActiveBoss();
-            return boss != null && boss.IsExecutioner && boss.EncounterEnabled && !boss.AttemptFinished &&
-                boss.TryGetComponent<CryptMarkers>(out var effects) ? effects : null;
-        }
-
-        private SovereignIndicators SovereignEffects()
-        {
-            var boss = ActiveBoss();
-            return boss != null && boss.IsSovereign && boss.TryGetComponent<SovereignIndicators>(out var effects) ? effects : null;
-        }
-
-        private bool EnsureParticles()
-        {
-            if (impactMaterial == null) return false;
-            if (impactParticles == null)
-            {
-                var effect = new GameObject("Sword Impact");
-                effect.transform.SetParent(transform, false);
-                impactParticles = effect.AddComponent<ParticleSystem>();
-                impactParticles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
-                var main = impactParticles.main;
-                main.playOnAwake = false;
-                main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.maxParticles = 32;
-                var emission = impactParticles.emission;
-                emission.enabled = false;
-                var shape = impactParticles.shape;
-                shape.enabled = false;
-                var renderer = impactParticles.GetComponent<ParticleSystemRenderer>();
-                renderer.sharedMaterial = impactMaterial;
-                renderer.renderMode = ParticleSystemRenderMode.Stretch;
-                renderer.lengthScale = 1.6f;
-                renderer.velocityScale = 0.12f;
-                impactParticles.Play(false);
-            }
-
-            return true;
-        }
-
-        private static Color TechniqueColor(ActiveAbility ability) => ability switch
-        {
-            ActiveAbility.Bastion => new Color(.40f, .74f, 1f),
-            ActiveAbility.Aliento or ActiveAbility.Replica => new Color(.47f, 1f, .68f),
-            ActiveAbility.Zarpazo => new Color(.78f, .94f, .60f),
-            ActiveAbility.Juramento or ActiveAbility.ReturnStep => new Color(.82f, .65f, 1f),
-            _ => new Color(1f, .69f, .36f)
-        };
-
-        private void DrawTechnique()
-        {
-            var ability = hunter.EquippedAbility;
-            bool active = hunter.AbilityActiveSeconds > 0;
-            DrawReturnMarker();
-            var color = TechniqueColor(ability);
-            if (AcceptSequence(ref lastTechniqueSequence, hunter.TechniqueSequence))
-            {
-                if (parryAudio != null && lightImpact != null) parryAudio.PlayOneShot(lightImpact, .32f);
-                if (ability == ActiveAbility.Corte) EmitSlash(2.4f, color);
-                else EmitTechnique(hunter.AimPoint, Vector3.up * 1.2f, color, .24f, 6);
-            }
-            if (bastionActive && !active && ability == ActiveAbility.Bastion)
-            {
-                for (int i = 0; i < (UiFeedback.ReducedMotion ? 1 : 6); i++)
-                {
-                    var outward = Quaternion.Euler(0, i * 60, 0) * transform.forward;
-                    EmitTechnique(hunter.AimPoint + outward * .65f, outward * 2f, color, .3f, 1);
-                }
-            }
-            bastionActive = ability == ActiveAbility.Bastion && active;
-
-            if (hunter.JuramentoSwing && hunter.VisualWindow == ActionWindow.Active)
-            {
-                int strikeTick = hunter.Runner.Tick.Raw - hunter.ActionElapsedTicks;
-                if (strikeTick > lastWaveTick)
-                {
-                    lastWaveTick = strikeTick;
-                    EmitSlash(hunter.Combat.GetAttack(hunter.Action).Range + ActiveAbilityState.JuramentoReach(hunter.Tree), color);
-                }
-            }
-
-            if (ability == ActiveAbility.Zarpazo && active && !UiFeedback.ReducedMotion &&
-                hunter.PlanarSpeed > 2 && Time.unscaledTime >= nextTrail)
-            {
-                nextTrail = Time.unscaledTime + .06f;
-                EmitTechnique(hunter.AimPoint - transform.forward * .35f, -transform.forward, color, .22f, 2);
-            }
-        }
-
-        private void DrawReturnMarker()
-        {
-            bool show = hunter.HasInputAuthority && hunter.ReturnStepOpen;
-            if (show && returnMarker == null)
-            {
-                var marker = new GameObject("Return Step Marker");
-                marker.transform.SetParent(transform, false);
-                returnMarker = marker.AddComponent<LineRenderer>();
-                returnMarker.sharedMaterial = actionRing.sharedMaterial;
-                returnMarker.useWorldSpace = false;
-                returnMarker.loop = true;
-                returnMarker.widthMultiplier = .065f;
-                returnMarker.positionCount = 16;
-                for (int i = 0; i < returnMarker.positionCount; i++)
-                {
-                    float angle = i * (Mathf.PI * 2 / returnMarker.positionCount);
-                    float radius = i % 4 == 0 ? .68f : .50f;
-                    returnMarker.SetPosition(i, new Vector3(Mathf.Cos(angle) * radius, 0, Mathf.Sin(angle) * radius));
-                }
-                properties.SetColor("_BaseColor", TechniqueColor(ActiveAbility.ReturnStep));
-                returnMarker.SetPropertyBlock(properties);
-            }
-            if (returnMarker == null) return;
-            returnMarker.enabled = show;
-            if (show) returnMarker.transform.SetPositionAndRotation(hunter.ReturnStepAnchor + Vector3.up * .09f,
-                Quaternion.identity);
-        }
-
-        private void EmitSlash(float reach, Color color)
-        {
-            if (UiFeedback.ReducedMotion)
-            {
-                EmitTechnique(hunter.AimPoint + transform.forward * reach * .7f, Vector3.zero, color, .18f, 2);
-                return;
-            }
-            for (int i = -4; i <= 4; i++)
-            {
-                var radial = Quaternion.Euler(0, i * 13.75f, 0) * transform.forward;
-                EmitTechnique(hunter.AimPoint + radial * (reach * .30f), radial * (reach * 3.3f), color, .20f, 2);
-            }
-        }
-
-        private void EmitTechnique(Vector3 position, Vector3 velocity, Color color, float seconds, int count)
-        {
-            if (!EnsureParticles()) return;
-            impactParticles.Emit(new ParticleSystem.EmitParams
-            {
-                position = position,
-                velocity = UiFeedback.ReducedMotion ? Vector3.zero : velocity,
-                startColor = color,
-                startSize = .13f,
-                startLifetime = seconds
-            }, UiFeedback.ReducedMotion ? 1 : count);
+            if (effects != null) effects.Clear();
+            observed = false;
+            lastParrySequence = lastImpactSequence = lastTechniqueSequence = -1;
+            lastDefenseTick = 0;
+            lastRelease = lastDodge = sceneryStamp = int.MinValue;
         }
 
         public bool AcceptParry(int sequence) => AcceptSequence(ref lastParrySequence, sequence);
-
         public static bool AcceptSequence(ref int lastSequence, int sequence)
         {
             if (lastSequence < 0) { lastSequence = sequence; return false; }

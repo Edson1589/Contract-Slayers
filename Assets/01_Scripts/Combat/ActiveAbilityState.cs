@@ -8,6 +8,7 @@ namespace ContractSlayers
         public int ReadyTick, ExpiresTick;
         private int bufferedUntilTick, nextHealTick, healsApplied, returnBlockedUntilTick;
         public Vector3 ReturnAnchor;
+        internal int BrasaPulses => healsApplied;
         public const float ReturnStepDistance = 4;
 
         public bool TryActivateBuffered(bool pressed, ActiveAbility ability, HunterAction action, int tick, float deltaTime, TreeAllocation tree)

@@ -23,6 +23,7 @@ namespace ContractSlayers
         private float yaw;
         private float pitch = 15f;
         private int lastImpactSequence = -1;
+        private int lastParrySequence = -1;
         private int lastAshImpactTick;
         private int lastMonolithImpactTick;
         private BossController ashGuardian;
@@ -62,7 +63,7 @@ namespace ContractSlayers
             if (localHunter != null && !localHunter.HasInputAuthority) return;
             hunter = localHunter;
             viewedHunter = localHunter;
-            lastImpactSequence = -1;
+            lastImpactSequence = lastParrySequence = -1;
             shakeStrength = 0;
             input.CombatBlocked = false;
             IsLocked = false;
@@ -147,6 +148,7 @@ namespace ContractSlayers
         private void ApplyImpactShake()
         {
             bool newImpact = HunterCombatVisuals.AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence);
+            bool parry = HunterCombatVisuals.AcceptSequence(ref lastParrySequence, hunter.ParrySequence);
             if (UiFeedback.ReducedMotion || viewedHunter != hunter || !hunter.IsStanding)
             {
                 shakeStrength = 0;
@@ -156,6 +158,11 @@ namespace ContractSlayers
             {
                 shakeStarted = Time.unscaledTime;
                 shakeStrength = hunter.ImpactKind == HunterImpact.PostureBreak ? 0.085f : 0.05f;
+            }
+            else if (parry)
+            {
+                shakeStarted = Time.unscaledTime;
+                shakeStrength = .032f;
             }
             else if (ashGuardian != null && ashGuardian.Object != null && ashGuardian.Object.IsValid &&
                 ashGuardian.AshHeavyImpactTick > lastAshImpactTick && ashGuardian.AshRenderTick >= ashGuardian.AshHeavyImpactTick)
@@ -179,7 +186,7 @@ namespace ContractSlayers
                 {
                     float strength = (monolith.Step == 0 ? .041f : .066f) *
                         Mathf.Clamp01(1 - Vector3.Distance(pivot.position, monolith.MotionDestination) / 10);
-                    if (strength > 0 && !(newImpact && hunter.ImpactKind >= HunterImpact.Heavy))
+                    if (strength > 0 && !parry && !(newImpact && hunter.ImpactKind >= HunterImpact.Heavy))
                     {
                         shakeStarted = Time.unscaledTime;
                         shakeStrength = strength;
@@ -187,7 +194,7 @@ namespace ContractSlayers
                 }
             }
             if (sovereign != null && sovereign.TakeCameraPulse(pivot.position, ref lastSovereignCue, out float ruinStrength) &&
-                !(newImpact && hunter.ImpactKind >= HunterImpact.Heavy))
+                !parry && !(newImpact && hunter.ImpactKind >= HunterImpact.Heavy))
             {
                 shakeStarted = Time.unscaledTime;
                 shakeStrength = ruinStrength;

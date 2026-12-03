@@ -22,8 +22,9 @@ namespace ContractSlayers
         [Networked] public int ImpactSequence { get; private set; }
         [Networked] public HunterImpact Impact { get; private set; }
         [Networked] public Vector3 ImpactPoint { get; private set; }
-        internal HunterImpact ImpactKind => Impact & ~HunterImpact.WeakPoint;
+        internal HunterImpact ImpactKind => (HunterImpact)((int)Impact & 3);
         internal bool ImpactWasWeakPoint => (Impact & HunterImpact.WeakPoint) != 0;
+        internal HunterVfxSurface ImpactSurface => (HunterVfxSurface)((int)Impact >> 3);
         [Networked] private int ActionStartedTick { get; set; }
         [Networked] private int RecoveryTicks { get; set; }
         [Networked] private HunterAction QueuedAttack { get; set; }
@@ -63,10 +64,14 @@ namespace ContractSlayers
         public float AbilityActiveSeconds => Mathf.Max(0, AbilityState.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime;
         public bool JuramentoSwing => CombatRules.IsAttack(Action) && TechniqueActive(ActiveAbility.Juramento);
         public int ActionElapsedTicks => Runner.Tick.Raw - ActionStartedTick;
-        public int VisualElapsedTicks => CombatRules.RenderElapsedTicks(ActionStartedTick,
-            HasStateAuthority || HasInputAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime, Runner.DeltaTime);
+        internal int VisualActionStamp => ActionStartedTick;
+        internal bool VisualGrounded => kcc.IsGrounded;
+        internal Vector3 VisualDodgeDirection => DodgeDirection;
+        internal string VisualArena => trial != null && trial.SceneContext != null ? trial.SceneContext.gameObject.scene.name : gameObject.scene.name;
+        private float VisualTime => HasStateAuthority || HasInputAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime;
+        public int VisualElapsedTicks => CombatRules.RenderElapsedTicks(ActionStartedTick, VisualTime, Runner.DeltaTime);
         internal float VisualMovementSlowRemaining => MovementSlowTimer.TargetTick is int tick ?
-            Mathf.Max(0, tick * Runner.DeltaTime - (HasStateAuthority || HasInputAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime)) : 0;
+            Mathf.Max(0, tick * Runner.DeltaTime - VisualTime) : 0;
         public ActionWindow VisualWindow => Timing != null ? CombatRules.Window(Timing, VisualElapsedTicks, Runner.DeltaTime) : Window;
         public bool IsVisuallyParrying => Action == HunterAction.Block && ParryEligible && VisualElapsedTicks < CombatRules.Ticks(combat.ParryWindow, Runner.DeltaTime);
         public ActionTiming Timing => combat.GetAttack(Action)?.Timing ?? (Action == HunterAction.Dodge ? combat.Dodge : Action == HunterAction.Heal ? combat.Heal : null);
@@ -141,7 +146,8 @@ namespace ContractSlayers
                     RecordHealing(health - Health, true);
                     Health = health;
                     HealingCharges = charges;
-                    FlaskUses++;
+                    // The recovery cue waits for confirmation, while health and charges still predict.
+                    if (HasStateAuthority) FlaskUses++;
                     HealApplied = true;
                 }
             }
@@ -311,7 +317,7 @@ namespace ContractSlayers
             ReactiveCharge = 0;
         }
 
-        internal void RecordImpact(Vector3 point, bool brokePosture, bool weakPoint = false)
+        internal void RecordImpact(Vector3 point, bool brokePosture, Combatant target, bool weakPoint = false)
         {
             ImpactPoint = point;
             var kind = brokePosture ? HunterImpact.PostureBreak : Action switch
@@ -320,7 +326,16 @@ namespace ContractSlayers
                 HunterAction.Light3 => HunterImpact.Finisher,
                 _ => HunterImpact.Light
             };
-            Impact = weakPoint ? kind | HunterImpact.WeakPoint : kind;
+            var surface = target switch
+            {
+                BossController boss when boss.IsBeast => HunterVfxSurface.Flesh,
+                BossController boss when boss.IsMonolith || boss.IsSovereign => weakPoint ? HunterVfxSurface.Spectral : HunterVfxSurface.Stone,
+                EncounterSummon summon => summon.ImpactSurface,
+                TrainingDummy => HunterVfxSurface.Wood,
+                _ => HunterVfxSurface.Metal
+            };
+            // Keep the existing replicated impact field and reserve its lower three bits for kind and weak point.
+            Impact = kind | (weakPoint ? HunterImpact.WeakPoint : 0) | (HunterImpact)((int)surface << 3);
             ImpactSequence++;
         }
 
@@ -375,7 +390,7 @@ namespace ContractSlayers
             Health = MaxHealth;
             Stamina = MaxStamina;
             HealingCharges = combat.HealingCharges;
-            FlaskUses = 0;
+            if (HasStateAuthority) FlaskUses = 0;
             Enter(HunterAction.Ready);
             HealApplied = false;
             ClearFeedback();

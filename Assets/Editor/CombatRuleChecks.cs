@@ -206,7 +206,8 @@ namespace ContractSlayers.Editor
             var clips = new[] { "lightImpact", "finisherImpact", "heavyImpact" }
                 .Select(field => visuals.FindProperty(field).objectReferenceValue as AudioClip).ToArray();
             Check(clips.All(clip => clip != null && clip.length > 0) && clips.Distinct().Count() == clips.Length &&
-                visuals.FindProperty("impactMaterial").objectReferenceValue is Material, "Hunter impact feedback requires distinct audio and a particle material.");
+                visuals.FindProperty("effects").objectReferenceValue is HunterVfxRig rig && rig.IsConfigured,
+                "Hunter impact feedback requires the authored VFX rig and distinct audio.");
             int sequence = -1;
             Check(!HunterCombatVisuals.AcceptSequence(ref sequence, 2) && HunterCombatVisuals.AcceptSequence(ref sequence, 3) &&
                 !HunterCombatVisuals.AcceptSequence(ref sequence, 3) && !HunterCombatVisuals.AcceptSequence(ref sequence, 1),
