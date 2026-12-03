@@ -210,6 +210,9 @@ namespace ContractSlayers
         internal void RecordBeastSummonExit(NetworkId id, Vector3 position, bool killed) =>
             RecordSummonExit(BeastSummons, id, position, killed);
 
+        internal EncounterSummon BeastVisualSummon(int index) =>
+            Runner.TryFindObject(BeastSummons[index], out var obj) && obj.IsValid ? obj.GetComponent<EncounterSummon>() : null;
+
         private void RecordSummonExit(NetworkArray<NetworkId> summons, NetworkId id, Vector3 position, bool killed)
         {
             if (!HasStateAuthority || !EncounterEnabled || AttemptFinished) return;

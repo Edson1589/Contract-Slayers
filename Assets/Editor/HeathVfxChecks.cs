@@ -43,8 +43,10 @@ namespace ContractSlayers.Editor
                 "The shared ribbon must remain idle until requested and have a bounded tail.");
 
             var pack = AssetDatabase.LoadAssetAtPath<GameObject>(HeathCombatSetup.SummonPath).GetComponent<EncounterSummon>();
-            var body = new SerializedObject(pack).FindProperty("visualBody").objectReferenceValue as MeshRenderer;
-            Require(body && body.sharedMaterial.shader.name == "ContractSlayers/Heath Bark", "Packling birth and expiry need the bark material.");
+            var body = new SerializedObject(pack).FindProperty("visualBody").objectReferenceValue as SkinnedMeshRenderer;
+            Require(body && body.sharedMaterial.shader.name == "ContractSlayers/Heath Bark" &&
+                Mathf.Approximately(body.sharedMaterial.GetFloat("_Coat"), 1),
+                "Packling birth and expiry need the textured bark dissolve.");
 
             var meshes = AssetDatabase.LoadAllAssetsAtPath(Art + "HeathFangEffects.fbx").OfType<Mesh>().ToArray();
             Require(meshes.Length == 13 && meshes.Sum(mesh => (int)mesh.GetIndexCount(0) / 3) < 2700 &&

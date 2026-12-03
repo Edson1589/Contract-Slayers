@@ -134,8 +134,9 @@ namespace ContractSlayers.Editor
                 summon.TryGetComponent<EncounterSummon>(out var actor) && actor.MaxHealth > 0 &&
                 summon.GetComponent<MeleeHitbox>().Team == CombatTeam.Enemies &&
                 summon.GetComponentsInChildren<NetworkBehaviour>().All(b => summon.NetworkedBehaviours.Contains(b)) &&
-                summon.GetComponentsInChildren<Animator>().Length == 0 && summon.GetComponent<CapsuleCollider>() != null,
-                "Packlings are spawnable Fusion combatants with one damage collider, no animation and the shared hitbox.");
+                summon.GetComponentInChildren<HeathPacklingVisual>() is { IsConfigured: true } &&
+                summon.GetComponentsInChildren<Collider>(true).Length == 1 && summon.GetComponent<CapsuleCollider>() != null,
+                "Packlings are spawnable Fusion combatants with the original damage collider, a cosmetic rig and the shared hitbox.");
             foreach (var model in new[] { data.Heath.ThornModel, data.Heath.QuillModel, data.Heath.RootModel })
                 Check(model != null && model.GetComponentInChildren<MeshFilter>().sharedMesh.vertexCount > 0 &&
                     model.GetComponentInChildren<Animator>() == null, "Blender placeholders are linked and have static mesh geometry.");

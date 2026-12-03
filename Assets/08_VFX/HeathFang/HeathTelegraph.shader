@@ -93,6 +93,14 @@ Shader "ContractSlayers/Heath Telegraph"
                     float sideSliver = Spine((shaft - float2(.29, -.06)) * float2(1.68, 1.48), .20, .105);
                     return max(max(head, sideSliver * .76), max(tail, vane));
                 }
+                if (_TelegraphMark > 3.5)
+                {
+                    float2 pair = float2(abs(p.x) - .37, .10 - p.y);
+                    float fangs = Spine(pair * float2(1.30, 1.38), -.115, .195);
+                    float jaw = Band(p.y, .44 - .37 * p.x * p.x, .060, .023) *
+                        (1 - smoothstep(.53, .69, abs(p.x)));
+                    return max(fangs, jaw);
+                }
                 float2 claw = float2(p.x * .92 - p.y * .39, p.x * .39 + p.y * .92);
                 return max(Spine((claw + float2(.31, .07)) * 1.13, -.10, .093),
                     max(Spine(claw, -.16, .11), Spine((claw - float2(.31, .08)) * 1.12, -.11, .092)));
@@ -122,6 +130,8 @@ Shader "ContractSlayers/Heath Telegraph"
                 float aa = clamp(fwidth(toRim) * .66, .005, .052);
                 clip(toRim);
                 float interior = smoothstep(0, aa, toRim);
+                bool packling = _TelegraphMark > 3.5;
+                if (packling) toRim *= 1.27;
                 float2 world = input.world;
                 float grain = .5 + .5 * sin(world.x * 9.4 + world.y * 5.2 + 1.8 * sin(world.y * 11.7 - world.x * 3.3));
                 float grainLight = .5 + .5 * sin(world.y * 17.4 - world.x * 12.7);
@@ -151,8 +161,8 @@ Shader "ContractSlayers/Heath Telegraph"
                 else
                 {
                     float2 mark = p;
-                    if (sector) mark.y -= halfSize.x * .56;
-                    mark /= max(.28, halfSize.x * (sector ? .27 : .39));
+                    if (sector) mark.y -= halfSize.x * (packling ? .60 : .56);
+                    mark /= max(.28, halfSize.x * (sector ? (packling ? .23 : .27) : .39));
                     if (dot(mark, mark) < 1.32) glyph = Mark(mark);
                 }
 
@@ -162,6 +172,7 @@ Shader "ContractSlayers/Heath Telegraph"
                 color = lerp(color, _BarkColor.rgb, bark * .80);
                 color = lerp(color, _SapColor.rgb, saturate(weave * .63 + teeth * .44));
                 color = lerp(color, rim, saturate(outline * 1.04 + serration * .35 + direction * .67));
+                if (packling) color = lerp(color, rim * .87, glyph * .86);
                 float fill = .20 + .084 * progress + .065 * _TelegraphActive;
                 float alpha = fill + bark * .43 + teeth * .18 + outline * .30 + serration * .10 +
                     wave * .17 + glyph * .26 + direction * .31;

@@ -17,6 +17,8 @@ namespace ContractSlayers
         };
         [SerializeField] private LineRenderer warning;
         [SerializeField] private Renderer visualBody;
+        [SerializeField] private HeathPacklingVisual packlingVisual;
+        [SerializeField] private MeshRenderer packlingWarning;
         [SerializeField] private bool returnsToOwner;
         [SerializeField, Min(0)] private float rangedSpacing;
         [SerializeField, Range(.1f, 1f)] private float incomingDamageMultiplier = 1;
@@ -33,6 +35,7 @@ namespace ContractSlayers
         private MeleeHitbox hitbox;
         private BeastVisuals ownerVisuals;
         private int lastVisualSpawn, lastVisualStrike;
+        private MaterialPropertyBlock packlingTelegraphProperties;
         public override CombatTeam Team => CombatTeam.Enemies;
         public override float MaxHealth => maxHealth;
         internal int VisualStartTick => CreatedTick;
@@ -41,6 +44,7 @@ namespace ContractSlayers
         internal LineRenderer VisualWarning => warning;
         internal int VisualStrikeTick => AttackTick;
         internal bool VisualStriking => Striking;
+        internal HeathPacklingVisual PacklingVisual => packlingVisual;
         internal float VisualRemaining(float clock) => Lifetime.TargetTick is int tick ? tick * Runner.DeltaTime - clock : 0;
 
         private BossController OwnerBoss => Owner != null && Owner.IsValid && Owner.TryGetComponent<BossController>(out var boss) ? boss : null;
@@ -77,6 +81,12 @@ namespace ContractSlayers
             hitbox = GetComponent<MeleeHitbox>();
             ownerVisuals = null;
             lastVisualSpawn = lastVisualStrike = int.MinValue;
+            if (packlingVisual != null) packlingVisual.ResetPose();
+            if (packlingWarning != null)
+            {
+                packlingTelegraphProperties ??= new MaterialPropertyBlock();
+                packlingWarning.enabled = false;
+            }
         }
 
         // The owning encounter calls this after hunter movement and defense for the tick.
@@ -250,8 +260,14 @@ namespace ContractSlayers
         {
             if (returnsToOwner || rangedSpacing > 0) return;
             float clock = HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime;
-            var window = CombatRules.Window(attack.Timing, CombatRules.RenderElapsedTicks(AttackTick, clock, Runner.DeltaTime), Runner.DeltaTime);
-            RenderHeathEffects(clock, window);
+            float delta = Runner.DeltaTime;
+            int elapsed = CombatRules.RenderElapsedTicks(AttackTick, clock, delta);
+            var window = CombatRules.Window(attack.Timing, elapsed, delta);
+            if (packlingVisual != null)
+            {
+                RenderPackling(clock, elapsed, delta, window);
+                return;
+            }
             if (warning == null) return;
             warning.enabled = Striking && window == ActionWindow.Windup;
             if (!warning.enabled) return;
@@ -263,22 +279,24 @@ namespace ContractSlayers
             warning.SetPosition(18, center);
         }
 
-        private void RenderHeathEffects(float clock, ActionWindow window)
+        private void RenderPackling(float clock, int elapsed, float delta, ActionWindow window)
         {
-            if (visualBody == null || Owner == null || !Owner.IsValid || !Lifetime.TargetTick.HasValue) return;
-            if (ownerVisuals == null && !Owner.TryGetComponent(out ownerVisuals)) return;
-            var effect = ownerVisuals.Effects;
-            if (effect == null) return;
-            var boss = Owner.GetComponent<BossController>();
-            if (!boss.EncounterEnabled || boss.AttemptFinished) return;
-            float delta = Runner.DeltaTime;
-            float remaining = Lifetime.TargetTick.Value * delta - clock;
             float age = clock - CreatedTick * delta;
-            effect.DrawPackling(visualBody, age, remaining, Striking && window == ActionWindow.Windup, clock + Ordinal);
+            float remaining = VisualRemaining(clock);
+            packlingVisual.Draw(this, clock, age, elapsed, delta);
+            var boss = OwnerBoss;
+            bool present = boss == null || boss.EncounterEnabled && !boss.AttemptFinished;
+            bool striking = present && Striking && Health > 0 && remaining > 0;
+            HeathFangEffects.DrawPacklingTelegraph(packlingWarning, packlingTelegraphProperties, transform.position,
+                transform.rotation, attack, striking, elapsed, delta);
+            if (boss != null && ownerVisuals == null) boss.TryGetComponent(out ownerVisuals);
+            var effect = ownerVisuals != null ? ownerVisuals.Effects : null;
+            if (effect == null || boss == null || !present || remaining <= 0) return;
+            effect.DrawPackling(packlingVisual.Skin, age, remaining, striking && window == ActionWindow.Windup, clock + Ordinal);
             if (age >= 0 && age < .48f && HeathFangEffects.AcceptStamp(CreatedTick, ref lastVisualSpawn))
                 effect.PlayPacklingArrival(transform.position);
-            if (Striking && window == ActionWindow.Active && HeathFangEffects.AcceptStamp(AttackTick, ref lastVisualStrike))
-                effect.PlayPacklingStrike(transform, attack.Range);
+            if (striking && window == ActionWindow.Active && HeathFangEffects.AcceptStamp(AttackTick, ref lastVisualStrike))
+                effect.PlayPacklingStrike(packlingVisual.Muzzle, attack.Range);
         }
     }
 }

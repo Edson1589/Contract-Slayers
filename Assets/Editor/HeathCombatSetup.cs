@@ -31,14 +31,13 @@ namespace ContractSlayers.Editor
             var thorns = Model("HeathGroundThorns");
             var roots = Model("HeathTrappingRoots");
             var quill = Model("HeathQuill");
-            var packling = Model("HeathPackling");
-            var summonMaterial = Load<Material>("Assets/08_VFX/HeathFang/HeathPacklingBark.mat");
-            var signal = Load<Material>("Assets/03_Materials/Bosses/AshSignal.mat");
             var stone = Load<Material>("Assets/03_Materials/Environment/MAT_EnvAshStone.mat");
             var rockMesh = Load<Mesh>(Art + "LowPolyMass.asset");
 
             var summon = AssetDatabase.LoadAssetAtPath<GameObject>(SummonPath);
-            if (summon == null) summon = CreateSummon(packling, summonMaterial, signal);
+            if (summon == null) CreateSummon();
+            HeathPacklingSetup.Apply();
+            summon = Load<GameObject>(SummonPath);
             data.Heath.SummonPrefab = summon.GetComponent<NetworkObject>();
             data.Heath.ThornModel = thorns;
             data.Heath.RootModel = roots;
@@ -48,7 +47,7 @@ namespace ContractSlayers.Editor
 
             PlaceStones(rockMesh, stone);
             Fusion.Editor.NetworkProjectConfigUtilities.RebuildPrefabTable();
-            Debug.Log("Heath combat assets configured: four static models, baked summon prefab, and four charge stones.");
+            Debug.Log("Heath combat assets configured: three hazard models, animated summon prefab, and four charge stones.");
         }
 
         private static GameObject Model(string name)
@@ -64,7 +63,7 @@ namespace ContractSlayers.Editor
             return Load<GameObject>(path);
         }
 
-        private static GameObject CreateSummon(GameObject packling, Material material, Material signal)
+        private static void CreateSummon()
         {
             var previous = SceneManager.GetActiveScene();
             var stage = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
@@ -86,28 +85,11 @@ namespace ContractSlayers.Editor
                 hitbox.FindProperty("team").enumValueIndex = (int)CombatTeam.Enemies;
                 hitbox.ApplyModifiedPropertiesWithoutUndo();
 
-                var model = (GameObject)PrefabUtility.InstantiatePrefab(packling, stage);
-                model.transform.SetParent(root.transform, false);
-                foreach (var renderer in model.GetComponentsInChildren<Renderer>()) renderer.sharedMaterial = material;
-                var indicator = new GameObject("Attack Arc");
-                indicator.transform.SetParent(root.transform, false);
-                var line = indicator.AddComponent<LineRenderer>();
-                line.sharedMaterial = signal;
-                line.useWorldSpace = true;
-                line.positionCount = 19;
-                line.widthMultiplier = .065f;
-                line.startColor = line.endColor = new Color(1, .85f, .33f);
-                line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                line.enabled = false;
-                var settings = new SerializedObject(root.AddComponent<EncounterSummon>());
-                settings.FindProperty("warning").objectReferenceValue = line;
-                settings.FindProperty("visualBody").objectReferenceValue = model.GetComponentInChildren<MeshRenderer>();
-                settings.ApplyModifiedPropertiesWithoutUndo();
+                root.AddComponent<EncounterSummon>();
                 var asset = PrefabUtility.SaveAsPrefabAsset(root, SummonPath);
                 new Fusion.Editor.NetworkObjectBakerEditTime().Bake(asset);
                 AssetDatabase.SetLabels(asset, new[] { "FusionPrefab" });
                 AssetDatabase.SaveAssetIfDirty(asset.GetComponent<NetworkObject>());
-                return asset;
             }
             finally
             {

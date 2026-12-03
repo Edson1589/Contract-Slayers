@@ -7,6 +7,15 @@ namespace ContractSlayers
         private static readonly Color WarningYellow = new Color(1, .85f, .33f);
         private readonly HazardSlot[] hazards = new HazardSlot[HeathFangCombat.HazardCapacity];
         private readonly int[] summonExitTicks = new int[HeathFangCombat.SummonCapacity];
+        private readonly PacklingExit[] packlingExits = new PacklingExit[HeathFangCombat.SummonCapacity];
+
+        private sealed class PacklingExit
+        {
+            internal HeathPacklingVisual Visual;
+            internal Quaternion? Facing;
+            internal int Pose;
+            internal float Phase;
+        }
 
         private sealed class HazardSlot
         {
@@ -31,7 +40,12 @@ namespace ContractSlayers
             }
         }
 
-        private void ResetHazardStamps() => System.Array.Fill(summonExitTicks, int.MinValue);
+        private void ResetHazardStamps()
+        {
+            System.Array.Fill(summonExitTicks, int.MinValue);
+            foreach (var exit in packlingExits)
+                if (exit != null) { exit.Facing = null; exit.Pose = 0; }
+        }
 
         private void ClearHazards()
         {
@@ -107,7 +121,8 @@ namespace ContractSlayers
             bool warn = tick < hazard.ImpactTick + CombatRules.Ticks(attack.Timing.Active, delta);
             float close = 1 - Mathf.Clamp01(remaining / attack.Timing.Windup);
             if (warn)
-                DrawTelegraph(slot.Telegraph, center, facing, Vector2.one * radius, TelegraphShape.Disc, (int)hazard.Kind, close, age >= 0, phase);
+                DrawTelegraph(slot.Telegraph.Renderer, properties, center, facing, Vector2.one * radius, TelegraphShape.Disc,
+                    (int)hazard.Kind, close, age >= 0, phase);
             else slot.Telegraph.Renderer.enabled = false;
             slot.Crack.Renderer.enabled = !projectile || age >= 0;
             if (slot.Crack.Renderer.enabled)
@@ -164,8 +179,9 @@ namespace ContractSlayers
         internal void DrawPackling(Renderer renderer, float age, float remaining, bool winding, float phase)
         {
             if (properties == null || renderer == null) return;
-            float dissolve = Mathf.SmoothStep(0, 1, Mathf.Min(age / .29f, remaining / .41f));
-            PaintBark(renderer, 1.15f, dissolve, Lime, winding ? .57f : .18f, Reduced ? 0 : phase);
+            float emerge = Mathf.SmoothStep(0, 1, age / HeathPacklingVisual.FormSeconds);
+            float life = Mathf.Lerp(.70f, 1, Mathf.Clamp01(remaining / .32f));
+            PaintBark(renderer, Mathf.Lerp(.35f, 1.17f, emerge), emerge * life, Lime, winding ? .56f : .18f, Reduced ? 0 : phase);
         }
 
         internal void PlayPacklingArrival(Vector3 center)
@@ -178,23 +194,64 @@ namespace ContractSlayers
             Spray(sparks, center + Vector3.up * .21f, Vector3.up * 2.35f, Jade, .068f, .49f, 6);
         }
 
-        internal void PlayPacklingStrike(Transform source, float reach)
+        internal void PlayPacklingStrike(Transform muzzle, float reach)
         {
-            if (properties == null) return;
-            Vector3 point = source.position + Vector3.up * .44f + source.forward * .23f;
-            PlaceBurst(rake, flowMaterial, point, source.rotation * Quaternion.Euler(0, 0, -18), Vector3.one * (reach * .68f),
-                .24f, Surface.Cut, Moss, Pale, .78f);
-            Spray(sparks, point, source.forward * 2.4f + Vector3.up * .55f, Jade, .058f, .22f, 4);
+            if (properties == null || muzzle == null) return;
+            Vector3 point = muzzle.position + muzzle.forward * .08f;
+            PlaceBurst(rake, flowMaterial, point, muzzle.rotation * Quaternion.Euler(0, 0, -16), Vector3.one * (reach * .48f),
+                .22f, Surface.Cut, Moss, Ivory, .76f);
+            Spray(sparks, point, muzzle.forward * 2.4f + Vector3.up * .55f, Jade, .058f, .22f, 4);
+        }
+
+        private void HidePacklingExits()
+        {
+            foreach (var exit in packlingExits)
+                if (exit?.Visual != null && exit.Visual.gameObject.activeSelf) exit.Visual.gameObject.SetActive(false);
         }
 
         private void DrawSummonExits(BossController boss, float tick)
         {
             var exits = boss.BeastSummonExits;
+            float delta = boss.Runner.DeltaTime;
             for (int i = 0; i < exits.Length; i++)
             {
                 var exit = exits[i];
-                if (exit.Tick <= 0 || tick < exit.Tick || (tick - exit.Tick) * boss.Runner.DeltaTime > .37f ||
-                    !AcceptStamp(exit.Tick, ref summonExitTicks[i])) continue;
+                var slot = packlingExits[i];
+                var actor = boss.BeastVisualSummon(i);
+                if (actor != null && actor.PacklingVisual != null && actor.VisualStartTick > exit.Tick)
+                {
+                    slot ??= packlingExits[i] = new PacklingExit();
+                    slot.Facing = actor.transform.rotation;
+                    slot.Pose = actor.PacklingVisual.Pose;
+                    slot.Phase = actor.PacklingVisual.Phase;
+                }
+                float age = (tick - exit.Tick) * delta;
+                float duration = exit.Killed ? HeathPacklingVisual.FallSeconds : HeathPacklingVisual.FadeSeconds;
+                if (exit.Tick <= 0 || age < 0 || age >= duration || actor != null && actor.VisualStartTick <= exit.Tick)
+                {
+                    if (slot?.Visual != null && slot.Visual.gameObject.activeSelf) slot.Visual.gameObject.SetActive(false);
+                    continue;
+                }
+
+                slot ??= packlingExits[i] = new PacklingExit();
+                if (slot.Visual == null && boss.Definition.Heath.SummonPrefab != null &&
+                    boss.Definition.Heath.SummonPrefab.TryGetComponent<EncounterSummon>(out var source) && source.PacklingVisual != null)
+                    slot.Visual = Instantiate(source.PacklingVisual, transform);
+                bool first = AcceptStamp(exit.Tick, ref summonExitTicks[i]);
+                if (slot.Visual != null)
+                {
+                    if (first || !slot.Visual.gameObject.activeSelf)
+                    {
+                        slot.Visual.transform.SetPositionAndRotation(exit.Position, slot.Facing ?? boss.transform.rotation);
+                        slot.Visual.gameObject.SetActive(true);
+                        slot.Visual.ResetPose();
+                    }
+                    slot.Visual.DrawExit(exit.Killed, age, clock, slot.Pose, slot.Phase);
+                    float fade = exit.Killed ? 1 - Mathf.SmoothStep(0, 1, (age - .16f) / (duration - .16f)) :
+                        .70f * (1 - Mathf.SmoothStep(0, 1, age / duration));
+                    PaintBark(slot.Visual.Skin, 1.17f, fade, Pale, .22f, Reduced ? 0 : clock);
+                }
+                if (!first || age > .37f) continue;
                 Color accent = exit.Killed ? Ivory : Pale;
                 Ring(exit.Position, exit.Killed ? 1.3f : .94f, .47f, Moss, accent, .78f);
                 PlaceBurst(briarVeil, flowMaterial, exit.Position, Quaternion.identity, Vector3.one * .82f,

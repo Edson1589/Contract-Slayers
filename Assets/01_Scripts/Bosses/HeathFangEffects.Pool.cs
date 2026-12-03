@@ -283,6 +283,7 @@ namespace ContractSlayers
             if (properties == null) return;
             StopMotion();
             ClearHazards();
+            HidePacklingExits();
             dust.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             scree.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
             leaves.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
