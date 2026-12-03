@@ -2311,6 +2311,7 @@ MonoBehaviour:
   effectsPrefab: {fileID: 7908415700580721400, guid: 1970e9af506bffb4ba795ecfbfc51b47, type: 3}
   eruptionPrefab: {fileID: 2170949813821537551, guid: f7400c73139f39a448972ba53e0bfe16, type: 3}
   wavePrefab: {fileID: 605702551254585773, guid: 6a74a63fa40352b40af915444ecf48fe, type: 3}
+  blastShellMaterial: {fileID: 2100000, guid: fc994826e9266f3409c237d789636ae1, type: 2}
   bladeFire: {fileID: 7448406693891770617}
   bladeHeel: {fileID: 2767806953217803660}
   bladeTip: {fileID: 1572024817845067053}

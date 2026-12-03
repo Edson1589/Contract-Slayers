@@ -41,9 +41,11 @@ namespace ContractSlayers.Editor
             CheckAttacks(data);
             CheckResolution(data);
             CheckEffectTiming();
+            CheckAshCutWaves(data.Ash.Move(BossPattern.AshCut));
             CheckAssets(data, contract);
             CheckLateralCover();
             CheckArena(contract.ArenaScenePath, data);
+            CheckEruptionPlacement(contract.ArenaScenePath, data.Ash.Move(BossPattern.AshEruption).Attack.Range);
             BossRuleChecks.Run(data, AssetDatabase.LoadAssetAtPath<CombatDefinition>(CombatSetup.DataPath));
             Check(SceneManager.GetActiveScene() == currentScene && currentScene.isDirty == dirty &&
                 UnityEngine.Object.FindObjectsByType<NetworkRunner>(FindObjectsSortMode.None).Length == 0,
@@ -77,10 +79,38 @@ namespace ContractSlayers.Editor
             Check(onset.x > 0 && onset.x < peak.x && peak == Vector2.one && tail.y > 0 && tail.y < peak.y &&
                 AshGuardianEffects.FlameEnvelope(.63f, 0).y == 0,
                 "An eruption must grow from its impact and fade by the end of the active volume.");
+            var ignition = AshGuardianEffects.BlastEnvelope(0, .23f);
+            var expansion = AshGuardianEffects.BlastEnvelope(.1f, .23f);
+            var edge = AshGuardianEffects.BlastEnvelope(.23f, .23f);
+            Check(ignition.x > 0 && ignition.x < expansion.x && expansion.x < edge.x && edge.x == 1 &&
+                ignition.y > edge.y && edge.y > 0 && AshGuardianEffects.BlastEnvelope(.42f, .23f).y == 0,
+                "The explosion shell must expand from the boss, reach the disc radius and fade in recovery.");
             int seen = int.MinValue;
             Check(AshGuardianEffects.AcceptTick(100, ref seen) && !AshGuardianEffects.AcceptTick(100, ref seen) &&
                 !AshGuardianEffects.AcceptTick(99, ref seen) && AshGuardianEffects.AcceptTick(101, ref seen),
                 "Replicated impact cues must ignore repeated and rewound observation ticks.");
+        }
+
+        private static void CheckAshCutWaves(AshGuardianMove move)
+        {
+            var rotationForWave = typeof(BossController).GetMethod("AshCutRotation",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            var facing = Quaternion.Euler(0, 63, 0);
+            var offsets = new[] { 0, -45, 45 };
+            for (int i = 0; i < offsets.Length; i++)
+            {
+                var rotation = (Quaternion)rotationForWave.Invoke(null, new object[] { facing, i });
+                var direction = rotation * Vector3.forward;
+                var volume = new ElementalVolume
+                {
+                    Shape = ElementalShape.Wave, Destination = direction * move.Travel, Rotation = rotation,
+                    Size = new Vector2(move.Width, .85f), StartTick = 10, EndTick = 20
+                };
+                AshGuardianEffects.FootprintAt(volume, 9, out var center, out var size);
+                float angle = Vector3.SignedAngle(facing * Vector3.forward, direction, Vector3.up);
+                Check(Mathf.Abs(angle - offsets[i]) < .01f && (center - volume.Destination * .5f).sqrMagnitude < .0001f &&
+                    Mathf.Approximately(size.y, move.Travel + .85f), "Each Ash Cut wave needs its own aligned warning and sweep.");
+            }
         }
 
         private static void CheckAttacks(BossCombatDefinition data)
@@ -182,7 +212,7 @@ namespace ContractSlayers.Editor
             var effects = root.GetComponent<AshGuardianEffects>();
             Check(effects != null, "The encounter prefab needs its elemental VFX pool.");
             var presentation = new SerializedObject(effects);
-            foreach (string name in new[] { "groundMaterial", "telegraphMaterial", "effectsPrefab", "eruptionPrefab", "wavePrefab", "bladeFire", "bladeHeel", "bladeTip",
+            foreach (string name in new[] { "groundMaterial", "telegraphMaterial", "effectsPrefab", "eruptionPrefab", "wavePrefab", "blastShellMaterial", "bladeFire", "bladeHeel", "bladeTip",
                 "kindlingCue", "fireCue", "overloadCue", "releaseCue", "awakeningCue" })
                 Check(presentation.FindProperty(name).objectReferenceValue != null, "Missing elemental presentation binding: " + name);
             var shader = ((Material)presentation.FindProperty("groundMaterial").objectReferenceValue).shader;
@@ -227,6 +257,11 @@ namespace ContractSlayers.Editor
             }
             var ground = (Material)presentation.FindProperty("groundMaterial").objectReferenceValue;
             Check(ground.GetTexture("_FlowNoise") == noise, "Ground cues must use the same ash texture.");
+            var blast = (Material)presentation.FindProperty("blastShellMaterial").objectReferenceValue;
+            Check(blast.shader.name == "ContractSlayers/Ash Blast Shell" && blast.shader.isSupported &&
+                !ShaderUtil.ShaderHasError(blast.shader) && blast.GetTexture("_FlowNoise") == noise &&
+                Resources.GetBuiltinResource<Mesh>("Sphere.fbx").bounds.extents.x > 0,
+                "Ash Blast needs a supported spherical material using the shared flow texture.");
             var telegraph = (Material)presentation.FindProperty("telegraphMaterial").objectReferenceValue;
             Check(telegraph.shader.name == "ContractSlayers/Ash Ground Telegraph" &&
                 telegraph.shader.isSupported && !ShaderUtil.ShaderHasError(telegraph.shader) &&
@@ -237,6 +272,37 @@ namespace ContractSlayers.Editor
                 meshes.All(m => m.sharedMesh.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord0)) &&
                 meshes.Sum(m => (int)m.sharedMesh.GetIndexCount(0) / 3) <= 2500,
                 "Eruption needs three UV-mapped flame meshes and a bounded heat veil, disabled outside its window.");
+        }
+
+        private static void CheckEruptionPlacement(string path, float radius)
+        {
+            var scene = EditorSceneManager.OpenPreviewScene(path);
+            try
+            {
+                var context = ExpeditionScene.RequireContext(scene);
+                var arena = context.BossSpawn.position;
+                context.ArenaGate.enabled = true;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BossSetup.PrefabPath);
+                var boss = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, scene)).GetComponent<BossController>();
+                var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                var plan = typeof(BossController).GetMethod("PlanAshColumns", flags);
+                var points = (Vector3[])typeof(BossController).GetField("plannedAshColumns", flags).GetValue(boss);
+                Physics.SyncTransforms();
+                foreach (var offset in new[] { Vector3.zero, new Vector3(-12, 0, -9), new Vector3(12, 0, 8) })
+                    foreach (int wanted in new[] { 10, 20 })
+                    {
+                        int count = (int)plan.Invoke(boss, new object[] { scene.GetPhysicsScene(), arena, arena + offset,
+                            arena + offset * .6f - Vector3.forward * 4, radius, wanted, 37f });
+                        Check(count >= 10 && count <= wanted && (offset != Vector3.zero || count == wanted) &&
+                            context.AreHuntersInsideArena(points.Take(count).ToArray()),
+                            "Eruption must place 10–20 columns inside the closed arena, including near its edges.");
+                        for (int i = 0; i < count; i++)
+                            for (int j = 0; j < i; j++)
+                                Check(Vector3.Distance(points[i], points[j]) >= radius * 2 + .79f,
+                                    "Eruption must leave at least 0.8 m between neighboring danger circles.");
+                    }
+            }
+            finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
 
         private static void CheckBladeFire(SerializedObject presentation, SkinnedMeshRenderer sword)
