@@ -27,6 +27,10 @@ Preserve the numbered paths in [AGENTS.md](../../../../AGENTS.md). World scenes 
 
 Observed November 9, 2026: Unity 6000.5.6f1; manifest URP 17.5.0, Input System 1.20.1, Cinemachine 3.1.7, Animation Rigging 1.4.1, AI Navigation 2.0.16, Multiplayer Play Mode 2.0.2, Behavior 1.0.16, ProBuilder 6.1.4, Addressables 2.9.1, Test Framework 1.7.0, uGUI 2.5.0. Recheck ProjectVersion.txt, manifest, and packages-lock.json before package-specific work. Verify Shader Graph in the lockfile and Fusion/Simple KCC in Assets/Photon rather than deriving their versions from UPM.
 
+Rendering packages verified in Unity 6000.5.6f1 on December 2, 2026: Unity Toon Shader (`com.unity.toonshader`) 0.16.1-preview and Visual Effect Graph (`com.unity.visualeffectgraph`) 17.5.0 are direct dependencies. URP and Shader Graph resolve to 17.5.0. Recheck these versions and target support when authoring materials and effects.
+
+On that configuration, `Toon/Toon` reports a Direct3D `ForwardLit` compilation error because URP's `LitForwardPass.hlsl` calls `IsSurfaceTypeTransparent()` without an available zero-argument overload. Recheck before assigning Toon materials. Use the existing URP shader path while the error persists.
+
 Use official Unity skills for package-specific work. For editor operations, discover the current MCP instance/state and use unity-mcp-orchestrator; do not assume availability. Keep file inspection, editor changes, visual review, and runtime evidence separate.
 
 ## Deferred scope

@@ -28,7 +28,9 @@ The initial scope uses private rooms, individual local profiles, and no host mig
 ## Stack and sources of truth
 
 - Read the required editor version from `ProjectSettings/ProjectVersion.txt`; this project uses Unity 6.5. Read UPM dependencies from `Packages/manifest.json` and resolved versions from `Packages/packages-lock.json`.
-- Rendering uses URP and Shader Graph. Inspect Graphics Settings and quality-level pipeline overrides before changing materials or rendering.
+- Rendering uses URP, Shader Graph, Unity Toon Shader (`com.unity.toonshader`), and Visual Effect Graph (`com.unity.visualeffectgraph`). Inspect Graphics Settings, quality-level pipeline overrides, and the installed package versions before changing materials or effects.
+- Prefer Unity Toon Shader for cel-shaded materials and controlled outlines when they fit the asset's art direction and its shader compiles for the target URP configuration. Use Shader Graph or HLSL where custom surface behavior, telegraph geometry, or render passes require it, or when Toon is unavailable for the target.
+- Use Visual Effect Graph for GPU-driven effects such as dense particles or layered phase transitions when the target graphics API and quality tier support it. Reuse Particle System and mesh effects for simple cues. Keep combat telegraphs driven by Fusion-authoritative shape and timing. See the [content skill](.agents/skills/contract-slayers-content/SKILL.md#urp-shaders-and-readable-feedback).
 - Networking uses Photon Fusion 2 under `Assets/Photon/Fusion` and **Simple KCC** under `Assets/Photon/FusionAddons/SimpleKCC`. Verify their installed APIs and assembly versions; they are not described by the UPM manifest alone.
 - Supporting packages include Cinemachine 3, Input System, Animation Rigging, AI Navigation, Multiplayer Play Mode, Unity Behavior, ProBuilder, Addressables, and Test Framework. Installed packages do not imply completed integrations or a need to use every package in every feature.
 - Extend this stack. Do not substitute Unity Netcode, Advanced KCC, legacy Cinemachine APIs, or another character controller without a requested architectural change.
@@ -78,7 +80,7 @@ Use the matching Scenario Labs skill alongside the applicable Contract Slayers s
 | --- | --- |
 | Unity editor automation, compilation diagnostics, and background for the Scenario Labs specialists | [scenario-unity-expert](.agents/skills/scenario-unity-expert/SKILL.md) |
 | Combat telegraphs, trails, impacts, Particle System, and VFX Graph | [scenario-unity-vfx](.agents/skills/scenario-unity-vfx/SKILL.md) |
-| Shader Graph, HLSL, Render Graph passes, and shader variants | [scenario-unity-shaders](.agents/skills/scenario-unity-shaders/SKILL.md) |
+| Unity Toon Shader, Shader Graph, HLSL, Render Graph passes, and shader variants | [scenario-unity-shaders](.agents/skills/scenario-unity-shaders/SKILL.md) |
 | URP quality settings, lighting, shadows, probes, and post-processing | [scenario-unity-rendering-lighting](.agents/skills/scenario-unity-rendering-lighting/SKILL.md) |
 | Frame-time spikes, CPU and GPU profiling, rendering cost, and memory | [scenario-unity-performance](.agents/skills/scenario-unity-performance/SKILL.md) |
 

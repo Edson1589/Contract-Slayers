@@ -1,6 +1,6 @@
 ---
 name: contract-slayers-content
-description: Author Contract Slayers refuge and arenas, reusable animation families, ProBuilder blockouts, URP telegraphs, audio cues, and Addressables loading. Use for world content and readable encounter presentation; menus, HUD, and icons use contract-slayers-ui.
+description: Author Contract Slayers refuge and arenas, reusable animation families, ProBuilder blockouts, URP materials and VFX, audio cues, and Addressables loading. Use for world content and readable encounter presentation; menus, HUD, and icons use contract-slayers-ui.
 ---
 
 # Contract Slayers world and presentation
@@ -24,8 +24,10 @@ Read [content and stack reference](references/content-stack.md) for [GDD v0.2](.
 ## URP, shaders, and readable feedback
 
 - Confirm the active URP asset and per-platform quality override before editing rendering. The project uses URP, not HDRP or Built-in shaders.
+- Prefer Unity Toon Shader for cel-shaded characters, props, and outlines that fit the existing art direction. Verify shader compilation for the target URP configuration before assigning it. Check textures, shadow bands, and outlines under the arena lighting and supported quality levels.
 - Use URP-compatible Shader Graph targets. Match shader/material properties to the actual installed graph; do not invent property names or attach a full-screen renderer feature for a simple mesh warning.
-- State Authority decides a hazard's shape, timing, and hit window. Replicate that state; Shader Graph only visualizes it. Material time alone cannot determine damage or a network countdown.
+- Use Visual Effect Graph for GPU-driven effects where particle count or graph-driven behavior warrants it, such as dense phase bursts or arena atmospherics. Check linear color space, compute shaders, storage buffer support, and the output context on the target graphics API and URP renderer. Reuse Particle System, trails, and mesh effects for simple cues.
+- State Authority decides a hazard's shape, timing, and hit window. Shaders and effect graphs visualize that replicated state. Keep the ground boundary and other essential cues readable when GPU effects are reduced or unavailable.
 - A reduced-effects setting must retain hazard boundaries and direction cues. Avoid color-only warnings, mandatory shake, heavy blur, and VFX that obscure the boss or floor.
 - Reuse materials. For per-object shader values, use the existing pattern or appropriate renderer overrides rather than cloning a material every frame. Avoid leaking runtime materials.
 
@@ -46,3 +48,5 @@ Inspect visual output when authorized and relevant: telegraphs at the selected q
 - [ProBuilder 6.1](https://docs.unity3d.com/Packages/com.unity.probuilder@6.1/manual/index.html)
 - [Addressables 2.9](https://docs.unity3d.com/Packages/com.unity.addressables@2.9/manual/index.html)
 - [Shader Graph 17.5](https://docs.unity3d.com/Packages/com.unity.shadergraph@17.5/manual/index.html)
+- [Unity Toon Shader 0.16](https://docs.unity3d.com/Packages/com.unity.toonshader@0.16/manual/index.html)
+- [Visual Effect Graph 17.5 requirements](https://docs.unity3d.com/Packages/com.unity.visualeffectgraph@17.5/manual/System-Requirements.html)
