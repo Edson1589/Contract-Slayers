@@ -29,7 +29,8 @@ namespace ContractSlayers
         private enum Footprint { Box, Disc, Sector, Lane }
         private enum Surface { Warning, Active, Cinders, Ripple, Aura }
         private enum GroundMark { Slash, Thrust, ChargedThrust, Descent, Eruption, Blast, Trail }
-        private const int Capacity = BossController.AshVolumeCapacity;
+        private const int AttackCapacity = BossController.AshVolumeCapacity;
+        private const int Capacity = AttackCapacity + BossController.AshPhaseColumnCapacity;
         private const int SharedRippleCount = 3;
         private const float CinderSeconds = .52f;
         private const float BlastTailSeconds = .18f;
@@ -49,7 +50,7 @@ namespace ContractSlayers
         private static readonly Color Steel = new Color(.3f, 1.16f, 1.4f);
         private static readonly Color Soot = new Color(.18f, .13f, .13f, .52f);
 
-        private readonly ElementalVolume[] volumes = new ElementalVolume[Capacity];
+        private readonly ElementalVolume[] volumes = new ElementalVolume[AttackCapacity];
         private readonly int[] ignited = new int[Capacity];
         private readonly AshGuardianFlame[] columns = new AshGuardianFlame[Capacity];
         private readonly AshGuardianFlame[] waves = new AshGuardianFlame[BossController.AshCutWaveCount];
@@ -187,11 +188,38 @@ namespace ContractSlayers
                 volumeOwner = present && boss.InSequence ? boss.StartedTick : int.MinValue;
             }
             int column = 0, wave = 0;
+            int phaseColumns = present ? boss.AshPhaseColumnCount : 0;
+            var eruption = phaseColumns > 0 ? boss.Definition.Ash.Move(BossPattern.AshEruption).Attack : null;
+            int phaseWindupTicks = eruption != null ? CombatRules.Ticks(eruption.Timing.Windup, delta) : 0;
+            float attackWindup = boss.Attack.Timing.Windup;
             bool showBlast = false;
             for (int i = 0; i < Capacity; i++)
             {
-                if (volumeOwner != int.MinValue && i < boss.AshVolumeCount) volumes[i] = boss.AshVolume(i);
-                var volume = volumes[i];
+                ElementalVolume volume;
+                float windup;
+                if (i < AttackCapacity)
+                {
+                    if (volumeOwner != int.MinValue && i < boss.AshVolumeCount) volumes[i] = boss.AshVolume(i);
+                    volume = volumes[i];
+                    windup = attackWindup;
+                }
+                else
+                {
+                    int phaseIndex = i - AttackCapacity;
+                    if (phaseIndex >= phaseColumns)
+                    {
+                        ground[i].enabled = false;
+                        ripples[SharedRippleCount + i] = default;
+                        continue;
+                    }
+                    volume = boss.AshPhaseColumn(phaseIndex, eruption, delta);
+                    if (tick < volume.StartTick - phaseWindupTicks)
+                    {
+                        ground[i].enabled = false;
+                        continue;
+                    }
+                    windup = phaseWindupTicks * delta;
+                }
                 if (volume.EndTick <= volume.StartTick)
                 {
                     ground[i].enabled = false;
@@ -199,7 +227,7 @@ namespace ContractSlayers
                 }
                 if (volume.Shape == ElementalShape.Disc && tick >= volume.StartTick)
                     showBlast = DrawBlastShell(volume, Mathf.Max(0, renderTime - volume.StartTick * delta), (volume.EndTick - volume.StartTick) * delta);
-                DrawVolume(i, volume, tick, delta, clock, boss.Attack.Timing.Windup, ref column, ref wave, ref lightPoint, ref light);
+                DrawVolume(i, volume, tick, delta, clock, windup, ref column, ref wave, ref lightPoint, ref light);
             }
             for (int i = column; i < columns.Length; i++) columns[i].Hide();
             for (int i = wave; i < waves.Length; i++) waves[i].Hide();

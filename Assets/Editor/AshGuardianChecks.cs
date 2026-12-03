@@ -301,6 +301,47 @@ namespace ContractSlayers.Editor
                                 Check(Vector3.Distance(points[i], points[j]) >= radius * 2 + .79f,
                                     "Eruption must leave at least 0.8 m between neighboring danger circles.");
                     }
+
+                var serialized = new SerializedObject(boss);
+                var attackHitbox = (MeleeHitbox)serialized.FindProperty("ashHitbox").objectReferenceValue;
+                var phaseHitbox = (MeleeHitbox)serialized.FindProperty("terrainHitbox").objectReferenceValue;
+                Check(phaseHitbox != null && phaseHitbox != attackHitbox && phaseHitbox.Team == attackHitbox.Team &&
+                    new SerializedObject(phaseHitbox).FindProperty("collisionMask").intValue ==
+                    new SerializedObject(attackHitbox).FindProperty("collisionMask").intValue,
+                    "Arena columns need a separate strike registry with the original eruption's collision layers.");
+                var eruption = boss.Definition.Ash.Move(BossPattern.AshEruption).Attack;
+                var phasePlan = typeof(BossController).GetMethod("PlanAshPhaseColumns", flags);
+                var volumePlan = typeof(BossController).GetMethod("PhaseColumnVolume", flags | System.Reflection.BindingFlags.Static);
+                const int warningTick = 100;
+                const float delta = 1f / 60;
+                var inward = Vector3.ProjectOnPlane(context.Threshold.bounds.center - context.HunterSpawn.position, Vector3.up).normalized;
+                var before = default(Vector3);
+                bool reachedCenter = false;
+                for (int seed = 0; seed < 32; seed++)
+                {
+                    int count = (int)phasePlan.Invoke(boss, new object[] { scene.GetPhysicsScene(), context, radius, seed });
+                    Check(count == 20 && points.Take(count).All(point =>
+                        Vector3.Dot(point - context.Threshold.bounds.center, inward) >= radius) && points[0] != before,
+                        $"Phase II must place 20 columns inside the arena and vary the positions by seed. Seed {seed} placed {count}.");
+                    before = points[0];
+                    ElementalVolume previous = default;
+                    for (int i = 0; i < count; i++)
+                    {
+                        reachedCenter |= Vector3.Distance(points[i], arena) < radius;
+                        for (int j = 0; j < i; j++)
+                            Check(Vector3.Distance(points[i], points[j]) >= radius * 2 + .79f,
+                                "Phase II arena columns must leave gaps between danger circles.");
+                        var volume = (ElementalVolume)volumePlan.Invoke(null, new object[] { points[i], eruption, warningTick, i, delta });
+                        Check(volume.Shape == ElementalShape.Column && volume.Size == Vector2.one * radius * 2 &&
+                            volume.Origin == points[i] && volume.Destination == points[i] &&
+                            volume.EndTick - volume.StartTick == CombatRules.Ticks(eruption.Timing.Active, delta) &&
+                            (i == 0 ? volume.StartTick == warningTick + CombatRules.Ticks(eruption.Timing.Windup, delta) :
+                                i % 2 == 0 ? volume.StartTick > previous.StartTick : volume.StartTick == previous.StartTick),
+                            "Phase II must reuse the original eruption's warning, radius and active time, with staggered pairs.");
+                        previous = volume;
+                    }
+                }
+                Check(reachedCenter, "The center of the arena must be eligible for Phase II columns.");
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
         }

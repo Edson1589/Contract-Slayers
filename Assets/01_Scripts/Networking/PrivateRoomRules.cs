@@ -44,8 +44,8 @@ namespace ContractSlayers
         public const int Capacity = 4;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         // Fusion requires matching scene build indices and networked state layouts.
-        public const string Protocol = "CS04C:14";
-        public const string SessionPrefix = "CS04C14-";
+        public const string Protocol = "CS04C:16";
+        public const string SessionPrefix = "CS04C16-";
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {

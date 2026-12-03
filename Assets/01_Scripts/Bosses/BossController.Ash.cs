@@ -5,13 +5,20 @@ namespace ContractSlayers
 {
     public sealed partial class BossController
     {
-        public const int AshVolumeCapacity = 20;
+        public const int AshVolumeCapacity = 45;
         internal const int AshCutWaveCount = 3;
-        private const int MinimumAshColumns = 10;
+        internal const int AshPhaseColumnCapacity = 20;
+        private const float AshPhaseColumnStagger = .28f;
+        private const float AshPhaseColumnPause = 1f;
+        private const int MinimumAshColumns = 30;
         private static readonly int[] EruptionSectors = { 0, 3, 1, 4, 2, 5 };
         [Networked, Capacity(5)] private NetworkArray<ElementalVolume> AshVolumes => default;
         [Networked, Capacity(AshVolumeCapacity - 1)] private NetworkArray<Vector3> AshColumnCenters => default;
         [Networked] public int AshVolumeCount { get; private set; }
+        [Networked, Capacity(AshPhaseColumnCapacity)] private NetworkArray<Vector3> AshPhaseColumnCenters => default;
+        [Networked] internal int AshPhaseColumnCount { get; private set; }
+        [Networked] private int AshPhaseColumnWarningTick { get; set; }
+        [Networked] private TickTimer AshPhaseColumnCooldown { get; set; }
         [Networked] public float AshHeat { get; private set; }
         [Networked] public bool AshRushParried { get; private set; }
         [Networked] private TickTimer AshStrafe { get; set; }
@@ -33,6 +40,26 @@ namespace ContractSlayers
         }
         public float AshRenderTime => HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime;
         public int AshRenderTick => Mathf.FloorToInt(AshRenderTime / Runner.DeltaTime + .00001f);
+
+        internal ElementalVolume AshPhaseColumn(int index, AttackDefinition eruption, float delta) =>
+            PhaseColumnVolume(AshPhaseColumnCenters[index], eruption, AshPhaseColumnWarningTick, index, delta);
+
+        private static ElementalVolume PhaseColumnVolume(Vector3 center, AttackDefinition eruption, int warningTick, int index, float delta)
+        {
+            int start = warningTick + CombatRules.Ticks(eruption.Timing.Windup, delta) +
+                index / 2 * CombatRules.Ticks(AshPhaseColumnStagger, delta);
+            return new ElementalVolume
+            {
+                Shape = ElementalShape.Column, Origin = center, Destination = center, Rotation = Quaternion.identity,
+                Size = Vector2.one * eruption.Range * 2, StartTick = start, EndTick = start + CombatRules.Ticks(eruption.Timing.Active, delta)
+            };
+        }
+
+        private void ClearAshPhaseColumns()
+        {
+            AshPhaseColumnCount = 0;
+            AshPhaseColumnCooldown = TickTimer.None;
+        }
 
         private void RestoreAshCombat()
         {
@@ -165,6 +192,38 @@ namespace ContractSlayers
             }
         }
 
+        private int PlanAshPhaseColumns(PhysicsScene physics, ExpeditionScene arena, float radius, int seed)
+        {
+            const int side = 9;
+            const float jitter = .15f;
+            // Randomize and shuffle a staggered grid while keeping escape gaps between every pair of columns.
+            float spacing = radius * 2 + 1.25f;
+            float rowSpacing = spacing * Mathf.Sqrt(3) * .5f;
+            var random = new System.Random(seed);
+            var rotation = Quaternion.Euler(0, (float)random.NextDouble() * 360, 0);
+            var origin = arena.BossSpawn.position + Offset(spacing * .5f);
+            System.Span<int> cells = stackalloc int[side * side];
+            for (int i = 0; i < cells.Length; i++) cells[i] = i;
+
+            int count = 0;
+            for (int remaining = cells.Length; remaining > 0 && count < AshPhaseColumnCapacity; remaining--)
+            {
+                int pick = random.Next(remaining);
+                int row = cells[pick] / side - side / 2;
+                int column = cells[pick] % side - side / 2;
+                cells[pick] = cells[remaining - 1];
+                var cell = new Vector3((column + (row & 1) * .5f) * spacing, 0, row * rowSpacing);
+                var point = origin + rotation * (cell + Offset(jitter));
+                if (!arena.IsInsideArena(point, radius + .5f) || !TryArenaGround(physics, point, origin.y, out var floor) ||
+                    OpenAshRadialLanes(physics, floor, radius + .75f, origin.y) < 3) continue;
+                plannedAshColumns[count++] = floor;
+            }
+            return count;
+
+            Vector3 Offset(float range) => new Vector3((float)(random.NextDouble() * 2 - 1) * range, 0,
+                (float)(random.NextDouble() * 2 - 1) * range);
+        }
+
         private void PrepareAshStrike()
         {
             if (Pattern == BossPattern.BurningRush && Step == 1)
@@ -289,10 +348,34 @@ namespace ContractSlayers
         private bool BeginAshOverload()
         {
             if (AshHeat < Ash.HeatLimit || AshVolumeCount != 0) return false;
+            ClearAshPhaseColumns();
             Target = null;
             AshStrafeDirection = 0;
             Enter(BossState.Overloaded);
             return true;
+        }
+
+        private void ResolveAshPhaseColumns()
+        {
+            var eruption = Ash.Move(BossPattern.AshEruption).Attack;
+            int tick = Runner.Tick.Raw;
+            float delta = Runner.DeltaTime;
+            if (AshPhaseColumnCooldown.ExpiredOrNotRunning(Runner) &&
+                (ActionPattern != BossPattern.AshEruption || AshVolumeCount == 0))
+            {
+                var session = TrialSession.Active;
+                if (session == null || session.Boss != this || session.SceneContext == null) return;
+                int seed = (int)(TacticalRoll(197) * 16777216);
+                AshPhaseColumnCount = PlanAshPhaseColumns(Runner.GetPhysicsScene(), session.SceneContext, eruption.Range, seed);
+                AshPhaseColumnWarningTick = tick;
+                for (int i = 0; i < AshPhaseColumnCount; i++) AshPhaseColumnCenters.Set(i, plannedAshColumns[i]);
+                terrainHitbox.BeginStrike();
+                int end = AshPhaseColumnCount > 0 ? AshPhaseColumn(AshPhaseColumnCount - 1, eruption, delta).EndTick : tick;
+                AshPhaseColumnCooldown = TickTimer.CreateFromTicks(Runner, end - tick + CombatRules.Ticks(AshPhaseColumnPause, delta));
+            }
+
+            for (int i = 0; i < AshPhaseColumnCount; i++)
+                AshPhaseColumn(i, eruption, delta).Resolve(terrainHitbox, eruption, tick);
         }
 
         private void RepositionAsh()

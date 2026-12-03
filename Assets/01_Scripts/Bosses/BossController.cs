@@ -271,7 +271,11 @@ namespace ContractSlayers
                 ResolveBeastSummons();
             }
             if (IsSovereign && Health > 0 && !TransitionPending) ResolveSovereignEncounter();
-            if (IsAshGuardian) ResolveAshCombat();
+            if (IsAshGuardian)
+            {
+                ResolveAshCombat();
+                if (Phase == 2 && !AttacksSuspended) ResolveAshPhaseColumns();
+            }
             else if (State == BossState.Attacking && (!IsSovereign || Health > 0 && !TransitionPending && Sovereign.Cast(ActionPattern) == null))
             {
                 if (IsGuardian) ResolveGuardianAttack();
@@ -554,6 +558,7 @@ namespace ContractSlayers
             {
                 AshVolumeCount = 0;
                 AshStrafeDirection = 0;
+                ClearAshPhaseColumns();
             }
             if (IsExecutioner)
             {

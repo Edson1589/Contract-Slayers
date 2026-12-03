@@ -44,14 +44,19 @@ namespace ContractSlayers
 
         public bool AreHuntersInsideArena(IReadOnlyList<Vector3> positions)
         {
-            if (IsRefuge || positions.Count == 0) return false;
-            Vector3 entrance = Threshold.bounds.center;
-            Vector3 inward = Vector3.ProjectOnPlane(entrance - HunterSpawn.position, Vector3.up);
-            if (inward.sqrMagnitude <= Mathf.Epsilon) return false;
+            if (positions.Count == 0) return false;
             // A hunter may already be beyond the thin trigger while waiting for the others.
             foreach (var position in positions)
-                if (Vector3.Dot(position - entrance, inward) < 0) return false;
+                if (!IsInsideArena(position)) return false;
             return true;
+        }
+
+        internal bool IsInsideArena(Vector3 position, float clearance = 0)
+        {
+            if (IsRefuge) return false;
+            Vector3 entrance = Threshold.bounds.center;
+            Vector3 inward = Vector3.ProjectOnPlane(entrance - HunterSpawn.position, Vector3.up);
+            return inward.sqrMagnitude > Mathf.Epsilon && Vector3.Dot(position - entrance, inward) >= clearance * inward.magnitude;
         }
     }
 }
