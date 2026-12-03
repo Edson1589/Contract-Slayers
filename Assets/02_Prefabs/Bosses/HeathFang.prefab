@@ -1100,6 +1100,7 @@ Transform:
   - {fileID: 4634341437877448436}
   - {fileID: 4935818457503294670}
   - {fileID: 7995336090161453234}
+  - {fileID: 7606520003487079266}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &4187659254481104790
@@ -1125,6 +1126,7 @@ MonoBehaviour:
   - {fileID: 2993561663644883825}
   - {fileID: 9121151565795141506}
   - {fileID: 3915139652534877862}
+  - {fileID: 7723847839529448035}
   ForceRemoteRenderTimeframe: 0
 --- !u!114 &1391703952387950935
 MonoBehaviour:
@@ -1261,6 +1263,7 @@ MonoBehaviour:
   _BeastCollisionStunned:
     RawValue: 0
   _BeastFuryStartedTick: 0
+  beastPhaseHitbox: {fileID: 7723847839529448035}
   _BeastHazardCount: 0
   terrainHitbox: {fileID: 3915139652534877862}
   _SelectedCondition: 0
@@ -1983,6 +1986,57 @@ LineRenderer:
   m_UseWorldSpace: 1
   m_Loop: 0
   m_ApplyActiveColorSpace: 1
+--- !u!1 &6713400465449348708
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 7606520003487079266}
+  - component: {fileID: 7723847839529448035}
+  m_Layer: 0
+  m_Name: PhaseRootDamageOrigin
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &7606520003487079266
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6713400465449348708}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 986335273873292860}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7723847839529448035
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6713400465449348708}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 318245de704c0354083a496321e33bc3, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MeleeHitbox
+  team: 1
+  collisionMask:
+    serializedVersion: 2
+    m_Bits: 5
+  _StrikeId: 0
+  _LastOutcome: 0
+  _LastPostureContribution: 0
 --- !u!1 &8178781155472331758
 GameObject:
   m_ObjectHideFlags: 0

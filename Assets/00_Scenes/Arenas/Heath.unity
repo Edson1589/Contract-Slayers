@@ -911,8 +911,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 171707957}
-  - component: {fileID: 171707959}
   - component: {fileID: 171707958}
+  - component: {fileID: 171707959}
   m_Layer: 0
   m_Name: Charge Stone 1
   m_TagString: Untagged
@@ -928,8 +928,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 171707956}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -7.5, y: 0, z: 1.5}
+  m_LocalRotation: {x: 0, y: 0.2079117, z: 0, w: 0.9781476}
+  m_LocalPosition: {x: -10.7, y: 0, z: 2.8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -948,8 +948,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 901398653673d5e40b9a06a9b16077ca, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.HeathChargeObstacle
---- !u!136 &171707959
-CapsuleCollider:
+--- !u!64 &171707959
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -966,11 +966,10 @@ CapsuleCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 1.19
-  m_Height: 2.55
-  m_Direction: 1
-  m_Center: {x: 0, y: 1.275, z: 0}
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -271063396882620749, guid: 0ffe5d5d53d2c104cbf6eea2da754699, type: 3}
 --- !u!43 &176395551
 Mesh:
   m_ObjectHideFlags: 0
@@ -3177,9 +3176,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 351853728}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.76040596, z: 0, w: 0.64944804}
-  m_LocalPosition: {x: 0, y: 1.12, z: 0}
-  m_LocalScale: {x: 2.75, y: 2.35, z: 2.75}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 500884137}
@@ -3209,7 +3208,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
+  - {fileID: 2100000, guid: 9ff5439eb16473c4e9a05880d3edfd11, type: 2}
   - {fileID: 2100000, guid: b4cbcfd0ad428e7488c08d7764440ae6, type: 2}
+  - {fileID: 2100000, guid: e425f9e2eae826f4bae9107cf620bcbb, type: 2}
+  - {fileID: 2100000, guid: bf9e765b4208c314eaef58b4e107a415, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3240,7 +3242,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 351853728}
-  m_Mesh: {fileID: 4300000, guid: 7e20caf30d2a25240a1cd587029313a5, type: 2}
+  m_Mesh: {fileID: -681120819248166324, guid: 0ffe5d5d53d2c104cbf6eea2da754699, type: 3}
 --- !u!1 &394937334
 GameObject:
   m_ObjectHideFlags: 0
@@ -3267,9 +3269,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 394937334}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.28401536, z: 0, w: 0.95881975}
-  m_LocalPosition: {x: 0, y: 1.12, z: 0}
-  m_LocalScale: {x: 2.75, y: 2.35, z: 2.75}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1569668110}
@@ -3299,7 +3301,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
+  - {fileID: 2100000, guid: 9ff5439eb16473c4e9a05880d3edfd11, type: 2}
   - {fileID: 2100000, guid: b4cbcfd0ad428e7488c08d7764440ae6, type: 2}
+  - {fileID: 2100000, guid: e425f9e2eae826f4bae9107cf620bcbb, type: 2}
+  - {fileID: 2100000, guid: bf9e765b4208c314eaef58b4e107a415, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3330,7 +3335,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 394937334}
-  m_Mesh: {fileID: 4300000, guid: 7e20caf30d2a25240a1cd587029313a5, type: 2}
+  m_Mesh: {fileID: -1685857917750243746, guid: 0ffe5d5d53d2c104cbf6eea2da754699, type: 3}
 --- !u!1 &439114407
 GameObject:
   m_ObjectHideFlags: 0
@@ -4743,8 +4748,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 500884137}
-  - component: {fileID: 500884139}
   - component: {fileID: 500884138}
+  - component: {fileID: 500884139}
   m_Layer: 0
   m_Name: Charge Stone 4
   m_TagString: Untagged
@@ -4760,8 +4765,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 500884136}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -9.5, y: 0, z: -10}
+  m_LocalRotation: {x: 0, y: 0.34202015, z: 0, w: 0.9396927}
+  m_LocalPosition: {x: -11.6, y: 0, z: -11.5}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -4780,8 +4785,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 901398653673d5e40b9a06a9b16077ca, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.HeathChargeObstacle
---- !u!136 &500884139
-CapsuleCollider:
+--- !u!64 &500884139
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -4798,11 +4803,10 @@ CapsuleCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 1.19
-  m_Height: 2.55
-  m_Direction: 1
-  m_Center: {x: 0, y: 1.275, z: 0}
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 3554683690000158325, guid: 0ffe5d5d53d2c104cbf6eea2da754699, type: 3}
 --- !u!1 &513943827
 GameObject:
   m_ObjectHideFlags: 0
@@ -9394,8 +9398,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1170577971}
-  - component: {fileID: 1170577973}
   - component: {fileID: 1170577972}
+  - component: {fileID: 1170577973}
   m_Layer: 0
   m_Name: Charge Stone 3
   m_TagString: Untagged
@@ -9411,8 +9415,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1170577970}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 5, y: 0, z: -8.5}
+  m_LocalRotation: {x: 0, y: -0.15643448, z: 0, w: 0.98768836}
+  m_LocalPosition: {x: 7.8, y: 0, z: -9.1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -9431,8 +9435,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 901398653673d5e40b9a06a9b16077ca, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.HeathChargeObstacle
---- !u!136 &1170577973
-CapsuleCollider:
+--- !u!64 &1170577973
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -9449,11 +9453,10 @@ CapsuleCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 1.19
-  m_Height: 2.55
-  m_Direction: 1
-  m_Center: {x: 0, y: 1.275, z: 0}
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: 6299140642941979381, guid: 0ffe5d5d53d2c104cbf6eea2da754699, type: 3}
 --- !u!1 &1212126884
 GameObject:
   m_ObjectHideFlags: 0
@@ -11595,9 +11598,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1483522963}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.54463905, z: 0, w: 0.83867055}
-  m_LocalPosition: {x: 0, y: 1.12, z: 0}
-  m_LocalScale: {x: 2.75, y: 2.35, z: 2.75}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1170577971}
@@ -11627,7 +11630,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
+  - {fileID: 2100000, guid: 9ff5439eb16473c4e9a05880d3edfd11, type: 2}
   - {fileID: 2100000, guid: b4cbcfd0ad428e7488c08d7764440ae6, type: 2}
+  - {fileID: 2100000, guid: e425f9e2eae826f4bae9107cf620bcbb, type: 2}
+  - {fileID: 2100000, guid: bf9e765b4208c314eaef58b4e107a415, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -11658,7 +11664,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1483522963}
-  m_Mesh: {fileID: 4300000, guid: 7e20caf30d2a25240a1cd587029313a5, type: 2}
+  m_Mesh: {fileID: 8378069238393171915, guid: 0ffe5d5d53d2c104cbf6eea2da754699, type: 3}
 --- !u!1 &1569668109
 GameObject:
   m_ObjectHideFlags: 0
@@ -11668,8 +11674,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1569668110}
-  - component: {fileID: 1569668112}
   - component: {fileID: 1569668111}
+  - component: {fileID: 1569668112}
   m_Layer: 0
   m_Name: Charge Stone 2
   m_TagString: Untagged
@@ -11685,8 +11691,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1569668109}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 8, y: 0, z: 6.5}
+  m_LocalRotation: {x: 0, y: -0.26723838, z: 0, w: 0.96363044}
+  m_LocalPosition: {x: 10.8, y: 0, z: 9.8}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -11705,8 +11711,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 901398653673d5e40b9a06a9b16077ca, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.HeathChargeObstacle
---- !u!136 &1569668112
-CapsuleCollider:
+--- !u!64 &1569668112
+MeshCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -11723,11 +11729,10 @@ CapsuleCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 2
-  m_Radius: 1.19
-  m_Height: 2.55
-  m_Direction: 1
-  m_Center: {x: 0, y: 1.275, z: 0}
+  serializedVersion: 5
+  m_Convex: 1
+  m_CookingOptions: 30
+  m_Mesh: {fileID: -8384983708459266651, guid: 0ffe5d5d53d2c104cbf6eea2da754699, type: 3}
 --- !u!43 &1577245137
 Mesh:
   m_ObjectHideFlags: 0
@@ -11933,8 +11938,8 @@ Transform:
   m_GameObject: {fileID: 1673600116}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 1.12, z: 0}
-  m_LocalScale: {x: 2.75, y: 2.35, z: 2.75}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 171707957}
@@ -11964,7 +11969,10 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
+  - {fileID: 2100000, guid: 9ff5439eb16473c4e9a05880d3edfd11, type: 2}
   - {fileID: 2100000, guid: b4cbcfd0ad428e7488c08d7764440ae6, type: 2}
+  - {fileID: 2100000, guid: e425f9e2eae826f4bae9107cf620bcbb, type: 2}
+  - {fileID: 2100000, guid: bf9e765b4208c314eaef58b4e107a415, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -11995,7 +12003,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1673600116}
-  m_Mesh: {fileID: 4300000, guid: 7e20caf30d2a25240a1cd587029313a5, type: 2}
+  m_Mesh: {fileID: -8830649462976731935, guid: 0ffe5d5d53d2c104cbf6eea2da754699, type: 3}
 --- !u!1 &1722633519
 GameObject:
   m_ObjectHideFlags: 0

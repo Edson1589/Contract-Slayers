@@ -19,14 +19,16 @@ namespace ContractSlayers
 
             if (IsBeast)
             {
-                for (int i = 0; i < BeastHazardCount; i++)
+                if (HasLiveBeastHazards())
                 {
-                    var hazard = BeastHazards[i];
-                    if (!BeastHazardLive(hazard, tick)) continue;
-                    threats |= hazard.Kind == HeathHazardKind.Roots ? BossThreat.Control :
-                        hazard.Kind == HeathHazardKind.Quill ? BossThreat.Projectile : BossThreat.Area;
-                    pressure++;
+                    var attack = Heath.HazardAttack(BeastCastKind);
+                    int active = CombatRules.Ticks(attack.Timing.Active, Runner.DeltaTime);
+                    threats |= BeastCastKind == HeathHazardKind.Roots ? BossThreat.Control :
+                        BeastCastKind == HeathHazardKind.Quill ? BossThreat.Projectile : BossThreat.Area;
+                    for (int i = 0; i < BeastHazardCount; i++)
+                        if (tick < BeastHazardPoints[i].ImpactTick + active) pressure++;
                 }
+                if (BeastPhaseRootCount > 0) pressure++;
                 AddActors(BeastSummons, BossThreat.Summon, ref threats, ref pressure);
             }
             if (IsMonolith)

@@ -11,12 +11,14 @@ namespace ContractSlayers.Editor
     public static class HeathCombatSetup
     {
         public const string SummonPath = "Assets/02_Prefabs/Bosses/HeathPackling.prefab";
+        internal const string StonesPath = "Assets/05_Art/Environment/Arenas/HeathChargeStones.fbx";
         private const string Art = "Assets/05_Art/Characters/HeathFang/";
+        private const string EnvironmentMaterials = "Assets/03_Materials/Environment/";
         private const string StoneGroup = "Heath Charge Stones";
-        private static readonly Vector3[] StonePositions =
+        private static readonly (Vector3 Position, float Yaw)[] StonePlacements =
         {
-            new Vector3(-7.5f, 0, 1.5f), new Vector3(8, 0, 6.5f),
-            new Vector3(5, 0, -8.5f), new Vector3(-9.5f, 0, -10)
+            (new Vector3(-10.7f, 0, 2.8f), 24), (new Vector3(10.8f, 0, 9.8f), -31),
+            (new Vector3(7.8f, 0, -9.1f), -18), (new Vector3(-11.6f, 0, -11.5f), 40)
         };
 
         [MenuItem("Contract Slayers/Configure Heath Combat (Edit Mode)")]
@@ -31,9 +33,6 @@ namespace ContractSlayers.Editor
             var thorns = Model("HeathGroundThorns");
             var roots = Model("HeathTrappingRoots");
             var quill = Model("HeathQuill");
-            var stone = Load<Material>("Assets/03_Materials/Environment/MAT_EnvAshStone.mat");
-            var rockMesh = Load<Mesh>(Art + "LowPolyMass.asset");
-
             var summon = AssetDatabase.LoadAssetAtPath<GameObject>(SummonPath);
             if (summon == null) CreateSummon();
             HeathPacklingSetup.Apply();
@@ -45,7 +44,8 @@ namespace ContractSlayers.Editor
             EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssetIfDirty(data);
 
-            PlaceStones(rockMesh, stone);
+            ConfigurePhaseRootHitbox();
+            PlaceStones();
             Fusion.Editor.NetworkProjectConfigUtilities.RebuildPrefabTable();
             Debug.Log("Heath combat assets configured: three hazard models, animated summon prefab, and four charge stones.");
         }
@@ -98,35 +98,90 @@ namespace ContractSlayers.Editor
             }
         }
 
-        private static void PlaceStones(Mesh rockMesh, Material material)
+        private static void ConfigurePhaseRootHitbox()
         {
+            var asset = Load<GameObject>(BeastSetup.PrefabPath);
+            var existing = new SerializedObject(asset.GetComponent<BossController>()).FindProperty("beastPhaseHitbox");
+            if (existing.objectReferenceValue is MeleeHitbox hitbox &&
+                asset.GetComponent<NetworkObject>().NetworkedBehaviours.Contains(hitbox)) return;
+
+            var prefab = PrefabUtility.LoadPrefabContents(BeastSetup.PrefabPath);
+            try
+            {
+                var existingOrigin = prefab.transform.Find("PhaseRootDamageOrigin");
+                var origin = existingOrigin ? existingOrigin.gameObject : new GameObject("PhaseRootDamageOrigin");
+                origin.transform.SetParent(prefab.transform, false);
+                if (!origin.TryGetComponent<MeleeHitbox>(out var source)) source = origin.AddComponent<MeleeHitbox>();
+                var hitboxData = new SerializedObject(source);
+                hitboxData.FindProperty("team").enumValueIndex = (int)CombatTeam.Enemies;
+                hitboxData.ApplyModifiedPropertiesWithoutUndo();
+                var combat = new SerializedObject(prefab.GetComponent<BossController>());
+                combat.FindProperty("beastPhaseHitbox").objectReferenceValue = source;
+                combat.ApplyModifiedPropertiesWithoutUndo();
+                asset = PrefabUtility.SaveAsPrefabAsset(prefab, BeastSetup.PrefabPath);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(prefab); }
+
+            new Fusion.Editor.NetworkObjectBakerEditTime().Bake(asset);
+            AssetDatabase.SaveAssetIfDirty(asset.GetComponent<NetworkObject>());
+        }
+
+        private static void PlaceStones()
+        {
+            var importer = AssetImporter.GetAtPath(StonesPath) as ModelImporter ??
+                throw new InvalidOperationException("Missing model: " + StonesPath);
+            var remaps = importer.GetExternalObjectMap();
+            bool reimport = !importer.bakeAxisConversion || importer.importAnimation;
+            importer.bakeAxisConversion = true;
+            importer.importAnimation = false;
+            foreach (string name in new[] { "MAT_EnvAshBasalt", "MAT_EnvAshStone", "MAT_EnvLightAshlar", "MAT_EnvMoss" })
+            {
+                var material = Load<Material>(EnvironmentMaterials + name + ".mat");
+                var key = new AssetImporter.SourceAssetIdentifier(typeof(Material), name);
+                if (remaps.TryGetValue(key, out var current) && current == material) continue;
+                importer.AddRemap(key, material);
+                reimport = true;
+            }
+            if (reimport) importer.SaveAndReimport();
+            var models = Load<GameObject>(StonesPath).GetComponentsInChildren<MeshFilter>();
+
             var previous = SceneManager.GetActiveScene();
             var scene = SceneManager.GetSceneByPath(BeastSetup.ArenaPath);
             bool alreadyLoaded = scene.isLoaded;
             if (!alreadyLoaded) scene = EditorSceneManager.OpenScene(BeastSetup.ArenaPath, OpenSceneMode.Additive);
             try
             {
-                if (scene.GetRootGameObjects().Any(root => root.name == StoneGroup)) return;
-                var group = new GameObject(StoneGroup);
-                SceneManager.MoveGameObjectToScene(group, scene);
-                for (int i = 0; i < StonePositions.Length; i++)
+                if (scene.isDirty) throw new InvalidOperationException("Save changes to Heath before configuring its charge stones.");
+                var group = scene.GetRootGameObjects().FirstOrDefault(root => root.name == StoneGroup);
+                if (group == null)
                 {
-                    var rock = new GameObject("Charge Stone " + (i + 1));
+                    group = new GameObject(StoneGroup);
+                    SceneManager.MoveGameObjectToScene(group, scene);
+                }
+                for (int i = 0; i < StonePlacements.Length; i++)
+                {
+                    string name = "Charge Stone " + (i + 1);
+                    var existingRock = group.transform.Find(name);
+                    var rock = existingRock ? existingRock.gameObject : new GameObject(name);
                     rock.transform.SetParent(group.transform, false);
-                    rock.transform.localPosition = StonePositions[i];
-                    var capsule = rock.AddComponent<CapsuleCollider>();
-                    capsule.radius = 1.19f;
-                    capsule.height = 2.55f;
-                    capsule.center = Vector3.up * 1.275f;
-                    rock.AddComponent<HeathChargeObstacle>();
-                    var mesh = new GameObject("Rock Mesh");
+                    rock.transform.SetLocalPositionAndRotation(StonePlacements[i].Position, Quaternion.Euler(0, StonePlacements[i].Yaw, 0));
+                    string variant = "HeathOutcrop" + (i + 1);
+                    var source = models.Single(model => model.name == variant);
+                    if (!rock.TryGetComponent<MeshCollider>(out var collision)) collision = rock.AddComponent<MeshCollider>();
+                    collision.convex = true;
+                    collision.sharedMesh = models.Single(model => model.name == "UCX_" + variant).sharedMesh;
+                    if (rock.TryGetComponent<CapsuleCollider>(out var capsule)) UnityEngine.Object.DestroyImmediate(capsule);
+                    if (!rock.TryGetComponent<HeathChargeObstacle>(out _)) rock.AddComponent<HeathChargeObstacle>();
+
+                    var existingMesh = rock.transform.Find("Rock Mesh");
+                    var mesh = existingMesh ? existingMesh.gameObject : new GameObject("Rock Mesh");
                     mesh.transform.SetParent(rock.transform, false);
-                    mesh.transform.localPosition = Vector3.up * 1.12f;
-                    mesh.transform.localRotation = Quaternion.Euler(0, 33 * i, 0);
-                    mesh.transform.localScale = Vector3.Scale(new Vector3(2.75f, 2.35f, 2.75f),
-                        new Vector3(1 / rockMesh.bounds.size.x, 1 / rockMesh.bounds.size.y, 1 / rockMesh.bounds.size.z));
-                    mesh.AddComponent<MeshFilter>().sharedMesh = rockMesh;
-                    mesh.AddComponent<MeshRenderer>().sharedMaterial = material;
+                    mesh.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+                    mesh.transform.localScale = Vector3.one;
+                    if (!mesh.TryGetComponent<MeshFilter>(out var filter)) filter = mesh.AddComponent<MeshFilter>();
+                    if (!mesh.TryGetComponent<MeshRenderer>(out var renderer)) renderer = mesh.AddComponent<MeshRenderer>();
+                    filter.sharedMesh = source.sharedMesh;
+                    renderer.sharedMaterials = source.GetComponent<MeshRenderer>().sharedMaterials;
                 }
                 EditorSceneManager.SaveScene(scene);
             }

@@ -67,6 +67,7 @@ namespace ContractSlayers
                     {
                         BeastBurst = 0;
                         Target = null;
+                        ClearBeastPhaseRoots();
                         Enter(BossState.BeastExhausted);
                         return;
                     }

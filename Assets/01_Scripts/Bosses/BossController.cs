@@ -268,6 +268,7 @@ namespace ContractSlayers
             if (IsBeast)
             {
                 ResolveBeastHazards();
+                if (Phase == 2) ResolveBeastPhaseRoots();
                 ResolveBeastSummons();
             }
             if (IsSovereign && Health > 0 && !TransitionPending) ResolveSovereignEncounter();
@@ -564,7 +565,7 @@ namespace ContractSlayers
             {
                 ClearCryptStrike(true);
             }
-            if (IsBeast) ClearBeastHazards();
+            if (IsBeast) { ClearBeastHazards(); ClearBeastPhaseRoots(); }
             if (IsMonolith) ClearMonolithHazards();
             if (IsSovereign) ClearSovereignStrike();
             ClearBeastMotion();

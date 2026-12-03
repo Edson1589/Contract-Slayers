@@ -6,12 +6,19 @@ namespace ContractSlayers
 {
     public enum HeathHazardKind { Thorns, Roots, Quill }
 
-    public struct HeathHazard : INetworkStruct
+    public struct HeathHazard
     {
         public HeathHazardKind Kind;
         public Vector3 Center;
         public Vector3 Launch;
         public int LaunchTick;
+        public int WarningTick;
+        public int ImpactTick;
+    }
+
+    internal struct HeathHazardPoint : INetworkStruct
+    {
+        public Vector3 Center;
         public int ImpactTick;
     }
 
@@ -25,8 +32,13 @@ namespace ContractSlayers
     [Serializable]
     public sealed class HeathFangCombat
     {
-        public const int HazardCapacity = 8;
+        public const int MinimumArenaHazards = 50;
+        public const int HazardCapacity = 65;
+        public const int PhaseRootCount = 55;
+        public const int PackSize = 3;
         public const int SummonCapacity = 4;
+        internal const float PhaseRootInterval = .1f;
+        internal const float PhaseRootPause = .1f;
         public AttackDefinition Cast = Strike(0, 1, 360, .95f, .12f, 1.15f);
         public AttackDefinition Stalk = Strike(0, 1, 360, 1.45f, .04f, .15f);
         public AttackDefinition[] Rend =
@@ -56,8 +68,6 @@ namespace ContractSlayers
         [Min(.05f)] public float ThornInterval = .12f;
         [Min(2)] public float LandingThornRadius = 4.65f;
         [Min(.15f)] public float LandingThornDelay = .52f;
-        [Range(3, HazardCapacity)] public int QuillCount = 5;
-        [Min(1)] public float QuillSpread = 4.2f;
         [Min(.1f)] public float QuillFlight = .65f;
         [Min(.1f)] public float QuillHeight = 4.5f;
         [Min(.1f)] public float RootDuration = 2.1f;
@@ -67,7 +77,7 @@ namespace ContractSlayers
         [Min(.1f)] public float CollisionCooldown = 15;
         [Min(.1f)] public float CollisionPosture = 48;
         [Min(.1f)] public float MinimumCollisionTravel = 2;
-        [Range(2, SummonCapacity)] public int MaxSummons = 2;
+        [Range(PackSize, SummonCapacity)] public int MaxSummons = PackSize;
         [Min(.1f)] public float SummonLifetime = 18;
         [Min(.1f)] public float SummonFirstAttackDelay = 1.2f;
         public NetworkObject SummonPrefab;

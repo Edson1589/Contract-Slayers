@@ -74,7 +74,6 @@ namespace ContractSlayers
             leftWake = CreateTrail("Left charge wake");
             rightWake = CreateTrail("Right charge wake");
             attackTelegraph = CreateTelegraph("Heath attack telegraph");
-            WarmHazards();
         }
 
         private MeshSlot CreateMesh(string name, Material material) => new MeshSlot(CreateChild(name), material);

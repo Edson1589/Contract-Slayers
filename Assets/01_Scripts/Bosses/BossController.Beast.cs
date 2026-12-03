@@ -147,6 +147,7 @@ namespace ContractSlayers
                 BeastBurst = 0;
                 hitbox.BeginStrike();
                 ClearBeastHazards();
+                ClearBeastPhaseRoots();
                 ClearBeastMotion();
                 EndCombo();
                 Enter(BossState.Staggered);

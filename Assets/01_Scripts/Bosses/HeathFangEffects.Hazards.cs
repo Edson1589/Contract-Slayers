@@ -5,7 +5,7 @@ namespace ContractSlayers
     public sealed partial class HeathFangEffects
     {
         private static readonly Color WarningYellow = new Color(1, .85f, .33f);
-        private readonly HazardSlot[] hazards = new HazardSlot[HeathFangCombat.HazardCapacity];
+        private readonly HazardSlot[] hazards = new HazardSlot[HeathFangCombat.HazardCapacity + HeathFangCombat.PhaseRootCount];
         private readonly int[] summonExitTicks = new int[HeathFangCombat.SummonCapacity];
         private readonly PacklingExit[] packlingExits = new PacklingExit[HeathFangCombat.SummonCapacity];
 
@@ -22,23 +22,16 @@ namespace ContractSlayers
             internal HeathHazard Hazard;
             internal MeshSlot Telegraph, Silhouette, Crack;
             internal TrailRenderer Trail;
-            internal bool Used, Seen, Impact, Launched;
+            internal bool Used, Impact, Launched;
             internal Vector3 LaunchOffset;
         }
 
-        private void WarmHazards()
+        private HazardSlot CreateHazardSlot() => new HazardSlot
         {
-            for (int i = 0; i < hazards.Length; i++)
-            {
-                hazards[i] = new HazardSlot
-                {
-                    Telegraph = CreateTelegraph("Heath hazard telegraph"),
-                    Silhouette = CreateMesh("Heath hazard mesh", barkMaterial),
-                    Crack = CreateMesh("Heath hazard fissure", flowMaterial),
-                    Trail = CreateTrail("Heath quill trail")
-                };
-            }
-        }
+            Telegraph = CreateTelegraph("Heath hazard telegraph"),
+            Silhouette = CreateMesh("Heath hazard mesh", barkMaterial),
+            Crack = CreateMesh("Heath hazard fissure", flowMaterial)
+        };
 
         private void ResetHazardStamps()
         {
@@ -54,10 +47,11 @@ namespace ContractSlayers
 
         private static void HideHazard(HazardSlot slot)
         {
-            slot.Used = slot.Seen = slot.Impact = slot.Launched = false;
+            if (slot == null || !slot.Used) return;
+            slot.Used = slot.Impact = slot.Launched = false;
             slot.LaunchOffset = Vector3.zero;
             slot.Telegraph.Renderer.enabled = slot.Silhouette.Renderer.enabled = slot.Crack.Renderer.enabled = false;
-            ClearTrail(slot.Trail);
+            if (slot.Trail != null) ClearTrail(slot.Trail);
         }
 
         public static bool SameHazard(HeathHazard first, HeathHazard second) =>
@@ -74,32 +68,31 @@ namespace ContractSlayers
 
         private void DrawHazards(BossController boss, float tick, Color energy)
         {
-            var active = boss.BeastHazards;
-            int count = boss.BeastHazardCount;
             float delta = boss.Runner.DeltaTime;
             var data = boss.Definition.Heath;
 
-            // Simulation compacts the network array when a hazard expires. Keep the visual slot with its hazard.
-            foreach (var slot in hazards)
+            // Each cast keeps its point indices until it finishes, so expired waves need no lookup or trail migration.
+            for (int i = 0; i < hazards.Length; i++)
             {
-                slot.Seen = false;
-                if (!slot.Used) continue;
-                for (int i = 0; i < count; i++)
-                    if (SameHazard(active[i], slot.Hazard)) { slot.Seen = true; break; }
-                if (!slot.Seen) HideHazard(slot);
-            }
-            for (int i = 0; i < count; i++)
-            {
-                HeathHazard hazard = active[i];
-                var attack = data.HazardAttack(hazard.Kind);
-                HazardSlot slot = null;
-                foreach (var candidate in hazards)
-                    if (candidate.Used && SameHazard(candidate.Hazard, hazard)) { slot = candidate; break; }
-                if (slot == null)
+                var slot = hazards[i];
+                const int phaseOffset = HeathFangCombat.HazardCapacity;
+                if (i < phaseOffset ? i >= boss.BeastHazardCount : i >= phaseOffset + boss.BeastPhaseRootCount)
                 {
-                    foreach (var candidate in hazards)
-                        if (!candidate.Used) { slot = candidate; break; }
-                    if (slot == null) continue;
+                    HideHazard(slot);
+                    continue;
+                }
+                var hazard = boss.BeastHazardAt(i, delta);
+                var attack = data.HazardAttack(hazard.Kind);
+                if (tick < hazard.WarningTick || tick >= hazard.ImpactTick + CombatRules.Ticks(attack.Timing.Active, delta) +
+                    CombatRules.Ticks(attack.Timing.Recovery, delta))
+                {
+                    HideHazard(slot);
+                    continue;
+                }
+                slot ??= hazards[i] = CreateHazardSlot();
+                if (!slot.Used || !SameHazard(slot.Hazard, hazard))
+                {
+                    HideHazard(slot);
                     slot.Hazard = hazard;
                     slot.Used = true;
                 }
@@ -145,7 +138,8 @@ namespace ContractSlayers
                 }
                 Vector3 point = QuillPosition(hazard, tick, height, out var velocity, slot.LaunchOffset);
                 Quaternion heading = velocity.sqrMagnitude > .001f ? Quaternion.LookRotation(velocity) : facing;
-                DriveTrail(slot.Trail, flying, point - heading * Vector3.forward * .18f, energy, .23f);
+                if (flying && slot.Trail == null) slot.Trail = CreateTrail("Heath quill trail");
+                if (slot.Trail != null) DriveTrail(slot.Trail, flying, point - heading * Vector3.forward * .18f, energy, .23f);
                 if (flying && (tick - hazard.LaunchTick) * delta < .20f && AcceptStamp(hazard.LaunchTick, ref launchTick))
                     Spray(sparks, shoulders.position, Vector3.up * 3.2f, Ivory, .10f, .38f, 13);
                 if (slot.Silhouette.Renderer.enabled)

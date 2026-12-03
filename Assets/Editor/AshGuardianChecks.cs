@@ -320,9 +320,9 @@ namespace ContractSlayers.Editor
                 for (int seed = 0; seed < 32; seed++)
                 {
                     int count = (int)phasePlan.Invoke(boss, new object[] { scene.GetPhysicsScene(), context, radius, seed });
-                    Check(count == 20 && points.Take(count).All(point =>
+                    Check(count == 50 && points.Take(count).All(point =>
                         Vector3.Dot(point - context.Threshold.bounds.center, inward) >= radius) && points[0] != before,
-                        $"Phase II must place 20 columns inside the arena and vary the positions by seed. Seed {seed} placed {count}.");
+                        $"Phase II must place 50 columns inside the arena and vary the positions by seed. Seed {seed} placed {count}.");
                     before = points[0];
                     ElementalVolume previous = default;
                     for (int i = 0; i < count; i++)

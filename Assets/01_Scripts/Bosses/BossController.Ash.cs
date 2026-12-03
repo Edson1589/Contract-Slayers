@@ -7,9 +7,9 @@ namespace ContractSlayers
     {
         public const int AshVolumeCapacity = 45;
         internal const int AshCutWaveCount = 3;
-        internal const int AshPhaseColumnCapacity = 20;
+        internal const int AshPhaseColumnCapacity = 50;
         private const float AshPhaseColumnStagger = .28f;
-        private const float AshPhaseColumnPause = 1f;
+        private const float AshPhaseColumnPause = 0.1f;
         private const int MinimumAshColumns = 30;
         private static readonly int[] EruptionSectors = { 0, 3, 1, 4, 2, 5 };
         [Networked, Capacity(5)] private NetworkArray<ElementalVolume> AshVolumes => default;

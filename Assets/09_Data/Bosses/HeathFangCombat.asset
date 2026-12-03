@@ -533,8 +533,6 @@ MonoBehaviour:
     ThornInterval: 0.12
     LandingThornRadius: 4.65
     LandingThornDelay: 0.52
-    QuillCount: 5
-    QuillSpread: 4.2
     QuillFlight: 0.65
     QuillHeight: 4.5
     RootDuration: 2.1
@@ -543,7 +541,7 @@ MonoBehaviour:
     CollisionCooldown: 15
     CollisionPosture: 48
     MinimumCollisionTravel: 2
-    MaxSummons: 2
+    MaxSummons: 3
     SummonLifetime: 18
     SummonFirstAttackDelay: 1.2
     SummonPrefab: {fileID: 6697489718765536711, guid: 1eec8b00b7fafc44583e5dc0dec06345, type: 3}

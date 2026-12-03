@@ -4,6 +4,25 @@ namespace ContractSlayers
 {
     public static class BeastRules
     {
+        public const int LandingRings = 4;
+        public const int LandingThornsPerRing = 6;
+
+        public static int LandingRingCount(BossPattern pattern) => pattern == BossPattern.PredatorStalk ? LandingRings : 1;
+
+        public static int ArenaHazardCount(float roll) => Mathf.Clamp(
+            HeathFangCombat.MinimumArenaHazards + (int)(roll * (HeathFangCombat.HazardCapacity - HeathFangCombat.MinimumArenaHazards + 1)),
+            HeathFangCombat.MinimumArenaHazards, HeathFangCombat.HazardCapacity);
+
+        public static int ArenaHazardDelay(int index, float delta, bool phaseRoots = false) =>
+            phaseRoots ? index * CombatRules.Ticks(HeathFangCombat.PhaseRootInterval, delta) :
+                index / 13 * CombatRules.Ticks(.24f, delta);
+
+        public static float LandingRingRadius(HeathFangCombat heath, int ring) =>
+            heath.LandingThornRadius + ring * (heath.ThornSpacing + .85f);
+
+        public static float LandingRingDelay(HeathFangCombat heath, int ring) =>
+            heath.LandingThornDelay + ring * .06f;
+
         public static float Recovery(BossCombatDefinition data, BossPattern pattern, int step, int strikeCount)
         {
             if (pattern is BossPattern.Thorns or BossPattern.QuillRain or BossPattern.TrappingRoots) return data.Heath.Cast.Timing.Recovery;

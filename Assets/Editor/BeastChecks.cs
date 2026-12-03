@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using ContractSlayers;
 using Fusion;
 using UnityEditor;
@@ -20,7 +21,7 @@ namespace ContractSlayers.Editor
             Check(!EditorApplication.isPlayingOrWillChangePlaymode, "Beast checks must not enter Play Mode.");
             var data = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BeastSetup.DataPath);
             Check(data != null && data.Family == BossFamily.Quadruped && data.Boss != null, "Quadruped data is required.");
-            CheckRules(data); CheckAssets(data); CheckArena();
+            CheckRules(data); CheckAssets(data); CheckArena(data);
             string directory = Path.Combine(Path.GetTempPath(), "ContractSlayersPhase9Checks-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
             try { CheckOptions(); CheckCatalog(); CheckProgression(Path.Combine(directory, "hunter.json")); CheckMigration(Path.Combine(directory, "v5.json")); }
@@ -63,6 +64,14 @@ namespace ContractSlayers.Editor
                 heath.LandingThornDelay > data.Leap.Timing.Active &&
                 data.Leap.Timing.Active + heath.LeapLinkRecovery >= heath.LandingThornDelay + heath.Thorns.Timing.Active + heath.Thorns.Timing.Recovery,
                 "Hazard tells and gaps leave an escape lane and room for a fresh linked leap.");
+            Check(BeastRules.LandingRingCount(BossPattern.PredatorStalk) == 4 && BeastRules.LandingRingCount(BossPattern.Leap) == 1 &&
+                BeastRules.LandingRingRadius(heath, 1) - heath.LandingThornRadius > 2 * heath.Thorns.Range &&
+                BeastRules.LandingRingDelay(heath, 3) + heath.Thorns.Timing.Active < data.Leap.Timing.Active + heath.LeapLinkRecovery,
+                "Predator Stalk layers four rings with open gaps while the regular leap keeps its original ring.");
+            Check(HeathFangCombat.PackSize == 3 && heath.MaxSummons == 3, "Pack Call can reserve three distinct packlings.");
+            Check(BeastRules.ArenaHazardCount(0) == 50 && BeastRules.ArenaHazardCount(.9999f) == 65,
+                "Arena casts must roll an inclusive range of 50 to 65 points.");
+            Check(HeathFangCombat.PhaseRootCount == 55, "Phase II must plan 55 roots per batch.");
             Check(!BeastRules.CanCrash(heath.MinimumCollisionTravel, heath.MinimumCollisionTravel, false) &&
                 !BeastRules.CanCrash(heath.MinimumCollisionTravel * .5f, heath.MinimumCollisionTravel, true) &&
                 BeastRules.CanCrash(heath.MinimumCollisionTravel, heath.MinimumCollisionTravel, true) &&
@@ -94,6 +103,12 @@ namespace ContractSlayers.Editor
                     CombatRules.Window(data.Leap.Timing, landing - 1, delta) == ActionWindow.Windup &&
                     CombatRules.Window(data.Leap.Timing, landing, delta) == ActionWindow.Active, "Landing damage begins only after the marked warning/flight.");
                 float finalRecovery = data.Recovery(BossPattern.Charge, 1, 2);
+                Check(BeastRules.ArenaHazardDelay(HeathFangCombat.HazardCapacity - 1, delta) <= CombatRules.Ticks(heath.Cast.Timing.Recovery, delta) &&
+                    BeastRules.ArenaHazardDelay(12, delta) == 0 && BeastRules.ArenaHazardDelay(13, delta) == CombatRules.Ticks(.24f, delta),
+                    "Quill and root waves resolve within recovery.");
+                Check(Enumerable.Range(0, HeathFangCombat.PhaseRootCount).All(index =>
+                    BeastRules.ArenaHazardDelay(index, delta, phaseRoots: true) == index * CombatRules.Ticks(.1f, delta)),
+                    "All 55 phase roots impact at 0.1-second intervals.");
                 Check(data.Recovery(BossPattern.Charge, 0, 2) == data.ChargeLinkRecovery &&
                     finalRecovery == data.Charge.Timing.Recovery &&
                     data.Recovery(BossPattern.Charge, 0, 1) == finalRecovery,
@@ -117,7 +132,7 @@ namespace ContractSlayers.Editor
                 "One shared boss controller with separate quadruped presentation and network pose.");
             var network = prefab.GetComponent<NetworkObject>();
             Check(prefab.GetComponentsInChildren<NetworkBehaviour>(true).All(b => network.NetworkedBehaviours.Contains(b)), "Network behaviours remain baked.");
-            Check(prefab.GetComponentsInChildren<MeleeHitbox>().Length == 3 && prefab.GetComponent<Rigidbody>().isKinematic &&
+            Check(prefab.GetComponentsInChildren<MeleeHitbox>().Length == 4 && prefab.GetComponent<Rigidbody>().isKinematic &&
                 !prefab.GetComponent<Rigidbody>().useGravity && prefab.GetComponentsInChildren<Animator>().All(a => !a.applyRootMotion), "Authority owns movement; hitboxes never add contact damage.");
             var visuals = new SerializedObject(prefab.GetComponent<BeastVisuals>());
             var skin = prefab.GetComponentInChildren<SkinnedMeshRenderer>();
@@ -126,8 +141,11 @@ namespace ContractSlayers.Editor
             foreach (string field in new[] { "boss", "animator", "warning", "direction", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue", "effects" })
                 Check(visuals.FindProperty(field).objectReferenceValue != null, "Missing visual reference: " + field);
             var combat = new SerializedObject(prefab.GetComponent<BossController>());
-            Check(combat.FindProperty("terrainHitbox").objectReferenceValue is MeleeHitbox terrain && terrain.Team == CombatTeam.Enemies,
-                "Hazards reuse the baked terrain hitbox.");
+            var terrain = combat.FindProperty("terrainHitbox").objectReferenceValue as MeleeHitbox;
+            var phase = combat.FindProperty("beastPhaseHitbox").objectReferenceValue as MeleeHitbox;
+            Check(terrain && phase && phase != terrain && terrain.Team == CombatTeam.Enemies && phase.Team == terrain.Team &&
+                new SerializedObject(phase).FindProperty("collisionMask").intValue == new SerializedObject(terrain).FindProperty("collisionMask").intValue,
+                "Attack hazards and phase roots have separate baked terrain strike registries with the same collision layers.");
             var summon = AssetDatabase.LoadAssetAtPath<NetworkObject>(HeathCombatSetup.SummonPath);
             var summonId = NetworkProjectConfig.Global.PrefabTable.GetId(NetworkObjectGuid.Parse(AssetDatabase.AssetPathToGUID(HeathCombatSetup.SummonPath)));
             Check(summon != null && data.Heath.SummonPrefab == summon && summonId.IsValid &&
@@ -151,7 +169,7 @@ namespace ContractSlayers.Editor
             }
         }
 
-        private static void CheckArena()
+        private static void CheckArena(BossCombatDefinition data)
         {
             Check(EditorBuildSettings.scenes.Any(s => s.path == BeastSetup.ArenaPath && s.enabled && s.guid.ToString() == AssetDatabase.AssetPathToGUID(BeastSetup.ArenaPath)) &&
                 SceneUtility.GetBuildIndexByScenePath(BeastSetup.ArenaPath) >= 0, "New arena must resolve by stable scene GUID and build index without generating a build.");
@@ -172,14 +190,53 @@ namespace ContractSlayers.Editor
                 var floor = roots.SelectMany(r => r.GetComponentsInChildren<Transform>()).Single(t => t.name == "ClearingFloor").GetComponent<BoxCollider>();
                 Check(floor.bounds.size.x >= 40 && floor.bounds.size.z >= 50 && context.Threshold.bounds.size.x >= 40, "Clearing must retain wide charge and dodge corridors.");
                 var stones = roots.SelectMany(r => r.GetComponentsInChildren<HeathChargeObstacle>()).ToArray();
-                Check(stones.Length == 4 && stones.All(s => s.TryGetComponent<CapsuleCollider>(out var capsule) && !capsule.isTrigger &&
+                Check(stones.Length == 4 && stones.All(s => s.TryGetComponent<MeshCollider>(out var collision) && collision.convex && !collision.isTrigger &&
                     s.gameObject.layer == 0 && context.AreHuntersInsideArena(new[] { s.transform.position }) &&
                     Vector3.Distance(s.transform.position, context.BossSpawn.position) > 5), "Four solid charge stones stand inside Heath without blocking the spawns.");
                 Check(stones.All(a => stones.Where(b => a != b).All(b => Vector3.Distance(a.transform.position, b.transform.position) > 7)),
                     "Charge stones keep dodge corridors open.");
+                var meshes = stones.Select(stone => stone.GetComponentInChildren<MeshFilter>().sharedMesh).ToArray();
+                Check(meshes.Distinct().Count() == 4 && meshes.All(mesh => AssetDatabase.GetAssetPath(mesh) == HeathCombatSetup.StonesPath &&
+                    mesh.bounds.size.y > 1.8f && mesh.bounds.size.y < 3.5f), "The four charge stones use distinct imported meter-scale outcrops.");
+                Physics.SyncTransforms();
+                var physics = scene.GetPhysicsScene();
+                foreach (var stone in stones)
+                {
+                    var blocker = stone.GetComponent<MeshCollider>();
+                    Vector3 center = blocker.bounds.center;
+                    Vector3 from = center + (Vector3.ProjectOnPlane(context.BossSpawn.position - center, Vector3.up).normalized * 5);
+                    Check(physics.SphereCast(from, data.BodyRadius, (center - from).normalized, out var hit, 5, 1,
+                        QueryTriggerInteraction.Ignore) && hit.collider == blocker && hit.distance > data.Heath.MinimumCollisionTravel,
+                        "A charge toward each rock reaches its matching collider after enough travel to stun.");
+                }
+                CheckArenaHazardPlacement(context, physics, data.Heath);
                 Check(!roots.SelectMany(r => r.GetComponentsInChildren<NetworkRunner>()).Any(), "Arena assets must not contain a runner.");
             }
             finally { if (!existing) EditorSceneManager.CloseScene(scene, true); SceneManager.SetActiveScene(previous); }
+        }
+
+        private static void CheckArenaHazardPlacement(ExpeditionScene context, PhysicsScene physics, HeathFangCombat data)
+        {
+            var boss = AssetDatabase.LoadAssetAtPath<GameObject>(BeastSetup.PrefabPath).GetComponent<BossController>();
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var plan = typeof(BossController).GetMethod("PlanBeastArenaHazards", flags);
+            var points = (Vector3[])typeof(BossController).GetField("plannedBeastCenters", flags).GetValue(boss);
+            foreach (var cast in new[] { (data.Quill.Range, HeathFangCombat.HazardCapacity),
+                (data.Roots.Range, HeathFangCombat.HazardCapacity), (data.Roots.Range, HeathFangCombat.PhaseRootCount) })
+            {
+                Vector3 previous = default;
+                foreach (int seed in Enumerable.Range(0, 32).Append(5457498))
+                {
+                    int count = (int)plan.Invoke(boss, new object[] { physics, context, cast.Item1, cast.Item2, seed });
+                    Check(count == cast.Item2 && context.AreHuntersInsideArena(points.Take(count).ToArray()) && points[0] != previous,
+                        $"Heath must fill {cast.Item2} floor positions with a different layout per seed. Seed {seed} placed {count}.");
+                    previous = points[0];
+                    for (int i = 0; i < count; i++)
+                        for (int j = 0; j < i; j++)
+                            Check((points[i] - points[j]).magnitude >= 2 * cast.Item1 + .65f,
+                                "Heath arena hazards need gaps between neighboring circles.");
+                }
+            }
         }
 
         private static void CheckProgression(string path)
