@@ -16,6 +16,12 @@ Shader "Contract Slayers/Environment/Textured Toon"
         [HDR] _EmissionColor ("Emission Color", Color) = (0,0,0,1)
         [NoScaleOffset] _EmissionMap ("Emission Mask", 2D) = "white" {}
         _Wind ("Wind (m)", Range(0, 0.38)) = 0
+        [Toggle(_WORLD_PAINT)] _WorldPaint ("World-Space Paint", Float) = 0
+        [NoScaleOffset] _SurfacePaintMap ("Stone / Timber / Soil Paint", 2D) = "gray" {}
+        _SurfaceChannel ("Paint Channel Weights", Vector) = (1,0,0,0)
+        _SurfaceScale ("Paint Tiles Per Meter", Float) = 0.34
+        _WearTint ("Painted Wear Color", Color) = (0.5,0.5,0.5,1)
+        _Wear ("Painted Wear", Range(0, 1)) = 0.55
     }
 
     SubShader
@@ -30,12 +36,17 @@ Shader "Contract Slayers/Environment/Textured Toon"
         SAMPLER(sampler_BaseMap);
         TEXTURE2D(_EmissionMap);
         SAMPLER(sampler_EmissionMap);
+        TEXTURE2D(_SurfacePaintMap);
+        SAMPLER(sampler_SurfacePaintMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor, _ShadeColor, _OutlineColor, _EmissionColor;
             float _OutlineWidth, _CreaseStrength, _Wind;
             half _PaintStrength, _LightThreshold, _BandSoftness, _Metallic, _Smoothness;
+            half4 _SurfaceChannel, _WearTint;
+            float _SurfaceScale;
+            half _Wear;
         CBUFFER_END
 
         struct Attributes
@@ -92,14 +103,35 @@ Shader "Contract Slayers/Environment/Textured Toon"
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma shader_feature_local_fragment _EMISSION
+            #pragma shader_feature_local_fragment _WORLD_PAINT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            #if defined(_WORLD_PAINT)
+                half3 SampleWorldPaint(float3 position, half3 normal, half3 baseColor)
+                {
+                    float3 uv = position * _SurfaceScale;
+                    half3 weight = abs(normal);
+                    weight *= weight;
+                    weight *= weight;
+                    weight /= max(dot(weight, half3(1, 1, 1)), 0.001);
+                    half3 paint = SAMPLE_TEXTURE2D(_SurfacePaintMap, sampler_SurfacePaintMap, uv.zy).rgb * weight.x
+                        + SAMPLE_TEXTURE2D(_SurfacePaintMap, sampler_SurfacePaintMap, uv.xz).rgb * weight.y
+                        + SAMPLE_TEXTURE2D(_SurfacePaintMap, sampler_SurfacePaintMap, uv.xy).rgb * weight.z;
+                    half value = dot(paint, _SurfaceChannel.rgb);
+                    return lerp(baseColor, _WearTint.rgb, smoothstep(0.48, 0.84, value) * _Wear)
+                        * lerp(0.82, 1.10, smoothstep(0.12, 0.82, value));
+                }
+            #endif
 
             half4 SurfaceFragment(Varyings input) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 half3 normal = NormalizeNormalPerPixel(input.normalWS);
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _BaseColor.rgb;
+                #if defined(_WORLD_PAINT)
+                    albedo = SampleWorldPaint(input.positionWS, normal, albedo);
+                #endif
                 albedo = EnvironmentPaint(albedo, _PaintStrength);
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
                     float4 shadowCoord = ComputeScreenPos(TransformWorldToHClip(input.positionWS));
@@ -137,6 +169,9 @@ Shader "Contract Slayers/Environment/Textured Toon"
                 half rim = (1.0 - smoothstep(width * 0.36, width + pixelWidth + 0.001, angle))
                     * saturate(_OutlineWidth * 125.0);
                 half ink = max(crease, rim);
+                #if defined(_WORLD_PAINT)
+                    ink *= lerp(1.0, 0.28, smoothstep(0.55, 0.95, normal.y));
+                #endif
                 half3 color = lerp(albedo * illumination + specular, _OutlineColor.rgb, ink);
                 #if defined(_EMISSION)
                     color += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, input.uv).rgb * _EmissionColor.rgb;
