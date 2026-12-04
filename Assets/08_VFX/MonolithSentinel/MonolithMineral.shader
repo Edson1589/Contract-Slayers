@@ -167,7 +167,8 @@ Shader "ContractSlayers/Monolith Mineral"
                 }
                 else
                 {
-                    half light = dot(normalize(input.normalWS), half3(-.28,.85,.43)) * .47 + .53;
+                    half facing = dot(normalize(input.normalWS), half3(-.28,.85,.43));
+                    half light = .38 + smoothstep(.14,.25,facing) * .32 + smoothstep(.59,.71,facing) * .28;
                     half facet = Noise(uv * 7.0) * .13 + .87;
                     opacity = 1.0;
                     tint *= light * facet;

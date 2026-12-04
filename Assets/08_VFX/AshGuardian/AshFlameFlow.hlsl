@@ -13,7 +13,8 @@ void AshFlame_float(float2 UV, UnityTexture2D Flow, float4 BodyTint, float4 HotT
     float roots = smoothstep(0, .11, UV.y);
     float tips = 1 - smoothstep(.55, 1, UV.y);
     float heat = smoothstep(.29, .72, mask + (1.0 - UV.y) * .19);
-    Color = lerp(BodyTint.rgb, HotTint.rgb, heat * (.85 - UV.y * .55));
+    float band = smoothstep(.20, .36, heat) * .45 + smoothstep(.58, .73, heat) * .55;
+    Color = lerp(BodyTint.rgb, HotTint.rgb, band * (.85 - UV.y * .55));
     Alpha = edge * Fade * BodyTint.a * roots * tips;
 }
 

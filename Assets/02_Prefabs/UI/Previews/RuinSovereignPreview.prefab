@@ -114,6 +114,10 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: -6989558223056721780, guid: dadd8ec6f8085a34f9fa257abac33ada, type: 3}
+      propertyPath: m_Mesh
+      value:
+      objectReference: {fileID: 4300000, guid: cd0f5fac5129eac4d87c3fd9d6fb0caa, type: 2}
+    - target: {fileID: -6989558223056721780, guid: dadd8ec6f8085a34f9fa257abac33ada, type: 3}
       propertyPath: m_AABB.m_Center.x
       value: 0
       objectReference: {fileID: 0}

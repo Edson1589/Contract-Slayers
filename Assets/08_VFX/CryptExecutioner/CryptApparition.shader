@@ -82,7 +82,8 @@ Shader "Contract Slayers/Crypt/Apparition"
                     half3 scene = SampleSceneColor(GetNormalizedScreenSpaceUV(input.positionCS) + offset);
                     color = lerp(color, scene * .62 + color * .38, rim * .34 * _Refract);
                 }
-                return half4(MixFog(color, input.fog), _Fade * (.62 + rim * .27 + dissolve * .11));
+                half veil = smoothstep(.18,.34, flow) * .52 + smoothstep(.54,.71, flow) * .48;
+                return half4(MixFog(color * (.77 + veil * .34), input.fog), _Fade * (.62 + rim * .27 + dissolve * .11));
             }
             ENDHLSL
         }

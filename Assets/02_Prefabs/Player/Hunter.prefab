@@ -668,6 +668,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 4270795580300440643}
     m_Modifications:
+    - target: {fileID: 2123515387686332881, guid: 3c6be40f23d8dce41a3d00b895db3197, type: 3}
+      propertyPath: m_Mesh
+      value:
+      objectReference: {fileID: 4300000, guid: e9b1ba5705e6d8b4ab23d39b55f2f583, type: 2}
     - target: {fileID: 2613764581734273779, guid: 3c6be40f23d8dce41a3d00b895db3197, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -712,6 +716,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Shield
       objectReference: {fileID: 0}
+    - target: {fileID: 4223473439707389211, guid: 3c6be40f23d8dce41a3d00b895db3197, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value:
+      objectReference: {fileID: 2100000, guid: 832d6006c90d3fb4d9520c02e8efcb18, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -782,6 +790,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6545024807307563718, guid: 9ec38660ac7acc044b28ac5ede04c6ab, type: 3}
+      propertyPath: m_Mesh
+      value:
+      objectReference: {fileID: 4300000, guid: b6bcec9f770c3b54699d22c8cc8ab889, type: 2}
+    - target: {fileID: 9020831186594768396, guid: 9ec38660ac7acc044b28ac5ede04c6ab, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value:
+      objectReference: {fileID: 2100000, guid: f2d54b4b3fa6d5345861770ce1208dbf, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects:
@@ -983,6 +999,10 @@ PrefabInstance:
       propertyPath: m_Layer
       value: 2
       objectReference: {fileID: 0}
+    - target: {fileID: 2243592605314632762, guid: f97e54db860d11c43873a08d0fbe8284, type: 3}
+      propertyPath: m_Mesh
+      value:
+      objectReference: {fileID: 4300000, guid: eb2bc0eadc01e7149b32cc1e316fb4d7, type: 2}
     - target: {fileID: 2715566404302941441, guid: f97e54db860d11c43873a08d0fbe8284, type: 3}
       propertyPath: m_Layer
       value: 2

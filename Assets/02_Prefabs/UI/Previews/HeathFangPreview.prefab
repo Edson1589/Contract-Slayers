@@ -1754,7 +1754,7 @@ Animator:
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0
-  m_WarningMessage: 
+  m_WarningMessage:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
@@ -1874,7 +1874,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 1
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: 3593309482747164048, guid: 2b08b5ada0706ce47b4dd35ae754e1f4, type: 3}
+  m_Mesh: {fileID: 4300000, guid: a02f7c01d4370b549a33b792b35bc415, type: 2}
   m_Bones:
   - {fileID: 6532267622052258246}
   - {fileID: 6913632958383955284}

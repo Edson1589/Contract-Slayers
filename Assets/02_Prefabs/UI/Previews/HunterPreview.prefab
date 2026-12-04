@@ -51,7 +51,7 @@ Animator:
   m_LinearVelocityBlending: 0
   m_StabilizeFeet: 0
   m_AnimatePhysics: 0
-  m_WarningMessage: 
+  m_WarningMessage:
   m_HasTransformHierarchy: 1
   m_AllowConstantClipSamplingOptimization: 1
   m_KeepAnimatorStateOnDisable: 0
@@ -1791,7 +1791,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 108f7699a14152e4f9ee0d9a9867dd98, type: 3}
-  m_Name: 
+  m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.UiPreviewModel
   animator: {fileID: 3778031746926504134}
   idle: {fileID: -203655887218126122, guid: f97e54db860d11c43873a08d0fbe8284, type: 3}
@@ -3417,7 +3417,7 @@ SkinnedMeshRenderer:
   m_Quality: 0
   m_UpdateWhenOffscreen: 1
   m_SkinnedMotionVectors: 1
-  m_Mesh: {fileID: -6041156642646988104, guid: f97e54db860d11c43873a08d0fbe8284, type: 3}
+  m_Mesh: {fileID: 4300000, guid: eb2bc0eadc01e7149b32cc1e316fb4d7, type: 2}
   m_Bones:
   - {fileID: 7553121591148629252}
   - {fileID: 1500907949240759321}
@@ -4108,7 +4108,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7792607625998465670}
-  m_Mesh: {fileID: -3505416650280154294, guid: a63279a56ab0f8c4492cda714db90c78, type: 3}
+  m_Mesh: {fileID: 4300000, guid: e9b1ba5705e6d8b4ab23d39b55f2f583, type: 2}
 --- !u!23 &4415725416925709725
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4134,7 +4134,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: -5578150921158431855, guid: a63279a56ab0f8c4492cda714db90c78, type: 3}
+  - {fileID: 2100000, guid: 832d6006c90d3fb4d9520c02e8efcb18, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4320,7 +4320,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 8405415582874076198}
-  m_Mesh: {fileID: -6806050169597396178, guid: 1d522551ae85da843a9950eac18953a4, type: 3}
+  m_Mesh: {fileID: 4300000, guid: b6bcec9f770c3b54699d22c8cc8ab889, type: 2}
 --- !u!23 &2639577315425396956
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4346,7 +4346,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 1084685427719507110, guid: 1d522551ae85da843a9950eac18953a4, type: 3}
+  - {fileID: 2100000, guid: f2d54b4b3fa6d5345861770ce1208dbf, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

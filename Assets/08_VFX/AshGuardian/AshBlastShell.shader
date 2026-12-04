@@ -70,7 +70,8 @@ Shader "ContractSlayers/Ash Blast Shell"
                 half embers = smoothstep(.62, .84, grain.b) * smoothstep(.45, .77, flow.g);
                 half strength = .055 + rim * (.52 + .32 * flame) + .24 * flame + .18 * embers;
                 half heat = saturate(.82 * rim + .46 * flame + .33 * embers);
-                half3 color = lerp(_Tint.rgb * .31, _Tint.rgb + half3(.48, .27, .11), heat);
+                float facets = smoothstep(.20, .36, heat) * .43 + smoothstep(.58, .73, heat) * .57;
+                half3 color = lerp(_Tint.rgb * .31, _Tint.rgb + half3(.48, .27, .11), facets);
                 // Keep the back surface visible from inside without washing out the floor.
                 half faceWeight = IS_FRONT_VFACE(face, 1.0h, .22h);
                 return half4(color * (strength * _Intensity * faceWeight), 0);

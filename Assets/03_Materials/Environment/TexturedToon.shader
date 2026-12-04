@@ -6,8 +6,15 @@ Shader "Contract Slayers/Environment/Textured Toon"
         [MainColor] _BaseColor ("Tint", Color) = (1,1,1,1)
         _ShadeColor ("Shadow Tint", Color) = (0.58,0.65,0.72,1)
         _OutlineColor ("Ink", Color) = (0.016,0.019,0.025,1)
-        _OutlineWidth ("Ink Width (m)", Range(0, 0.12)) = 0.026
+        _OutlineWidth ("Silhouette Ink Width", Range(0, 0.12)) = 0.026
         _CreaseStrength ("Grazing Ink", Range(0, 1)) = 0.18
+        _PaintStrength ("Painted Tones", Range(0, 1)) = 0.30
+        _LightThreshold ("Light Band", Range(-0.2, 0.75)) = 0.18
+        _BandSoftness ("Band Softness", Range(0.018, 0.22)) = 0.062
+        _Metallic ("Metallic Highlight", Range(0, 1)) = 0
+        _Smoothness ("Highlight Hardness", Range(0, 1)) = 0.35
+        [HDR] _EmissionColor ("Emission Color", Color) = (0,0,0,1)
+        [NoScaleOffset] _EmissionMap ("Emission Mask", 2D) = "white" {}
         _Wind ("Wind (m)", Range(0, 0.38)) = 0
     }
 
@@ -21,11 +28,14 @@ Shader "Contract Slayers/Environment/Textured Toon"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_EmissionMap);
+        SAMPLER(sampler_EmissionMap);
 
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
-            half4 _BaseColor, _ShadeColor, _OutlineColor;
+            half4 _BaseColor, _ShadeColor, _OutlineColor, _EmissionColor;
             float _OutlineWidth, _CreaseStrength, _Wind;
+            half _PaintStrength, _LightThreshold, _BandSoftness, _Metallic, _Smoothness;
         CBUFFER_END
 
         struct Attributes
@@ -70,7 +80,8 @@ Shader "Contract Slayers/Environment/Textured Toon"
         Pass
         {
             Name "Toon"
-            Tags { "LightMode"="UniversalForwardOnly" }
+            Tags { "LightMode"="UniversalForward" }
+            ZWrite On
 
             HLSLPROGRAM
             #pragma vertex SurfaceVertex
@@ -80,6 +91,7 @@ Shader "Contract Slayers/Environment/Textured Toon"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma shader_feature_local_fragment _EMISSION
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
@@ -88,6 +100,7 @@ Shader "Contract Slayers/Environment/Textured Toon"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 half3 normal = NormalizeNormalPerPixel(input.normalWS);
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * _BaseColor.rgb;
+                albedo = EnvironmentPaint(albedo, _PaintStrength);
                 #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
                     float4 shadowCoord = ComputeScreenPos(TransformWorldToHClip(input.positionWS));
                 #else
@@ -95,11 +108,12 @@ Shader "Contract Slayers/Environment/Textured Toon"
                 #endif
                 Light key = GetMainLight(shadowCoord);
                 half facing = dot(normal, key.direction);
-                half lightBand = smoothstep(0.12, 0.24, facing) * key.shadowAttenuation;
-                half brightBand = smoothstep(0.62, 0.75, facing) * lightBand;
-                half3 indirect = max(SampleSH(normal), half3(0.26, 0.27, 0.30));
+                half lightBand = smoothstep(_LightThreshold - _BandSoftness, _LightThreshold + _BandSoftness, facing)
+                    * key.shadowAttenuation;
+                half brightBand = smoothstep(0.65 - _BandSoftness, 0.65 + _BandSoftness, facing) * lightBand;
+                half3 indirect = max(SampleSH(normal), half3(0.29, 0.30, 0.33));
                 half3 illumination = indirect * lerp(_ShadeColor.rgb, 1.0, lightBand)
-                    + key.color * (lightBand * 0.49 + brightBand * 0.21);
+                    + key.color * (lightBand * 0.51 + brightBand * 0.24);
 
                 #if defined(_ADDITIONAL_LIGHTS)
                     InputData inputData = (InputData)0;
@@ -112,40 +126,22 @@ Shader "Contract Slayers/Environment/Textured Toon"
                     LIGHT_LOOP_END
                 #endif
 
-                half angle = abs(dot(normal, GetWorldSpaceNormalizeViewDir(input.positionWS)));
-                half ink = (1.0 - smoothstep(0.06, 0.31, angle)) * _CreaseStrength;
-                half3 color = lerp(albedo * illumination, _OutlineColor.rgb, ink);
+                half3 view = GetWorldSpaceNormalizeViewDir(input.positionWS);
+                half3 halfDirection = SafeNormalize(key.direction + view);
+                half facet = smoothstep(lerp(0.63, 0.90, _Smoothness), lerp(0.76, 0.97, _Smoothness), dot(normal, halfDirection));
+                half3 specular = key.color * facet * _Metallic * lightBand * lerp(0.28, 0.65, albedo);
+                half angle = abs(dot(normal, view));
+                half crease = (1.0 - smoothstep(0.06, 0.31, angle)) * _CreaseStrength;
+                half width = min(_OutlineWidth * 12.0, 0.40);
+                half pixelWidth = min(fwidth(angle), 0.065);
+                half rim = (1.0 - smoothstep(width * 0.36, width + pixelWidth + 0.001, angle))
+                    * saturate(_OutlineWidth * 125.0);
+                half ink = max(crease, rim);
+                half3 color = lerp(albedo * illumination + specular, _OutlineColor.rgb, ink);
+                #if defined(_EMISSION)
+                    color += SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, input.uv).rgb * _EmissionColor.rgb;
+                #endif
                 return half4(MixFog(color, input.fog), 1);
-            }
-            ENDHLSL
-        }
-
-        Pass
-        {
-            Name "Outline"
-            Tags { "LightMode"="SRPDefaultUnlit" }
-            Cull Front
-            ZWrite Off
-
-            HLSLPROGRAM
-            #pragma vertex OutlineVertex
-            #pragma fragment OutlineFragment
-            #pragma multi_compile_instancing
-            #pragma multi_compile_fog
-
-            Varyings OutlineVertex(Attributes input)
-            {
-                Varyings output = SurfaceVertex(input);
-                output.positionWS += output.normalWS * _OutlineWidth;
-                output.positionCS = TransformWorldToHClip(output.positionWS);
-                output.fog = ComputeFogFactor(output.positionCS.z);
-                return output;
-            }
-
-            half4 OutlineFragment(Varyings input) : SV_Target
-            {
-                clip(_OutlineWidth - 0.0001);
-                return half4(MixFog(_OutlineColor.rgb, input.fog), 1);
             }
             ENDHLSL
         }

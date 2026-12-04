@@ -83,7 +83,8 @@ Shader "ContractSlayers/Heath Bark"
                 half3 bark = lerp(_BaseColor.rgb, _TipColor.rgb, grain * (.45 + .55 * uv.x));
                 half3 normalWS = normalize(input.normalWS);
                 Light key = GetMainLight();
-                half3 light = max(SampleSH(normalWS), half3(.28, .26, .22)) + key.color * saturate(dot(normalWS, key.direction)) * .72;
+                half lit = smoothstep(.14, .27, dot(normalWS, key.direction));
+                half3 light = max(SampleSH(normalWS), half3(.24, .26, .22)) + key.color * lit * .69;
                 float pulse = pow(.5 + .5 * sin(uv.x * 16 - _Phase * 5.3 + sin(uv.y * 9) * .8), 4);
                 float sap = smoothstep(.81, 1.14, longitudinal) * pulse;
                 float rim = .68 * (1 - smoothstep(0, .12, lip));

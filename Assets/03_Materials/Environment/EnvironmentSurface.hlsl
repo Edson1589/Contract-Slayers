@@ -21,6 +21,14 @@ float EnvironmentNoise(float3 coordinate)
     return lerp(lerp(bottomNear, topNear, blend.y), lerp(bottomFar, topFar, blend.y), blend.z);
 }
 
+half3 EnvironmentPaint(half3 color, half strength)
+{
+    half value = sqrt(max(dot(color, half3(0.2126, 0.7152, 0.0722)), 0.0));
+    half band = floor(value * 9.0 + 0.5) / 9.0;
+    half ratio = (band * band + 0.018) / (value * value + 0.018);
+    return color * lerp(1.0, clamp(ratio, 0.67, 1.38), strength);
+}
+
 void EnvironmentSurface_float(float3 World, float4 Base, float4 WearTint, float Scale, float Wear,
     float4 Glow, float Pulse, float Flow, float Time, out float3 Albedo, out float3 Emission)
 {
@@ -31,7 +39,8 @@ void EnvironmentSurface_float(float3 World, float4 Base, float4 WearTint, float 
     float stain = smoothstep(0.32, 0.72, mottling + (grain - 0.5) * 0.2);
     float vein = 1.0 - smoothstep(0.026, 0.082, abs(mottling + grain * 0.075 - 0.55));
     float blend = saturate(Wear * (stain * 0.82 + vein * 0.18));
-    Albedo = lerp(Base.rgb, WearTint.rgb, blend) * (0.94 + grain * 0.12);
+    half3 painted = lerp(Base.rgb, WearTint.rgb, blend) * (0.94 + grain * 0.12);
+    Albedo = EnvironmentPaint(painted, 0.36);
 
     float glowMask = lerp(1.0, saturate(vein + stain * 0.24), saturate(Flow));
     float breath = lerp(1.0, 0.68 + 0.32 * sin(Time * 1.18 + dot(World, float3(0.67, 0.15, 0.31))), Pulse);

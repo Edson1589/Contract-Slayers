@@ -65,7 +65,8 @@ Shader "ContractSlayers/Hunter Energy"
                     float grain = .65 + .35 * sin(uv.x * 29 - uv.y * 16 - time * 13 + noise * 5);
                     float age = input.alpha * input.alpha;
                     half alpha = saturate(width * age * (_Tint.a * .38 + edge * .35 + grain * .11) * _Strength);
-                    half3 rgb = lerp(_Tint.rgb * (.66 + grain * .42), _Accent.rgb, saturate(edge * .92 + grain * .16));
+                    float cut = smoothstep(.19,.37,edge) * .42 + smoothstep(.56,.72,edge) * .58;
+                    half3 rgb = lerp(_Tint.rgb * (.66 + grain * .42), _Accent.rgb, saturate(cut * .92 + grain * .16));
                     return half4(rgb * alpha, alpha);
                 }
 

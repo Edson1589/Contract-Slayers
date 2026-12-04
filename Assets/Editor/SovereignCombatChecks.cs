@@ -118,7 +118,8 @@ namespace ContractSlayers.Editor
             Require(mesh != null && mesh.vertexCount < 6500 &&
                 renderer.bounds.size.y > .4f && renderer.bounds.size.y < 3.1f &&
                 AssetDatabase.GetAssetPath(mesh).StartsWith(SovereignCombatSetup.Art, StringComparison.Ordinal) &&
-                renderer.sharedMaterials.All(m => m != null && m.shader.name == "Universal Render Pipeline/Lit") &&
+                renderer.sharedMaterials.All(m => m != null &&
+                    (m.shader.name == "Universal Render Pipeline/Lit" || m.shader.name == "Contract Slayers/Environment/Textured Toon")) &&
                 renderer.sharedMaterials.Select(m => m.name).Distinct().Count() >= 2, "Imported game-scale mesh and palette on " + prefab.name);
         }
 

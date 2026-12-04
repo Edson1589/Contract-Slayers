@@ -455,6 +455,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 577029224378435352, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
+      propertyPath: m_Mesh
+      value:
+      objectReference: {fileID: 4300000, guid: cd0f5fac5129eac4d87c3fd9d6fb0caa, type: 2}
     - target: {fileID: 1312139539096053588, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

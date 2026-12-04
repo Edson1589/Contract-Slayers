@@ -76,7 +76,8 @@ Shader "Contract Slayers/Ruin/Energy"
                     glow *= .66 + .34 * sin(17 * uv.x - phase * 8 + mask.r * 8);
                 }
                 half alpha = saturate(_Control.x * profile * (.53 + glow * .47));
-                half3 color = MixFog(lerp(_Tint.rgb, _Edge.rgb, glow), input.fog);
+                float crest = smoothstep(.18,.34,glow) * .42 + smoothstep(.57,.72,glow) * .58;
+                half3 color = MixFog(lerp(_Tint.rgb, _Edge.rgb, crest), input.fog);
                 return half4(color * alpha + _Edge.rgb * glow * (alpha * .28), alpha);
             }
             ENDHLSL

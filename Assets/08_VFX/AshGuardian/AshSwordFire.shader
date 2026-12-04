@@ -81,7 +81,8 @@ Shader "ContractSlayers/Ash/Sword Fire"
 
                 float hot = pow(saturate(1 - u), 3);
                 float filament = hot * smoothstep(.39, .72, flow.b * .44 + detail * .56);
-                half3 color = lerp(_CinderColor.rgb, _FlameColor.rgb, hot * .70 + edge * .28);
+                float heatBand = smoothstep(.20, .35, hot) * .38 + smoothstep(.61, .75, hot) * .34;
+                half3 color = lerp(_CinderColor.rgb, _FlameColor.rgb, heatBand + edge * .26);
                 color = lerp(color, _CoreColor.rgb, saturate(filament * 1.35));
                 color = lerp(color, half3(.16, .99, 1.42), _Parry * hot * .72);
                 return half4(color * lerp(.72, 1.16, _Intensity) * alpha, alpha);

@@ -158,7 +158,9 @@ namespace ContractSlayers.Editor
             foreach (var model in new[] { data.Heath.ThornModel, data.Heath.QuillModel, data.Heath.RootModel })
                 Check(model != null && model.GetComponentInChildren<MeshFilter>().sharedMesh.vertexCount > 0 &&
                     model.GetComponentInChildren<Animator>() == null, "Blender placeholders are linked and have static mesh geometry.");
-            Check(AssetDatabase.GetAssetPath(skin.sharedMesh) == BeastAnimationSetup.ModelPath &&
+            string skinPath = AssetDatabase.GetAssetPath(skin.sharedMesh);
+            Check((skinPath == BeastAnimationSetup.ModelPath ||
+                skinPath == "Assets/05_Art/Characters/Stylized/Meshes/HeathFang.asset") &&
                 prefab.GetComponentsInChildren<MeshFilter>().All(f => f.sharedMesh != null && AssetDatabase.Contains(f.sharedMesh)),
                 "The imported skinned mesh and other visible meshes must persist as assets.");
             for (int difficulty = 0; difficulty < 1; difficulty++)
