@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: MAT_SovereignThroneHallSky
-  m_Shader: {fileID: 103, guid: 0000000000000000f000000000000000, type: 0}
+  m_Shader: {fileID: 4800000, guid: bd1f7a3150097c54caff4ee2474a2c7c, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
@@ -29,9 +29,16 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _CloudCover: 0.64
     - _Exposure: 0.86
     - _Rotation: 0
     m_Colors:
+    - _CloudTint: {r: 0.072000004, g: 0.057600003, b: 0.115200005, a: 0.72}
+    - _GlowColor: {r: 0.21, g: 0.085, b: 0.164, a: 1}
+    - _GlowDirection: {r: 0.18, g: 0.14, b: 1, a: 0}
+    - _Ground: {r: 0.068, g: 0.0544, b: 0.1088, a: 0.68}
+    - _Horizon: {r: 0.3392, g: 0.2408, b: 0.34336, a: 1}
     - _Tint: {r: 0.5, g: 0.5, b: 0.5, a: 0.5}
+    - _Zenith: {r: 0.1, g: 0.08, b: 0.16, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

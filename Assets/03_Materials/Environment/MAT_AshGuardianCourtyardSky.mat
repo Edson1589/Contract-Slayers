@@ -8,12 +8,12 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: MAT_AshGuardianCourtyardSky
-  m_Shader: {fileID: 106, guid: 0000000000000000f000000000000000, type: 0}
+  m_Shader: {fileID: 4800000, guid: bd1f7a3150097c54caff4ee2474a2c7c, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords:
+  m_ValidKeywords: []
+  m_InvalidKeywords:
   - _SUNDISK_NONE
-  m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 0
   m_DoubleSidedGI: 0
@@ -27,12 +27,19 @@ Material:
     m_Ints: []
     m_Floats:
     - _AtmosphereThickness: 0.75
+    - _CloudCover: 0.65
     - _Exposure: 0.92
     - _SunDisk: 0
     - _SunSize: 0.04
     - _SunSizeConvergence: 5
     m_Colors:
+    - _CloudTint: {r: 0.10080001, g: 0.0864, b: 0.1296, a: 0.72}
+    - _GlowColor: {r: 0.33, g: 0.12, b: 0.039, a: 1}
+    - _GlowDirection: {r: 0.18, g: 0.14, b: 1, a: 0}
+    - _Ground: {r: 0.0952, g: 0.081599995, b: 0.12240001, a: 0.68}
     - _GroundColor: {r: 0.34117648, g: 0.33333334, b: 0.41568628, a: 1}
+    - _Horizon: {r: 0.36040002, g: 0.2568, b: 0.28296003, a: 1}
     - _SkyTint: {r: 0.5294118, g: 0.5803922, b: 0.67058825, a: 1}
+    - _Zenith: {r: 0.14, g: 0.12, b: 0.18, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
