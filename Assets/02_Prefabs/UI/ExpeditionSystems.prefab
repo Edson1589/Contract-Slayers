@@ -18524,6 +18524,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b5efd7b32dc9a58448ef7e0593436e96, type: 3}
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.UiUpgradeView
+  contractPortraits:
+  - {fileID: 21300000, guid: 2b7c07cd6c784ef4893fac69e15861fa, type: 3}
+  - {fileID: 21300000, guid: 59a358666c877ea4583e0ae2ea57b94c, type: 3}
+  - {fileID: 21300000, guid: b74c8caf85796b346a4825a4ac01693a, type: 3}
+  - {fileID: 21300000, guid: 75d505e31a10cc94bb23a9d5617972f7, type: 3}
+  - {fileID: 21300000, guid: d53ae23f4149db645b57db0968b4820c, type: 3}
   recordPanel: {fileID: 0}
   treePanel: {fileID: 0}
   recordBosses:

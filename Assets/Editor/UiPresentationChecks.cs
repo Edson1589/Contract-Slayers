@@ -127,13 +127,30 @@ namespace ContractSlayers.Editor
                             Inspect(menu, rect, label, problems);
                             if (screen == ExpeditionScreen.Contracts)
                             {
-                                Require(sheet.Find("Posters").GetComponentsInChildren<Button>().Length == 5, "All five contracts must have individual posters.");
+                                var posters = sheet.Find("Posters");
+                                Require(posters.GetComponentsInChildren<Button>().Length == expectedContracts.Length, "All five contracts must have individual posters.");
+                                var busts = strings.FindProperty("contractPortraits");
+                                Require(busts.arraySize == expectedContracts.Length, "Every contract must have separate portrait art.");
+                                for (int boss = 0; boss < busts.arraySize; boss++)
+                                {
+                                    var portrait = posters.Find("Poster" + boss + "/Portrait")?.GetComponent<Image>();
+                                    var expected = (Sprite)busts.GetArrayElementAtIndex(boss).objectReferenceValue;
+                                    Require(expected != null && portrait != null && portrait.sprite == expected,
+                                        "Contract poster must display its authored bust: " + (boss + 1));
+                                }
                                 string selectedContract = session.Contract.Id;
                                 hud.BrowseContract(2);
                                 Require(hud.Screen == ExpeditionScreen.ContractDetails && session.Contract.Id == selectedContract,
                                     "Browsing a poster must open details without changing the proposal.");
                                 Field(hud, "contractIndex", 0);
                                 if (captures != null) { Field(hud, "screen", screen); Call(hud, "RenderScreen"); menu.GetComponent<UiPanelMotion>().Advance(1); }
+                            }
+                            if (screen == ExpeditionScreen.Result)
+                            {
+                                var resultPortrait = sheet.Find("Effigy/Boss")?.GetComponent<Image>();
+                                var expected = (Sprite)strings.FindProperty("portraits").GetArrayElementAtIndex(session.Contract.BossNumber).objectReferenceValue;
+                                Require(expected != null && resultPortrait != null && resultPortrait.sprite == expected,
+                                    "Result must display the full portrait of its contract boss.");
                             }
                             if (screen == ExpeditionScreen.Attributes)
                                 Require(sheet.Find("Map").GetComponentsInChildren<Button>().Length == UpgradeTreeRules.Ids.Length, "The skill tree must show all current choices.");

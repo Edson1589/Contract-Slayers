@@ -8,6 +8,7 @@ namespace ContractSlayers
 {
     public sealed partial class UiUpgradeView
     {
+        [SerializeField] private Sprite[] contractPortraits;
         private int lastAvailableContracts = -1;
 
         private void DrawContracts(TrialSession session, int selected)
@@ -42,7 +43,9 @@ namespace ContractSlayers
                 var trim = Artwork(root, "Border", 5, 5, posterWidth - 10, 630, posterBorder, current ? UiPalette.Blood : new Color(.38f, .23f, .12f, .82f));
                 if (posterBorder != null) trim.type = Image.Type.Sliced;
                 Artwork(root, "PortraitShade", 25, 26, 275, 328, forgedSteel, new Color(.33f, .29f, .25f));
-                Artwork(root, "Portrait", 19, 21, 287, 336, portraits[boss], open ? Color.white : new Color(.56f, .55f, .51f), true);
+                var portrait = contractPortraits != null && boss <= contractPortraits.Length ? contractPortraits[boss - 1] : null;
+                Artwork(root, "Portrait", 25, 26, 275, 328, portrait != null ? portrait : portraits[boss],
+                    open ? Color.white : new Color(.56f, .55f, .51f), true);
                 Inscription(root, "Label", CampaignRules.BossNames[boss - 1], 17, 379, 291, 104, 29, UiPalette.ParchmentInk, true, TextAlignmentOptions.Center);
                 Inscription(root, "Arena", contract?.ArenaDisplayName ?? "", 17, 485, 291, 56, 24, UiPalette.ParchmentInk,
                     alignment: TextAlignmentOptions.Center);

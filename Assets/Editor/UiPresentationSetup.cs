@@ -71,7 +71,7 @@ namespace ContractSlayers.Editor
             return root != null && root.GetComponentInChildren<UiUpgradeView>(true).HasGuildPresentation;
         }
 
-        private static void ModifyView(Action<UiUpgradeView> configure)
+        internal static void ModifyView(Action<UiUpgradeView> configure)
         {
             var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
             try

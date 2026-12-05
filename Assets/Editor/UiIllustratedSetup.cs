@@ -338,73 +338,178 @@ namespace ContractSlayers.Editor
             controls.text = "WASD · MOVER     RATÓN · CÁMARA     F · INTERACTUAR     ESC · MENÚ"; controls.fontSize = 17;
         }
 
+        [MenuItem("Contract Slayers/UI/Refresh Boss Portraits")]
+        public static void RefreshBossPortraits()
+        {
+            Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Portrait rendering requires Edit Mode.");
+            for (int index = 1; index < PortraitNames.Length; index++) RenderPortrait(index, true);
+            UiPresentationSetup.ModifyView(BindContractPortraits);
+        }
+
+        private static void BindContractPortraits(UiUpgradeView view)
+        {
+            var portraits = PortraitNames.Skip(1).Select(name => Sprite(name + "ContractPortrait")).ToArray();
+            Require(portraits.All(portrait => portrait != null), "Every boss needs a contract portrait.");
+            SetObjects(view, "contractPortraits", portraits);
+        }
+
+        private static readonly Dictionary<string, (Vector3 Offset, float Height, float Yaw)> BossPortraitFraming = new()
+        {
+            ["AshGuardian"] = (new Vector3(-.02f, -.20f, .14f), 1.37f, 16f),
+            ["HeathFang"] = (new Vector3(.02f, .13f, .22f), 1.65f, -21f),
+            ["MonolithSentinel"] = (new Vector3(0, .20f, .08f), 2.42f, 10f),
+            ["CryptExecutioner"] = (new Vector3(0, -.18f, .15f), 1.37f, -15f),
+            ["RuinSovereign"] = (new Vector3(0, .09f, .18f), 2.27f, 12f)
+        };
+
         public static void RenderPortrait(int index, bool overwrite = false)
         {
             string name = PortraitNames[index], output = Art + name + "Portrait.png";
-            if (File.Exists(output) && !overwrite) return;
+            string contractOutput = Art + name + "ContractPortrait.png";
+            bool isBoss = BossPortraitFraming.TryGetValue(name, out var frame);
+            bool renderFull = overwrite || !File.Exists(output);
+            bool renderContract = isBoss && (overwrite || !File.Exists(contractOutput));
+            if (!renderFull && !renderContract) return;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefabs/" + (index == 0 ? "Player/" : "Bosses/") + name + ".prefab");
             var preview = new PreviewRenderUtility();
             var bakedMeshes = new List<Mesh>();
+            var renderers = new List<MeshRenderer>();
+            var heldWeapons = new List<MeshRenderer>();
             try
             {
                 var model = preview.InstantiatePrefabInScene(prefab);
                 foreach (var component in model.GetComponentsInChildren<Behaviour>(true)) component.enabled = false;
                 foreach (var animator in model.GetComponentsInChildren<Animator>(true))
                 {
-                    var idle = animator.runtimeAnimatorController != null ? animator.runtimeAnimatorController.animationClips.FirstOrDefault(c => c.name.IndexOf("Idle", StringComparison.OrdinalIgnoreCase) >= 0) : null;
-                    if (idle != null) idle.SampleAnimation(animator.gameObject, 0);
+                    var clips = animator.runtimeAnimatorController?.animationClips;
+                    var idle = clips?.FirstOrDefault(clip => clip.name.Equals("Idle", StringComparison.OrdinalIgnoreCase))
+                        ?? clips?.FirstOrDefault(clip => clip.name.Contains("Idle", StringComparison.OrdinalIgnoreCase));
+                    if (idle != null) idle.SampleAnimation(animator.gameObject, isBoss ? idle.length * .23f : 0);
                 }
-                // Static preview meshes avoid oversized runtime culling bounds and imported rig scale differences.
-                foreach (var skin in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                foreach (var original in model.GetComponentsInChildren<Renderer>(true))
                 {
-                    if (!skin.enabled || !skin.gameObject.activeInHierarchy) continue;
-                    var baked = new Mesh(); bakedMeshes.Add(baked);
-                    skin.BakeMesh(baked, false); baked.RecalculateBounds();
-                    var meshObject = new GameObject("PortraitMesh", typeof(MeshFilter), typeof(MeshRenderer));
-                    UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(meshObject, model.scene);
-                    meshObject.transform.SetPositionAndRotation(skin.transform.position, skin.transform.rotation);
-                    meshObject.transform.SetParent(model.transform, true);
-                    meshObject.layer = skin.gameObject.layer;
-                    meshObject.GetComponent<MeshFilter>().sharedMesh = baked;
-                    meshObject.GetComponent<MeshRenderer>().sharedMaterials = skin.sharedMaterials;
-                    skin.enabled = false;
+                    if (!original.enabled || !original.gameObject.activeInHierarchy) continue;
+                    MeshRenderer renderer;
+                    if (original is SkinnedMeshRenderer skin)
+                    {
+                        var baked = new Mesh();
+                        bakedMeshes.Add(baked);
+                        // The baked vertices already reflect the rig scale.
+                        skin.BakeMesh(baked, false);
+                        baked.RecalculateBounds();
+                        var meshObject = new GameObject("Portrait " + skin.name, typeof(MeshFilter), typeof(MeshRenderer));
+                        UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(meshObject, model.scene);
+                        meshObject.transform.SetPositionAndRotation(skin.transform.position, skin.transform.rotation);
+                        meshObject.transform.SetParent(model.transform, true);
+                        meshObject.layer = skin.gameObject.layer;
+                        meshObject.GetComponent<MeshFilter>().sharedMesh = baked;
+                        renderer = meshObject.GetComponent<MeshRenderer>();
+                        renderer.sharedMaterials = skin.sharedMaterials;
+                        skin.enabled = false;
+                    }
+                    else if (original is MeshRenderer meshRenderer && original.TryGetComponent<MeshFilter>(out var filter)
+                        && filter.sharedMesh != null && original.GetComponent<TMP_Text>() == null
+                        && original.name is not ("AshSurface" or "StateCue") && !original.name.StartsWith("SectorLabel", StringComparison.Ordinal))
+                        renderer = meshRenderer;
+                    else
+                    {
+                        original.enabled = false;
+                        continue;
+                    }
+                    renderers.Add(renderer);
+                    if (original.name is "AshGuardianSword" or "ExecutionerAxe") heldWeapons.Add(renderer);
                 }
-                var renderers = model.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled && r.gameObject.activeInHierarchy &&
-                    r.GetComponent<TMP_Text>() == null && r.name != "AshSurface" && r.name != "StateCue" && !r.name.StartsWith("SectorLabel")).ToArray();
-                Require(renderers.Length > 0, "Portrait has no mesh: " + name);
-                foreach (var r in model.GetComponentsInChildren<Renderer>(true)) if (!renderers.Contains(r)) r.enabled = false;
-                var bounds = renderers[0].bounds; foreach (var r in renderers) bounds.Encapsulate(r.bounds);
-                preview.camera.orthographic = true; preview.camera.orthographicSize = Mathf.Max(bounds.extents.y, bounds.extents.x) * 1.24f;
-                preview.camera.nearClipPlane = .01f; preview.camera.farClipPlane = bounds.size.magnitude * 10 + 10;
-                preview.camera.transform.position = bounds.center + new Vector3(.65f, .25f, 2f).normalized * bounds.size.magnitude * 2.5f;
-                preview.camera.transform.LookAt(bounds.center);
-                preview.camera.clearFlags = CameraClearFlags.SolidColor; preview.camera.backgroundColor = Color.clear;
-                preview.ambientColor = new Color(.42f, .44f, .5f);
-                preview.lights[0].intensity = 1.8f; preview.lights[0].transform.rotation = Quaternion.Euler(35, 150, 0);
-                preview.lights[1].intensity = 1.2f; preview.lights[1].color = new Color(1, .72f, .43f); preview.lights[1].transform.rotation = Quaternion.Euler(320, 30, 0);
+                Require(renderers.Count > 0, "Portrait has no mesh: " + name);
+                preview.ambientColor = isBoss ? new Color(.37f, .40f, .46f) : new Color(.42f, .44f, .5f);
                 var cameraObject = new GameObject("PortraitCamera", typeof(Camera));
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cameraObject, model.scene);
-                var camera = cameraObject.GetComponent<Camera>(); camera.enabled = false;
-                camera.CopyFrom(preview.camera);
-                camera.transform.SetPositionAndRotation(preview.camera.transform.position, preview.camera.transform.rotation);
+                var camera = cameraObject.GetComponent<Camera>();
+                camera.enabled = false;
+                camera.orthographic = true;
+                camera.nearClipPlane = .02f;
+                camera.farClipPlane = 100f;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Color.clear;
                 camera.overrideSceneCullingMask = UnityEditor.SceneManagement.EditorSceneManager.GetSceneCullingMask(model.scene);
                 for (int light = 0; light < 2; light++)
                 {
                     var lightObject = new GameObject("PortraitLight" + light, typeof(Light));
                     UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(lightObject, model.scene);
-                    var source = lightObject.GetComponent<Light>(); source.type = LightType.Directional;
-                    source.intensity = light == 0 ? 1.8f : 1.2f;
-                    source.color = light == 0 ? new Color(.85f, .9f, 1) : new Color(1, .72f, .43f);
-                    source.transform.rotation = light == 0 ? Quaternion.Euler(35, 150, 0) : Quaternion.Euler(320, 30, 0);
+                    var source = lightObject.GetComponent<Light>();
+                    source.type = LightType.Directional;
+                    if (isBoss)
+                    {
+                        source.intensity = light == 0 ? 1.08f : .72f;
+                        source.color = light == 0 ? new Color(.91f, .95f, 1f) : new Color(1f, .76f, .56f);
+                        source.transform.rotation = Quaternion.LookRotation(light == 0
+                            ? new Vector3(.58f, -.52f, -.85f) : new Vector3(-.78f, -.50f, .29f));
+                    }
+                    else
+                    {
+                        source.intensity = light == 0 ? 1.8f : 1.2f;
+                        source.color = light == 0 ? new Color(.85f, .9f, 1) : new Color(1, .72f, .43f);
+                        source.transform.rotation = light == 0 ? Quaternion.Euler(35, 150, 0) : Quaternion.Euler(320, 30, 0);
+                    }
                 }
-                UiSmithChecks.Capture(camera, new Vector2(768, 768), output, true);
+                Vector3 toCamera = isBoss ? Quaternion.Euler(6, frame.Yaw, 0) * Vector3.forward : new Vector3(.65f, .25f, 2f).normalized;
+                Quaternion rotation = Quaternion.LookRotation(-toCamera, Vector3.up);
+                var bounds = PortraitBounds(renderers, Quaternion.Inverse(rotation));
+                if (renderFull)
+                {
+                    var resolution = isBoss ? new Vector2(864, 768) : new Vector2(768, 768);
+                    camera.aspect = resolution.x / resolution.y;
+                    camera.orthographicSize = Mathf.Max(bounds.extents.y, bounds.extents.x / camera.aspect) * (isBoss ? 1.09f : 1.24f);
+                    camera.transform.SetPositionAndRotation(rotation * bounds.center + toCamera * 10, rotation);
+                    UiSmithChecks.Capture(camera, resolution, output, true);
+                }
+                if (renderContract)
+                {
+                    foreach (var weapon in heldWeapons) weapon.enabled = false;
+                    var head = model.GetComponentsInChildren<Transform>().FirstOrDefault(bone => bone.name == "Head");
+                    Vector3 focus = head != null
+                        ? head.position + frame.Offset
+                        : rotation * new Vector3(bounds.center.x, bounds.max.y - frame.Height * .42f, bounds.center.z);
+                    var resolution = new Vector2(644, 768);
+                    camera.aspect = resolution.x / resolution.y;
+                    camera.orthographicSize = frame.Height * .5f;
+                    camera.transform.SetPositionAndRotation(focus + toCamera * 10, rotation);
+                    UiSmithChecks.Capture(camera, resolution, contractOutput, true);
+                }
             }
             finally
             {
                 preview.Cleanup();
                 foreach (var mesh in bakedMeshes) UnityEngine.Object.DestroyImmediate(mesh);
             }
-            Import(output, false);
+            if (renderFull) Import(output, false);
+            if (renderContract) Import(contractOutput, false);
+        }
+
+        private static Bounds PortraitBounds(List<MeshRenderer> renderers, Quaternion view)
+        {
+            var projection = Matrix4x4.Rotate(view);
+            Bounds result = default;
+            for (int i = 0; i < renderers.Count; i++)
+            {
+                var filter = renderers[i].GetComponent<MeshFilter>();
+                var mesh = filter.sharedMesh;
+                Vector3[] points;
+                if (mesh.isReadable) points = mesh.vertices;
+                else
+                {
+                    var box = mesh.bounds;
+                    points = new Vector3[8];
+                    for (int corner = 0; corner < points.Length; corner++)
+                        points[corner] = new Vector3(
+                            (corner & 1) == 0 ? box.min.x : box.max.x,
+                            (corner & 2) == 0 ? box.min.y : box.max.y,
+                            (corner & 4) == 0 ? box.min.z : box.max.z);
+                }
+                var part = GeometryUtility.CalculateBounds(points, projection * filter.transform.localToWorldMatrix);
+                if (i == 0) result = part;
+                else result.Encapsulate(part);
+            }
+            return result;
         }
 
         private static void CreateArt()
@@ -627,6 +732,7 @@ namespace ContractSlayers.Editor
                 progression.Profile.SwordRank = equipmentRank; progression.Profile.ShieldRank = equipmentRank;
                 if (progressionFixture && screen != ExpeditionScreen.Result)
                 {
+                    progression.Profile.TutorialSkipped = true;
                     progression.Profile.CreditedPm = 30;
                     foreach (string boss in CampaignRules.BossIds)
                     {
@@ -640,7 +746,11 @@ namespace ContractSlayers.Editor
                 }
                 if (screen == ExpeditionScreen.Result)
                 {
-                    var receipt = HuntResultRules.Create(progression.Profile.ProfileId, Guid.NewGuid().ToString("N"), 1, result, default, 1, 90, true);
+                    var contract = session.Contracts.ElementAtOrDefault(contractIndex) ?? session.Contract;
+                    typeof(TrialSession).GetField("contract", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                        .SetValue(session, contract);
+                    var receipt = HuntResultRules.Create(progression.Profile.ProfileId, Guid.NewGuid().ToString("N"),
+                        contract.BossNumber, result, default, 1, 90, true);
                     if (progressionFixture && result == AttemptPhase.Victory)
                     {
                         receipt.Metrics = new HuntMetrics { Damage = 100, Phases = 3, PhaseContributions = 3, Parries = 2, ThrustParries = 2 };
