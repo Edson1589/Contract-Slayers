@@ -658,7 +658,17 @@ namespace ContractSlayers
                 " · Sin hazañas: " + EligibilityDescription(member.EligibilityFailures, true) : "") +
             (member.Saved ? " · GUARDADO" : " · GUARDADO PENDIENTE");
         public static string AchievementNames(string ids) => ids.Replace("first-victory", "Primera victoria").Replace("three-victories", "Tres victorias")
-            .Replace("ten-victories", "Diez victorias").Replace("no-healing", "Sin curaciones").Replace("no-damage", "Sin recibir daño").Replace("perfect-guard", "Guardia perfecta").Replace("trajectory-hunter", "Cazador de trayectorias").Replace("between-waves", "Entre las ondas").Replace("crypt-step", "Paso de cripta").Replace("siege-end", "Fin del asedio").Replace(",", ", ");
+            .Replace("ten-victories", "Diez victorias").Replace("no-healing", "Sin curaciones").Replace("no-damage", "Sin recibir daño").Replace("perfect-guard", "Guardia perfecta").Replace("trajectory-hunter", "Cazador de trayectorias").Replace("between-waves", "Entre las ondas").Replace("crypt-step", "Paso de cripta").Replace("siege-end", "Fin del asedio")
+            .Replace(HuntMasteryRules.FastTimeId, "Marca rápida").Replace(",", ", ");
+
+        internal static string HuntRankName(HuntRank rank) => rank switch
+        {
+            HuntRank.Apprentice => "Aprendiz",
+            HuntRank.Hunter => "Cazador",
+            HuntRank.Veteran => "Veterano",
+            HuntRank.Master => "Maestro",
+            _ => "Bloqueado"
+        };
         public static string PracticeInstruction(PracticeStep step) => step switch
         {
             PracticeStep.Movement => "1/5 · WASD: muévete al menos 1,5 m. Ratón: gira la cámara.",

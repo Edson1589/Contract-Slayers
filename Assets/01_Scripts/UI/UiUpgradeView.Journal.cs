@@ -34,7 +34,6 @@ namespace ContractSlayers
         [SerializeField] private TMP_Text techniqueName, techniqueDescription, techniqueState;
         [SerializeField] private TMP_Text treeDetailName, treeDetailBranch, treeDetailEffect, treeDetailRank, treeDetailRequirement, treeDetailState, treeStatus;
         [SerializeField] private Sprite journalCheck, journalPending;
-        private static readonly string[] AchievementIds = { "first-victory", "three-victories", "ten-victories", "no-healing", "no-damage" };
 
 
         public static string NodeAvailability(PlayerProfile profile, int node, bool canSave)

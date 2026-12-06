@@ -74,27 +74,23 @@ namespace ContractSlayers
                     {
                         hunt.Victories++;
                         int size = reward.InitialGroupSize - 1;
-                        if (hunt.BestSeconds[size] == 0 || reward.Seconds < hunt.BestSeconds[size]) hunt.BestSeconds[size] = reward.Seconds;
+                        if (reward.Seconds > 0 && (hunt.BestSeconds[size] == 0 || reward.Seconds < hunt.BestSeconds[size]))
+                            hunt.BestSeconds[size] = reward.Seconds;
                         if (!candidate.Seals.Contains(reward.BossId)) { candidate.Seals.Add(reward.BossId); recorded.GrantedSeal = reward.BossId; }
-                        GrantAchievement(candidate, recorded, "first-victory", 2);
-                        if (hunt.Victories >= 3) GrantAchievement(candidate, recorded, "three-victories", 1);
-                        if (hunt.Victories >= 10) GrantAchievement(candidate, recorded, "ten-victories", 1);
+                        GrantAchievement(candidate, recorded, "first-victory");
+                        if (hunt.Victories >= 3) GrantAchievement(candidate, recorded, "three-victories");
+                        if (hunt.Victories >= 10) GrantAchievement(candidate, recorded, "ten-victories");
                         if (reward.FeatEligible)
                         {
                             if (reward.Metrics.Flasks == 0 && reward.Metrics.HealingReceived == 0)
-                            { hunt.NoHealingWins++; GrantAchievement(candidate, recorded, "no-healing", 1); }
+                            { hunt.NoHealingWins++; GrantAchievement(candidate, recorded, "no-healing"); }
                             if (reward.Metrics.LifeLost == 0)
-                            { hunt.NoDamageWins++; GrantAchievement(candidate, recorded, "no-damage", 1); }
-                            if (reward.BossId == CampaignRules.BossIds[0] && reward.Metrics.ThrustParries >= 2)
-                                GrantAchievement(candidate, recorded, "perfect-guard", 0);
-                            if (reward.BossId == CampaignRules.BossIds[1] && reward.Metrics.ChargeCounterattacks >= 2)
-                                GrantAchievement(candidate, recorded, "trajectory-hunter", 0);
-                            if (reward.BossId == CampaignRules.BossIds[2] && reward.Metrics.PairedWaves > 0)
-                                GrantAchievement(candidate, recorded, "between-waves", 0);
-                            if (reward.BossId == CampaignRules.BossIds[3] && reward.Metrics.CryptPunishes > 0)
-                                GrantAchievement(candidate, recorded, "crypt-step", 0);
-                            if (reward.BossId == CampaignRules.BossIds[4] && reward.Metrics.RoyalRecoveryMask == 3)
-                                GrantAchievement(candidate, recorded, "siege-end", 0);
+                            { hunt.NoDamageWins++; GrantAchievement(candidate, recorded, "no-damage"); }
+                            int boss = Array.IndexOf(CampaignRules.BossIds, reward.BossId) + 1;
+                            if (HuntMasteryRules.CompletedIdentity(boss, reward.Metrics))
+                                GrantAchievement(candidate, recorded, HuntMasteryRules.IdentityId(boss));
+                            if (HuntMasteryRules.IsFastVictory(reward, boss))
+                                GrantAchievement(candidate, recorded, HuntMasteryRules.FastTimeId);
                         }
                     }
                 }
@@ -129,11 +125,12 @@ namespace ContractSlayers
             return Commit(candidate, "Mejora comprada y guardada.");
         }
 
-        private static void GrantAchievement(PlayerProfile profile, RewardReceipt receipt, string achievement, int pm)
+        private static void GrantAchievement(PlayerProfile profile, RewardReceipt receipt, string achievement)
         {
             string id = receipt.BossId + ":" + achievement;
             if (profile.Achievements.Contains(id)) return;
             profile.Achievements.Add(id);
+            int pm = HuntResultRules.AchievementPm(achievement);
             profile.CreditedPm = checked(profile.CreditedPm + pm);
             receipt.GrantedPm += pm;
             receipt.GrantedAchievements = string.IsNullOrEmpty(receipt.GrantedAchievements) ? achievement : receipt.GrantedAchievements + "," + achievement;

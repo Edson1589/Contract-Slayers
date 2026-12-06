@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,10 +9,8 @@ namespace ContractSlayers
     public sealed partial class UiUpgradeView
     {
         private static readonly string[] RecordTabs = { "Perfil", "Archivo de caza", "Hazañas", "Técnicas" };
-        private static readonly string[] FeatNames = { "Primera victoria", "Tres victorias", "Diez victorias", "Sin curaciones", "Sin recibir daño" };
-        private static readonly string[] MasteryIds = { "perfect-guard", "trajectory-hunter", "between-waves", "crypt-step", "siege-end" };
-        private static readonly string[] MasteryNames = { "Guardia perfecta", "Cazador de trayectorias", "Entre las ondas", "Paso de cripta", "Fin del asedio" };
-        private static readonly string[] MasteryCriteria =
+        private static readonly string[] RecognitionNames = { "Sello", "Placa", "Emblema", "Trofeo", "Insignia" };
+        private static readonly string[] IdentityCriteria =
         {
             "Desvía dos estocadas en una victoria apta.",
             "Contraataca después de dos embestidas distintas en una victoria apta.",
@@ -107,52 +106,92 @@ namespace ContractSlayers
             Inscription(detail, "Boss", CampaignRules.BossNames[boss], 28, 20, 1259, 69, 39, ink, true);
             if (!feats)
             {
-                if (unlocked) PreviewModel(detail, "Effigy", 24, 98, 620, 510, PortraitModel(boss + 1), portraits[boss + 1]);
+                if (unlocked) PreviewModel(detail, "Effigy", 24, 98, 620, 398, PortraitModel(boss + 1), portraits[boss + 1]);
                 else
                 {
                     detail.Find("Effigy")?.gameObject.SetActive(false);
                     detail.Find("EffigyPortrait")?.gameObject.SetActive(false);
                 }
-                Artwork(detail, "LockedCrest", 171, 210, 289, 265, guildCrest, new Color(.45f, .38f, .32f, .8f), true).gameObject.SetActive(!unlocked);
-                Inscription(detail, "State", unlocked ? BossDescription(boss + 1) : CampaignRules.Requirements(boss + 1, 0), 674, 105, 600, 122, 29, ink);
+                Artwork(detail, "LockedCrest", 191, 166, 269, 246, guildCrest, new Color(.45f, .38f, .32f, .8f), true).gameObject.SetActive(!unlocked);
+                var rank = HuntMasteryRules.Rank(profile, boss + 1);
+                var merits = HuntMasteryRules.Merits(profile, boss + 1);
+                string rankSummary = ExpeditionHud.HuntRankName(rank);
+                if (rank != HuntRank.Locked) rankSummary += $" · {CampaignRules.CountBits((int)merits)} de 4 méritos";
+                Inscription(detail, "State", unlocked ? BossDescription(boss + 1) : CampaignRules.Requirements(boss + 1, 0), 674, 104, 600, 88, 28, ink);
+                Inscription(detail, "Rank", rankSummary, 674, 197, 600, 44, 32, ink, true);
+                string goal = rank switch
+                {
+                    HuntRank.Apprentice => "Cazador con la primera victoria válida.",
+                    HuntRank.Hunter => $"Veterano con {HuntMasteryRules.VeteranVictories} victorias y {HuntMasteryRules.VeteranMerits} mérito.",
+                    HuntRank.Veteran => $"Maestro con {HuntMasteryRules.MasterVictories} victorias y {HuntMasteryRules.MasterMerits} méritos.",
+                    _ => ""
+                };
+                Inscription(detail, "RankGoal", goal, 674, 247, 600, 37, 25, ink);
                 Inscription(detail, "Tallies", $"Victorias  {hunt.Victories}    ·    Derrotas  {hunt.Defeats}\nSin daño  {hunt.NoDamageWins}    ·    Sin curaciones  {hunt.NoHealingWins}",
-                    674, 241, 600, 104, 29, ink);
-                Inscription(detail, "BestTimes", "MARCAS POR GRUPO INICIAL", 674, 362, 600, 46, 26, ink, true);
+                    674, 302, 600, 72, 28, ink);
+                Inscription(detail, "EarnedPm", $"PM obtenidos  {HuntResultRules.EarnedPm(profile, id)}/6", 674, 380, 600, 38, 27, ink);
+                Inscription(detail, "BestTimes", "MARCAS POR GRUPO INICIAL", 674, 434, 600, 38, 26, ink, true);
                 for (int size = 0; size < 4; size++)
                 {
-                    string time = hunt.BestSeconds[size] <= 0 ? "—" : $"{(int)hunt.BestSeconds[size] / 60:00}:{hunt.BestSeconds[size] % 60:00.0}";
-                    Inscription(detail, "Time" + size, (size == 0 ? "1 cazador" : $"{size + 1} cazadores") + "      " + time,
-                        674, 418 + size * 46, 579, 36, 28, ink);
+                    double time = Math.Round(hunt.BestSeconds[size], 1, MidpointRounding.AwayFromZero);
+                    string mark = hunt.BestSeconds[size] <= 0 ? "—" : $"{Math.Floor(time / 60):00}:{time % 60:00.0}";
+                    string party = size == 0 ? "1 cazador" : $"{size + 1} cazadores";
+                    Inscription(detail, "Time" + size, $"{party}  ·  {mark}", 674 + size % 2 * 303, 478 + size / 2 * 47, 297, 40, 26, ink);
                 }
-                Inscription(detail, "Rotate", unlocked ? "Arrastra para girar" : "Entrada sellada", 36, 612, 596, 35, 22, ink,
+                Inscription(detail, "Payment", $"Por victoria válida · {HuntResultRules.Coins[boss]} monedas · 1 fragmento\n2 {HuntResultRules.Materials[boss].ToLowerInvariant()}",
+                    674, 582, 600, 66, 24, ink);
+                Inscription(detail, "Rotate", unlocked ? "Arrastra para girar" : "Entrada sellada", 36, 501, 596, 35, 22, ink,
                     alignment: TextAlignmentOptions.Center);
+                bool[] recognitions =
+                {
+                    profile.Seals.Contains(id), rank >= HuntRank.Hunter, (merits & HuntMerit.Identity) != 0,
+                    rank >= HuntRank.Veteran, rank == HuntRank.Master
+                };
+                for (int i = 0; i < recognitions.Length; i++)
+                {
+                    float x = 28 + i * 121;
+                    Artwork(detail, "RecognitionMark" + i, x + 40, 551, 40, 38, recognitions[i] ? journalCheck : journalPending, ink, true);
+                    Inscription(detail, "Recognition" + i, RecognitionNames[i], x, 596, 120, 38, 23, ink, alignment: TextAlignmentOptions.Center);
+                }
                 return;
             }
 
+            int limit = HuntMasteryRules.FastTimeLimit(boss + 1);
             string[] criteria =
             {
-                "Completa la primera victoria apta.",
-                $"Completa tres victorias aptas · {Mathf.Min(hunt.Victories, 3)} / 3.",
-                $"Completa diez victorias aptas · {Mathf.Min(hunt.Victories, 10)} / 10.",
+                "Completa la primera victoria válida.",
+                $"Completa tres victorias válidas · {Mathf.Min(hunt.Victories, 3)} / 3.",
+                $"Completa diez victorias válidas · {Mathf.Min(hunt.Victories, 10)} / 10.",
                 "No bebas frascos ni recibas curación.",
                 "Termina sin perder vida.",
-                MasteryCriteria[boss]
+                IdentityCriteria[boss],
+                $"Vence en {limit / 60}:{limit % 60:00} o menos con cualquier tamaño inicial."
             };
             for (int i = 0; i < criteria.Length; i++)
             {
-                bool mastery = i == criteria.Length - 1;
-                string feat = id + ":" + (mastery ? MasteryIds[boss] : AchievementIds[i]);
-                bool earned = profile.Achievements.Contains(feat);
-                float y = 98 + i * 80;
-                var seal = Artwork(detail, "Mark" + i, 30, y + 3, 54, 55, earned ? journalCheck : journalPending, ink, true);
-                if (earned && seenFeats.Add(feat)) UiSurfaceEffect.Attach(seal.rectTransform, "FeatReveal").Play(Effect.Ink, Gold);
-                string reward = mastery ? "Emblema de maestría" : i == 0 ? "2 PM" : "1 PM";
-                Inscription(detail, "Feat" + i, mastery ? MasteryNames[boss] : FeatNames[i], 101, y, 649, 37, 27, ink, true);
-                Inscription(detail, "Criterion" + i, criteria[i], 101, y + 38, 899, 34, 23, ink);
-                Inscription(detail, "Reward" + i, (earned ? "Obtenido" : "Pendiente") + " · " + reward, 891, y, 390, 42, 24, ink,
+                string achievement = i switch
+                {
+                    5 => HuntMasteryRules.IdentityId(boss + 1),
+                    6 => HuntMasteryRules.FastTimeId,
+                    _ => HuntResultRules.PmAchievementIds[i]
+                };
+                bool earned = HuntResultRules.HasAchievement(profile, id, achievement);
+                float y = 96 + i * 70;
+                var seal = Artwork(detail, "Mark" + i, 30, y + 3, 52, 50, earned ? journalCheck : journalPending, ink, true);
+                if (earned && seenFeats.Add(id + ":" + achievement)) UiSurfaceEffect.Attach(seal.rectTransform, "FeatReveal").Play(Effect.Ink, Gold);
+                string reward = i switch
+                {
+                    5 => "Mérito y emblema",
+                    6 => "Mérito",
+                    3 or 4 => $"{HuntResultRules.AchievementPm(achievement)} PM y mérito",
+                    _ => $"{HuntResultRules.AchievementPm(achievement)} PM"
+                };
+                Inscription(detail, "Feat" + i, ExpeditionHud.AchievementNames(achievement), 101, y, 649, 34, 26, ink, true);
+                Inscription(detail, "Criterion" + i, criteria[i], 101, y + 35, 1010, 31, 23, ink);
+                Inscription(detail, "Reward" + i, (earned ? "Obtenido" : "Pendiente") + " · " + reward, 891, y, 390, 34, 24, ink,
                     alignment: TextAlignmentOptions.TopRight);
             }
-            Inscription(detail, "Note", "Las hazañas requieren participación apta y terminar en pie sin derribos.", 30, 599, 1250, 43, 24, ink);
+            Inscription(detail, "Note", "Los méritos requieren participación apta y terminar en pie sin derribos.", 30, 601, 1250, 43, 24, ink);
         }
 
         private void DrawTechniques(Transform leaf, TrialSession session)

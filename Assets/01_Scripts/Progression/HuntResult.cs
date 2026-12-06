@@ -115,6 +115,26 @@ namespace ContractSlayers
     {
         public static readonly int[] Coins = { 120, 150, 175, 200, 250 };
         public static readonly string[] Materials = { "Hierros de ceniza", "Colmillos endurecidos", "Núcleos de piedra", "Aceros de cripta", "Esquirlas de la ruina" };
+        public static readonly string[] PmAchievementIds = { "first-victory", "three-victories", "ten-victories", "no-healing", "no-damage" };
+
+        public static int AchievementPm(string id) => id switch
+        {
+            "first-victory" => 2,
+            "three-victories" or "ten-victories" or "no-healing" or "no-damage" => 1,
+            _ => 0
+        };
+
+        public static bool HasAchievement(PlayerProfile profile, string bossId, string achievement) =>
+            profile.Achievements.Contains(bossId + ":" + achievement);
+
+        public static int EarnedPm(PlayerProfile profile, string bossId)
+        {
+            int points = 0;
+            foreach (string achievement in PmAchievementIds)
+                if (HasAchievement(profile, bossId, achievement)) points += AchievementPm(achievement);
+            return points;
+        }
+
         private static bool MeetsCombatMinimum(HuntMetrics metrics, float health, float posture) =>
             metrics.Damage * 50 >= health || metrics.Posture * 20 >= posture;
         public static HuntEligibilityFailure ParticipationFailures(HuntMetrics metrics, int size, float health, float posture, float delta)

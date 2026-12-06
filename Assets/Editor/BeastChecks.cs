@@ -265,6 +265,7 @@ namespace ContractSlayers.Editor
                 "Amulet craft charges once and consumes only Heath material.");
             Check(progression.TryEquipAbility(ActiveAbility.Zarpazo) && PrivateRoomRules.Loadout(progression.Profile).HeathAmulet && PrivateRoomRules.ValidLoadout(PrivateRoomRules.Loadout(progression.Profile)), "Confirmed cooperative loadout contains amulet and Zarpazo.");
             var feat = Reward(progression.Profile, 2); feat.Metrics = metrics; feat.Metrics.Flasks = 1; feat.Metrics.LifeLost = 1; feat.FeatEligible = true;
+            feat.Seconds = HuntMasteryRules.FastTimeLimit(2) + 1;
             Check(progression.TryReward(feat, out var emblem) && emblem.GrantedPm == 0 && emblem.GrantedAchievements == "trajectory-hunter", "Identity awards an emblem without PM.");
             var repeat = Reward(progression.Profile, 2); repeat.Metrics = feat.Metrics; repeat.FeatEligible = true;
             Check(progression.TryReward(repeat, out var third) && third.GrantedPm == 1, "Third victory repeats full payment and only grants the unique milestone PM.");

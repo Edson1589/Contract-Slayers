@@ -70,6 +70,14 @@ namespace ContractSlayers
 
         private PlayerProfile FinishLoad(PlayerProfile profile, string source)
         {
+            // Older snapshots retain eligible receipts even when they predate the fast-time achievement.
+            foreach (var receipt in profile.Rewards)
+            {
+                int boss = Array.IndexOf(CampaignRules.BossIds, receipt.BossId) + 1;
+                if (!HuntMasteryRules.IsFastVictory(receipt, boss)) continue;
+                string id = receipt.BossId + ":" + HuntMasteryRules.FastTimeId;
+                if (!profile.Achievements.Contains(id)) profile.Achievements.Add(id);
+            }
             CanWrite = true;
             if (profile.MigrationVersion == -1)
             {
