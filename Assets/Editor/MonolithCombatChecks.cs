@@ -80,6 +80,7 @@ namespace ContractSlayers.Editor
                 CheckMotion(instance, definition);
                 CheckFragment((GameObject)PrefabUtility.InstantiatePrefab(golem.gameObject, stage));
                 CheckArenaAttacks(instance.GetComponent<BossController>(), data);
+                CheckFracturePresentation(instance.GetComponent<MonolithMarkers>());
                 var core = instance.transform.Find("Core Hurtbox").GetComponent<BoxCollider>();
                 Check(core.isTrigger && !core.enabled && instance.GetComponent<CapsuleCollider>() != null,
                     "Separate chest trigger and original solid body.");
@@ -126,7 +127,8 @@ namespace ContractSlayers.Editor
                 MonolithCombat.BatchCount(.99f, 1, data.MaxFragments) == 3 &&
                 MonolithCombat.BatchCount(.99f, 1, 2) == 2, "Returning fragments roll one to three within the available slots.");
             Check(data.Fracture.Range == 20 && data.FractureWidth == 3 &&
-                MonolithCombat.FractureDirections == 6, "Both phases use six fissures up to 20 m long and 3 m wide.");
+                MonolithCombat.FractureDirections == 8 && MonolithCombat.HazardCapacity >= MonolithCombat.FractureDirections,
+                "Both phases fit eight fissures up to 20 m long and 3 m wide.");
             Check(MonolithCombat.BatchCount(0, MonolithCombat.MinColumns, data.MaxPillars) == 30 &&
                 MonolithCombat.BatchCount(.99f, MonolithCombat.MinColumns, data.MaxPillars) == 35,
                 "Both column batches roll between 30 and 35.");
@@ -218,8 +220,16 @@ namespace ContractSlayers.Editor
                             "The three shockwaves have distinct footprints.");
                 }
                 Check((bool)planFractures.Invoke(boss, new object[] { physics, arena, caster, arena.BossSpawn.rotation }) &&
-                    fractures.Length == 6 && fractures.Count(reach => reach > 10) >= 3, "Six fracture routes fit the center of Ruins.");
-                var diagonal = arena.BossSpawn.rotation * Quaternion.Euler(0, 15, 0);
+                    fractures.Length == 8 && fractures.Count(reach => reach > 10) >= 3, "Eight fracture routes fit the center of Ruins.");
+                var facing = typeof(BossController).GetMethod("MonolithFractureFacing", BindingFlags.NonPublic | BindingFlags.Static);
+                for (int i = 0; i < fractures.Length; i++)
+                {
+                    var from = (Quaternion)facing.Invoke(null, new object[] { arena.BossSpawn.rotation, i });
+                    var to = (Quaternion)facing.Invoke(null, new object[] { arena.BossSpawn.rotation, (i + 1) % fractures.Length });
+                    Check(Mathf.Abs(Vector3.Angle(from * Vector3.forward, to * Vector3.forward) - 45) < .01f,
+                        "The eight visible and damaging lanes are 45 degrees apart.");
+                }
+                var diagonal = arena.BossSpawn.rotation * Quaternion.Euler(0, 22.5f, 0);
                 Check((bool)planFractures.Invoke(boss, new object[] { physics, arena, caster, diagonal }) &&
                     fractures.Any(reach => Mathf.Approximately(reach - 2, data.Fracture.Range)),
                     "An unobstructed fissure reaches its full length from its inner edge.");
@@ -229,6 +239,40 @@ namespace ContractSlayers.Editor
                 if (opened) EditorSceneManager.CloseScene(scene, true);
                 if (SceneManager.GetActiveScene() != previous) SceneManager.SetActiveScene(previous);
             }
+        }
+
+        private static void CheckFracturePresentation(MonolithMarkers markers)
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            var type = typeof(MonolithMarkers);
+            Check((bool)type.GetMethod("EnsurePool", flags).Invoke(markers, null), "The Monolith presentation pool initializes.");
+            var lanes = (Transform[])type.GetField("fractureLanes", flags).GetValue(markers);
+            var stones = (Transform[,])type.GetField("fractureStones", flags).GetValue(markers);
+            var draw = type.GetMethod("DrawFracture", flags);
+            var volume = new ElementalVolume { Origin = Vector3.forward * 10, Rotation = Quaternion.identity, Size = new Vector2(3, 20) };
+            int lane = MonolithCombat.FractureDirections - 1;
+            Check(lanes.Length == 8 && stones.GetLength(0) == lanes.Length, "Every fissure has a stone set.");
+            var root = lanes[lane].gameObject;
+            Draw(-.03f);
+            Check(!root.activeSelf, "Solid-looking rocks stay hidden during the warning.");
+            Draw(.05f);
+            Check(stones[lane, 0].gameObject.activeInHierarchy && !stones[lane, stones.GetLength(1) - 1].gameObject.activeInHierarchy,
+                "Stones erupt from the inner end of the fissure first.");
+            Draw(.31f);
+            Check(root.GetComponentsInChildren<MeshRenderer>().Length == stones.GetLength(1) + 1 &&
+                root.GetComponentsInChildren<Collider>().Length == 0 && root.GetComponentsInChildren<NetworkObject>().Length == 0,
+                "The full fracture and its stones render without blocking either route or replication.");
+            for (int i = 0; i < stones.GetLength(1); i++)
+            {
+                var bounds = stones[lane, i].GetComponentInChildren<MeshRenderer>().bounds;
+                Check(bounds.max.y > volume.Origin.y + .35f && bounds.min.x > -volume.Size.x * .5f &&
+                    bounds.max.x < volume.Size.x * .5f && Mathf.Abs(bounds.center.z - volume.Origin.z) < volume.Size.y * .5f,
+                    "Raised stones stay within the marked width and emerge above the floor.");
+            }
+            Draw(.8f);
+            Check(!root.activeSelf, "The erupting stones sink and leave the arena clear.");
+
+            void Draw(float age) => draw.Invoke(markers, new object[] { lane, volume, age });
         }
 
         private static void CheckFragment(GameObject instance)

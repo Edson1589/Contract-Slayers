@@ -14,11 +14,15 @@ namespace ContractSlayers
         private static readonly int Glyph = Shader.PropertyToID("_Glyph");
         private static readonly int Motion = Shader.PropertyToID("_Motion");
         private const int HazardViewCount = MonolithCombat.HazardCapacity + MonolithCombat.PillarCapacity;
+        private const int FractureStonesPerLane = 6;
+        private const float FractureVisualSeconds = .78f;
         private readonly MeshRenderer[] hazardTelegraphs = new MeshRenderer[HazardViewCount];
         private readonly MeshRenderer[] hazardVeins = new MeshRenderer[HazardViewCount];
         private readonly int[] hazardStamps = new int[HazardViewCount];
         private readonly GameObject[] rocks = new GameObject[4];
-        private readonly GameObject[] furrows = new GameObject[MonolithCombat.FractureDirections];
+        private readonly Transform[] fractureLanes = new Transform[MonolithCombat.FractureDirections];
+        private readonly Transform[] furrows = new Transform[MonolithCombat.FractureDirections];
+        private readonly Transform[,] fractureStones = new Transform[MonolithCombat.FractureDirections, FractureStonesPerLane];
         private readonly GameObject[] projectiles = new GameObject[MonolithCombat.RocksPerVolley];
         private readonly TrailRenderer[] projectileTrails = new TrailRenderer[MonolithCombat.RocksPerVolley];
         private readonly LineRenderer[] beamArcs = new LineRenderer[2];
@@ -40,8 +44,7 @@ namespace ContractSlayers
             }
             for (int i = 0; i < rocks.Length; i++)
                 rocks[i] = MakeProp(granitePrefab);
-            for (int i = 0; i < furrows.Length; i++)
-                furrows[i] = MakeProp(fracturePrefab);
+            PrepareFractures();
             for (int i = 0; i < projectiles.Length; i++)
             {
                 projectiles[i] = MakeProp(projectilePrefab);
@@ -77,7 +80,7 @@ namespace ContractSlayers
                 {
                     hazardTelegraphs[i].enabled = hazardVeins[i].enabled = false;
                     if (i < rocks.Length) rocks[i].SetActive(false);
-                    if (i < furrows.Length) furrows[i].SetActive(false);
+                    if (i < fractureLanes.Length) fractureLanes[i].gameObject.SetActive(false);
                     if (i < projectiles.Length) HideThrow(i);
                     continue;
                 }
@@ -94,9 +97,7 @@ namespace ContractSlayers
                 else hazardVeins[i].enabled = false;
 
                 bool rockVisible = hazard.Kind == MonolithHazardKind.Granite && age is >= 0 and < .65f;
-                bool scarVisible = hazard.Kind == MonolithHazardKind.Fracture && age is >= 0 and < .47f;
                 if (i < rocks.Length) rocks[i].SetActive(rockVisible);
-                if (i < furrows.Length) furrows[i].SetActive(scarVisible);
                 if (i < rocks.Length && rockVisible)
                 {
                     float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / .16f));
@@ -106,12 +107,10 @@ namespace ContractSlayers
                         volume.Rotation * Quaternion.Euler(-11 * (1 - rise) + 8 * sink, 0, 0));
                     rock.localScale = new Vector3(1, Mathf.Lerp(.4f, 1, rise) * (1 - .72f * sink), 1);
                 }
-                if (i < furrows.Length && scarVisible)
+                if (i < fractureLanes.Length)
                 {
-                    var scar = furrows[i].transform;
-                    scar.SetPositionAndRotation(volume.Origin + Vector3.up * (.012f - .12f * Mathf.SmoothStep(0, 1, age / .47f)), volume.Rotation);
-                    float opening = Mathf.SmoothStep(.66f, 1, Mathf.Clamp01(age / .09f));
-                    scar.localScale = new Vector3(volume.Size.x * opening, 1, volume.Size.y);
+                    if (hazard.Kind == MonolithHazardKind.Fracture) DrawFracture(i, volume, age);
+                    else fractureLanes[i].gameObject.SetActive(false);
                 }
 
                 if (i < projectiles.Length)
@@ -241,6 +240,62 @@ namespace ContractSlayers
             var rotation = box ? volume.Rotation : volume.Rotation * Quaternion.Euler(0, 49 * index + 23, 0);
             MeshAt(renderer, volume.Origin + Vector3.up * .037f, rotation, scale, age < 0 ? Deep : Mineral,
                 Mathf.Lerp(.22f, .65f, progress) * flash, (age < 0 ? .8f : 2.15f) * intensity, Mathf.SmoothStep(.06f, 1, progress));
+        }
+
+        private void PrepareFractures()
+        {
+            for (int lane = 0; lane < fractureLanes.Length; lane++)
+            {
+                var root = fractureLanes[lane] = new GameObject("Fracture eruption").transform;
+                root.SetParent(rig.transform, false);
+                root.gameObject.SetActive(false);
+                propInstances.Add(root.gameObject);
+                furrows[lane] = Instantiate(fracturePrefab, root).transform;
+                for (int i = 0; i < FractureStonesPerLane; i++)
+                {
+                    var stone = fractureStones[lane, i] = Instantiate(granitePrefab, root).transform;
+                    foreach (var renderer in stone.GetComponentsInChildren<MeshRenderer>(true))
+                        renderer.shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
+        }
+
+        private void DrawFracture(int lane, ElementalVolume volume, float age)
+        {
+            var root = fractureLanes[lane];
+            bool visible = age >= 0 && age < FractureVisualSeconds;
+            root.gameObject.SetActive(visible);
+            if (!visible) return;
+            root.SetPositionAndRotation(volume.Origin, volume.Rotation);
+
+            float closing = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.42f, FractureVisualSeconds, age));
+            var scar = furrows[lane];
+            scar.localPosition = Vector3.up * (.012f - .12f * closing);
+            scar.localScale = new Vector3(volume.Size.x * Mathf.SmoothStep(.66f, 1, Mathf.Clamp01(age / .09f)), 1, volume.Size.y);
+
+            int count = Mathf.Clamp(Mathf.CeilToInt(volume.Size.y / 3.4f), 1, FractureStonesPerLane);
+            for (int i = 0; i < FractureStonesPerLane; i++)
+            {
+                var stone = fractureStones[lane, i];
+                float along = (i + .5f) / count;
+                float localAge = age - along * .14f;
+                bool emerged = i < count && localAge >= 0 && localAge < .64f;
+                stone.gameObject.SetActive(emerged);
+                if (!emerged) continue;
+
+                // Stagger the uplift outwards from the slam, using the replicated footprint for placement.
+                float side = ((lane + i) & 1) == 0 ? -1 : 1;
+                float variation = ((lane * 3 + i * 7) % 5) * .25f;
+                float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(localAge / .16f));
+                float sink = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.28f, .64f, localAge));
+                float height = Mathf.Lerp(.46f, .86f, variation) * (reduced ? .72f : 1);
+                float width = Mathf.Lerp(.46f, .68f, variation);
+                stone.localPosition = new Vector3(side * volume.Size.x * Mathf.Lerp(.17f, .20f, variation),
+                    -.38f * (1 - rise) - .65f * sink, (along - .5f) * volume.Size.y);
+                stone.localRotation = Quaternion.Euler(-12 + variation * 24, side * (18 + 29 * variation),
+                    -side * (17 + 13 * variation));
+                stone.localScale = new Vector3(width, height * Mathf.Lerp(.2f, 1, rise) * (1 - .82f * sink), width * .84f);
+            }
         }
 
         private void DrawThrow(int index, ElementalVolume volume, float age, float progress)

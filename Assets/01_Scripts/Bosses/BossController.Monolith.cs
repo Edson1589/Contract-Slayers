@@ -136,7 +136,7 @@ namespace ContractSlayers
         }
 
         private static Quaternion MonolithFractureFacing(Quaternion facing, int index) =>
-            facing * Quaternion.Euler(0, 30 + index * (360f / MonolithCombat.FractureDirections), 0);
+            facing * Quaternion.Euler(0, (index + .5f) * (360f / MonolithCombat.FractureDirections), 0);
 
         private bool PlanMonolithFractures(PhysicsScene physics, ExpeditionScene arena, Vector3 origin, Quaternion rotation)
         {

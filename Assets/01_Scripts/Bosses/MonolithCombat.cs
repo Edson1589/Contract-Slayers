@@ -8,7 +8,7 @@ namespace ContractSlayers
     public sealed class MonolithCombat
     {
         public const int HazardCapacity = 8, MinColumns = 30, PillarCapacity = 35, SummonCapacity = 3;
-        public const int RocksPerVolley = 3, MinThrowVolleys = 3, MaxThrowVolleys = 5, FractureDirections = 6;
+        public const int RocksPerVolley = 3, MinThrowVolleys = 3, MaxThrowVolleys = 5, FractureDirections = 8;
         public const int SolidLayers = 5;
         public const float ThrowLinkRecovery = .1f, PhaseColumnInterval = .1f;
         internal const float ColumnVisualTail = .6f;
