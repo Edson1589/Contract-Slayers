@@ -97,8 +97,7 @@ namespace ContractSlayers
                 float lift = preparing ? Mathf.SmoothStep(0, 1, preparation) : attacking ? 1 : 1 - relax;
                 if (beam)
                 {
-                    body.localRotation = Quaternion.Euler(-12 * lift,
-                        (preparing ? -1 : Mathf.Lerp(-1, 1, impact)) * boss.Definition.Monolith.BeamHalfArc * .38f * lift, 0);
+                    body.localRotation = Quaternion.Euler(-12 * lift, 0, 0);
                     leftArm.localRotation = Quaternion.Euler(-55 * lift, 20 * lift, -26 * lift);
                     rightArm.localRotation = Quaternion.Euler(-55 * lift, -20 * lift, 26 * lift);
                 }

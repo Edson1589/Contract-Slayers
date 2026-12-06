@@ -39,7 +39,19 @@ namespace ContractSlayers
                     threats |= BossThreat.Area;
                     pressure++;
                 }
-                AddActors(MonolithPillars, BossThreat.Obstacle, ref threats, ref pressure);
+                if (MonolithColumnCount > 0 && tick < MonolithColumnsEndTick(Runner.DeltaTime))
+                {
+                    threats |= BossThreat.Area;
+                    pressure++;
+                }
+                // A field of solid cover still leaves room for the boss to attack.
+                for (int i = 0; i < MonolithPillars.Length; i++)
+                {
+                    if (!TryPillar(i, out var pillar) || !pillar.ProvidesCover) continue;
+                    threats |= BossThreat.Obstacle;
+                    pressure++;
+                    break;
+                }
                 AddActors(MonolithSummons, BossThreat.Summon, ref threats, ref pressure);
             }
             if (IsExecutioner)

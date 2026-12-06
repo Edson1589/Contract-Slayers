@@ -1,3 +1,4 @@
+using Fusion;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -12,15 +13,17 @@ namespace ContractSlayers
         private static readonly int Telegraph = Shader.PropertyToID("_Telegraph");
         private static readonly int Glyph = Shader.PropertyToID("_Glyph");
         private static readonly int Motion = Shader.PropertyToID("_Motion");
-        private readonly MeshRenderer[] hazardTelegraphs = new MeshRenderer[MonolithCombat.HazardCapacity];
-        private readonly MeshRenderer[] hazardVeins = new MeshRenderer[MonolithCombat.HazardCapacity];
-        private readonly int[] hazardStamps = new int[MonolithCombat.HazardCapacity];
+        private const int HazardViewCount = MonolithCombat.HazardCapacity + MonolithCombat.PillarCapacity;
+        private readonly MeshRenderer[] hazardTelegraphs = new MeshRenderer[HazardViewCount];
+        private readonly MeshRenderer[] hazardVeins = new MeshRenderer[HazardViewCount];
+        private readonly int[] hazardStamps = new int[HazardViewCount];
         private readonly GameObject[] rocks = new GameObject[4];
-        private readonly GameObject[] furrows = new GameObject[4];
+        private readonly GameObject[] furrows = new GameObject[MonolithCombat.FractureDirections];
+        private readonly GameObject[] projectiles = new GameObject[MonolithCombat.RocksPerVolley];
+        private readonly TrailRenderer[] projectileTrails = new TrailRenderer[MonolithCombat.RocksPerVolley];
         private readonly LineRenderer[] beamArcs = new LineRenderer[2];
         private MeshRenderer front, waveWake, beamBody, beamHeart, beamRefraction, beamEmitter, castSigil;
         private MeshRenderer attackTelegraph;
-        private GameObject projectile;
         private int impactStamp, extractionStamp, swipeStamp;
         private float nextBeamContact;
         private bool beamHitsSurface;
@@ -36,11 +39,14 @@ namespace ContractSlayers
                 hazardVeins[i] = MakeMesh("Growing cleft", rig.veins, rig.veinMaterial);
             }
             for (int i = 0; i < rocks.Length; i++)
-            {
                 rocks[i] = MakeProp(granitePrefab);
+            for (int i = 0; i < furrows.Length; i++)
                 furrows[i] = MakeProp(fracturePrefab);
+            for (int i = 0; i < projectiles.Length; i++)
+            {
+                projectiles[i] = MakeProp(projectilePrefab);
+                projectileTrails[i] = i == 0 ? rig.projectileTrail : Instantiate(rig.projectileTrail, rig.projectileTrail.transform.parent);
             }
-            projectile = MakeProp(projectilePrefab);
             front = MakeMesh("Stomp front", rig.shockFront, rig.waveMaterial);
             waveWake = MakeMesh("Stomp wake", rig.shockFront, rig.waveMaterial);
             castSigil = MakeMesh("Gathering energy", rig.shockFront, rig.waveMaterial);
@@ -63,37 +69,34 @@ namespace ContractSlayers
             bool active = state == BossState.Attacking, warning = state == BossState.Preparation;
             float charge = state == BossState.Preparation ? Mathf.Clamp01(elapsed / WindupSeconds) : 1;
             int count = boss.MonolithHazardCount;
-            bool showedProjectile = projectile.activeSelf;
-            bool thrown = false;
             for (int i = 0; i < hazardTelegraphs.Length; i++)
             {
-                if (i >= count)
+                int column = i - MonolithCombat.HazardCapacity;
+                bool isColumn = column >= 0;
+                if (isColumn ? column >= boss.MonolithColumnCount : i >= count)
                 {
                     hazardTelegraphs[i].enabled = hazardVeins[i].enabled = false;
-                    if (i < rocks.Length)
-                    {
-                        rocks[i].SetActive(false);
-                        furrows[i].SetActive(false);
-                    }
+                    if (i < rocks.Length) rocks[i].SetActive(false);
+                    if (i < furrows.Length) furrows[i].SetActive(false);
+                    if (i < projectiles.Length) HideThrow(i);
                     continue;
                 }
 
-                var hazard = boss.MonolithHazards[i];
+                var hazard = isColumn ? boss.MonolithColumn(column, delta) : boss.MonolithHazards[i];
                 var volume = hazard.Volume;
                 float age = Age(volume.StartTick);
                 float windup = boss.MonolithHazardAttack(hazard.Kind).Timing.Windup;
                 bool armed = tick >= volume.StartTick && tick < volume.EndTick;
+                bool visible = !isColumn || age >= -windup;
                 float progress = Mathf.Clamp01(1 + age / windup);
-                DrawHazardTelegraph(hazardTelegraphs[i], hazard, progress, armed, tick < volume.StartTick || armed);
-                DrawHazardVeins(i, hazard, age, progress);
+                DrawHazardTelegraph(hazardTelegraphs[i], hazard, progress, armed, visible && (tick < volume.StartTick || armed));
+                if (visible) DrawHazardVeins(i, hazard, age, progress);
+                else hazardVeins[i].enabled = false;
 
                 bool rockVisible = hazard.Kind == MonolithHazardKind.Granite && age is >= 0 and < .65f;
                 bool scarVisible = hazard.Kind == MonolithHazardKind.Fracture && age is >= 0 and < .47f;
-                if (i < rocks.Length)
-                {
-                    rocks[i].SetActive(rockVisible);
-                    furrows[i].SetActive(scarVisible);
-                }
+                if (i < rocks.Length) rocks[i].SetActive(rockVisible);
+                if (i < furrows.Length) furrows[i].SetActive(scarVisible);
                 if (i < rocks.Length && rockVisible)
                 {
                     float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / .16f));
@@ -111,20 +114,14 @@ namespace ContractSlayers
                     scar.localScale = new Vector3(volume.Size.x * opening, 1, volume.Size.y);
                 }
 
-                if (hazard.Kind == MonolithHazardKind.Impact && age < 0)
+                if (i < projectiles.Length)
                 {
-                    DrawThrow(volume, age, progress, showedProjectile);
-                    thrown = true;
+                    if (hazard.Kind == MonolithHazardKind.Impact && age < 0) DrawThrow(i, volume, age, progress);
+                    else HideThrow(i);
                 }
                 if (AcceptEvent(volume.StartTick, age, .19f, ref hazardStamps[i]))
                     PlayHazardImpact(hazard);
             }
-            if (!thrown)
-            {
-                projectile.SetActive(false);
-                if (showedProjectile) MonolithVfxRig.ClearTrail(rig.projectileTrail);
-            }
-
             var action = boss.ActionPattern;
             bool sweep = action == BossPattern.Sweep && (active || warning && charge > .87f);
             if (sweep && swipeStamp != boss.StartedTick)
@@ -205,10 +202,8 @@ namespace ContractSlayers
                     mark = GroundMark.Stomp;
                     break;
                 case BossPattern.CoreBeam when warning:
-                    center = boss.MonolithChest;
-                    center.y = boss.MotionOrigin.y;
-                    radius = Data.Beam.Range;
-                    arc = Data.BeamHalfArc * 2;
+                    radius = Data.Beam.Range + Vector3.ProjectOnPlane(
+                        MonolithCombat.BeamOrigin(center, boss.MotionRotation) - center, Vector3.up).magnitude;
                     mark = GroundMark.Beam;
                     break;
                 default:
@@ -248,26 +243,38 @@ namespace ContractSlayers
                 Mathf.Lerp(.22f, .65f, progress) * flash, (age < 0 ? .8f : 2.15f) * intensity, Mathf.SmoothStep(.06f, 1, progress));
         }
 
-        private void DrawThrow(ElementalVolume volume, float age, float progress, bool wasShown)
+        private void DrawThrow(int index, ElementalVolume volume, float age, float progress)
         {
+            var projectile = projectiles[index];
+            var trail = projectileTrails[index];
+            if (!projectile.activeSelf) MonolithVfxRig.ClearTrail(trail);
             projectile.SetActive(true);
-            Vector3 start = boss.MotionOrigin + boss.MotionRotation * projectileReleaseOffset;
-            float flight = 1 + age / (CombatRules.Ticks(Data.ThrowFlight, delta) * delta);
-            var ground = GroundPoint(boss.MotionOrigin + boss.MotionRotation * new Vector3(.67f, 0, 1.51f));
-            if (AcceptEvent(boss.StartedTick, Age(boss.StartedTick) - .16f, .24f, ref extractionStamp))
+            Vector3 side = boss.MotionRotation * Vector3.right * ((index - 1) * 1.34f);
+            Vector3 start = boss.MotionOrigin + boss.MotionRotation * projectileReleaseOffset + side;
+            float flightSeconds = CombatRules.Ticks(Data.ThrowFlight, delta) * delta;
+            float flight = 1 + age / flightSeconds;
+            var ground = GroundPoint(boss.MotionOrigin + boss.MotionRotation * new Vector3(.67f, 0, 1.51f) + side);
+            if (index == 1 && AcceptEvent(boss.StartedTick, Age(boss.StartedTick) - .16f, .24f, ref extractionStamp))
             {
                 Burst(ground, 1.6f, 1.2f, .62f, Deep, boss.MotionRotation);
                 GroundDebris(ground, 1.4f, 3.6f, 13);
             }
 
+            float lift = Mathf.SmoothStep(0, 1, Mathf.Clamp01(1 + (age + flightSeconds) / Mathf.Max(delta, WindupSeconds - flightSeconds)));
             Vector3 position = flight < 0
-                ? Vector3.Lerp(ground - Vector3.up * .55f, rightFist.position, Mathf.SmoothStep(0, 1, progress * 1.67f))
+                ? Vector3.Lerp(ground - Vector3.up * .55f, rightFist.position + side, lift)
                 : MonolithCombat.Flight(start, volume.Origin + Vector3.up * .53f, Data.ThrowHeight, flight);
             projectile.transform.SetPositionAndRotation(position, boss.MotionRotation *
                 Quaternion.Euler(Mathf.Max(0, flight) * 380, progress * 73, flight < 0 ? -15 : 20));
-            if (!wasShown) rig.projectileTrail.Clear();
-            rig.projectileTrail.transform.position = position;
-            rig.projectileTrail.emitting = flight >= 0 && !reduced;
+            trail.transform.position = position;
+            trail.emitting = flight >= 0 && !reduced;
+        }
+
+        private void HideThrow(int index)
+        {
+            if (!projectiles[index].activeSelf) return;
+            projectiles[index].SetActive(false);
+            MonolithVfxRig.ClearTrail(projectileTrails[index]);
         }
 
         private void PlayHazardImpact(MonolithHazard hazard)
@@ -345,24 +352,25 @@ namespace ContractSlayers
             return point;
         }
 
-        public static bool BeamVisible(Vector3 from, Vector3 to, Vector3 forward)
-        {
-            Vector3 segment = to - from;
-            return segment.sqrMagnitude > .01f && Vector3.Dot(segment, forward) >= -.001f;
-        }
-
         private void DrawBeam(bool active)
         {
             beamHitsSurface = false;
-            Vector3 from = boss.MonolithChest;
-            Vector3 to = boss.MonolithBeamEnd;
-            if (!active || boss.State != BossState.Attacking || !BeamVisible(from, to, boss.MotionRotation * Vector3.forward))
+            float length = boss.MonolithBeamLength;
+            if (!boss.HasStateAuthority && active)
+            {
+                var snapshots = new NetworkBehaviourBufferInterpolator(boss);
+                if (snapshots.Valid) length = snapshots.Float(nameof(BossController.MonolithBeamLength));
+            }
+            if (!active || boss.State != BossState.Attacking || length < .1f)
             {
                 beamBody.enabled = beamHeart.enabled = beamRefraction.enabled = beamEmitter.enabled = false;
                 foreach (var arc in beamArcs) arc.enabled = false;
                 nextBeamContact = 0;
                 return;
             }
+            var rotation = boss.transform.rotation;
+            Vector3 from = MonolithCombat.BeamOrigin(boss.MotionOrigin, rotation);
+            Vector3 to = from + MonolithCombat.BeamDirection(rotation) * length;
             Vector3 segment = to - from;
             float radius = Data.BeamHalfWidth;
             float pulse = reduced ? .88f : .88f + .12f * Mathf.Sin(clock * 29);

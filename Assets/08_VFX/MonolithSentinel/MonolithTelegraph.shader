@@ -142,9 +142,8 @@ Shader "ContractSlayers/Monolith Telegraph"
                     if (dot(mark, mark) < 1.48) glyph = Glyph(mark);
                     if (beam)
                     {
-                        float halfAngle = atan2(_Footprint.z, arcCos);
-                        float sweep = lerp(-halfAngle, halfAngle, lerp(.026,.974,progress * _Motion));
-                        wave = Stroke(angle, sweep, .029, .009) * smoothstep(.16,.42,r);
+                        float sweep = angle - TWO_PI * progress * _Motion;
+                        wave = Stroke(atan2(sin(sweep), cos(sweep)), 0, .029, .009) * smoothstep(.16,.42,r);
                     }
                 }
                 wave *= (beam ? 1.0 : _Motion) * (1.0 - active);

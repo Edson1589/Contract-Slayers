@@ -189,7 +189,9 @@ namespace ContractSlayers
                     if (score <= 0) continue;
                 }
                 int length = PlanStrikes(move.Pattern, situation, threat, combos);
-                if (usedStrikes + length > Tactics.MaximumComboStrikes) continue;
+                int limit = !linked && IsMonolith && move.Pattern == BossPattern.MonolithThrow ?
+                    MonolithCombat.MaxThrowVolleys : Tactics.MaximumComboStrikes;
+                if (usedStrikes + length > limit) continue;
                 strikes[i] = length;
                 scores[i] = score * SignatureMoveWeight(move.Pattern);
             }
@@ -289,6 +291,8 @@ namespace ContractSlayers
                     return roll < chance * Heath.BiteFinisherChance ? 3 : 2;
                 case BossPattern.Stomp:
                     return roll < chance ? 2 : 1;
+                case BossPattern.MonolithThrow:
+                    return MonolithCombat.BatchCount(roll, MonolithCombat.MinThrowVolleys, maximum);
                 default:
                     return maximum;
             }
@@ -297,6 +301,8 @@ namespace ContractSlayers
         private bool ContinueNativeSequence()
         {
             if (!LivingTarget()) return false;
+            if (IsMonolith && Pattern == BossPattern.MonolithThrow)
+                return PlanMonolithThrow(Runner.GetPhysicsScene(), BeastArena(), Target.transform.position);
             if (IsAshGuardian && Pattern == BossPattern.BurningRush)
             {
                 int index = Array.FindIndex(Tactics.Moves, move => move.Pattern == BossPattern.Overhead);
@@ -336,8 +342,9 @@ namespace ContractSlayers
             if (IsMonolith)
                 return move switch
                 {
-                    BossPattern.MonolithThrow => BeastFloor(Target.transform.position, out _),
-                    BossPattern.MonolithColumns => FreePillarSlots() > 0 && CanPlaceColumns(),
+                    BossPattern.MonolithThrow => PlanMonolithThrow(Runner.GetPhysicsScene(), BeastArena(), Target.transform.position),
+                    BossPattern.MonolithColumns => PlanMonolithColumnBatch(BeastArena(), false) >= MonolithCombat.MinColumns,
+                    BossPattern.EarthFracture => PlanMonolithFractures(Runner.GetPhysicsScene(), BeastArena(), transform.position, transform.rotation),
                     BossPattern.LivingFragments => Posture >= MaxPosture * Monolith.FragmentCastThreshold &&
                         Monolith.FragmentPrefab != null && FreeFragmentSlots() > 0,
                     BossPattern.StoneArmor => !StoneArmored && Posture < MaxPosture * .72f,

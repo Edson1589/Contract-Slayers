@@ -10,11 +10,20 @@ namespace ContractSlayers
         [Networked] private TemporaryArmor MonolithArmor { get; set; }
         [Networked] public int MonolithHazardCount { get; private set; }
         [Networked, Capacity(MonolithCombat.HazardCapacity)] public NetworkArray<MonolithHazard> MonolithHazards => default;
+        [Networked] internal int MonolithColumnCount { get; private set; }
+        [Networked] private int MonolithFirstColumnTick { get; set; }
+        [Networked] private int MonolithColumnIntervalTicks { get; set; }
+        [Networked] private TickTimer MonolithPhaseColumnsReady { get; set; }
+        [Networked, Capacity(MonolithCombat.PillarCapacity)] private NetworkArray<Vector3> MonolithColumnCenters => default;
         [Networked, Capacity(MonolithCombat.PillarCapacity)] private NetworkArray<NetworkId> MonolithPillars => default;
         [Networked, Capacity(MonolithCombat.SummonCapacity)] private NetworkArray<NetworkId> MonolithSummons => default;
-        [Networked] public Vector3 MonolithBeamEnd { get; private set; }
+        [Networked] internal float MonolithBeamLength { get; private set; }
 
         private readonly Collider[] monolithOverlaps = new Collider[24];
+        private readonly Vector3[] plannedMonolithThrows = new Vector3[MonolithCombat.RocksPerVolley];
+        private readonly Vector3[] plannedMonolithColumns = new Vector3[MonolithCombat.PillarCapacity];
+        private readonly Vector3[] occupiedMonolithColumns = new Vector3[MonolithCombat.PillarCapacity];
+        private readonly float[] plannedMonolithFractures = new float[MonolithCombat.FractureDirections];
         public bool IsMonolith => definition.IsMonolith;
         public bool StoneArmored => IsMonolith && MonolithArmor.Active(Runner);
         public float StoneArmorIntegrity => MonolithArmor.Integrity;
@@ -26,7 +35,6 @@ namespace ContractSlayers
         internal bool MonolithCoreVisuallyExposed => VisualState == BossState.Recovery && CoreExposure.TargetTick is int end &&
             VisualElapsedTicks < end - StartedTick;
         private MonolithCombat Monolith => definition.Monolith;
-        public Vector3 MonolithChest => MotionOrigin + MotionRotation * new Vector3(0, 2.55f, 1.24f);
         public float MonolithWaveArc => Pattern == BossPattern.SectorStomp ? Monolith.SectorArc : 360;
 
         public AttackDefinition MonolithHazardAttack(MonolithHazardKind kind) => kind switch
@@ -44,22 +52,25 @@ namespace ContractSlayers
             switch (ActionPattern)
             {
                 case BossPattern.MonolithThrow:
-                    if (BeastFloor(Target.transform.position, out var destination))
-                        AddMonolithHazard(MonolithHazardKind.Impact, destination, Quaternion.identity, Monolith.Throw.Range * 2, 0, impact);
+                    var facingTarget = FlatDirection(MotionOrigin, Target.transform.position);
+                    if (Step > 0 && facingTarget != Vector3.zero)
+                        MotionRotation = transform.rotation = Quaternion.RotateTowards(MotionRotation, Quaternion.LookRotation(facingTarget), 22);
+                    if (PlanMonolithThrow(Runner.GetPhysicsScene(), BeastArena(), Target.transform.position))
+                        foreach (var destination in plannedMonolithThrows)
+                            AddMonolithHazard(MonolithHazardKind.Impact, destination, Quaternion.identity, Monolith.Throw.Range * 2, 0, impact);
                     break;
                 case BossPattern.MonolithColumns:
-                    PrepareMonolithColumns(impact);
+                    BeginMonolithColumns(PlanMonolithColumnBatch(BeastArena(), false), impact, 0);
                     break;
                 case BossPattern.EarthFracture:
-                    for (int i = 0; i < (Phase == 2 ? 4 : 3); i++)
+                    if (!PlanMonolithFractures(Runner.GetPhysicsScene(), BeastArena(), MotionOrigin, MotionRotation)) break;
+                    for (int i = 0; i < MonolithCombat.FractureDirections; i++)
                     {
-                        var facing = MotionRotation * Quaternion.Euler(0, 40 + i * 360f / (Phase == 2 ? 4 : 3), 0);
-                        Vector3 forward = facing * Vector3.forward;
-                        float length = Monolith.Fracture.Range;
-                        while (length > 3 && !BeastFloor(MotionOrigin + forward * length, out _)) length -= 1;
-                        if (length <= 3) continue;
-                        Vector3 center = MotionOrigin + forward * (length * .5f + .55f);
-                        AddMonolithHazard(MonolithHazardKind.Fracture, center, facing, Monolith.FractureWidth, length - 1.1f, impact);
+                        var facing = MonolithFractureFacing(MotionRotation, i);
+                        float reach = plannedMonolithFractures[i];
+                        Vector3 center = MotionOrigin + facing * Vector3.forward * ((reach + MonolithCombat.FractureStart) * .5f);
+                        AddMonolithHazard(MonolithHazardKind.Fracture, center, facing, Monolith.FractureWidth,
+                            reach - MonolithCombat.FractureStart, impact);
                     }
                     break;
                 case BossPattern.Punch when Pattern == BossPattern.GraniteLine:
@@ -78,55 +89,130 @@ namespace ContractSlayers
         private void AddMonolithHazard(MonolithHazardKind kind, Vector3 center, Quaternion rotation, float width, float length, int impact)
         {
             if (MonolithHazardCount >= MonolithHazards.Length) return;
-            MonolithHazards.Set(MonolithHazardCount++, new MonolithHazard
+            MonolithHazards.Set(MonolithHazardCount++, MonolithVolume(kind, center, rotation, width, length, impact, Runner.DeltaTime));
+        }
+
+        private MonolithHazard MonolithVolume(MonolithHazardKind kind, Vector3 center, Quaternion rotation,
+            float width, float length, int impact, float delta) =>
+            new()
             {
                 Kind = kind,
                 Volume = new ElementalVolume
                 {
                     Origin = center, Destination = center, Rotation = rotation, Size = new Vector2(width, length),
-                    Shape = length > 0 ? ElementalShape.Box : ElementalShape.Disc, StartTick = impact,
-                    EndTick = impact + CombatRules.Ticks(MonolithHazardAttack(kind).Timing.Active, Runner.DeltaTime)
+                    Shape = length > 0 ? ElementalShape.Box : kind == MonolithHazardKind.Pillar ? ElementalShape.Column : ElementalShape.Disc,
+                    StartTick = impact, EndTick = impact + CombatRules.Ticks(MonolithHazardAttack(kind).Timing.Active, delta)
                 }
-            });
+            };
+
+        private bool MonolithGround(PhysicsScene physics, ExpeditionScene arena, Vector3 point, float margin, out Vector3 ground)
+        {
+            ground = default;
+            return arena.IsInsideArena(point, margin) && BeastFloor(physics, point, arena.BossSpawn.position.y, out ground);
         }
 
-        private void PrepareMonolithColumns(int impact)
+        private bool PlanMonolithThrow(PhysicsScene physics, ExpeditionScene arena, Vector3 target)
         {
-            Vector3 center = Target.transform.position;
-            int limit = Mathf.Min(FreePillarSlots(), ParticipantCount >= 3 ? 4 : 2);
-            for (int i = 0; i < 10 && MonolithHazardCount < limit; i++)
+            if (arena == null) return false;
+            // Keep one vertex on the hunter, shifting the whole triangle inward when the footprint hits a wall.
+            Vector3 interior = arena.BossSpawn.position;
+            Vector3 inward = Vector3.ProjectOnPlane(interior - target, Vector3.up);
+            Quaternion facing = inward.sqrMagnitude > .01f ? Quaternion.LookRotation(inward) : arena.BossSpawn.rotation;
+            float spacing = Monolith.Throw.Range * 2 + .85f;
+            for (int offset = 0; offset <= 4; offset++)
             {
-                if (!CanPlacePillar(ColumnCandidate(center, MotionRotation, i), out var ground)) continue;
-                bool overlaps = false;
-                for (int j = 0; j < MonolithHazardCount; j++)
-                    if ((MonolithHazards[j].Volume.Origin - ground).sqrMagnitude < Monolith.PillarSpacing * Monolith.PillarSpacing) overlaps = true;
-                if (!overlaps) AddMonolithHazard(MonolithHazardKind.Pillar, ground, MotionRotation, Monolith.Columns.Range * 2, 0, impact);
+                Vector3 anchor = Vector3.Lerp(target, interior, offset * .25f);
+                if (!MonolithGround(physics, arena, anchor, Monolith.Throw.Range, out plannedMonolithThrows[0])) continue;
+                for (int side = 0; side < 6; side++)
+                {
+                    var heading = facing * Quaternion.Euler(0, side * 60, 0);
+                    Vector3 left = anchor + heading * Quaternion.Euler(0, -30, 0) * Vector3.forward * spacing;
+                    Vector3 right = anchor + heading * Quaternion.Euler(0, 30, 0) * Vector3.forward * spacing;
+                    if (MonolithGround(physics, arena, left, Monolith.Throw.Range, out plannedMonolithThrows[1]) &&
+                        MonolithGround(physics, arena, right, Monolith.Throw.Range, out plannedMonolithThrows[2])) return true;
+                }
             }
-        }
-
-        private bool CanPlaceColumns()
-        {
-            for (int i = 0; i < 10; i++)
-                if (CanPlacePillar(ColumnCandidate(Target.transform.position, transform.rotation, i), out _)) return true;
             return false;
         }
 
-        private static Vector3 ColumnCandidate(Vector3 center, Quaternion facing, int index) => index == 0 ? center :
-            center + facing * Quaternion.Euler(0, (index - 1) * 45, 0) * Vector3.forward * (index == 9 ? 3 : 5.3f);
+        private static Quaternion MonolithFractureFacing(Quaternion facing, int index) =>
+            facing * Quaternion.Euler(0, 30 + index * (360f / MonolithCombat.FractureDirections), 0);
 
-        private bool CanPlacePillar(Vector3 point, out Vector3 ground)
+        private bool PlanMonolithFractures(PhysicsScene physics, ExpeditionScene arena, Vector3 origin, Quaternion rotation)
         {
-            if (!BeastFloor(point, out ground) || (ground - transform.position).sqrMagnitude < 16) return false;
-            // Sample clearance above the floor, including non-convex arena meshes.
+            if (arena == null) return false;
+            float halfWidth = Monolith.FractureWidth * .5f;
+            float maxReach = MonolithCombat.FractureStart + Monolith.Fracture.Range;
+            for (int i = 0; i < MonolithCombat.FractureDirections; i++)
+            {
+                var facing = MonolithFractureFacing(rotation, i);
+                Vector3 forward = facing * Vector3.forward;
+                float reach = MonolithSolidDistance(physics, origin + Vector3.up * .65f, forward, maxReach);
+                while (reach >= 3.5f && !MonolithGround(physics, arena, origin + forward * reach, halfWidth, out _))
+                    reach -= .5f;
+                if (reach < 3.5f) return false;
+                plannedMonolithFractures[i] = reach;
+            }
+            return true;
+        }
+
+        private int PlanMonolithColumns(PhysicsScene physics, ExpeditionScene arena, Vector3 caster, Vector3 focus,
+            int wanted, int seed, int occupied, bool aimed)
+        {
+            const int side = 11;
+            const float jitter = .15f;
+            float spacing = Monolith.PillarSpacing + .45f;
+            float rowSpacing = spacing * Mathf.Sqrt(3) * .5f;
+            var random = new System.Random(seed);
+            var rotation = Quaternion.Euler(0, (float)random.NextDouble() * 360, 0);
+            Vector3 origin = Vector3.Lerp(arena.BossSpawn.position, arena.Threshold.bounds.center, .2f) + Offset(spacing * .5f);
+            if (aimed) origin = Vector3.Lerp(origin, focus, .22f);
+            System.Span<int> cells = stackalloc int[side * side];
+            for (int i = 0; i < cells.Length; i++) cells[i] = i;
+            int count = 0;
+            if (aimed) Place(focus);
+            // The shuffled hex grid leaves connected gaps between obstacles, including during a phase batch.
+            for (int remaining = cells.Length; remaining > 0 && count < wanted; remaining--)
+            {
+                int pick = random.Next(remaining);
+                int row = cells[pick] / side - side / 2;
+                int column = cells[pick] % side - side / 2;
+                cells[pick] = cells[remaining - 1];
+                var cell = new Vector3((column + (row & 1) * .5f) * spacing, 0, row * rowSpacing);
+                Place(origin + rotation * (cell + Offset(jitter)));
+            }
+            return count;
+
+            void Place(Vector3 point)
+            {
+                if (!MonolithPillarGround(physics, arena, caster, point, out var ground) ||
+                    !HasColumnGap(ground, occupiedMonolithColumns, occupied) ||
+                    !HasColumnGap(ground, plannedMonolithColumns, count)) return;
+                plannedMonolithColumns[count++] = ground;
+            }
+
+            Vector3 Offset(float range) => new((float)(random.NextDouble() * 2 - 1) * range, 0,
+                (float)(random.NextDouble() * 2 - 1) * range);
+        }
+
+        private bool HasColumnGap(Vector3 ground, Vector3[] columns, int count)
+        {
+            for (int i = 0; i < count; i++)
+                if ((columns[i] - ground).sqrMagnitude < Monolith.PillarSpacing * Monolith.PillarSpacing) return false;
+            return true;
+        }
+
+        private bool MonolithPillarGround(PhysicsScene physics, ExpeditionScene arena, Vector3 caster, Vector3 point, out Vector3 ground)
+        {
+            if (!MonolithGround(physics, arena, point, Monolith.Columns.Range + .5f, out ground) ||
+                (ground - caster).sqrMagnitude < 16) return false;
             var clearance = new Vector3(Monolith.PillarClearance, 1.68f, Monolith.PillarClearance);
-            int count = Runner.GetPhysicsScene().OverlapBox(ground + Vector3.up * 1.92f, clearance, monolithOverlaps,
+            int count = physics.OverlapBox(ground + Vector3.up * 1.92f, clearance, monolithOverlaps,
                 Quaternion.identity, MonolithCombat.SolidLayers, QueryTriggerInteraction.Ignore);
             if (count == monolithOverlaps.Length) return false;
             for (int i = 0; i < count; i++)
-                if (monolithOverlaps[i].GetComponentInParent<Combatant>() == null) return false;
-            for (int i = 0; i < MonolithPillars.Length; i++)
-                if (TryPillar(i, out var pillar) && pillar.ProvidesCover &&
-                    (pillar.transform.position - ground).sqrMagnitude < Monolith.PillarSpacing * Monolith.PillarSpacing) return false;
+                if (monolithOverlaps[i].GetComponentInParent<Combatant>() == null &&
+                    monolithOverlaps[i].GetComponentInParent<EncounterObstacle>() == null) return false;
             return true;
         }
 
@@ -136,24 +222,77 @@ namespace ContractSlayers
             return Runner.TryFindObject(MonolithPillars[index], out var obj) && obj.IsValid && obj.TryGetComponent(out pillar);
         }
 
-        private int FreePillarSlots()
+        private int PillarLimit => Mathf.Clamp(Monolith.MaxPillars, MonolithCombat.MinColumns, MonolithCombat.PillarCapacity);
+
+        private int PlanMonolithColumnBatch(ExpeditionScene arena, bool phase)
         {
-            if (Monolith.Pillars == null || Monolith.Pillars.Length == 0) return 0;
-            int count = 0;
-            for (int i = 0; i < Mathf.Clamp(Monolith.MaxPillars, 1, MonolithPillars.Length); i++)
-                if (!TryPillar(i, out _)) count++;
-            return count;
+            if (arena == null || Monolith.Pillars == null || Monolith.Pillars.Length == 0) return 0;
+            int occupied = 0, free = 0;
+            for (int i = 0; i < PillarLimit; i++)
+                if (!TryPillar(i, out var pillar)) free++;
+                else if (pillar.ProvidesCover) occupiedMonolithColumns[occupied++] = pillar.transform.position;
+            int tick = Runner.Tick.Raw;
+            int wanted = MonolithCombat.BatchCount(BossTacticsRules.Roll(tick, 0, DecisionSeed + 211),
+                MonolithCombat.MinColumns, PillarLimit);
+            wanted = Mathf.Min(free, wanted);
+            if (wanted < MonolithCombat.MinColumns) return 0;
+            int seed = (int)(BossTacticsRules.Roll(tick, 0, DecisionSeed + 223) * 16777216);
+            return PlanMonolithColumns(Runner.GetPhysicsScene(), arena, transform.position,
+                phase ? arena.BossSpawn.position : Target.transform.position, wanted, seed, occupied, !phase);
+        }
+
+        private void BeginMonolithColumns(int count, int impact, int interval)
+        {
+            if (count < MonolithCombat.MinColumns) return;
+            for (int i = 0; i < count; i++) MonolithColumnCenters.Set(i, plannedMonolithColumns[i]);
+            MonolithFirstColumnTick = impact;
+            MonolithColumnIntervalTicks = interval;
+            MonolithColumnCount = count;
+            terrainHitbox.BeginStrike();
+        }
+
+        internal MonolithHazard MonolithColumn(int index, float delta) =>
+            MonolithVolume(MonolithHazardKind.Pillar, MonolithColumnCenters[index], Quaternion.identity,
+                Monolith.Columns.Range * 2, 0, MonolithCombat.ColumnImpactTick(MonolithFirstColumnTick, index, MonolithColumnIntervalTicks), delta);
+
+        private int MonolithColumnsEndTick(float delta) => MonolithCombat.ColumnImpactTick(
+            MonolithFirstColumnTick, MonolithColumnCount - 1, MonolithColumnIntervalTicks) +
+            CombatRules.Ticks(Monolith.Columns.Timing.Active, delta);
+
+        private void ResolveMonolithColumns(int tick)
+        {
+            float delta = Runner.DeltaTime;
+            if (MonolithColumnCount > 0 && tick >= MonolithColumnsEndTick(delta) + CombatRules.Ticks(MonolithCombat.ColumnVisualTail, delta))
+                MonolithColumnCount = 0;
+            if (Phase == 2 && !InSequence && MonolithHazardCount == 0 && MonolithColumnCount == 0 &&
+                MonolithPhaseColumnsReady.ExpiredOrNotRunning(Runner))
+            {
+                BeginMonolithColumns(PlanMonolithColumnBatch(BeastArena(), true),
+                    tick + CombatRules.Ticks(Monolith.Columns.Timing.Windup, delta), CombatRules.Ticks(MonolithCombat.PhaseColumnInterval, delta));
+                float pause = MonolithColumnCount == 0 ? 1 : 3;
+                int end = MonolithColumnCount == 0 ? tick : MonolithColumnsEndTick(delta);
+                MonolithPhaseColumnsReady = TickTimer.CreateFromTicks(Runner, end - tick + CombatRules.Ticks(pause, delta));
+            }
+            if (tick < MonolithFirstColumnTick || MonolithColumnCount == 0 || tick >= MonolithColumnsEndTick(delta)) return;
+            for (int i = 0; i < MonolithColumnCount; i++)
+            {
+                var volume = MonolithColumn(i, delta).Volume;
+                volume.Resolve(terrainHitbox, Monolith.Columns, tick);
+                if (volume.StartTick == tick) SpawnMonolithPillar(volume.Origin);
+            }
         }
 
         private void SpawnMonolithPillar(Vector3 point)
         {
-            if (!CanPlacePillar(point, out var ground)) return;
-            int count = Runner.GetPhysicsScene().OverlapCapsule(ground + Vector3.up * 1.05f, ground + Vector3.up * 2.65f,
+            var physics = Runner.GetPhysicsScene();
+            var arena = BeastArena();
+            if (arena == null || !MonolithPillarGround(physics, arena, transform.position, point, out var ground)) return;
+            int count = physics.OverlapCapsule(ground + Vector3.up * 1.05f, ground + Vector3.up * 2.65f,
                 1.05f, monolithOverlaps, MonolithCombat.SolidLayers, QueryTriggerInteraction.Ignore);
             if (count == monolithOverlaps.Length) return;
             for (int i = 0; i < count; i++)
                 if (monolithOverlaps[i].GetComponentInParent<Combatant>() != null) return;
-            for (int i = 0; i < Mathf.Clamp(Monolith.MaxPillars, 1, MonolithPillars.Length); i++)
+            for (int i = 0; i < PillarLimit; i++)
             {
                 if (TryPillar(i, out _)) continue;
                 var prefab = Monolith.Pillars[(SequenceNumber + i) % Monolith.Pillars.Length];
@@ -183,9 +322,8 @@ namespace ContractSlayers
             {
                 var hazard = MonolithHazards[i];
                 hazard.Volume.Resolve(terrainHitbox, MonolithHazardAttack(hazard.Kind), tick);
-                if (hazard.Kind == MonolithHazardKind.Pillar && hazard.Volume.StartTick == tick &&
-                    Monolith.Pillars != null && Monolith.Pillars.Length > 0) SpawnMonolithPillar(hazard.Volume.Origin);
             }
+            ResolveMonolithColumns(tick);
         }
 
         private bool ResolveMonolithAttack()
@@ -215,26 +353,42 @@ namespace ContractSlayers
             }
         }
 
+        private int MonolithBeamElapsed => ElapsedTicks - CombatRules.Ticks(Monolith.Beam.Timing.Windup, Runner.DeltaTime);
+        private int MonolithBeamDuration => CombatRules.Ticks(Monolith.Beam.Timing.Active, Runner.DeltaTime);
+
+        private void RotateMonolithBeam() =>
+            transform.rotation = MonolithCombat.BeamRotation(MotionRotation, MonolithBeamElapsed, MonolithBeamDuration);
+
         private void ResolveMonolithBeam()
         {
-            int start = CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime);
-            int active = CombatRules.Ticks(Attack.Timing.Active, Runner.DeltaTime);
-            float t = Mathf.Clamp01((float)(ElapsedTicks - start) / Mathf.Max(1, active - 1));
-            Vector3 chest = MonolithChest;
-            Vector3 forward = MotionRotation * Quaternion.Euler(0, Mathf.Lerp(-Monolith.BeamHalfArc, Monolith.BeamHalfArc, t), 0) * Vector3.forward;
-            var direction = (forward - Vector3.up * .085f).normalized;
-            float length = Monolith.Beam.Range;
-            int count = Runner.GetPhysicsScene().Raycast(chest, direction, motionHits, length, MonolithCombat.SolidLayers, QueryTriggerInteraction.Ignore);
-            if (count == motionHits.Length) length = 0;
-            else for (int i = 0; i < count; i++)
-                if (motionHits[i].collider.GetComponentInParent<Combatant>() == null) length = Mathf.Min(length, motionHits[i].distance);
-            MonolithBeamEnd = chest + direction * length;
-            if (length < .1f) return;
-            float horizontal = Vector3.ProjectOnPlane(MonolithBeamEnd - chest, Vector3.up).magnitude;
-            Vector3 center = chest + forward * (horizontal * .5f);
-            center.y = MotionOrigin.y;
-            ashHitbox.transform.SetPositionAndRotation(center, Quaternion.LookRotation(forward));
-            ashHitbox.ResolveBeam(Attack, chest, new Vector2(2 * Monolith.BeamHalfWidth, horizontal));
+            int elapsed = MonolithBeamElapsed;
+            int active = MonolithBeamDuration;
+            int samples = elapsed == 0 ? 1 : Monolith.BeamSamples(active);
+            var physics = Runner.GetPhysicsScene();
+            for (int i = 1; i <= samples; i++)
+            {
+                float sample = Mathf.Lerp(Mathf.Max(0, elapsed - 1), elapsed, (float)i / samples);
+                var rotation = MonolithCombat.BeamRotation(MotionRotation, sample, active);
+                Vector3 chest = MonolithCombat.BeamOrigin(MotionOrigin, rotation);
+                Vector3 direction = MonolithCombat.BeamDirection(rotation);
+                float length = MonolithSolidDistance(physics, chest, direction, Monolith.Beam.Range);
+                if (i == samples) MonolithBeamLength = length;
+                if (length < .1f) continue;
+                float horizontal = Vector3.ProjectOnPlane(direction * length, Vector3.up).magnitude;
+                Vector3 center = chest + rotation * Vector3.forward * (horizontal * .5f);
+                center.y = MotionOrigin.y;
+                ashHitbox.transform.SetPositionAndRotation(center, rotation);
+                ashHitbox.ResolveBeam(Attack, chest, new Vector2(2 * Monolith.BeamHalfWidth, horizontal));
+            }
+        }
+
+        private float MonolithSolidDistance(PhysicsScene physics, Vector3 origin, Vector3 direction, float length)
+        {
+            int count = physics.Raycast(origin, direction, motionHits, length, MonolithCombat.SolidLayers, QueryTriggerInteraction.Ignore);
+            if (count == motionHits.Length) return 0;
+            for (int i = 0; i < count; i++)
+                if (EncounterObstacle.BlocksPath(motionHits[i].collider)) length = Mathf.Min(length, motionHits[i].distance);
+            return length;
         }
 
         private int FreeFragmentSlots()
@@ -247,15 +401,19 @@ namespace ContractSlayers
 
         private void SpawnMonolithFragments()
         {
-            if (Monolith.FragmentPrefab == null) return;
-            int limit = Mathf.Min(FreeFragmentSlots(), ParticipantCount >= 3 ? 3 : 2);
+            var arena = BeastArena();
+            int slots = FreeFragmentSlots();
+            if (Monolith.FragmentPrefab == null || arena == null || slots == 0) return;
+            int limit = MonolithCombat.BatchCount(TacticalRoll(227), 1, slots);
+            var physics = Runner.GetPhysicsScene();
+            var facing = MotionRotation * Quaternion.Euler(0, TacticalRoll(229) * 360, 0);
             int spawned = 0;
             int slot = 0;
-            for (int i = 0; i < 8 && spawned < limit; i++)
+            for (int i = 0; i < 12 && spawned < limit; i++)
             {
-                Vector3 direction = MotionRotation * Quaternion.Euler(0, 60 + i * 45, 0) * Vector3.forward;
-                if (!BeastFloor(MotionOrigin + direction * 8.3f, out var point) &&
-                    !BeastFloor(MotionOrigin + direction * 6.1f, out point)) continue;
+                Vector3 direction = facing * Quaternion.Euler(0, i % 3 * 120 + i / 3 * 30, 0) * Vector3.forward;
+                if (!MonolithGround(physics, arena, MotionOrigin + direction * Monolith.FragmentSpawnDistance, .95f, out var point) &&
+                    !MonolithGround(physics, arena, MotionOrigin + direction * Monolith.FragmentMinSpawnDistance, .95f, out point)) continue;
                 while (slot < MonolithSummons.Length && Runner.TryFindObject(MonolithSummons[slot], out var existing) && existing.IsValid) slot++;
                 if (slot >= MonolithSummons.Length) return;
                 int ordinal = slot;
@@ -307,10 +465,16 @@ namespace ContractSlayers
         private void ClearMonolithHazards()
         {
             MonolithHazardCount = 0;
-            MonolithBeamEnd = transform.position;
+            MonolithBeamLength = 0;
             CoreExposure = TickTimer.None;
             if (monolithCore != null) monolithCore.enabled = false;
             terrainHitbox.BeginStrike();
+        }
+
+        private void ClearMonolithColumns()
+        {
+            MonolithColumnCount = 0;
+            MonolithPhaseColumnsReady = TickTimer.None;
         }
 
         private void ClearMonolithEncounter()

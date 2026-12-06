@@ -1,9 +1,11 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using Fusion;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace ContractSlayers.Editor
 {
@@ -17,6 +19,7 @@ namespace ContractSlayers.Editor
             var data = definition.Monolith;
             var tactics = definition.Tactics;
             Check(definition.IsMonolith && tactics.Moves.Length == 12, "The shared catalog contains Monolith?s twelve moves.");
+            CheckRevisedAttacks(definition);
             Check(BossRules.ShouldTransition(1500, 3000, 1) && !BossRules.ShouldTransition(1501, 3000, 1) &&
                 !BossRules.ShouldTransition(1500, 3000, 2), "One transition at half health.");
             Check(definition.Strikes(BossPattern.Stomp) == 2 &&
@@ -46,8 +49,8 @@ namespace ContractSlayers.Editor
             armor.Wear(22, 102, Vector3.zero);
             Check(armor.Integrity == 0 && armor.BreakTick == 101 && armor.BreakPoint == Vector3.one,
                 "Armor break is recorded once, at the first exhausted hit.");
-            Check(data.MaxPillars <= MonolithCombat.PillarCapacity && data.MaxFragments <= MonolithCombat.SummonCapacity &&
-                data.PillarSpacing >= 4.9f && data.PillarClearance >= 3 && data.PillarLifetime > data.DebrisLifetime,
+            Check(data.MaxPillars == MonolithCombat.PillarCapacity && data.MaxFragments == MonolithCombat.SummonCapacity &&
+                data.PillarSpacing >= 4.5f && data.PillarClearance >= 2.65f && data.PillarLifetime > data.DebrisLifetime,
                 "Bounded obstacle and summon lifetimes with passing clearance.");
 
             var prefab = MonolithCombatSetup.Load<GameObject>(GuardianSetup.PrefabPath);
@@ -60,9 +63,12 @@ namespace ContractSlayers.Editor
             var golem = data.FragmentPrefab;
             CheckNetworked(golem, typeof(EncounterSummon));
             var summon = new SerializedObject(golem.GetComponent<EncounterSummon>());
+            float fragmentSpeed = summon.FindProperty("moveSpeed").floatValue;
             Check(summon.FindProperty("returnsToOwner").boolValue && summon.FindProperty("visualBody").objectReferenceValue is SkinnedMeshRenderer &&
                 golem.GetComponent<CapsuleCollider>().gameObject.layer == 2 &&
-                Mathf.Approximately(summon.FindProperty("moveSpeed").floatValue, 2.3f) &&
+                fragmentSpeed is > 0 and < 2.3f && data.FragmentMinSpawnDistance > 8.3f &&
+                data.FragmentSpawnDistance >= data.FragmentMinSpawnDistance &&
+                data.FragmentLifetime > .7f + data.FragmentSpawnDistance / fragmentSpeed &&
                 Mathf.Approximately(summon.FindProperty("maxHealth").floatValue, 38f),
                 "Returning golem retains its combat role and uses the authored skeleton.");
             CheckPresentation(prefab.GetComponent<MonolithMarkers>(), markers);
@@ -73,6 +79,7 @@ namespace ContractSlayers.Editor
                 var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, stage);
                 CheckMotion(instance, definition);
                 CheckFragment((GameObject)PrefabUtility.InstantiatePrefab(golem.gameObject, stage));
+                CheckArenaAttacks(instance.GetComponent<BossController>(), data);
                 var core = instance.transform.Find("Core Hurtbox").GetComponent<BoxCollider>();
                 Check(core.isTrigger && !core.enabled && instance.GetComponent<CapsuleCollider>() != null,
                     "Separate chest trigger and original solid body.");
@@ -100,6 +107,128 @@ namespace ContractSlayers.Editor
             }
             finally { EditorSceneManager.ClosePreviewScene(stage); }
             Debug.Log("Monolith combat: PASS (rules, presentation, imported prefabs, network baking, chest contact and physical cover).");
+        }
+
+        private static void CheckRevisedAttacks(BossCombatDefinition definition)
+        {
+            var data = definition.Monolith;
+            const BossPattern toss = BossPattern.MonolithThrow;
+            Check(definition.VariableStrikes(toss) && definition.Strikes(toss) == 5 &&
+                MonolithCombat.BatchCount(0, MonolithCombat.MinThrowVolleys, definition.Strikes(toss)) == 3 &&
+                MonolithCombat.BatchCount(.5f, MonolithCombat.MinThrowVolleys, definition.Strikes(toss)) == 4 &&
+                MonolithCombat.BatchCount(.99f, MonolithCombat.MinThrowVolleys, definition.Strikes(toss)) == 5 &&
+                data.ThrowFlight < .85f && data.Throw.Timing.Windup < 2.05f,
+                "Monolith throw uses three to five faster volleys.");
+            Check(definition.Recovery(toss, 0, 3) < data.Throw.Timing.Recovery &&
+                definition.Recovery(toss, 2, 3) == data.Throw.Timing.Recovery,
+                "Consecutive volleys lead into the original closing recovery.");
+            Check(MonolithCombat.BatchCount(0, 1, data.MaxFragments) == 1 &&
+                MonolithCombat.BatchCount(.99f, 1, data.MaxFragments) == 3 &&
+                MonolithCombat.BatchCount(.99f, 1, 2) == 2, "Returning fragments roll one to three within the available slots.");
+            Check(data.Fracture.Range == 20 && data.FractureWidth == 3 &&
+                MonolithCombat.FractureDirections == 6, "Both phases use six fissures up to 20 m long and 3 m wide.");
+            Check(MonolithCombat.BatchCount(0, MonolithCombat.MinColumns, data.MaxPillars) == 30 &&
+                MonolithCombat.BatchCount(.99f, MonolithCombat.MinColumns, data.MaxPillars) == 35,
+                "Both column batches roll between 30 and 35.");
+            var hunter = MonolithCombatSetup.Load<HunterDefinition>("Assets/09_Data/Hunters/DefaultHunter.asset");
+            foreach (int rate in new[] { 30, 60, 120 })
+            {
+                float delta = 1f / rate;
+                int interval = CombatRules.Ticks(MonolithCombat.PhaseColumnInterval, delta);
+                for (int i = 1; i < MonolithCombat.PillarCapacity; i++)
+                    Check(Mathf.Abs((MonolithCombat.ColumnImpactTick(100, i, interval) -
+                        MonolithCombat.ColumnImpactTick(100, i - 1, interval)) * delta - .1f) < .0001f,
+                        "Phase two raises a column every tenth of a second.");
+
+                int active = CombatRules.Ticks(data.Beam.Timing.Active, delta);
+                float seconds = (active - 1) * delta;
+                float sweepSpeedAtEightMeters = 2 * Mathf.PI * 8 / seconds;
+                Check(sweepSpeedAtEightMeters > hunter.WalkSpeed && sweepSpeedAtEightMeters < hunter.SprintSpeed &&
+                    (data.Beam.Timing.Windup + data.Beam.Timing.Active) * hunter.SprintCostPerSecond < hunter.MaxStamina,
+                    "At 8 m the starting hunter can stay ahead of the beam by sprinting for the entire cast.");
+                var facing = Quaternion.Euler(0, 77, 0);
+                Vector3 axis = facing * Vector3.forward;
+                Check(Vector3.Dot(MonolithCombat.BeamRotation(facing, (active - 1) * .5f, active) * Vector3.forward, axis) < -.999f &&
+                    Quaternion.Angle(MonolithCombat.BeamRotation(facing, active - 1, active), facing) < .05f,
+                    "The beam passes behind the initial facing and returns to it after a full turn.");
+                float sampleStep = 1f / data.BeamSamples(active);
+                var next = MonolithCombat.BeamRotation(facing, sampleStep, active) * Vector3.forward;
+                float tipShift = Vector3.Distance(axis, next) * (data.Beam.Range + 1.24f);
+                Check(tipShift <= 2 * data.BeamHalfWidth, "The outer edge of consecutive beam samples overlaps.");
+            }
+        }
+
+        private static void CheckArenaAttacks(BossController boss, MonolithCombat data)
+        {
+            const BindingFlags flags = BindingFlags.NonPublic | BindingFlags.Instance;
+            var planColumns = typeof(BossController).GetMethod("PlanMonolithColumns", flags);
+            var columns = (Vector3[])typeof(BossController).GetField("plannedMonolithColumns", flags).GetValue(boss);
+            var occupied = (Vector3[])typeof(BossController).GetField("occupiedMonolithColumns", flags).GetValue(boss);
+            var planThrow = typeof(BossController).GetMethod("PlanMonolithThrow", flags);
+            var rocks = (Vector3[])typeof(BossController).GetField("plannedMonolithThrows", flags).GetValue(boss);
+            var planFractures = typeof(BossController).GetMethod("PlanMonolithFractures", flags);
+            var fractures = (float[])typeof(BossController).GetField("plannedMonolithFractures", flags).GetValue(boss);
+            var previous = SceneManager.GetActiveScene();
+            var scene = SceneManager.GetSceneByPath(GuardianSetup.ArenaPath);
+            bool opened = !scene.isLoaded;
+            if (opened) scene = EditorSceneManager.OpenScene(GuardianSetup.ArenaPath, OpenSceneMode.Additive);
+            try
+            {
+                var arena = ExpeditionScene.RequireContext(scene);
+                var physics = scene.GetPhysicsScene();
+                Physics.SyncTransforms();
+                Vector3 caster = arena.BossSpawn.position;
+                Vector3 entrance = arena.Threshold.bounds.center;
+                Vector3 inward = Vector3.ProjectOnPlane(entrance - arena.HunterSpawn.position, Vector3.up).normalized;
+                var starts = new System.Collections.Generic.HashSet<Vector3>();
+                int countRange = MonolithCombat.PillarCapacity - MonolithCombat.MinColumns + 1;
+                for (int i = 0; i < 96; i++)
+                {
+                    int wanted = MonolithCombat.MinColumns + i % countRange;
+                    bool aimed = i / countRange % 2 == 0;
+                    int seed = (i * 197371 + 83) & 0xFFFFFF;
+                    var yaw = Quaternion.Euler(0, i * 71, 0);
+                    var position = caster + yaw * Vector3.forward * (i % 14);
+                    var focus = caster + yaw * Vector3.right * (4 + i % 15);
+                    int count = (int)planColumns.Invoke(boss, new object[] { physics, arena, position, focus, wanted, seed, 0, aimed });
+                    Check(count == wanted, $"Ruins column batch {seed} placed {count} of {wanted}.");
+                    starts.Add(columns[0]);
+                    for (int column = 0; column < count; column++)
+                    {
+                        Check(Vector3.Dot(columns[column] - entrance, inward) >= data.Columns.Range + .49f &&
+                            Vector3.Distance(columns[column], position) >= 4, "Columns keep the entrance and the boss footprint clear.");
+                        for (int j = 0; j < column; j++)
+                            Check(Vector3.Distance(columns[column], columns[j]) >= data.PillarSpacing - .001f,
+                                "The column spacing leaves room to cross the arena.");
+                    }
+                    int existing = MonolithCombat.PillarCapacity - MonolithCombat.MinColumns;
+                    Array.Copy(columns, occupied, existing);
+                    int next = (int)planColumns.Invoke(boss, new object[]
+                        { physics, arena, position, focus, MonolithCombat.MinColumns, seed + 127, existing, false });
+                    Check(next == MonolithCombat.MinColumns, $"Ruins fits another phase batch with {existing} pillars standing.");
+                }
+                Check(starts.Count > 35, "Column patterns vary across seeds.");
+                foreach (var focus in new[] { caster, caster + Vector3.right * 20, caster - Vector3.right * 20,
+                    caster + Vector3.forward * 16, entrance + inward * 2 })
+                {
+                    Check((bool)planThrow.Invoke(boss, new object[] { physics, arena, focus }), "There is a full volley near arena edges.");
+                    Check(rocks.Length == 3, "Each volley has three landing points.");
+                    for (int i = 0; i < rocks.Length; i++)
+                        Check(Vector3.Distance(rocks[i], rocks[(i + 1) % rocks.Length]) > 2 * data.Throw.Range,
+                            "The three shockwaves have distinct footprints.");
+                }
+                Check((bool)planFractures.Invoke(boss, new object[] { physics, arena, caster, arena.BossSpawn.rotation }) &&
+                    fractures.Length == 6 && fractures.Count(reach => reach > 10) >= 3, "Six fracture routes fit the center of Ruins.");
+                var diagonal = arena.BossSpawn.rotation * Quaternion.Euler(0, 15, 0);
+                Check((bool)planFractures.Invoke(boss, new object[] { physics, arena, caster, diagonal }) &&
+                    fractures.Any(reach => Mathf.Approximately(reach - 2, data.Fracture.Range)),
+                    "An unobstructed fissure reaches its full length from its inner edge.");
+            }
+            finally
+            {
+                if (opened) EditorSceneManager.CloseScene(scene, true);
+                if (SceneManager.GetActiveScene() != previous) SceneManager.SetActiveScene(previous);
+            }
         }
 
         private static void CheckFragment(GameObject instance)
@@ -203,8 +332,9 @@ namespace ContractSlayers.Editor
                         int first = CombatRules.Ticks(timing.Windup, delta);
                         int last = first + CombatRules.Ticks(timing.Active, delta);
                         float recovery = definition.Recovery(move.Pattern, step, count);
-                        Check(Mathf.Approximately(MonolithVisuals.AttackTime(timing, recovery, first, delta, hit, end), hit) &&
-                            Mathf.Approximately(MonolithVisuals.AttackTime(timing, recovery, last, delta, hit, end), end),
+                        int lead = move.Pattern == BossPattern.MonolithThrow ? CombatRules.Ticks(definition.Monolith.ThrowFlight, delta) : 0;
+                        Check(Mathf.Approximately(MonolithVisuals.AttackTime(timing, recovery, first - lead, delta, hit, end, lead), hit) &&
+                            Mathf.Approximately(MonolithVisuals.AttackTime(timing, recovery, last, delta, hit, end, lead), end),
                             "Contact and follow-through align with quantized attack windows on " + name);
                     }
                 }
@@ -319,11 +449,6 @@ namespace ContractSlayers.Editor
             Check(Mathf.Abs(front.bounds.size.y) < .01f && Mathf.Abs(front.bounds.extents.x - 1) < .02f &&
                 Mathf.Abs(beam.bounds.min.y) < .02f && Mathf.Abs(beam.bounds.max.y - 1) < .02f,
                 "The ring stays on the ground and the beam spans exactly from origin to the clipped end.");
-            var origin = new Vector3(0, 2.55f, 1.24f);
-            Check(MonolithMarkers.BeamVisible(origin, origin + Vector3.forward * 5, Vector3.forward) &&
-                !MonolithMarkers.BeamVisible(origin, origin, Vector3.forward) &&
-                !MonolithMarkers.BeamVisible(origin, Vector3.zero, Vector3.forward),
-                "A valid clipped beam draws; its zero-length end and reset position stay hidden.");
             int last = 0;
             Check(!MonolithMarkers.AcceptEvent(100, -.02f, .2f, ref last) &&
                 MonolithMarkers.AcceptEvent(100, 0, .2f, ref last) &&

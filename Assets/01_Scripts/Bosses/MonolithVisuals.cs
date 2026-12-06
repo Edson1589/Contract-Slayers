@@ -115,7 +115,11 @@ namespace ContractSlayers
 
             float sample;
             if (boss.InSequence)
-                sample = AttackTime(boss.Attack.Timing, boss.RecoverySeconds, boss.VisualElapsedTicks, delta, contact, recovery);
+            {
+                int contactLead = boss.ActionPattern == BossPattern.MonolithThrow ?
+                    CombatRules.Ticks(boss.Definition.Monolith.ThrowFlight, delta) : 0;
+                sample = AttackTime(boss.Attack.Timing, boss.RecoverySeconds, boss.VisualElapsedTicks, delta, contact, recovery, contactLead);
+            }
             else if (locomotion && footEvents is { Length: > 0 })
             {
                 float stride = (name == "Walk" ? ForwardStride : StrafeStride) * animator.transform.lossyScale.x;
@@ -196,13 +200,14 @@ namespace ContractSlayers
             return pattern.ToString();
         }
 
-        public static float AttackTime(ActionTiming timing, float recoverySeconds, int elapsed, float delta, float hit, float release)
+        public static float AttackTime(ActionTiming timing, float recoverySeconds, int elapsed, float delta, float hit, float release, int contactLead = 0)
         {
             int windup = CombatRules.Ticks(timing.Windup, delta);
             int active = CombatRules.Ticks(timing.Active, delta);
             int recovery = CombatRules.Ticks(recoverySeconds, delta);
-            if (elapsed < windup) return Mathf.Lerp(0, hit, (float)elapsed / windup);
-            if (elapsed < windup + active) return Mathf.Lerp(hit, release, (float)(elapsed - windup) / active);
+            int contactTick = Mathf.Max(0, windup - contactLead);
+            if (elapsed < contactTick) return Mathf.Lerp(0, hit, (float)elapsed / contactTick);
+            if (elapsed < windup + active) return Mathf.Lerp(hit, release, (float)(elapsed - contactTick) / (windup + active - contactTick));
             return recovery > 0 ? Mathf.Lerp(release, 1, (float)(elapsed - windup - active) / recovery) : release;
         }
 

@@ -143,7 +143,7 @@ namespace ContractSlayers.Editor
             var summon = new SerializedObject(root.AddComponent<EncounterSummon>());
             summon.FindProperty("returnsToOwner").boolValue = true;
             summon.FindProperty("maxHealth").floatValue = 38;
-            summon.FindProperty("moveSpeed").floatValue = 2.3f;
+            summon.FindProperty("moveSpeed").floatValue = 1.4f;
             summon.ApplyModifiedPropertiesWithoutUndo();
             BindFragment(root, visual);
             return SaveNetwork(root, root.name);

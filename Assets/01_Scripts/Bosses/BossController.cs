@@ -167,7 +167,7 @@ namespace ContractSlayers
             }
             if (InSequence)
             {
-                if (!IsAshGuardian && !IsSovereign && !LivingTarget())
+                if (!IsAshGuardian && !IsSovereign && !(IsMonolith && ActionPattern == BossPattern.CoreBeam) && !LivingTarget())
                 {
                     CancelHazard();
                     CancelSequence();
@@ -205,6 +205,7 @@ namespace ContractSlayers
                         RoyalChainsUsed |= RoyalChainFlag(Pattern);
                 }
                 State = window == ActionWindow.Windup ? BossState.Preparation : window == ActionWindow.Active ? BossState.Attacking : BossState.Recovery;
+                if (IsMonolith && State == BossState.Attacking && ActionPattern == BossPattern.CoreBeam) RotateMonolithBeam();
                 if (State == BossState.Recovery && Step + 1 == StrikeCount && ActiveMoveIndex >= 0)
                 {
                     float fraction = Tactics.Moves[ActiveMoveIndex].LinkRecoveryFraction;
@@ -566,7 +567,7 @@ namespace ContractSlayers
                 ClearCryptStrike(true);
             }
             if (IsBeast) { ClearBeastHazards(); ClearBeastPhaseRoots(); }
-            if (IsMonolith) ClearMonolithHazards();
+            if (IsMonolith) { ClearMonolithHazards(); ClearMonolithColumns(); }
             if (IsSovereign) ClearSovereignStrike();
             ClearBeastMotion();
         }

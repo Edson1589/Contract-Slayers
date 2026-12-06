@@ -30,7 +30,7 @@ namespace ContractSlayers
         private readonly List<Renderer> effectRenderers = new(90);
         private readonly List<GameObject> propInstances = new(12);
         private readonly System.Random variation = new();
-        private readonly BurstSlot[] bursts = new BurstSlot[12];
+        private readonly BurstSlot[] bursts = new BurstSlot[MonolithCombat.PillarCapacity + MonolithCombat.RocksPerVolley];
         private MaterialPropertyBlock paint;
         private MeshRenderer coreHalo;
         private MonolithVfxRig rig;
@@ -120,6 +120,7 @@ namespace ContractSlayers
         private void ClearTransients()
         {
             rig.Clear();
+            foreach (var trail in projectileTrails) MonolithVfxRig.ClearTrail(trail);
             foreach (var renderer in effectRenderers) renderer.enabled = false;
             foreach (var prop in propInstances) prop.SetActive(false);
             foreach (var burst in bursts) burst.Duration = 0;

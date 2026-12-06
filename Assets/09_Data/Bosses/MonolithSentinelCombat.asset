@@ -150,7 +150,7 @@ MonoBehaviour:
     - Pattern: 33
       Category: 5
       MinimumDistance: 0
-      MaximumDistance: 8
+      MaximumDistance: 12
       Weight: 5
       Cooldown: 10
       Group: 2
@@ -595,7 +595,7 @@ MonoBehaviour:
   Monolith:
     Throw:
       Timing:
-        Windup: 2.05
+        Windup: 1.05
         Active: 0.2
         Recovery: 1.65
         AllowDodgeCancel: 1
@@ -627,8 +627,8 @@ MonoBehaviour:
       IsArea: 1
     Beam:
       Timing:
-        Windup: 1.6
-        Active: 1.95
+        Windup: 0.95
+        Active: 8.5
         Recovery: 2.6
         AllowDodgeCancel: 1
         DodgeCancelFrom: 0.5
@@ -668,7 +668,7 @@ MonoBehaviour:
       Damage: 26
       BlockCost: 27
       PostureContribution: 5
-      Range: 8
+      Range: 20
       Arc: 360
       Parryable: 1
       Unblockable: 1
@@ -707,18 +707,17 @@ MonoBehaviour:
       IsArea: 1
     ThrowMinDistance: 6
     ThrowMaxDistance: 18
-    ThrowFlight: 0.85
+    ThrowFlight: 0.45
     ThrowHeight: 3.2
-    MaxPillars: 4
+    MaxPillars: 35
     PillarLifetime: 20
-    PillarSpacing: 5
-    PillarClearance: 3.15
+    PillarSpacing: 4.5
+    PillarClearance: 2.65
     DebrisLifetime: 2.2
     BeamHalfWidth: 0.66
     BeamMinDistance: 2.65
-    BeamHalfArc: 53
     SectorArc: 132
-    FractureWidth: 1.2
+    FractureWidth: 3
     GraniteCount: 4
     GraniteSpacing: 1.65
     GraniteInterval: 0.13
@@ -731,7 +730,9 @@ MonoBehaviour:
     CoreExposureDuration: 2.25
     FragmentPrefab: {fileID: 1580498798321590344, guid: 188c25d9cb95e21448c0577336efe311, type: 3}
     MaxFragments: 3
-    FragmentLifetime: 10
+    FragmentLifetime: 13
+    FragmentSpawnDistance: 12
+    FragmentMinSpawnDistance: 9.5
     FragmentHealthFraction: 0.03
     FragmentCastThreshold: 0.24
     Pillars:

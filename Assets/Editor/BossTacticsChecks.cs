@@ -56,7 +56,9 @@ namespace ContractSlayers.Editor
                         BossTacticsRules.FitsPressure(phase.PressureBudget(1), 0, BossThreat.None, move) &&
                         move.Cooldown * phase.CooldownMultiplier > 0, assetPath + " can choose " + move.Pattern + " in a clear field.");
                 int count = data.Strikes(move.Pattern);
-                Require(count <= tactics.MaximumComboStrikes && count >= 1, "Bounded strike count for " + move.Pattern);
+                int limit = data.IsMonolith && move.Pattern == BossPattern.MonolithThrow ?
+                    MonolithCombat.MaxThrowVolleys : tactics.MaximumComboStrikes;
+                Require(count <= limit && count >= 1, "Bounded strike count for " + move.Pattern);
                 for (int step = 0; step < count; step++)
                 {
                     var attack = data.Attack(move.Pattern, step);
