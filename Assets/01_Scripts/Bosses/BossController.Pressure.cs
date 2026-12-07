@@ -80,14 +80,13 @@ namespace ContractSlayers
             }
             if (IsSovereign)
             {
-                for (int i = 0; i < RuinHazards.Length; i++)
+                for (int i = 0; i < SovereignCombat.CastSlots; i++)
                 {
                     var hazard = RuinHazards[i];
                     if (hazard.Kind == RuinHazardKind.None || tick >= hazard.Volume.EndTick) continue;
                     threats |= hazard.Kind switch
                     {
-                        RuinHazardKind.Sword or RuinHazardKind.Wave or RuinHazardKind.Bolt => BossThreat.Projectile,
-                        RuinHazardKind.Vortex => BossThreat.Control | BossThreat.Ultimate,
+                        RuinHazardKind.Wave or RuinHazardKind.Bolt => BossThreat.Projectile,
                         RuinHazardKind.Sector => BossThreat.Ultimate,
                         RuinHazardKind.Guardian => BossThreat.Summon,
                         RuinHazardKind.Pillar => BossThreat.Obstacle,
@@ -95,9 +94,23 @@ namespace ContractSlayers
                     };
                     pressure++;
                 }
-                AddActors(RuinWalls, BossThreat.Obstacle, ref threats, ref pressure);
+                if (RuinSwordWarning != 0)
+                {
+                    threats |= BossThreat.Projectile;
+                    pressure++;
+                }
+                // Each persistent field counts as one threat so the boss can act while it runs.
+                if (RuinCastRain.Count > 0 || RuinPhaseRain.Count > 0) pressure++;
+                if (HasRuinVortex()) pressure++;
+                if (HasRuinWallField())
+                {
+                    threats |= BossThreat.Obstacle;
+                    pressure++;
+                }
                 AddActors(RuinPillars, BossThreat.Obstacle, ref threats, ref pressure);
-                AddActors(RuinGuardians, BossThreat.Summon, ref threats, ref pressure);
+                int guardianPressure = 0;
+                AddActors(RuinGuardians, BossThreat.Summon, ref threats, ref guardianPressure);
+                pressure += Math.Min(guardianPressure, 2);
             }
             if (IsBeast || IsExecutioner)
                 foreach (var player in Runner.ActivePlayers)
@@ -107,7 +120,11 @@ namespace ContractSlayers
                         threats |= BossThreat.Control;
                         pressure++;
                     }
-            if (!SummonAttackWindow.ExpiredOrNotRunning(Runner)) { threats |= BossThreat.SummonStrike; pressure++; }
+            if (!SummonAttackWindow.ExpiredOrNotRunning(Runner))
+            {
+                if (!IsSovereign) threats |= BossThreat.SummonStrike;
+                pressure++;
+            }
             return threats;
         }
 
@@ -123,9 +140,19 @@ namespace ContractSlayers
             }
         }
 
-        internal bool ReserveSummonAttack(ActionTiming timing, bool cryptLegion = false)
+        internal bool ReserveSummonAttack(ActionTiming timing, bool cryptLegion = false, EncounterSummon guardian = null)
         {
-            if (AttacksSuspended || InSequence && !InFinalRecovery) return false;
+            if (AttacksSuspended || !SummonAttackWindow.ExpiredOrNotRunning(Runner)) return false;
+            if (guardian != null ? !HasRuinGuardianTurn(guardian) : !CanReserveSummonAttack(cryptLegion)) return false;
+
+            // Leave one readable warning before another summon can commit damage.
+            SummonAttackWindow = TickTimer.CreateFromSeconds(Runner, timing.Windup + timing.Active + .3f);
+            return true;
+        }
+
+        private bool CanReserveSummonAttack(bool cryptLegion)
+        {
+            if (InSequence && !InFinalRecovery) return false;
             // Give the Executioner a decision between turns in a full legion.
             if (cryptLegion && SummonAttackWindow.TargetTick is int end &&
                 Runner.Tick.Raw < end + CombatRules.Ticks(Aggression.DecisionInterval, Runner.DeltaTime)) return false;
@@ -136,11 +163,7 @@ namespace ContractSlayers
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding)
                     standing++;
-            if (pressure + 1 > Aggression.PressureBudget(standing)) return false;
-
-            // Leave one readable warning before another actor can commit damage.
-            SummonAttackWindow = TickTimer.CreateFromSeconds(Runner, timing.Windup + timing.Active + .3f);
-            return true;
+            return pressure + 1 <= Aggression.PressureBudget(standing);
         }
     }
 }

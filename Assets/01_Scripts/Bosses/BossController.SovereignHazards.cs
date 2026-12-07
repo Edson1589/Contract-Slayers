@@ -12,67 +12,31 @@ namespace ContractSlayers
             CloseSovereignCore();
             var config = Sovereign;
             int impact = StartedTick + RuinTicks(Attack.Timing.Windup);
-            Vector3 target = LivingTarget() ? Target.transform.position : MotionOrigin + MotionRotation * Vector3.forward * 4;
             Vector3 forward = MotionRotation * Vector3.forward;
-            Vector3 right = MotionRotation * Vector3.right;
-            int targets;
             switch (ActionPattern)
             {
                 case BossPattern.RuinArsenal:
-                    targets = CollectRuinTargets(target);
-                    int swords = Mathf.Clamp(config.Swords, 3, 5);
-                    for (int i = 0; i < swords; i++)
-                    {
-                        float angle = Mathf.Lerp(-104, 104, (float)i / (swords - 1));
-                        Vector3 from = MotionOrigin + MotionRotation * Quaternion.Euler(0, angle, 0) * Vector3.forward * 2.1f;
-                        Vector3 direction = FlatDirection(from, ruinTargets[i % targets]);
-                        if (direction == Vector3.zero) direction = forward;
-                        StartRuinProjectile(RuinHazardKind.Sword, from, direction, config.SwordSpeed,
-                            15, config.Arsenal.Range, impact + RuinTicks(i * config.SwordInterval), StartedTick, i);
-                    }
+                    QueueRuinArsenal(impact);
                     break;
                 case BossPattern.RuinWave:
-                    StartRuinProjectile(RuinHazardKind.Wave, MotionOrigin + forward * 2, forward,
-                        config.WaveSpeed, 11, config.Wave.Range * 2, impact, StartedTick, 0);
+                    StartRuinProjectile(RuinHazardKind.Wave, MotionOrigin + forward * SovereignCombat.WaveOriginOffset, forward,
+                        config.WaveSpeed, 11, config.Wave.Range * 2, impact, StartedTick, SovereignCombat.AllWaveLanes);
                     break;
                 case BossPattern.RuinRain:
-                    targets = CollectRuinTargets(target);
-                    int rainCount = ParticipantCount >= 3 ? 5 : 4;
-                    for (int i = 0; i < rainCount; i++)
-                    {
-                        Vector3 aim = ruinTargets[i % targets];
-                        for (int sample = 0; sample < 9; sample++)
-                        {
-                            float radius = sample == 0 && i < targets ? 0 : 5.3f + .35f * (sample % 3);
-                            Vector3 point = aim + MotionRotation * Quaternion.Euler(0, 45 * (i + sample), 0) * Vector3.forward * radius;
-                            if (!TryArenaGround(point, out var floor) || !RuinSpace(floor, config.Rain.Range * 2 + 1)) continue;
-                            AddRuinHazard(RuinHazardKind.Meteor, floor, MotionRotation, config.Rain.Range, 0,
-                                impact + RuinTicks(i * config.RainInterval), RuinTicks(.18f), StartedTick);
-                            break;
-                        }
-                    }
+                    RuinCastRain = QueueRuinField(RuinHazardKind.Meteor, impact);
                     break;
                 case BossPattern.RuinFracture:
-                    var line = Pattern == BossPattern.RuinFractureChain ? MotionOrigin + forward * 5.1f : target + forward * 2.25f;
-                    if (!RuinWallHasExit(line, right, forward)) break;
-                    for (int i = 0; i < RuinWalls.Length; i++)
-                    {
-                        float side = 2.05f * (i - 1.5f);
-                        if (TryRuinPlacement(line + right * side, out var floor))
-                            AddRuinHazard(RuinHazardKind.Fracture, floor, MotionRotation, config.Fracture.Range, 0,
-                                impact, RuinTicks(.2f), StartedTick);
-                    }
+                    if (CanQueueRuinFractures()) RuinFractures = QueueRuinField(RuinHazardKind.Fracture, impact);
                     break;
                 case BossPattern.RuinPillars:
                     QueueRuinFormation(RuinHazardKind.Pillar, 3, 5.4f, impact);
                     break;
                 case BossPattern.RuinGuardians:
-                    QueueRuinFormation(RuinHazardKind.Guardian, 2, 5.2f, impact);
+                    int guardians = new System.Random(RuinSeed(impact, 677)).Next(2, SovereignCombat.GuardianCapacity + 1);
+                    QueueRuinFormation(RuinHazardKind.Guardian, guardians, 5.2f, impact);
                     break;
                 case BossPattern.RuinVortex:
-                    if (TryArenaGround(target, out var vortex))
-                        AddRuinHazard(RuinHazardKind.Vortex, vortex, MotionRotation, config.Vortex.Range, 0,
-                            impact, RuinTicks(.18f), StartedTick);
+                    QueueRuinVortices(impact);
                     break;
                 case BossPattern.RuinFinale:
                     for (int i = 0; i < 3; i++)
@@ -86,15 +50,22 @@ namespace ContractSlayers
             }
         }
 
-        private int CollectRuinTargets(Vector3 first)
+        private void QueueRuinVortices(int impact)
         {
-            int count = 1;
-            ruinTargets[0] = first;
-            foreach (var player in Runner.ActivePlayers)
-                if (count < ruinTargets.Length && Runner.TryGetPlayerObject(player, out var obj) && obj != Target &&
-                    obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding)
-                    ruinTargets[count++] = obj.transform.position;
-            return count;
+            int seed = RuinSeed(impact, 563);
+            int wanted = new System.Random(seed).Next(3, SovereignCombat.VortexCapacity + 1);
+            int count = PlanRuinSites(Runner.GetPhysicsScene(), BeastArena(), RuinHazardKind.Vortex, wanted, seed, transform.position, out var facing);
+            if (count < 3) return;
+            for (int i = 0; i < count; i++)
+                AddRuinHazard(RuinHazardKind.Vortex, plannedRuinSites[i], facing, Sovereign.Vortex.Range, 0,
+                    impact + RuinTicks(Sovereign.VortexHold + i * .32f), RuinTicks(.18f), StartedTick, i);
+        }
+
+        private bool HasRuinVortex()
+        {
+            for (int i = SovereignCombat.CastSlots; i < RuinHazards.Length; i++)
+                if (RuinHazards[i].Kind == RuinHazardKind.Vortex && Runner.Tick.Raw < RuinHazards[i].Volume.EndTick) return true;
+            return false;
         }
 
         private bool RuinSpace(Vector3 point, float separation)
@@ -109,51 +80,16 @@ namespace ContractSlayers
             TryArenaGround(point, out ground) && (ground - MotionOrigin).sqrMagnitude > 10 &&
             CryptClear(ground);
 
-        private bool RuinWallHasExit(Vector3 center, Vector3 right, Vector3 forward)
-        {
-            for (int sign = -1; sign <= 1; sign += 2)
-            {
-                Vector3 end = center + sign * right * 5.2f;
-                if (!TryArenaGround(end - forward * 1.6f, out var entrance) ||
-                    !TryArenaGround(end + forward * 1.6f, out var exit)) continue;
-                ashHitbox.transform.position = entrance;
-                if (!ashHitbox.AreaHasCover(Runner.GetPhysicsScene(), exit + Vector3.up)) return true;
-            }
-            return false;
-        }
-
-        private bool CanCastRuinVortex(Vector3 proposed)
-        {
-            if (!TryArenaGround(proposed, out var center)) return false;
-            foreach (var player in Runner.ActivePlayers)
-            {
-                if (!Runner.TryGetPlayerObject(player, out var obj) || !obj.TryGetComponent<HunterController>(out var hunter) || !hunter.IsStanding) continue;
-                Vector3 origin = obj.transform.position;
-                if (Vector3.ProjectOnPlane(origin - center, Vector3.up).sqrMagnitude > Sovereign.PullRadius * Sovereign.PullRadius) continue;
-                Vector3 away = FlatDirection(center, origin);
-                if (away == Vector3.zero) away = transform.right;
-                bool escape = false;
-                ashHitbox.transform.position = origin;
-                for (int i = 0; i < 8 && !escape; i++)
-                {
-                    var direction = Quaternion.Euler(0, 45 * i, 0) * away;
-                    var end = origin + direction * (Sovereign.Vortex.Range + 1.3f);
-                    escape = (end - center).sqrMagnitude > Mathf.Pow(Sovereign.Vortex.Range + .85f, 2) &&
-                        TryArenaGround(origin + (end - origin) * .5f, out _) && TryArenaGround(end, out var ground) &&
-                        !ashHitbox.AreaHasCover(Runner.GetPhysicsScene(), ground + Vector3.up);
-                }
-                if (!escape) return false;
-            }
-            return true;
-        }
-
         private void QueueRuinFormation(RuinHazardKind kind, int count, float radius, int impact)
         {
+            var arena = kind == RuinHazardKind.Guardian ? BeastArena() : null;
+            int samples = arena != null ? 24 : 10;
             int placed = 0;
-            for (int i = 0; i < 10 && placed < count; i++)
+            for (int i = 0; i < samples && placed < count; i++)
             {
                 var point = MotionOrigin + MotionRotation * Quaternion.Euler(0, 45 + i * 97, 0) * Vector3.forward * (radius + i * .22f);
-                if (TryRuinPlacement(point, out var floor) && RuinSpace(floor, 3.2f) &&
+                if ((arena == null || arena.IsInsideArena(point, 1)) &&
+                    TryRuinPlacement(point, out var floor) && RuinSpace(floor, 3.2f) &&
                     AddRuinHazard(kind, floor, MotionRotation, .9f, 0, impact, 1, StartedTick, placed)) placed++;
             }
             if (placed >= 2) return;
@@ -172,7 +108,9 @@ namespace ContractSlayers
         private bool AddRuinHazard(RuinHazardKind kind, Vector3 point, Quaternion facing, float width, float length,
             int impact, int ticks, int warning, int variant = 0, Vector3? destination = null)
         {
-            for (int i = 0; i < RuinHazards.Length; i++)
+            bool vortex = kind == RuinHazardKind.Vortex;
+            int end = vortex ? RuinHazards.Length : SovereignCombat.CastSlots;
+            for (int i = vortex ? SovereignCombat.CastSlots : 0; i < end; i++)
             {
                 if (RuinHazards[i].Kind != RuinHazardKind.None) continue;
                 RuinHazards.Set(i, new RuinHazard
@@ -185,7 +123,7 @@ namespace ContractSlayers
                         Shape = destination.HasValue ? ElementalShape.Box : ElementalShape.Disc
                     }
                 });
-                ruinHitboxes[i].BeginStrike();
+                if (!vortex) ruinHitboxes[i].BeginStrike();
                 return true;
             }
             return false;
@@ -193,40 +131,31 @@ namespace ContractSlayers
 
         private void ResolveSovereignEncounter()
         {
-            if (ruinHitboxes == null || ruinHitboxes.Length != RuinHazards.Length) return;
+            if (ruinHitboxes == null || ruinHitboxes.Length != SovereignCombat.CastSlots || terrainHitbox == null) return;
             int tick = Runner.Tick.Raw;
-            MeleeHitbox fractureStrike = null;
+            ResolveRuinArsenal(tick);
+            ResolveRuinFields(tick);
+            if (HasRuinVortex()) PullRuinHunters(tick);
             for (int i = 0; i < RuinHazards.Length; i++)
             {
                 var hazard = RuinHazards[i];
                 if (hazard.Kind == RuinHazardKind.None) continue;
                 var volume = hazard.Volume;
-                if (hazard.Kind == RuinHazardKind.Vortex && tick < volume.StartTick)
-                    PullRuinHunters(volume);
                 if (hazard.Kind == RuinHazardKind.Bolt && tick <= volume.StartTick &&
-                    (!Runner.TryFindObject(RuinGuardians[1], out var caster) || caster.GetComponent<EncounterSummon>().Health <= 0))
+                    (!Runner.TryFindObject(RuinGuardians[hazard.Variant], out var caster) || caster.GetComponent<EncounterSummon>().Health <= 0))
                 {
                     RuinHazards.Set(i, default);
                     continue;
                 }
                 if (tick < volume.StartTick) continue;
-                if (hazard.Kind == RuinHazardKind.Fracture && tick == volume.StartTick)
-                {
-                    // A hunter between two crystals takes at most one hit from the line.
-                    fractureStrike ??= ruinHitboxes[i];
-                    volume.Resolve(fractureStrike, Sovereign.Fracture, tick);
-                    continue;
-                }
-                if (tick >= volume.EndTick || !ResolveRuinHazard(ruinHitboxes[i], hazard, tick))
+                var strike = i < SovereignCombat.CastSlots ? ruinHitboxes[i] : terrainHitbox;
+                if (tick >= volume.EndTick)
+                    RuinHazards.Set(i, default);
+                else if (hazard.Kind == RuinHazardKind.Wave)
+                    ResolveRuinWave(i, strike, hazard, tick);
+                else if (!ResolveRuinHazard(strike, hazard, tick))
                     RuinHazards.Set(i, default);
             }
-            if (fractureStrike != null)
-                for (int i = 0; i < RuinHazards.Length; i++)
-                {
-                    var hazard = RuinHazards[i];
-                    if (hazard.Kind == RuinHazardKind.Fracture && hazard.Volume.StartTick == tick)
-                        SpawnRuinCrystal(RuinWalls, Sovereign.FracturePrefab, hazard.Volume, Sovereign.FractureLifetime);
-                }
             UpdateRuinCrystals(RuinWalls);
             UpdateRuinCrystals(RuinPillars);
             ResolveProtectionBreak();
@@ -235,17 +164,39 @@ namespace ContractSlayers
                     summon.GetComponent<EncounterSummon>().ResolveEncounterTick();
         }
 
+        private void ResolveRuinWave(int slot, MeleeHitbox strike, RuinHazard wave, int tick)
+        {
+            int survivors = wave.Variant;
+            // The cast's hit registry is shared where lanes overlap near the boss.
+            for (int i = 0; i < SovereignCombat.WaveDirections; i++)
+            {
+                var lane = SovereignCombat.WaveLane(wave, i);
+                if (lane.Kind == RuinHazardKind.None) continue;
+                var from = tick == lane.Volume.StartTick ? SovereignCombat.WavePivot(wave) : lane.Volume.Position(tick - 1);
+                if (!ResolveRuinProjectile(strike, lane.Volume, Sovereign.Wave, from, tick)) survivors &= ~(1 << i);
+            }
+            if (survivors == wave.Variant) return;
+            wave.Variant = survivors;
+            RuinHazards.Set(slot, survivors == 0 ? default : wave);
+        }
+
+        private bool ResolveRuinProjectile(MeleeHitbox strike, ElementalVolume volume, AttackDefinition attack, Vector3 from, int tick)
+        {
+            strike.transform.SetPositionAndRotation(from, volume.Rotation);
+            if (!TryArenaGround(volume.Position(tick), out var floor) ||
+                strike.AreaHasCover(Runner.GetPhysicsScene(), floor + Vector3.up)) return false;
+            volume.Resolve(strike, attack, tick);
+            return true;
+        }
+
         private bool ResolveRuinHazard(MeleeHitbox strike, RuinHazard hazard, int tick)
         {
             var volume = hazard.Volume;
-            if (hazard.Kind is RuinHazardKind.Sword or RuinHazardKind.Wave or RuinHazardKind.Bolt)
+            if (hazard.Kind == RuinHazardKind.Bolt)
             {
-                Vector3 from = volume.Position(tick - 1), to = volume.Position(tick);
-                strike.transform.SetPositionAndRotation(from, volume.Rotation);
-                if (!TryArenaGround(to, out var floor) || strike.AreaHasCover(Runner.GetPhysicsScene(), floor + Vector3.up)) return false;
-                volume.Resolve(strike, hazard.Kind == RuinHazardKind.Sword ? Sovereign.Arsenal :
-                    hazard.Kind == RuinHazardKind.Wave ? Sovereign.Wave : Sovereign.StaffGuardian.GetComponent<EncounterSummon>().VisualAttack, tick);
-                return hazard.Kind == RuinHazardKind.Wave || strike.LastOutcome == DamageOutcome.Rejected;
+                var attack = Sovereign.StaffGuardian.GetComponent<EncounterSummon>().VisualAttack;
+                return ResolveRuinProjectile(strike, volume, attack, volume.Position(tick - 1), tick) &&
+                    strike.LastOutcome == DamageOutcome.Rejected;
             }
             if (hazard.Kind == RuinHazardKind.Pillar)
             {
@@ -257,35 +208,42 @@ namespace ContractSlayers
                 SpawnRuinGuardian(hazard.Variant, volume);
                 return false;
             }
-            if (hazard.Kind == RuinHazardKind.Fracture) return true;
             if (hazard.Kind == RuinHazardKind.Sector)
             {
                 strike.transform.SetPositionAndRotation(volume.Origin, volume.Rotation);
                 strike.ResolveRing(Sovereign.KingdomEnd, 0, 0, volume.Size.x * 2, Sovereign.SectorArc);
                 return true;
             }
-            if (hazard.Kind == RuinHazardKind.Vortex && tick == volume.StartTick) ClearRuinPull();
-            volume.Resolve(strike, hazard.Kind == RuinHazardKind.Meteor ? Sovereign.Rain : Sovereign.Vortex, tick);
+            if (hazard.Kind == RuinHazardKind.Vortex && tick == volume.StartTick)
+            {
+                strike.BeginStrike();
+                volume.Resolve(strike, Sovereign.Vortex, tick);
+            }
             return true;
         }
 
-        private void PullRuinHunters(ElementalVolume volume)
+        private void PullRuinHunters(int tick)
         {
-            float progress = Mathf.Clamp01(1 - (float)(volume.StartTick - Runner.Tick.Raw) / RuinTicks(Sovereign.Vortex.Timing.Windup));
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter) && hunter.IsStanding)
                 {
-                    var offset = Vector3.ProjectOnPlane(volume.Origin - obj.transform.position, Vector3.up);
-                    float distance = offset.magnitude;
-                    float proximity = Mathf.Clamp01((Sovereign.PullRadius - distance) / 2f);
-                    float force = Sovereign.PullSpeed * SovereignCombat.PullStrength(progress) * proximity;
-                    hunter.ApplyEncounterPull(offset.normalized * force);
+                    var pull = Vector3.zero;
+                    for (int i = SovereignCombat.CastSlots; i < RuinHazards.Length; i++)
+                    {
+                        var hazard = RuinHazards[i];
+                        if (hazard.Kind != RuinHazardKind.Vortex || tick >= hazard.Volume.StartTick) continue;
+                        float progress = Mathf.InverseLerp(hazard.WarningTick, hazard.Volume.StartTick, tick);
+                        var offset = Vector3.ProjectOnPlane(hazard.Volume.Origin - obj.transform.position, Vector3.up);
+                        float proximity = Mathf.Clamp01((Sovereign.PullRadius - offset.magnitude) / 2f);
+                        pull += offset.normalized * (Sovereign.PullSpeed * SovereignCombat.PullStrength(progress) * proximity);
+                    }
+                    hunter.ApplyEncounterPull(Vector3.ClampMagnitude(pull, Sovereign.PullSpeed));
                 }
         }
 
         private void SpawnRuinCrystal(NetworkArray<NetworkId> slots, NetworkObject prefab, ElementalVolume volume, float lifetime)
         {
-            if (prefab == null || !CryptClear(volume.Origin)) return;
+            if (prefab == null || !(prefab == Sovereign.FracturePrefab ? RuinWallIsClear(volume) : CryptClear(volume.Origin))) return;
             for (int i = 0; i < slots.Length; i++)
             {
                 if (Runner.TryFindObject(slots[i], out _)) continue;
@@ -320,18 +278,30 @@ namespace ContractSlayers
 
         private void SpawnRuinGuardian(int slot, ElementalVolume volume)
         {
-            var prefab = slot == 0 ? Sovereign.BladeGuardian : Sovereign.StaffGuardian;
+            var prefab = SovereignCombat.IsStaffGuardian(slot) ? Sovereign.StaffGuardian : Sovereign.BladeGuardian;
             if (prefab == null || Runner.TryFindObject(RuinGuardians[slot], out _)) return;
             Runner.TrySpawn(prefab, out var guardian, volume.Origin, volume.Rotation, onBeforeSpawned: (runner, obj) =>
-                obj.GetComponent<EncounterSummon>().Initialize(runner, Object, slot, Sovereign.GuardianLifetime, 2.3f + slot * .6f));
+                obj.GetComponent<EncounterSummon>().Initialize(runner, Object, slot, Sovereign.GuardianLifetime, .9f + slot * .33f));
             if (guardian != null) RuinGuardians.Set(slot, guardian.Id);
         }
 
-        internal bool QueueRuinGuardianBolt(Vector3 origin, Vector3 forward, AttackDefinition attack)
+        private bool HasRuinGuardianTurn(EncounterSummon requester)
         {
-            if (!ReserveSummonAttack(attack.Timing)) return false;
-            return StartRuinProjectile(RuinHazardKind.Bolt, origin, forward, Sovereign.BoltSpeed, attack.Range + 2,
-                Sovereign.BoltWidth, Runner.Tick.Raw + RuinTicks(attack.Timing.Windup), Runner.Tick.Raw, 0);
+            for (int i = 0; i < RuinGuardians.Length; i++)
+                if (i != requester.Ordinal && Runner.TryFindObject(RuinGuardians[i], out var actor) && actor.IsValid &&
+                    actor.GetComponent<EncounterSummon>().HasEarlierRuinGuardianTurn(requester)) return false;
+            return true;
+        }
+
+        internal bool QueueRuinGuardianBolt(EncounterSummon caster, Vector3 forward)
+        {
+            var attack = caster.VisualAttack;
+            if (!ReserveSummonAttack(attack.Timing, guardian: caster)) return false;
+            int now = Runner.Tick.Raw;
+            if (StartRuinProjectile(RuinHazardKind.Bolt, caster.transform.position, forward, Sovereign.BoltSpeed, attack.Range + 2,
+                    Sovereign.BoltWidth, now + RuinTicks(attack.Timing.Windup), now, caster.Ordinal)) return true;
+            SummonAttackWindow = TickTimer.None;
+            return false;
         }
     }
 }

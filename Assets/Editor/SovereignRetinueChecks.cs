@@ -21,12 +21,18 @@ namespace ContractSlayers.Editor
                 {
                     var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(SovereignCombatSetup.Prefabs + name + ".prefab");
                     var root = (GameObject)PrefabUtility.InstantiatePrefab(prefab, stage);
-                    var model = root.transform.GetChild(0).gameObject;
-                    Require(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromOriginalSource(model)) ==
-                        SovereignCombatSetup.Art + name + ".fbx" && model.GetComponentsInChildren<Collider>(true).Length == 0,
+                    root.TryGetComponent<EncounterObstacle>(out var obstacle);
+                    var model = obstacle != null
+                        ? (GameObject)new SerializedObject(obstacle).FindProperty("standing").objectReferenceValue
+                        : root.transform.GetChild(0).gameObject;
+                    string source = SovereignCombatSetup.Art + name + ".fbx";
+                    bool usesArt = name == "FractureCrystal"
+                        ? model.GetComponentsInChildren<MeshFilter>().All(filter => AssetDatabase.GetAssetPath(filter.sharedMesh) == source)
+                        : AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromOriginalSource(model)) == source;
+                    Require(usesArt && model.GetComponentsInChildren<Collider>(true).Length == 0,
                         "The original gameplay prefab mounts the revised FBX as art only: " + name);
                     if (root.TryGetComponent<EncounterSummon>(out var summon)) CheckGuardian(model, summon);
-                    else if (root.TryGetComponent<EncounterObstacle>(out var obstacle)) CheckObstacle(model, obstacle);
+                    else if (obstacle != null) CheckObstacle(model, obstacle);
                     Object.DestroyImmediate(root);
                 }
                 var breaks = typeof(SovereignIndicators).GetMethod("GuardianBreaks", BindingFlags.NonPublic | BindingFlags.Static);
@@ -111,7 +117,9 @@ namespace ContractSlayers.Editor
 
         private static void CheckObstacle(GameObject model, EncounterObstacle obstacle)
         {
-            var bounds = model.GetComponentInChildren<MeshRenderer>().bounds;
+            var renderers = model.GetComponentsInChildren<MeshRenderer>();
+            var bounds = renderers[0].bounds;
+            foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
             var box = obstacle.GetComponent<BoxCollider>();
             var standing = new SerializedObject(obstacle).FindProperty("standing").objectReferenceValue;
             Require(model == standing && !box.isTrigger && bounds.min.y > -.03f && bounds.min.y < .05f &&

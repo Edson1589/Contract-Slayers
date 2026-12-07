@@ -89,19 +89,13 @@ Shader "Contract Slayers/Ruin/Ground"
                         smoothstep(.29, .43, min(abs(q.x), abs(q.y)));
                     return max(brackets, Stroke(abs(q.x) + abs(q.y) - .40, .044, markAA));
                 }
-                if (pattern == Fracture)
-                {
-                    float split = q.x - q.y * .34 + abs(q.y + .12) * .74;
-                    float shard = Stroke(split, .045, markAA) * (1 - smoothstep(.65, .86, abs(q.y)));
-                    return max(shard, Stroke(abs(q.x) + abs(q.y) * .79 - .71, .024, markAA) * .52);
-                }
                 return Crest(q, markAA);
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
                 int pattern = (int)_Control.w;
-                bool box = pattern == Lane;
+                bool box = pattern == Lane || pattern == Fracture;
                 bool sector = !box && _Footprint.w > -.9999;
                 float2 halfSize = _Footprint.xy;
                 float2 p = input.local * halfSize;
@@ -151,7 +145,13 @@ Shader "Contract Slayers/Ruin/Ground"
                 float surge = Stroke(along - reach * elapsed, box ? .14 : .087, aa * 1.9) *
                     smoothstep(.02, .17, charge) * (1 - smoothstep(.9, 1, charge)) * _Rule.z * (1 - active);
                 float glyph = 0;
-                if (box && active < .5)
+                if (pattern == Fracture)
+                {
+                    float row = frac(along / 1.62) - .5;
+                    float crack = (p.x + abs(row + .11) * .84 - .23);
+                    glyph = Stroke(crack, .04, aa) * (1 - smoothstep(.37, .5, abs(row)));
+                }
+                else if (box && active < .5)
                 {
                     float x = abs(input.local.x);
                     float spacing = clamp(halfSize.x * 2.77, .92, 1.48);

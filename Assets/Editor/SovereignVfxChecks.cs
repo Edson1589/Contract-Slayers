@@ -76,7 +76,7 @@ namespace ContractSlayers.Editor
         private static void CheckGeometry(BossCombatDefinition data, GameObject prefab)
         {
             var volume = new ElementalVolume { Size = new Vector2(4.4f, 0) };
-            foreach (var kind in new[] { RuinHazardKind.Vortex, RuinHazardKind.Meteor, RuinHazardKind.Fracture })
+            foreach (var kind in new[] { RuinHazardKind.Vortex, RuinHazardKind.Meteor })
                 Require(Mathf.Approximately((float)Call("HazardRadius", null, new RuinHazard { Kind = kind, Volume = volume }), 2.2f),
                     "Ground disc matches ElementalVolume.ResolveDisc.");
             volume.Size.x = data.Sovereign.KingdomEnd.Range;
@@ -130,28 +130,64 @@ namespace ContractSlayers.Editor
                     Shape = ElementalShape.Box, Origin = start, Destination = start + rotation * Vector3.forward * 12,
                     Rotation = rotation, Size = new Vector2(.9f, .44f), StartTick = 100, EndTick = 132
                 };
-                var sword = new RuinHazard { Kind = RuinHazardKind.Sword, Volume = path };
+                var wave = new RuinHazard { Kind = RuinHazardKind.Wave, Volume = path };
                 Presentation.GetField("reduced", Internals).SetValue(view, true);
                 Presentation.GetField("delta", Internals).SetValue(view, 1f / 60f);
                 Presentation.GetField("clock", Internals).SetValue(view, 2f);
                 Presentation.GetField("tick", Internals).SetValue(view, 120);
-                Call("DrawProjectile", view, lane, sword, false, .63f, 1);
+                Call("DrawProjectile", view, lane, wave, false, .63f, 1);
                 var laneMark = Mark(lane, "Floor");
                 var warning = CheckMark(laneMark, (path.Origin + path.Destination) * .5f, rotation,
                     new Vector2(path.Size.x * .5f, (12 + path.Size.y) * .5f));
                 Require(Mathf.Approximately(warning.GetVector("_Rule").z, 0) &&
                     Vector4.Distance(warning.GetVector("_Control"), new Vector4(1, .63f, 0, 1)) < .001f,
                     "Reduced motion keeps the lane and committed progress with a static pattern.");
-                Call("DrawProjectile", view, lane, sword, true, 1f, 1);
+                Call("DrawProjectile", view, lane, wave, true, 1f, 1);
                 var before = path.Position(119);
                 var after = path.Position(120);
                 var contact = CheckMark(laneMark, (before + after) * .5f, rotation,
                     new Vector2(path.Size.x * .5f, (Vector3.Distance(before, after) + path.Size.y) * .5f));
                 Require(contact.GetVector("_Control").z == 1 && laneMark.sortingOrder > sectorMark.sortingOrder,
                     "The moving contact box is distinct from a queued warning.");
+
+                var waveLanes = (Array)Presentation.GetField("waves", Internals).GetValue(view);
+                Require(waveLanes.Length == 10, "The wave warns ten directions.");
+                wave.Volume.StartTick = 130;
+                wave.Volume.EndTick = 190;
+                wave.WarningTick = 100;
+                wave.Variant = (1 << waveLanes.Length) - 1;
+                Call("DrawWaveLanes", view, wave, false);
+                var pivot = start - rotation * Vector3.forward * 2;
+                var expectedHalfSize = new Vector2(path.Size.x * .5f, (12 + path.Size.y) * .5f);
+                for (int i = 0; i < waveLanes.Length; i++)
+                {
+                    var facing = Quaternion.Euler(0, i * 36, 0) * rotation;
+                    var center = pivot + facing * Vector3.forward * 8;
+                    CheckMark(Mark(waveLanes.GetValue(i), "Floor"), center, facing, expectedHalfSize);
+                }
+                wave.Variant &= ~(1 << 4);
+                Call("DrawWaveLanes", view, wave, false);
+                Require(!Mark(waveLanes.GetValue(4), "Floor").enabled && Mark(waveLanes.GetValue(5), "Floor").enabled,
+                    "Stopping one lane leaves the other warnings in place.");
+
+                var walls = (Array)Presentation.GetField("fractures", Internals).GetValue(view);
+                var wall = walls.GetValue(0);
+                var fracture = new RuinHazard
+                {
+                    Kind = RuinHazardKind.Fracture, Volume = new ElementalVolume
+                    {
+                        Shape = ElementalShape.Box, Size = SovereignCombat.FractureSize, Rotation = rotation
+                    }
+                };
+                Call("DrawSite", view, wall, fracture, false, .38f, 0);
+                var fractureMark = Mark(wall, "Floor");
+                var crystal = CheckMark(fractureMark, Vector3.zero, rotation, SovereignCombat.FractureSize * .5f);
+                Require(crystal.GetVector("_Control").w == 3, "A crystal line uses its own rectangular ground pattern.");
                 Call("ResetView", view);
-                Require(!collapseMark.enabled && !sectorMark.enabled && !laneMark.enabled,
+                Require(!collapseMark.enabled && !sectorMark.enabled && !laneMark.enabled && !fractureMark.enabled,
                     "Ending or restarting clears the ground marks.");
+                foreach (var waveLane in waveLanes)
+                    Require(!Mark(waveLane, "Floor").enabled, "Ending or restarting clears every wave lane.");
             }
             finally { EditorSceneManager.ClosePreviewScene(preview); }
         }
@@ -166,7 +202,7 @@ namespace ContractSlayers.Editor
         {
             var mark = renderer.transform;
             var offset = mark.position - center;
-            Require(renderer.enabled && offset.y is > 0 and < .09f &&
+            Require(renderer.enabled && offset.y is > .08f and < .13f &&
                 new Vector2(offset.x, offset.z).sqrMagnitude < .000001f && Quaternion.Angle(mark.rotation, rotation) < .05f &&
                 Vector3.Distance(mark.lossyScale, new Vector3(halfSize.x, 1, halfSize.y)) < .001f,
                 "Ground mesh matches the position and extent of the committed attack.");

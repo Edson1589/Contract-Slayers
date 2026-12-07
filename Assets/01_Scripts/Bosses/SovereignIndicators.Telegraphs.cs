@@ -8,7 +8,8 @@ namespace ContractSlayers
         private enum GroundPattern { Strike, Lane, Meteor, Fracture, Vortex, Collapse, Pulse, Finale, Echo }
 
         private static readonly int Footprint = Shader.PropertyToID("_Footprint");
-        private const float FloorLift = .055f;
+        // The throne court has decorative inlays up to .08 m above its collision floor.
+        private const float FloorLift = .115f;
         private Layer attackMark, weaponCut, secondaryCut, attackCharge;
         private int lastStrike, lastStagger;
 
@@ -84,7 +85,7 @@ namespace ContractSlayers
             {
                 bool ultimate = SovereignCombat.Ultimate(action);
                 float size = Mathf.Lerp(1.1f, ultimate ? 3.35f : 2.05f, charge);
-                Energy(attackCharge, Ground + Vector3.up * .046f, facing * Quaternion.Euler(0, clock * 18, 0),
+                Energy(attackCharge, Ground + Vector3.up * FloorLift, facing * Quaternion.Euler(0, clock * 18, 0),
                     Vector3.one * size, Garnet, Gold, (ultimate ? .58f : .29f) * (1 - (active ? swing * .7f : 0)), .72f);
                 if (!active && !ultimate)
                 {

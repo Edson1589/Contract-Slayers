@@ -479,13 +479,13 @@ MonoBehaviour:
       Parryable: 0
       Unblockable: 0
       IsArea: 1
-    Swords: 4
-    SwordInterval: 0.3
-    SwordSpeed: 15
+    SwordInterval: 0.09
+    SwordSpeed: 8.6
+    SwordFlight: 2.35
     WaveSpeed: 11
     BoltSpeed: 11
     BoltWidth: 0.65
-    RainInterval: 0.37
+    VortexHold: 7.5
     FinaleInterval: 0.95
     SectorArc: 120
     PullRadius: 7

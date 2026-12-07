@@ -11,11 +11,10 @@ namespace ContractSlayers
         [Networked, Capacity(SovereignCombat.HazardCapacity)] public NetworkArray<RuinHazard> RuinHazards => default;
         [Networked, Capacity(SovereignCombat.ObstacleCapacity)] private NetworkArray<NetworkId> RuinWalls => default;
         [Networked, Capacity(3)] private NetworkArray<NetworkId> RuinPillars => default;
-        [Networked, Capacity(2)] private NetworkArray<NetworkId> RuinGuardians => default;
+        [Networked, Capacity(SovereignCombat.GuardianCapacity)] private NetworkArray<NetworkId> RuinGuardians => default;
         [Networked] private int RoyalChainsUsed { get; set; }
         [Networked] private TickTimer RuinProtectionEnd { get; set; }
         [Networked] private TickTimer RuinVulnerability { get; set; }
-        private readonly Vector3[] ruinTargets = new Vector3[4];
 
         internal SovereignCombat Sovereign => definition.Sovereign;
         internal Vector3 SovereignArenaCenter => SpawnPosition;
@@ -38,16 +37,13 @@ namespace ContractSlayers
         private bool CanPrepareRuinMove(BossPattern move)
         {
             if (Sovereign.Cast(definition.ActionPattern(move, 0)) != null &&
-                (ruinHitboxes == null || ruinHitboxes.Length != SovereignCombat.HazardCapacity)) return false;
-            var forward = transform.forward;
+                (ruinHitboxes == null || ruinHitboxes.Length != SovereignCombat.CastSlots || terrainHitbox == null)) return false;
             return move switch
             {
-                BossPattern.RuinVortex => CanCastRuinVortex(Target.transform.position),
-                BossPattern.RuinFinale => HasRuinFinaleExits(),
-                BossPattern.RuinFracture => Sovereign.FracturePrefab != null &&
-                    RuinWallHasExit(Target.transform.position + forward * 2.25f, transform.right, forward),
-                BossPattern.RuinFractureChain => Sovereign.FracturePrefab != null &&
-                    RuinWallHasExit(transform.position + forward * 5.1f, transform.right, forward),
+                BossPattern.RuinVortex => !HasRuinVortex() && BeastArena() != null,
+                BossPattern.RuinFinale => !HasRuinVortex() && HasRuinFinaleExits(),
+                BossPattern.RuinRain => RuinCastRain.Count == 0 && BeastArena() != null,
+                BossPattern.RuinFracture or BossPattern.RuinFractureChain => CanQueueRuinFractures(),
                 BossPattern.RuinGuardians => Sovereign.BladeGuardian != null && Sovereign.StaffGuardian != null,
                 BossPattern.RuinPillars => Sovereign.PillarPrefab != null,
                 _ => true
@@ -109,6 +105,7 @@ namespace ContractSlayers
             DespawnRuinActors(RuinPillars);
             DespawnRuinActors(RuinGuardians);
             RuinProtectionEnd = RuinVulnerability = TickTimer.None;
+            RuinNextPhaseRain = RuinNextPhaseFractures = TickTimer.None;
         }
 
         private void DespawnRuinActors(NetworkArray<NetworkId> actors)
@@ -124,6 +121,9 @@ namespace ContractSlayers
         {
             CloseSovereignCore();
             for (int i = 0; i < RuinHazards.Length; i++) RuinHazards.Set(i, default);
+            RuinSwords.Clear();
+            RuinSwordWarning = 0;
+            RuinCastRain = RuinPhaseRain = RuinFractures = default;
             ClearRuinPull();
         }
 

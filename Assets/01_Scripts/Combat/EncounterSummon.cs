@@ -27,7 +27,7 @@ namespace ContractSlayers
         [Networked] private NetworkObject Target { get; set; }
         [Networked] private TickTimer Lifetime { get; set; }
         [Networked] private TickTimer Cooldown { get; set; }
-        [Networked] private int Ordinal { get; set; }
+        [Networked] internal int Ordinal { get; private set; }
         [Networked] private int CreatedTick { get; set; }
         [Networked] private int AttackTick { get; set; }
         [Networked] private NetworkBool Striking { get; set; }
@@ -149,19 +149,20 @@ namespace ContractSlayers
             bool sovereign = owner != null && owner.IsSovereign;
             bool cryptLegion = owner != null && owner.IsExecutioner && LinkedFocus == default;
             bool retreat = rangedSpacing > 0 && distance < rangedSpacing;
-            bool inRange = !retreat && distance <= attack.Range * .86f;
-            bool lineClear = inRange && !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up);
+            bool inRange = InStrikeRange(distance);
+            bool lineClear = inRange && HasClearStrike();
             if (inRange && (lineClear || !sovereign))
             {
                 if (Cooldown.ExpiredOrNotRunning(Runner) && CombatRules.InArc(transform.forward, offset, 40) &&
                     lineClear && (owner == null || (sovereign && rangedSpacing > 0 ?
-                        owner.QueueRuinGuardianBolt(transform.position, offset / distance, attack) :
-                        owner.ReserveSummonAttack(attack.Timing, cryptLegion))))
+                        owner.QueueRuinGuardianBolt(this, offset / distance) :
+                        owner.ReserveSummonAttack(attack.Timing, cryptLegion, sovereign ? this : null))))
                 {
                     Striking = true;
                     AttackTick = Runner.Tick.Raw;
                     hitbox.BeginStrike();
                 }
+                else if (sovereign) CircleRuinTarget(offset / distance);
                 return;
             }
             Vector3 forward = offset / distance * (retreat ? -1 : 1);
@@ -186,6 +187,34 @@ namespace ContractSlayers
                 if (available < stride * .25f) { detour = -side; available = ClearTravel(detour, stride); }
                 transform.position += detour * available;
             }
+        }
+
+        private bool InStrikeRange(float distance) => distance >= rangedSpacing && distance <= attack.Range * .86f;
+
+        private bool HasClearStrike() => !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up);
+
+        internal bool HasEarlierRuinGuardianTurn(EncounterSummon requester)
+        {
+            if (Health <= 0 || Striking || !Cooldown.ExpiredOrNotRunning(Runner) || !TryGetTarget(Target, out _)) return false;
+            if (!SovereignCombat.EarlierGuardianTurn(Cooldown.TargetTick.GetValueOrDefault(), Ordinal,
+                    requester.Cooldown.TargetTick.GetValueOrDefault(), requester.Ordinal)) return false;
+
+            var offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
+            return offset.sqrMagnitude > .000001f && InStrikeRange(offset.magnitude) &&
+                CombatRules.InArc(transform.forward, offset, 40) && HasClearStrike();
+        }
+
+        private void CircleRuinTarget(Vector3 toward)
+        {
+            var side = Vector3.Cross(Vector3.up, toward) * (Ordinal % 2 == 0 ? 1 : -1);
+            float stride = moveSpeed * .55f * Runner.DeltaTime;
+            float travel = ClearTravel(side, stride);
+            if (travel < stride * .25f)
+            {
+                side = -side;
+                travel = ClearTravel(side, stride);
+            }
+            transform.position += side * travel;
         }
 
         private float ClearTravel(Vector3 direction, float stride)

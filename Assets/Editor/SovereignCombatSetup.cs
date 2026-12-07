@@ -87,7 +87,7 @@ namespace ContractSlayers.Editor
                 var volumes = root.transform.Find("Ruin attack volumes") ?? Child(root.transform, "Ruin attack volumes");
                 var settings = new SerializedObject(owner);
                 var slots = settings.FindProperty("ruinHitboxes");
-                slots.arraySize = SovereignCombat.HazardCapacity;
+                slots.arraySize = SovereignCombat.CastSlots;
                 for (int i = 0; i < slots.arraySize; i++)
                 {
                     string name = "Volume " + i;
@@ -161,7 +161,32 @@ namespace ContractSlayers.Editor
             var debris = Child(root.transform, "Cleared").gameObject;
             debris.SetActive(false);
             SetReferences(obstacle, ("solid", box), ("standing", model), ("debris", debris));
+            if (name == "FractureCrystal") ConfigureFractureLine(root);
             return SaveNetwork(root);
+        }
+
+        internal static void ConfigureFractureLine(GameObject root)
+        {
+            var collider = root.GetComponent<BoxCollider>();
+            var size = SovereignCombat.FractureSize;
+            collider.size = new Vector3(size.x, collider.size.y, size.y);
+            var obstacle = root.GetComponent<EncounterObstacle>();
+            var settings = new SerializedObject(obstacle);
+            var model = (GameObject)settings.FindProperty("standing").objectReferenceValue;
+            if (model.name == "Fracture line") return;
+
+            var line = Child(root.transform, "Fracture line");
+            var authoredRotation = model.transform.localRotation;
+            for (int i = 0; i < SovereignCombat.FractureCrystals; i++)
+            {
+                var crystal = i == 0 ? model : UnityEngine.Object.Instantiate(model, line);
+                crystal.name = "Crystal " + (i + 1);
+                crystal.transform.SetParent(line, false);
+                crystal.transform.SetLocalPositionAndRotation(
+                    Vector3.forward * ((i - (SovereignCombat.FractureCrystals - 1) * .5f) * SovereignCombat.CrystalSpacing),
+                    Quaternion.Euler(0, i % 2 == 0 ? 90 : -90, 0) * authoredRotation);
+            }
+            SetReferences(obstacle, ("standing", line.gameObject));
         }
 
         private static NetworkObject MakeGuardian(string name, Scene stage, Dictionary<string, Material> palette,
@@ -179,8 +204,8 @@ namespace ContractSlayers.Editor
             var settings = new SerializedObject(summon);
             settings.FindProperty("maxHealth").floatValue = ranged ? 74 : 105;
             settings.FindProperty("incomingDamageMultiplier").floatValue = ranged ? 1 : .88f;
-            settings.FindProperty("moveSpeed").floatValue = ranged ? 2.75f : 3.15f;
-            settings.FindProperty("cooldown").floatValue = ranged ? 3 : 2.35f;
+            settings.FindProperty("moveSpeed").floatValue = ranged ? 3.2f : 3.7f;
+            settings.FindProperty("cooldown").floatValue = ranged ? 2.2f : 1.8f;
             settings.FindProperty("rangedSpacing").floatValue = ranged ? 5.2f : 0;
             var attack = settings.FindProperty("attack");
             attack.FindPropertyRelative("Range").floatValue = ranged ? 10 : 2.05f;

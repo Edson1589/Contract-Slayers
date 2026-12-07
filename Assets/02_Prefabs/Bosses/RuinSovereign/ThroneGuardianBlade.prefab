@@ -317,8 +317,8 @@ MonoBehaviour:
   _Health: 0
   _LastOutcome: 0
   maxHealth: 105
-  moveSpeed: 3.15
-  cooldown: 2.35
+  moveSpeed: 3.7
+  cooldown: 1.8
   turnSpeed: 320
   attack:
     Timing:

@@ -7,7 +7,7 @@ namespace ContractSlayers
     public sealed partial class SovereignIndicators
     {
         private const int PillarCount = 3;
-        private readonly ActorView[] actors = new ActorView[SovereignCombat.ObstacleCapacity + PillarCount + 2];
+        private readonly ActorView[] actors = new ActorView[SovereignCombat.ObstacleCapacity + PillarCount + SovereignCombat.GuardianCapacity];
         private int activePillars;
 
         private sealed class ActorView
@@ -33,7 +33,7 @@ namespace ContractSlayers
             internal bool Visible, Ending, Departed, Broken;
             internal bool IsGuardian => Kind == RuinHazardKind.Guardian;
             internal bool IsPillar => Kind == RuinHazardKind.Pillar;
-            internal bool IsStaff => IsGuardian && Slot == 1;
+            internal bool IsStaff => IsGuardian && SovereignCombat.IsStaffGuardian(Slot);
 
             internal void RestoreOriginal()
             {
@@ -132,8 +132,12 @@ namespace ContractSlayers
                 actors[i++] = BuildActor(RuinHazardKind.Fracture, j, data.FracturePrefab, Crimson);
             for (int j = 0; j < PillarCount; j++)
                 actors[i++] = BuildActor(RuinHazardKind.Pillar, j, data.PillarPrefab, Gold);
-            actors[i++] = BuildActor(RuinHazardKind.Guardian, 0, data.BladeGuardian, BladeTint);
-            actors[i] = BuildActor(RuinHazardKind.Guardian, 1, data.StaffGuardian, StaffTint);
+            for (int j = 0; j < SovereignCombat.GuardianCapacity; j++)
+            {
+                bool staff = SovereignCombat.IsStaffGuardian(j);
+                actors[i++] = BuildActor(RuinHazardKind.Guardian, j,
+                    staff ? data.StaffGuardian : data.BladeGuardian, staff ? StaffTint : BladeTint);
+            }
         }
 
         private ActorView BuildActor(RuinHazardKind kind, int slot, NetworkObject source, Color hue)
@@ -275,7 +279,7 @@ namespace ContractSlayers
             if (flare > .06f || view.Wear > .15f)
             {
                 float width = view.IsPillar ? .98f : .73f;
-                Energy(view.Cut, point + Vector3.up * .058f, rotation, Vector3.one * width, Garnet, view.Hue,
+                Energy(view.Cut, point + Vector3.up * FloorLift, rotation, Vector3.one * width, Garnet, view.Hue,
                     .73f * flare + view.Wear * .30f);
             }
         }
@@ -323,7 +327,7 @@ namespace ContractSlayers
             view.Model.Spectral(color, point.y, 2.48f, Mathf.Min(.13f + .87f * rise, .09f + .91f * fade),
                 (.75f + .18f * rise) * fade, paint, .24f);
 
-            Energy(view.Portal, point + Vector3.up * .053f, facing * Quaternion.Euler(0, clock * 33, 0),
+            Energy(view.Portal, point + Vector3.up * FloorLift, facing * Quaternion.Euler(0, clock * 33, 0),
                 Vector3.one * (view.IsStaff ? 1.30f : 1.05f), Garnet, view.Hue, (1 - rise) * .94f, 1.3f);
             var center = view.Motion.HeartPoint;
             var tip = view.Motion.WeaponPoint;
@@ -378,7 +382,7 @@ namespace ContractSlayers
             else
                 view.Model.MineralPose(view.Point, view.Rotation, new Vector3(1, .55f + fade * .45f, 1),
                     view.Hue, fade, Mathf.Max(view.Wear, .72f), fade * .55f, view.IsPillar, paint);
-            Energy(view.Portal, view.Point + Vector3.up * .053f, view.Rotation, Vector3.one * (1.12f + (1 - fade) * .24f),
+            Energy(view.Portal, view.Point + Vector3.up * FloorLift, view.Rotation, Vector3.one * (1.12f + (1 - fade) * .24f),
                 Garnet, view.Hue, fade * .54f);
             view.Aura.Hide();
             view.Cut.Hide();

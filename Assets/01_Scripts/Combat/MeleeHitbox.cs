@@ -17,6 +17,7 @@ namespace ContractSlayers
         private readonly RaycastHit[] areaSightHits = new RaycastHit[32];
         public CombatTeam Team => team;
         public Vector3 Origin => transform.position + Vector3.up;
+        internal bool HasContact => HitCount > 0;
 
         public void BeginStrike()
         {
