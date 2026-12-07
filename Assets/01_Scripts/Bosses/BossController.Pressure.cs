@@ -1,3 +1,4 @@
+using System;
 using Fusion;
 
 namespace ContractSlayers
@@ -56,15 +57,25 @@ namespace ContractSlayers
             }
             if (IsExecutioner)
             {
+                int hazardPressure = CryptEchoesRemaining > 0 ? 1 : 0;
+                if (CryptEchoesRemaining > 0) threats |= BossThreat.Area;
                 for (int i = 0; i < CryptHazards.Length; i++)
                 {
                     var hazard = CryptHazards[i];
                     if (hazard.Kind == CryptHazardKind.None || tick >= hazard.EndTick) continue;
-                    threats |= hazard.Kind == CryptHazardKind.Hands ? BossThreat.Control :
-                        hazard.Kind is CryptHazardKind.Soul or CryptHazardKind.Wave ? BossThreat.Projectile : BossThreat.Area;
+                    threats |= hazard.Kind is CryptHazardKind.Soul or CryptHazardKind.Wave ? BossThreat.Projectile : BossThreat.Area;
+                    hazardPressure++;
+                }
+                // Keep the original pressure ceiling for larger Crypt waves and legions.
+                pressure += Math.Min(hazardPressure, 3);
+                if (CryptHandCount > 0 && tick < CryptHandsActiveEnd(Runner.DeltaTime))
+                {
+                    if (!CryptHandsArePhaseHazards) threats |= BossThreat.Control;
                     pressure++;
                 }
-                AddActors(CryptSummons, BossThreat.Summon, ref threats, ref pressure);
+                int summonPressure = 0;
+                AddActors(CryptSummons, BossThreat.Summon, ref threats, ref summonPressure);
+                pressure += Math.Min(summonPressure, 3);
                 if (CryptFocusId != default) { threats |= BossThreat.Summon; pressure++; }
             }
             if (IsSovereign)
@@ -112,9 +123,12 @@ namespace ContractSlayers
             }
         }
 
-        internal bool ReserveSummonAttack(ActionTiming timing)
+        internal bool ReserveSummonAttack(ActionTiming timing, bool cryptLegion = false)
         {
             if (AttacksSuspended || InSequence && !InFinalRecovery) return false;
+            // Give the Executioner a decision between turns in a full legion.
+            if (cryptLegion && SummonAttackWindow.TargetTick is int end &&
+                Runner.Tick.Raw < end + CombatRules.Ticks(Aggression.DecisionInterval, Runner.DeltaTime)) return false;
 
             var threats = ReadThreats(out int pressure);
             if ((threats & ~(BossThreat.Summon | BossThreat.Obstacle)) != 0) return false;

@@ -6,9 +6,11 @@ namespace ContractSlayers
 {
     public sealed partial class CryptMarkers
     {
-        private const float StepDissolve = .42f;
-        private const float StepReturn = .42f;
+        private const float StepDissolve = .24f;
+        private const float StepReturn = .23f;
         private readonly HazardView[] hazards = new HazardView[CryptCombat.HazardCapacity];
+        private readonly Layer[] laneWarnings = new Layer[CryptCombat.LaneCount];
+        private HandView[] handViews;
         private readonly Layer[] strips = new Layer[2];
         private readonly Layer[] stripWarnings = new Layer[2];
         private Layer attackWarning, specialWarning;
@@ -26,15 +28,24 @@ namespace ContractSlayers
 
         private sealed class HazardView
         {
-            internal GameObject Echo, Soul, Hand;
-            internal BodyLook EchoLook, HandLook;
+            internal GameObject Echo, Soul;
+            internal BodyLook EchoLook;
             internal Transform EchoRig;
-            internal CryptPropVisual SoulPose, HandPose;
+            internal CryptPropVisual SoulPose;
             internal TrailRenderer Trail;
-            internal Layer Ground, Body, Eyes, Warning;
-            internal int StartStamp, ReleaseStamp, ExitStamp, Release;
+            internal Layer Body, Eyes, Warning;
+            internal int StartStamp, ReleaseStamp, ExitStamp, Release, End;
             internal CryptHazardKind Kind;
-            internal Vector3 Position, Direction;
+            internal Vector3 Position, Direction, WaveHead;
+        }
+
+        private sealed class HandView
+        {
+            internal GameObject Model;
+            internal BodyLook Look;
+            internal CryptPropVisual Pose;
+            internal Layer Ground, Body, Warning;
+            internal int Frame, ReleaseStamp;
         }
 
         private void WarmAttacks()
@@ -43,6 +54,9 @@ namespace ContractSlayers
             echoRecovery = MonolithVisuals.EventTime(rig.echoSwipe, CryptAnimations.RecoveryEvent, .70f);
             attackWarning = NewLayer("Crypt attack warning", rig.warning);
             specialWarning = NewLayer("Crypt secondary warning", rig.warning);
+            for (int i = 0; i < laneWarnings.Length; i++) laneWarnings[i] = NewLayer("Crypt lane warning", rig.warning);
+            float handWindow = boss.Crypt.HandWarning + boss.Crypt.Hands.Timing.Active + CryptCombat.HandTail;
+            handViews = new HandView[Mathf.Min(CryptCombat.HandCapacity, Mathf.CeilToInt(handWindow / CryptCombat.CastHandInterval) + 3)];
             for (int i = 0; i < strips.Length; i++)
             {
                 strips[i] = NewLayer("Execution fissures");
@@ -54,18 +68,12 @@ namespace ContractSlayers
             recovery = NewLayer("Recovering energy");
             for (int i = 0; i < hazards.Length; i++)
             {
-                var clone = Make(echo, "Spectral echo");
-                var hand = Make(hands[i], "Grasping hands");
                 var skull = Make(soul, "Condemned soul");
                 hazards[i] = new HazardView
                 {
-                    Echo = clone, EchoRig = clone.transform.GetChild(0),
-                    EchoLook = new BodyLook(clone.GetComponentsInChildren<Renderer>(true), rig.apparition),
-                    Soul = skull, Hand = hand,
+                    Soul = skull,
                     SoulPose = skull.GetComponentInChildren<CryptPropVisual>(true),
-                    HandPose = hand.GetComponentInChildren<CryptPropVisual>(true),
-                    HandLook = new BodyLook(hand.GetComponentsInChildren<Renderer>(true), rig.apparition),
-                    Ground = NewLayer("Crypt hazard ground"), Body = NewLayer("Crypt hazard energy"),
+                    Body = NewLayer("Crypt hazard energy"),
                     Eyes = NewLayer("Soul eye glow"),
                     Warning = NewLayer("Crypt hazard warning", rig.warning), Trail = NewTrail("Soul wake")
                 };
@@ -76,11 +84,13 @@ namespace ContractSlayers
         {
             releaseStamp = feintStamp = chargeBeat = staggerStamp = weakenStamp = departureStamp = arrivalStamp = 0;
             foreach (var view in hazards) view.StartStamp = view.ReleaseStamp = view.ExitStamp = 0;
+            foreach (var view in handViews) if (view != null) view.ReleaseStamp = 0;
         }
 
         private void ClearAttacks()
         {
             ClearHazards();
+            ClearHands();
             returnedAt = float.NegativeInfinity;
         }
 
@@ -97,12 +107,10 @@ namespace ContractSlayers
         private static void HideHazard(HazardView view)
         {
             view.Warning.Renderer.enabled = false;
-            view.Echo.SetActive(false);
+            view.Echo?.SetActive(false);
             view.Soul.SetActive(false);
-            view.Hand.SetActive(false);
             view.Trail.emitting = false;
-            view.EchoLook.Restore();
-            view.HandLook.Restore();
+            view.EchoLook?.Restore();
         }
 
         private LineRenderer NewTether()
@@ -123,7 +131,8 @@ namespace ContractSlayers
             DrawStep();
             DrawStrips();
             DrawStrike(state);
-            if (state == BossState.PhaseTransition) { ClearHazards(); return; }
+            if (state == BossState.PhaseTransition) { ClearHazards(); ClearHands(); return; }
+            DrawHandBatch();
             if (!boss.HasStateAuthority && boss.TryGetSnapshotsBuffers(out var from, out var to, out float alpha))
             {
                 hazardReader ??= boss.GetArrayReader<CryptHazard>(nameof(BossController.CryptHazards));
@@ -138,8 +147,7 @@ namespace ContractSlayers
         internal static CryptHazard InterpolateHazard(CryptHazard past, CryptHazard next, float alpha)
         {
             if (alpha >= 1) return next;
-            if (past.Kind == next.Kind && past.ReleaseTick == next.ReleaseTick &&
-                past.Kind is CryptHazardKind.Soul or CryptHazardKind.Wave)
+            if (past.Kind == CryptHazardKind.Soul && next.Kind == past.Kind && past.ReleaseTick == next.ReleaseTick)
             {
                 past.Position = Vector3.Lerp(past.Position, next.Position, alpha);
                 past.Direction = Vector3.Slerp(past.Direction, next.Direction, alpha);
@@ -156,6 +164,7 @@ namespace ContractSlayers
                 {
                     Portal(Ground, 1.35f, 1.05f, Violet);
                     Mist(Ground + Vector3.up * .65f, 9, .66f, 1.15f);
+                    Mist(boss.CryptDestination + Vector3.up * .32f, 8, .57f, .55f);
                     Spirits(Ground + Vector3.up * 1.25f, 14, .85f, 2.4f, Lilac);
                     ClearTrail(blade);
                     ClearTrail(heel);
@@ -205,27 +214,24 @@ namespace ContractSlayers
             if ((winding || striking) && melee && !feint)
             {
                 var color = striking ? Danger : attack.Parryable ? Arrival : Color.Lerp(Danger, Ivory, .24f);
-                var sigil = sentence ? Sigil.Sentence : heavy ? Sigil.Descent :
-                    action == BossPattern.Thrust ? Sigil.Thrust : Sigil.Crescent;
-                Sector(attackWarning, Ground, transform.forward, attack.Range, attack.Arc, sigil, color, windup, striking);
+                if (sentence) DrawLaneWarnings(0, CryptCombat.SentenceWidth * .5f, Sigil.Sentence, color, windup, striking);
+                else
+                {
+                    var sigil = heavy ? Sigil.Descent : action == BossPattern.Thrust ? Sigil.Thrust : Sigil.Crescent;
+                    Sector(attackWarning, Ground, transform.forward, attack.Range, attack.Arc, sigil, color, windup, striking);
+                }
             }
             if (winding && !boss.CryptVanished)
             {
                 if (pattern is BossPattern.CryptCircle or BossPattern.CryptLegion)
                 {
-                    float radius = pattern == BossPattern.CryptCircle ? boss.Crypt.CircleRadius : 2.25f;
+                    float radius = pattern == BossPattern.CryptCircle ? boss.Crypt.CircleRadius : 3.2f;
                     Vector3 destination = boss.CryptDestination;
                     var size = new Vector3(radius, 1, radius);
                     Paint(groundCharge, rig.seal, destination + Vector3.up * .061f, Quaternion.Euler(0, -clock * 32, 0),
                         size, Surface.Seal, Lilac, .45f + .45f * windup);
                     if (pattern == BossPattern.CryptCircle)
                         Sector(specialWarning, destination, Vector3.forward, radius, 360, Sigil.Ritual, Lilac, windup, false);
-                }
-                else if (pattern == BossPattern.CryptWave)
-                {
-                    float halfLength = boss.Crypt.WaveSpeed * boss.Crypt.WaveLifetime * .5f;
-                    Rectangle(specialWarning, Ground + transform.forward * (attack.Range + halfLength), Facing,
-                        new Vector2(boss.Crypt.Wave.Range, halfLength), Sigil.Wave, Danger, windup, false);
                 }
                 if (melee) DrawCharge(action, windup, sentence, feint);
                 else if (boss.CryptCasting)
@@ -234,9 +240,20 @@ namespace ContractSlayers
             }
 
             int release = boss.StartedTick + Ticks(attack.Timing.Windup);
+            float impactAge = Age(release);
+            if (pattern == BossPattern.CryptWave && boss.InSequence && impactAge < CryptCombat.WaveLaunchDelay)
+                DrawLaneWarnings(attack.Range, boss.Crypt.Wave.Range, Sigil.Wave, Danger, windup, false);
             if ((striking || state == BossState.Recovery) &&
-                AcceptCue(release, Age(release), .28f, ref releaseStamp))
+                AcceptCue(release, impactAge, .28f, ref releaseStamp))
                 PlayStrike(pattern, action, attack);
+
+            if (striking || state == BossState.Recovery)
+            {
+                if (sentence) DrawSentenceGround(impactAge);
+                else if (heavy)
+                    DrawFissureGrowth(Ground + transform.forward * Mathf.Max(.8f, attack.Range * .72f), Facing, 1.05f,
+                        impactAge, .86f, release);
+            }
 
             if (state == BossState.Recovery && melee && (heavy || action == BossPattern.Sweep))
             {
@@ -264,6 +281,18 @@ namespace ContractSlayers
             bool trails = melee && striking;
             DriveTrail(blade, trails, axeEdge.position, Lilac, sentence ? .40f : .25f);
             DriveTrail(heel, trails && !UiFeedback.ReducedMotion, axeHeel.position, Violet * 2.1f, .13f);
+        }
+
+        private void DrawLaneWarnings(float start, float halfWidth, Sigil sigil, Color color, float progress, bool active)
+        {
+            for (int i = 0; i < laneWarnings.Length; i++)
+            {
+                float halfLength = (boss.CryptLaneLength(i) - start) * .5f;
+                if (halfLength <= .05f || sigil == Sigil.Wave && halfLength <= halfWidth) continue;
+                var rotation = CryptCombat.LaneRotation(Facing, i);
+                Rectangle(laneWarnings[i], Ground + rotation * Vector3.forward * (start + halfLength), rotation,
+                    new Vector2(halfWidth, halfLength), sigil, color, progress, active);
+            }
         }
 
         private void DrawCharge(BossPattern action, float weight, bool sentence, bool feint)
@@ -305,7 +334,7 @@ namespace ContractSlayers
                 Spirits(castingPalm.position, 5, .42f, 1.15f, Soul);
                 if (pattern is BossPattern.CryptLegion or BossPattern.CryptCircle)
                 {
-                    Portal(boss.CryptDestination, pattern == BossPattern.CryptCircle ? 2.75f : 2.25f, .94f, Lilac);
+                    Portal(boss.CryptDestination, pattern == BossPattern.CryptCircle ? 2.75f : 3.2f, .94f, Lilac);
                     Spirits(boss.CryptDestination + Vector3.up * .32f, 12, 1.25f, 1.5f, Soul);
                 }
                 return;
@@ -316,10 +345,19 @@ namespace ContractSlayers
             Sparks(axeEdge.position, Lilac, sentence ? 12 : 6, sentence ? 3.3f : 1.9f, front);
             if (sentence)
             {
-                Slash(Ground, Facing, attack.Range * 1.12f, 1.1f, Lilac, .72f);
-                Slash(Ground + front * .3f, Facing, attack.Range * .91f, .55f, Soul, .40f);
-                Portal(Ground, attack.Range * 1.05f, 1.12f, Lilac);
-                GroundImpact(Ground + front * (attack.Range * .64f), 1.91f, 22, true);
+                for (int i = 0; i < laneWarnings.Length; i++)
+                {
+                    float range = boss.CryptLaneLength(i);
+                    if (range <= .05f) continue;
+                    var size = new Vector3(CryptCombat.SentenceWidth, .65f, range);
+                    var rotation = CryptCombat.LaneRotation(Facing, i);
+                    var outward = rotation * Vector3.forward;
+                    var center = Ground + outward * (range * .5f);
+                    AddBurst(rig.lance, center + Vector3.up * .26f, rotation, size * .62f, size,
+                        Surface.Ribbon, Lilac, .95f, .46f);
+                    GroundImpact(center + outward * (range * .28f), CryptCombat.SentenceWidth * .5f, 4, false);
+                }
+                Portal(Ground, 1.3f, .78f, Lilac);
                 Spirits(axe.position, 17, .65f, 2.1f, Soul);
                 return;
             }
@@ -366,11 +404,13 @@ namespace ContractSlayers
         private void DrawStrips()
         {
             if (!boss.AshPresent) return;
-            var halfSize = boss.Definition.AshSize * .5f;
             bool active = boss.AshVisuallyActive;
             float progress = Mathf.Clamp01(Age(boss.AshStartedTick) / Mathf.Max(.05f, boss.AshWarningSeconds));
+            float activeAge = Age(boss.AshStartedTick + Ticks(boss.AshWarningSeconds));
             for (int i = 0; i < stripWarnings.Length; i++)
             {
+                var halfSize = boss.AshStripSize(i) * .5f;
+                if (halfSize.y <= .025f) continue;
                 Vector3 center = boss.AshStripCenter(i);
                 var rotation = boss.AshRotation;
                 Rectangle(stripWarnings[i], center, rotation, halfSize, Sigil.Descent,
@@ -378,6 +418,7 @@ namespace ContractSlayers
                 Paint(strips[i], rig.fracture, center + Vector3.up * .071f, rotation,
                     new Vector3(halfSize.x * .96f, 1, halfSize.y * .96f), Surface.Fissure, active ? Lilac : Danger,
                     active ? .96f : .56f, active ? .02f : .23f);
+                DrawFissureLine(center, rotation, halfSize, activeAge, boss.Definition.AshDuration, boss.AshStartedTick + i * 79);
             }
         }
 
@@ -397,14 +438,15 @@ namespace ContractSlayers
             }
             view.Position = hazard.Position;
             view.Direction = hazard.Direction;
+            view.End = hazard.EndTick;
             float age = Age(hazard.ReleaseTick);
             var rotation = Quaternion.LookRotation(hazard.Direction);
             bool release = AcceptCue(hazard.ReleaseTick, age, .34f, ref view.ReleaseStamp);
             switch (hazard.Kind)
             {
-                case CryptHazardKind.Echo: DrawEcho(view, rotation, age, release); break;
+                case CryptHazardKind.Echo:
+                case CryptHazardKind.ReplayEcho: DrawEcho(view, rotation, age, release); break;
                 case CryptHazardKind.Soul: DrawSoul(view, rotation, age, release); break;
-                case CryptHazardKind.Hands: DrawHands(view, rotation, age, release); break;
                 case CryptHazardKind.Wave: DrawWave(view, rotation, age, release); break;
             }
         }
@@ -412,13 +454,21 @@ namespace ContractSlayers
         private void DrawEcho(HazardView view, Quaternion rotation, float age, bool release)
         {
             Vector3 ground = view.Position;
-            float warn = boss.Crypt.EchoWarning;
+            bool replay = view.Kind == CryptHazardKind.ReplayEcho;
+            float warn = replay ? CryptCombat.ReplayEchoWarning : boss.Crypt.EchoWarning;
             float active = boss.Crypt.Echo.Timing.Active;
             float tail = boss.Crypt.Echo.Timing.Recovery;
-            float appear = Mathf.InverseLerp(-warn - .5f, -warn + .18f, age);
+            float emergenceAge = age + warn + (replay ? .5f : 0);
+            float appear = Mathf.InverseLerp(0, replay ? .68f : .12f, emergenceAge);
             float dissolve = 1 - Mathf.InverseLerp(active * .9f, active + tail, age);
             if (appear > 0)
             {
+                if (view.Echo == null)
+                {
+                    view.Echo = Make(echo, "Spectral echo");
+                    view.EchoRig = view.Echo.transform.GetChild(0);
+                    view.EchoLook = new BodyLook(view.Echo.GetComponentsInChildren<Renderer>(true), rig.apparition);
+                }
                 SetModel(view.Echo, ground, rotation);
                 if (age < -warn)
                     rig.echoIdle.SampleAnimation(view.EchoRig.gameObject, Mathf.Repeat(clock * .42f, rig.echoIdle.length));
@@ -430,7 +480,7 @@ namespace ContractSlayers
                     rig.echoSwipe.SampleAnimation(view.EchoRig.gameObject, pose * rig.echoSwipe.length);
                 }
                 Dissolve(view.EchoLook, ground.y, 2.9f, .66f, appear * dissolve, Soul, true);
-                if (AcceptCue(view.Release, age + warn + .5f, .52f, ref view.StartStamp))
+                if (AcceptCue(view.Release, emergenceAge, replay ? .52f : .22f, ref view.StartStamp))
                 {
                     Portal(ground, 1.29f, .84f, Soul);
                     Spirits(ground + Vector3.up * .48f, 7, .66f, 1.65f, Soul);
@@ -472,47 +522,98 @@ namespace ContractSlayers
             }
         }
 
-        private void DrawHands(HazardView view, Quaternion rotation, float age, bool release)
+        private void DrawHandBatch()
+        {
+            int warning = Ticks(boss.Crypt.HandWarning);
+            int visible = Ticks(boss.Crypt.Hands.Timing.Active) + Ticks(CryptCombat.HandTail);
+            for (int i = 0; i < boss.CryptHandCount; i++)
+            {
+                int releaseTick = boss.CryptHandRelease(i);
+                if (tick < releaseTick - warning) break;
+                if (tick >= releaseTick + visible) continue;
+                int slot = i % handViews.Length;
+                var view = handViews[slot] ??= NewHandView(slot);
+                view.Frame = frame;
+                float age = Age(releaseTick);
+                var rotation = Quaternion.Euler(0, i * 137.5f, 0);
+                DrawHands(view, boss.CryptHandCenter(i), rotation, age, AcceptCue(releaseTick, age, .22f, ref view.ReleaseStamp));
+            }
+            foreach (var view in handViews)
+                if (view != null && view.Frame != frame) HideHand(view);
+        }
+
+        private HandView NewHandView(int slot)
+        {
+            var model = Make(hands[slot % hands.Length], "Grasping hand");
+            model.transform.localScale *= CryptCombat.HandScale;
+            return new HandView
+            {
+                Model = model, Pose = model.GetComponentInChildren<CryptPropVisual>(true),
+                Look = new BodyLook(model.GetComponentsInChildren<Renderer>(true), rig.apparition),
+                Ground = NewLayer("Crypt hand ground"), Body = NewLayer("Crypt hand energy"),
+                Warning = NewLayer("Crypt hand warning", rig.warning)
+            };
+        }
+
+        private static void HideHand(HandView view)
+        {
+            if (!view.Model.activeSelf) return;
+            view.Model.SetActive(false);
+            view.Look.Restore();
+        }
+
+        private void ClearHands()
+        {
+            foreach (var view in handViews) if (view != null) HideHand(view);
+        }
+
+        private void DrawHands(HandView view, Vector3 point, Quaternion rotation, float age, bool release)
         {
             float radius = boss.Crypt.HandRadius;
-            var point = view.Position;
             float rise = Mathf.InverseLerp(0, .14f, age);
             float active = boss.Crypt.Hands.Timing.Active;
-            float end = 1 - Mathf.InverseLerp(active, active + .4f, age);
+            float end = 1 - Mathf.InverseLerp(active, active + CryptCombat.HandTail, age);
             if (age < active)
-                Sector(view.Warning, point, view.Direction, radius, 360, Sigil.Hands,
+                Sector(view.Warning, point, rotation * Vector3.forward, radius, 360, Sigil.Hands,
                     age < 0 ? Color.Lerp(Danger, Ivory, .29f) : Danger,
-                    Mathf.InverseLerp(-boss.Crypt.Hands.Timing.Windup, 0, age), age >= 0);
+                    Mathf.InverseLerp(-boss.Crypt.HandWarning, 0, age), age >= 0);
             Paint(view.Ground, rig.fracture, point + Vector3.up * .077f, rotation, new Vector3(radius, 1, radius),
                 Surface.Fissure, age < 0 ? Violet * 1.4f : Lilac, (.56f + rise * .40f) * end, .24f * (1 - rise));
             if (age >= 0)
             {
                 float sway = Mathf.Sin(age * 14) * 4 * end;
-                SetModel(view.Hand, point - Vector3.up * (.52f - .31f * rise + .18f * (1 - end)),
+                SetModel(view.Model, point - Vector3.up * ((.52f - .31f * rise + .18f * (1 - end)) * CryptCombat.HandScale),
                     rotation * Quaternion.Euler(sway, 0, -sway * .53f));
                 float pose = HandPose(age, active);
-                view.HandPose?.Pose(pose);
-                Dissolve(view.HandLook, point.y - .31f, 1.46f, .88f * end, (.48f + .52f * rise) * end,
+                view.Pose?.Pose(pose);
+                Dissolve(view.Look, point.y - .31f * CryptCombat.HandScale, 1.46f * CryptCombat.HandScale, .88f * end,
+                    (.48f + .52f * rise) * end,
                     Color.Lerp(Ivory, Lilac, .48f));
                 Paint(view.Body, rig.veil, point, rotation, new Vector3(radius * .65f, 1.34f, radius * .65f),
                     Surface.Veil, Lilac, end * .66f);
+                DrawFissureGrowth(point + rotation * Vector3.right * (radius * .48f), rotation, .55f, age,
+                    active + CryptCombat.HandTail, view.ReleaseStamp);
             }
-            if (release) GroundImpact(point, radius * .92f, 11, false);
+            else HideHand(view);
+            if (release) GroundImpact(point, radius * .92f, 4, false);
         }
 
         internal static float HandPose(float age, float active) => age < active
             ? Mathf.Lerp(0, .38f, Mathf.InverseLerp(0, active, age))
-            : Mathf.Lerp(.38f, 1, Mathf.InverseLerp(active, active + .4f, age));
+            : Mathf.Lerp(.38f, 1, Mathf.InverseLerp(active, active + CryptCombat.HandTail, age));
 
         private void DrawWave(HazardView view, Quaternion rotation, float age, bool release)
         {
             float radius = boss.Crypt.Wave.Range;
-            Sector(view.Warning, view.Position, view.Direction, radius, 360, Sigil.Wave,
-                age < 0 ? Arrival : Danger, Mathf.InverseLerp(-.35f, 0, age), age >= 0);
-            float opacity = age < 0 ? .48f : .93f * (1 - Mathf.InverseLerp(.72f, boss.Crypt.WaveLifetime, age));
-            Paint(view.Body, rig.crescent, view.Position - view.Direction * radius * .44f + Vector3.up * .50f,
+            var head = view.WaveHead = boss.Crypt.WavePosition(view.Position, view.Direction, age);
+            Sector(view.Warning, head, view.Direction, radius, 360, Sigil.Wave,
+                age < 0 ? Arrival : Danger, Mathf.InverseLerp(-CryptCombat.WaveLaunchDelay, 0, age), age >= 0);
+            float life = (view.End - view.Release) * delta;
+            float opacity = age < 0 ? .48f : Mathf.Lerp(.93f, .25f, Mathf.InverseLerp(life * .76f, life, age));
+            Paint(view.Body, rig.crescent, head - view.Direction * radius * .44f + Vector3.up * .50f,
                 rotation, new Vector3(radius * 1.34f, 2.4f, radius * 1.29f), Surface.Ribbon, Lilac, opacity);
-            if (release) Sparks(view.Position + Vector3.up * .53f, Soul, 8, 2.2f, view.Direction * 2.2f);
+            DrawWaveWake(view, rotation, age);
+            if (release) Sparks(head + Vector3.up * .53f, Soul, 8, 2.2f, view.Direction * 2.2f);
         }
 
         private void EndHazard(HazardView view)
@@ -529,10 +630,10 @@ namespace ContractSlayers
                         Vector3.one * .39f, Vector3.one * .92f, Surface.Veil, Soul, .91f, .36f);
                     Mist(point, 3, .35f, .56f);
                 }
-                else if (view.Kind == CryptHazardKind.Echo)
+                else if (view.Kind is CryptHazardKind.Echo or CryptHazardKind.ReplayEcho)
                     Spirits(view.Position + Vector3.up * .78f, 10, .55f, 1.55f, Soul);
                 else if (view.Kind == CryptHazardKind.Wave)
-                    Sparks(view.Position + Vector3.up * .46f, Lilac, 8, 1.9f, view.Direction * 1.4f);
+                    Sparks(view.WaveHead + Vector3.up * .46f, Lilac, 8, 1.9f, view.Direction * 1.4f);
             }
             HideHazard(view);
             view.Kind = CryptHazardKind.None;

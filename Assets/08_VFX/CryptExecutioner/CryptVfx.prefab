@@ -9992,6 +9992,8 @@ MonoBehaviour:
   apparition: {fileID: 2100000, guid: 20430005184309441a9fadd720db4a6f, type: 2}
   warning: {fileID: 2100000, guid: 53756229f0cae4f4e93a3378e6c29428, type: 2}
   ribbon: {fileID: 2100000, guid: 107e7577b79bf93408d3b80c32d83f08, type: 2}
+  boneSurface: {fileID: 2100000, guid: 80efcfa4ee8c5194fa74881bbab0737c, type: 2}
+  crystalSurface: {fileID: 2100000, guid: 3f06b3e239d4aef4689072035dfbf495, type: 2}
   smoke: {fileID: 5880251977023086136}
   souls: {fileID: 6636076109413949841}
   sparks: {fileID: 1359188821611020705}

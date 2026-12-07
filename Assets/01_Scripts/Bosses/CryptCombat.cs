@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public enum CryptHazardKind { None, Echo, Soul, Wave, Hands }
+    public enum CryptHazardKind { None, Echo, Soul, Wave, ReplayEcho }
 
     public struct CryptHazard : INetworkStruct
     {
@@ -18,15 +18,25 @@ namespace ContractSlayers
     [System.Serializable]
     public sealed class CryptCombat
     {
-        public const int HazardCapacity = 3;
-        public const int SummonCapacity = 3;
+        public const int MinLegion = 4, SummonCapacity = 6;
+        public const int MinSteps = 3, MaxSteps = 4;
+        public const int MinEchoes = 5, MaxEchoes = 6;
+        public const int MinSouls = 10, HazardCapacity = 15;
+        public const int MinHands = 50, HandCapacity = 65;
+        public const int HandsDamageSlot = HazardCapacity, SentenceDamageSlot = HazardCapacity + 1, DamageSlotCount = HazardCapacity + 2;
+        public const float StepLinkRecovery = .24f, ReplayEchoWarning = 1.1f;
+        public const float CastHandInterval = .06f, PhaseHandInterval = .1f, HandTail = .4f, HandScale = 1.28f;
+        public const int LaneCount = 5;
+        public const float LongLaneReach = 25f, SentenceWidth = 1.3f;
+        public const float WaveLaunchDelay = .35f;
+        private static readonly float[] LaneAngles = { 0, -45, 45, -135, 135 };
 
         [Min(.1f)] public float LandingDistance = 2.75f;
-        [Min(.1f)] public float ArrivalWarning = 1.15f;
-        [Min(.1f)] public float EchoWarning = 1.1f;
-        [Min(.5f)] public float EchoSpacing = 1.1f;
-        [Min(.1f)] public float SoulSpacing = .95f;
-        [Min(.1f)] public float SoulSpeed = 3.45f;
+        [Min(.1f)] public float ArrivalWarning = .4f;
+        [Min(.1f)] public float EchoWarning = .43f;
+        [Min(.1f)] public float EchoSpacing = .45f;
+        [Min(.1f)] public float SoulSpacing = .2f;
+        [Min(.1f)] public float SoulSpeed = 4;
         [Min(0)] public float SoulTurnSpeed = 82;
         [Min(.1f)] public float SoulLifetime = 3.1f;
         [Min(.1f)] public float WaveSpeed = 9;
@@ -38,7 +48,8 @@ namespace ContractSlayers
         [Header("Circle and legion")]
         public NetworkObject[] Skeletons = new NetworkObject[2];
         public NetworkObject Focus;
-        [Range(2, SummonCapacity)] public int MaxSummons = SummonCapacity;
+        [Range(MinLegion, SummonCapacity)] public int MaxSummons = SummonCapacity;
+        [Min(1)] public float LegionSpeed = 1.2f;
         [Min(.1f)] public float SummonLifetime = 15;
         [Min(.1f)] public float CircleLifetime = 19;
         [Min(1)] public float CircleHoldout = 2.5f;
@@ -55,15 +66,15 @@ namespace ContractSlayers
         public AttackDefinition Cast = Move(0, 0, 360, 1.05f, .12f, 1.3f);
         public AttackDefinition StepThrust = LowThrust();
         public AttackDefinition Feint = Move(37, 4.25f, 46, 2.25f, .22f, 2.05f, unblockable: true);
-        public AttackDefinition Echo = Move(19, 3.55f, 80, 1.1f, .19f, .35f);
+        public AttackDefinition Echo = Move(19, 3.55f, 80, .43f, .19f, .35f);
         public AttackDefinition Soul = Move(13, .52f, 360, 1.15f, .12f, 1.35f, area: true);
         public AttackDefinition Wave = Move(15, 1.25f, 360, .7f, .12f, 1.1f, area: true);
         public AttackDefinition Hands = Move(12, 1.45f, 360, 1.3f, .2f, 1.4f, area: true, unblockable: true);
-        public AttackDefinition Sentence = Move(46, 4.35f, 110, 2.65f, .21f, 2.5f, unblockable: true);
+        public AttackDefinition Sentence = Move(46, LongLaneReach, 360, 1.9f, .21f, 2.5f, unblockable: true);
 
         private static AttackDefinition LowThrust()
         {
-            var move = Move(26, 4.2f, 30, 2.1f, .18f, 1.35f);
+            var move = Move(26, 4.2f, 30, .74f, .18f, 1.35f);
             move.Parryable = true;
             move.BlockCost = 28;
             return move;
@@ -90,9 +101,55 @@ namespace ContractSlayers
         public static bool DescendingChain(BossPattern pattern) =>
             pattern is BossPattern.Execution or BossPattern.CryptFeint or BossPattern.CryptReplay;
 
-        public float StepReappearTime => Mathf.Min(ArrivalWarning, Mathf.Max(.1f, StepThrust.Timing.Windup - .65f));
+        public float StepReappearTime => Mathf.Min(ArrivalWarning, Mathf.Max(.1f, StepThrust.Timing.Windup - .28f));
 
-        public float EchoInterval => Mathf.Max(EchoSpacing, Echo.Timing.Active + .7f);
+        public float EchoInterval => Mathf.Max(EchoSpacing, Echo.Timing.Active + .22f);
+        public float HandWarning => Mathf.Max(Cast.Timing.Windup, Hands.Timing.Windup);
+
+        public static int BatchCount(float roll, int min, int max) => Mathf.Min(max, min + (int)(roll * (max - min + 1)));
+
+        public static int HandReleaseTick(int first, int index, int interval) => first + index * interval;
+
+        public static Quaternion LaneRotation(Quaternion facing, int index) => facing * Quaternion.Euler(0, LaneAngles[index], 0);
+
+        public float WaveReach(int lane, float meleeReach) => lane == 0 ? LongLaneReach : meleeReach + 2 * Wave.Range + WaveSpeed * WaveLifetime;
+
+        public float WaveStart(float meleeReach) => meleeReach + Wave.Range;
+
+        public Vector3 WavePosition(Vector3 origin, Vector3 direction, float age) => origin + direction * (WaveSpeed * Mathf.Max(0, age));
+
+        public static int EchoSector(int initial, int ordinal) => (initial + ordinal * 3) % 8;
+
+        public static Vector3 SoulSpawnOffset(Vector3 forward, int slot, int count, int seed)
+        {
+            float sector = 360f / count;
+            float rotation = BossTacticsRules.Roll(seed, 0, 503) * 360;
+            float jitter = Mathf.Lerp(-.24f, .24f, BossTacticsRules.Roll(seed, slot, 509));
+            float radius = Mathf.Lerp(2.75f, 4.05f, BossTacticsRules.Roll(seed, slot, 521));
+            return Quaternion.AngleAxis(rotation + (slot + jitter) * sector, Vector3.up) * forward * radius;
+        }
+
+        public static Vector3 SoulLaunch(Vector3 toward, int releaseTick, int slot)
+        {
+            float angle = Mathf.Lerp(32, 64, BossTacticsRules.Roll(releaseTick, slot, 467));
+            return Quaternion.AngleAxis(slot % 2 == 0 ? angle : -angle, Vector3.up) * toward;
+        }
+
+        public Vector3 SteerSoul(Vector3 heading, Vector3 toward, float age, int releaseTick, int slot, float delta)
+        {
+            float distance = toward.magnitude;
+            if (distance < .001f) return heading;
+            float pace = Mathf.Lerp(1.9f, 3.25f, BossTacticsRules.Roll(releaseTick, slot, 491));
+            float moment = age * pace + BossTacticsRules.Roll(releaseTick, slot, 479);
+            int turnStep = Mathf.FloorToInt(moment);
+            float from = Mathf.Lerp(-64, 64, BossTacticsRules.Roll(releaseTick, slot, 541 + turnStep));
+            float to = Mathf.Lerp(-64, 64, BossTacticsRules.Roll(releaseTick, slot, 542 + turnStep));
+            float weave = Mathf.InverseLerp(1.35f, 5.5f, distance);
+            float angle = Mathf.SmoothStep(from, to, moment - turnStep) * weave;
+            var desired = Quaternion.AngleAxis(angle, Vector3.up) * (toward / distance);
+            float turn = Mathf.Lerp(SoulTurnSpeed * 1.4f, SoulTurnSpeed, weave);
+            return Vector3.RotateTowards(heading, desired, turn * Mathf.Deg2Rad * delta, 0);
+        }
 
         public static bool ShouldInterrupt(float chargePosture, float hitPosture, float threshold) =>
             hitPosture > 0 && chargePosture + hitPosture >= threshold;

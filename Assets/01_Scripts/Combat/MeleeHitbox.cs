@@ -76,6 +76,7 @@ namespace ContractSlayers
             int strike = StrikeId;
             float reach = attack.Range + extraReach;
             bool melee = !box && !ring && !collapse && !attack.IsArea;
+            bool areaSight = ring || attack.IsArea || coverOrigin.HasValue;
             var triggers = melee && team == CombatTeam.Hunters ? QueryTriggerInteraction.Collide : QueryTriggerInteraction.Ignore;
             int count = box ? physics.OverlapBox(Origin, new Vector3(size.x * 0.5f, 1.8f, size.y * 0.5f), overlaps,
                 transform.rotation, collisionMask, QueryTriggerInteraction.Ignore) :
@@ -109,7 +110,7 @@ namespace ContractSlayers
                         box ? BossRules.InsideAsh(position, transform.position, transform.rotation, size) :
                         (point - Origin).sqrMagnitude <= reach * reach && CombatRules.InArc(transform.forward, sight, attack.IsArea ? 360 : attack.Arc);
                     if (!inside) continue;
-                    if (ring || attack.IsArea ? AreaHasCover(physics, coverOrigin ?? Origin, target.AimPoint) :
+                    if (areaSight ? AreaHasCover(physics, coverOrigin ?? Origin, target.AimPoint) :
                         physics.Raycast(Origin, sight.normalized, out var obstacle, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore) &&
                         obstacle.collider.GetComponentInParent<Combatant>() != target) continue;
                 }

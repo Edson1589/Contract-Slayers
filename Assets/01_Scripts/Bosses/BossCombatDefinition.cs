@@ -153,7 +153,8 @@ namespace ContractSlayers
         {
             if (Variant == BossVariant.Sovereign) return LaterBossRules.Strikes(pattern);
             if (Variant == BossVariant.Executioner)
-                return CryptCombat.DescendingChain(pattern) || pattern == BossPattern.CryptRiposte ? 2 : 1;
+                return pattern == BossPattern.CryptStep ? CryptCombat.MaxSteps :
+                    CryptCombat.DescendingChain(pattern) || pattern == BossPattern.CryptRiposte ? 2 : 1;
             if (Family == BossFamily.Quadruped)
                 return pattern switch
                 {
@@ -170,7 +171,8 @@ namespace ContractSlayers
             return pattern == BossPattern.Combo ? 3 : pattern == BossPattern.BurningRush ? 2 : 1;
         }
 
-        public bool VariableStrikes(BossPattern pattern) => IsAshGuardian ? pattern is BossPattern.Combo or BossPattern.BurningRush :
+        public bool VariableStrikes(BossPattern pattern) => Variant == BossVariant.Executioner ? pattern == BossPattern.CryptStep :
+            IsAshGuardian ? pattern is BossPattern.Combo or BossPattern.BurningRush :
             IsMonolith ? pattern is BossPattern.Stomp or BossPattern.MonolithThrow : Family == BossFamily.Quadruped &&
             pattern is BossPattern.Bite or BossPattern.Charge or BossPattern.Leap;
 
@@ -190,6 +192,8 @@ namespace ContractSlayers
             }
             if (Variant == BossVariant.Executioner && step == 0 && count > 1 &&
                 (CryptCombat.DescendingChain(pattern) || pattern == BossPattern.CryptRiposte)) return ExecutionLinkRecovery;
+            if (Variant == BossVariant.Executioner && pattern == BossPattern.CryptStep && step + 1 < count)
+                return CryptCombat.StepLinkRecovery;
             return Attack(pattern, step).Timing.Recovery;
         }
         private static AttackDefinition Strike(float damage, float range, float arc, float windup, float active,

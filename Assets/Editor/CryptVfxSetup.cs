@@ -16,6 +16,7 @@ namespace ContractSlayers.Editor
         private const string ShaderPrefix = "Contract Slayers/Crypt/";
         private const string EchoMaterial = "Assets/03_Materials/CryptCombat/MAT_Crypt_Echo.mat";
         private const string GemMaterial = "Assets/03_Materials/CryptCombat/MAT_Crypt_Amethyst.mat";
+        private const string BoneMaterial = "Assets/03_Materials/CryptCombat/MAT_Crypt_Bone.mat";
 
         [MenuItem("Contract Slayers/Setup/Crypt VFX (Edit Mode)")]
         public static void Apply()
@@ -81,6 +82,8 @@ namespace ContractSlayers.Editor
                     Bind("apparition", apparition);
                     Bind("warning", warning);
                     Bind("ribbon", ribbon);
+                    Bind("boneSurface", AssetDatabase.LoadAssetAtPath<Material>(BoneMaterial));
+                    Bind("crystalSurface", gem);
                     SetEchoClips(setup, clips);
                     Bind("smoke", Emitter(root.transform, "Spectral mist", smoke, 44, .05f,
                         new Vector2(.68f, 1.30f), new Vector2(.12f, .48f), ParticleSystemRenderMode.Billboard));

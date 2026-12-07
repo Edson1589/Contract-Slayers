@@ -59,7 +59,7 @@ MonoBehaviour:
     - Pattern: 44
       Category: 1
       MinimumDistance: 3
-      MaximumDistance: 11
+      MaximumDistance: 25
       Weight: 3.5
       Cooldown: 8
       Group: 1
@@ -67,7 +67,7 @@ MonoBehaviour:
       Threats: 1
       Pressure: 1
       CanCastThroughCover: 0
-      FacingLimit: 25
+      FacingLimit: 54
       LinkRecoveryFraction: 0.86
     - Pattern: 45
       Category: 6
@@ -150,15 +150,15 @@ MonoBehaviour:
     - Pattern: 42
       Category: 7
       MinimumDistance: 0
-      MaximumDistance: 3.65
-      Weight: 1.8
+      MaximumDistance: 25
+      Weight: 3.2
       Cooldown: 14
       Group: 5
       SharedCooldown: 11
       Threats: 32
       Pressure: 1
       CanCastThroughCover: 0
-      FacingLimit: 29
+      FacingLimit: 75
       LinkRecoveryFraction: 1
     - Pattern: 43
       Category: 4
@@ -414,7 +414,7 @@ MonoBehaviour:
     IsArea: 0
   AshWarning: 1.35
   AshDuration: 2.2
-  AshSize: {x: 2.2, y: 9}
+  AshSize: {x: 2.2, y: 25}
   AshDamage:
     Timing:
       Windup: 0.22
@@ -975,11 +975,11 @@ MonoBehaviour:
     Pillars: []
   Crypt:
     LandingDistance: 2.75
-    ArrivalWarning: 1.15
-    EchoWarning: 1.1
-    EchoSpacing: 1.1
-    SoulSpacing: 0.95
-    SoulSpeed: 3.45
+    ArrivalWarning: 0.4
+    EchoWarning: 0.43
+    EchoSpacing: 0.45
+    SoulSpacing: 0.2
+    SoulSpeed: 4
     SoulTurnSpeed: 82
     SoulLifetime: 3.1
     WaveSpeed: 9
@@ -991,7 +991,8 @@ MonoBehaviour:
     - {fileID: 474722568539081179, guid: dbbfcfbd02f1d1249a6579a2821aa4c9, type: 3}
     - {fileID: 7981682099862775466, guid: 9c86026c221416144bed5f3506552ebb, type: 3}
     Focus: {fileID: 1130638788560642575, guid: 022a5ff98d2c8014ba4b115263fa189c, type: 3}
-    MaxSummons: 3
+    MaxSummons: 6
+    LegionSpeed: 1.2
     SummonLifetime: 15
     CircleLifetime: 19
     CircleHoldout: 2.5
@@ -1021,7 +1022,7 @@ MonoBehaviour:
       IsArea: 0
     StepThrust:
       Timing:
-        Windup: 2.1
+        Windup: 0.74
         Active: 0.18
         Recovery: 1.35
         AllowDodgeCancel: 1
@@ -1053,7 +1054,7 @@ MonoBehaviour:
       IsArea: 0
     Echo:
       Timing:
-        Windup: 1.1
+        Windup: 0.43
         Active: 0.19
         Recovery: 0.35
         AllowDodgeCancel: 1
@@ -1117,7 +1118,7 @@ MonoBehaviour:
       IsArea: 1
     Sentence:
       Timing:
-        Windup: 2.65
+        Windup: 1.9
         Active: 0.21
         Recovery: 2.5
         AllowDodgeCancel: 1
@@ -1126,8 +1127,8 @@ MonoBehaviour:
       Damage: 46
       BlockCost: 22
       PostureContribution: 0
-      Range: 4.35
-      Arc: 110
+      Range: 25
+      Arc: 360
       Parryable: 0
       Unblockable: 1
       IsArea: 0

@@ -58,7 +58,7 @@ namespace ContractSlayers
         public bool IsConfigured => vfxPrefab != null && vfxPrefab.IsConfigured && boss != null &&
             axe != null && axeEdge != null && axeHeel != null && castingPalm != null &&
             helm != null && chest != null && body != null && body.Length > 0 &&
-            echo != null && soul != null && debris != null && hands != null && hands.Length == CryptCombat.HazardCapacity;
+            echo != null && soul != null && debris != null && hands != null && hands.Length > 0;
 
         private sealed class Layer
         {
@@ -165,6 +165,7 @@ namespace ContractSlayers
             burstLayers = new Layer[bursts.Length];
             for (int i = 0; i < bursts.Length; i++) burstLayers[i] = NewLayer("Crypt transient");
             WarmAttacks();
+            WarmFissures();
             WarmEncounter();
         }
 
@@ -181,6 +182,7 @@ namespace ContractSlayers
             clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
             tick = Mathf.FloorToInt(clock / delta);
             frame++;
+            growthCount = 0;
             illuminate = false;
             if (attempt != boss.Attempt)
             {

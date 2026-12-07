@@ -62,7 +62,7 @@ namespace ContractSlayers.Editor
                 data.Crypt.Focus = MakeFocus(stage, palette, circle);
                 EditorUtility.SetDirty(data);
 
-                var hitboxes = new MeleeHitbox[CryptCombat.HazardCapacity];
+                var hitboxes = new MeleeHitbox[CryptCombat.DamageSlotCount];
                 for (int i = 0; i < hitboxes.Length; i++)
                 {
                     string name = "Crypt damage " + (i + 1);

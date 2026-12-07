@@ -93,7 +93,7 @@ namespace ContractSlayers.Editor
                 Configure(data.Overhead, 42, 5, 42, 2.2f, .24f, 2.6f);
                 Configure(data.Sweep, 30, 5.5f, 220, 1.15f, .25f, 2.3f); data.Sweep.BlockCost = 34;
                 data.ExecutionLinkRecovery = .75f;
-                data.AshWarning = 1; data.AshDuration = 3.2f; data.AshSize = new Vector2(2.2f, 9); data.AshDamage.Damage = 20;
+                data.AshWarning = 1; data.AshDuration = 3.2f; data.AshSize = new Vector2(2.2f, CryptCombat.LongLaneReach); data.AshDamage.Damage = 20;
             }
             AssetDatabase.CreateAsset(data, path); return data;
         }

@@ -69,7 +69,9 @@ namespace ContractSlayers
         public float AshWarningSeconds => IsExecutioner && Pattern == BossPattern.CryptFeint ?
             Mathf.Max(.1f, definition.AshWarning + Crypt.Feint.Timing.Windup - definition.Overhead.Timing.Windup) : definition.AshWarning;
         public bool AshActive => AshPresent && AshElapsed >= AshWarningSeconds;
-        public Vector3 AshStripCenter(int strip) => AshCenter + (IsExecutioner ? AshRotation * Vector3.right * (strip == 0 ? -2.5f : 2.5f) : Vector3.zero);
+        internal Vector2 AshStripSize(int strip) => IsExecutioner ? new Vector2(definition.AshSize.x, CryptStripLengths[strip]) : definition.AshSize;
+        public Vector3 AshStripCenter(int strip) => !IsExecutioner ? AshCenter : AshCenter + AshRotation *
+            new Vector3(strip == 0 ? -CryptStripSeparation : CryptStripSeparation, 0, (CryptStripLengths[strip] - definition.AshSize.y) * .5f);
         public int VisualElapsedTicks => CombatRules.RenderElapsedTicks(StartedTick,
             HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime, Runner.DeltaTime);
         public bool AshVisuallyActive => AshPresent && CombatRules.RenderElapsedTicks(AshStartedTick,
@@ -263,7 +265,9 @@ namespace ContractSlayers
             if (IsExecutioner && Health > 0)
             {
                 UpdateCryptEncounter();
+                ResolveCryptEchoes();
                 ResolveCryptHazards();
+                ResolveCryptHands();
                 ResolveCryptSummons();
             }
             if (IsBeast)
@@ -295,11 +299,13 @@ namespace ContractSlayers
                 }
                 else if (AshActive)
                 {
-                    ashHitbox.ResolveBox(definition.AshDamage, definition.AshSize);
+                    var size = AshStripSize(0);
+                    if (size.y > .05f) ashHitbox.ResolveBox(definition.AshDamage, size);
                     if (IsExecutioner && AshPresent)
                     {
                         terrainHitbox.transform.SetPositionAndRotation(AshStripCenter(1), AshRotation);
-                        terrainHitbox.ResolveBox(definition.AshDamage, definition.AshSize);
+                        size = AshStripSize(1);
+                        if (size.y > .05f) terrainHitbox.ResolveBox(definition.AshDamage, size);
                     }
                 }
             }
@@ -498,6 +504,7 @@ namespace ContractSlayers
             AshRotation = transform.rotation;
             AshCenter = transform.position + transform.forward * (definition.AshSize.y * 0.5f + 0.8f);
             AshCenter = new Vector3(AshCenter.x, SpawnPosition.y, AshCenter.z);
+            if (IsExecutioner) PrepareCryptStrips();
             ashHitbox.transform.SetPositionAndRotation(AshStripCenter(0), AshRotation);
         }
 
@@ -506,12 +513,13 @@ namespace ContractSlayers
             ashHitbox.transform.SetPositionAndRotation(transform.position, transform.rotation);
             float side = Mathf.Max(definition.AshSize.x * .5f,
                 Mathf.Tan(definition.Overhead.Arc * .5f * Mathf.Deg2Rad) * definition.Overhead.Range) + definition.BodyRadius;
-            if (IsExecutioner) side += 2.5f;
+            if (IsExecutioner) side += CryptStripSeparation;
+            float exitLength = IsExecutioner ? Mathf.Min(definition.AshSize.y, definition.Overhead.Range * 2) : definition.AshSize.y;
             // Test both escape lanes before commitment; living hunters never count as terrain cover.
             for (int sample = 0; sample < 3; sample++)
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
-                    var point = transform.position + transform.forward * (.8f + definition.AshSize.y * sample * .5f) +
+                    var point = transform.position + transform.forward * (.8f + exitLength * sample * .5f) +
                         transform.right * (side * sign) + Vector3.up;
                     if (!TryArenaGround(point - Vector3.up, out var floor) || ashHitbox.AreaHasCover(physics, floor + Vector3.up)) return false;
                 }

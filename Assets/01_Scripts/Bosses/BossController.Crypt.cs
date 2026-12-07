@@ -20,7 +20,10 @@ namespace ContractSlayers
         [Networked] public int CryptFocusBreakTick { get; private set; }
         [Networked] public Vector3 CryptBrokenFocusPosition { get; private set; }
         [Networked] private TickTimer CryptDebrisUntil { get; set; }
+        [Networked, Capacity(CryptCombat.LaneCount)] private NetworkArray<float> CryptLaneLengths => default;
+        [Networked] private Vector2 CryptStripLengths { get; set; }
 
+        private const float CryptStripSeparation = 2.5f;
         private readonly Vector3[] cryptFormation = new Vector3[CryptCombat.SummonCapacity];
         private readonly Collider[] cryptOverlaps = new Collider[24];
         private readonly RaycastHit[] arenaGroundHits = new RaycastHit[16];
@@ -37,28 +40,50 @@ namespace ContractSlayers
         internal bool CryptSummonLinked(NetworkId focus) =>
             focus != default && focus == CryptFocusId && Runner.TryFindObject(focus, out var obj) &&
             obj.TryGetComponent<EncounterFocus>(out var source) && source.Active;
+        internal float CryptLaneLength(int lane) => CryptLaneLengths[lane];
 
         private bool PrepareCryptMove(BossPattern pattern)
         {
-            if (pattern == BossPattern.CryptStep)
-            {
-                int side = Mathf.FloorToInt(TacticalRoll(415) * 8);
-                if (!TryCryptPlacement(Target.transform.position, Crypt.LandingDistance, side, out var destination)) return false;
-                CryptDestination = destination;
-                CryptFacing = FlatDirection(destination, Target.transform.position);
-            }
+            if (pattern == BossPattern.CryptStep) return PrepareCryptStep(0);
             if (pattern is BossPattern.CryptLegion or BossPattern.CryptCircle)
             {
                 if (Crypt.Skeletons.Length == 0 || pattern == BossPattern.CryptCircle && Crypt.Focus == null ||
                     CryptFocusId != default) return false;
                 for (int i = 0; i < CryptSummons.Length; i++)
                     if (Runner.TryFindObject(CryptSummons[i], out _)) return false;
-                var center = transform.position;
-                if (!TryCryptPlacement(center, 4.5f, 1, out var destination) || FindCryptFormation(destination, 2) < 2) return false;
-                CryptDestination = destination;
+                int minimum = pattern == BossPattern.CryptCircle ? 2 : CryptCombat.MinLegion;
+                int attempts = pattern == BossPattern.CryptCircle ? 1 : 8;
+                for (int i = 0; i < attempts; i++)
+                {
+                    if (!TryCryptPlacement(transform.position, 4.5f, 1 + i, out var destination) ||
+                        FindCryptFormation(destination, minimum) < minimum) continue;
+                    CryptDestination = destination;
+                    return true;
+                }
+                return false;
             }
-            if (pattern == BossPattern.CryptHands && !TryArenaGround(Target.transform.position, out _)) return false;
-            if (pattern == BossPattern.CryptEchoes && !FindCryptEchoes(false)) return false;
+            if (pattern == BossPattern.CryptHands)
+                return CryptHandCount == 0 && PlanCryptHandBatch(Target.transform.position) >= CryptCombat.MinHands;
+            if (pattern == BossPattern.CryptEchoes)
+                return TryCryptEchoPosition(Target.transform.position, 2, out _);
+            if (pattern == BossPattern.CryptSouls)
+                return PlanCryptSouls() >= CryptCombat.MinSouls;
+            if (pattern is BossPattern.CryptWave or BossPattern.CryptSentence)
+            {
+                var facing = FlatDirection(transform.position, Target.transform.position);
+                if (facing != Vector3.zero) transform.rotation = Quaternion.LookRotation(facing);
+            }
+            return true;
+        }
+
+        private bool PrepareCryptStep(int step)
+        {
+            int side = Mathf.FloorToInt(TacticalRoll(415 + step * 17) * 8);
+            var target = Target.transform.position;
+            if (!TryCryptPlacement(target, Crypt.LandingDistance, side, out var destination, transform.position, 1.65f) &&
+                !TryCryptPlacement(target, Crypt.LandingDistance + .65f, side, out destination, transform.position, 1.65f)) return false;
+            CryptDestination = destination;
+            CryptFacing = FlatDirection(destination, target);
             return true;
         }
 
@@ -85,6 +110,46 @@ namespace ContractSlayers
             return closest < float.PositiveInfinity;
         }
 
+        private float CryptGroundReach(PhysicsScene physics, ExpeditionScene arena, Vector3 origin, Vector3 direction,
+            float maximum, float floorHeight)
+        {
+            int hits = physics.Raycast(origin + Vector3.up * .65f, direction, arenaGroundHits, maximum, 1, QueryTriggerInteraction.Ignore);
+            if (hits == arenaGroundHits.Length) return 0;
+            float reach = maximum;
+            for (int i = 0; i < hits; i++)
+                if (EncounterObstacle.BlocksPath(arenaGroundHits[i].collider)) reach = Mathf.Min(reach, arenaGroundHits[i].distance - .15f);
+            for (; reach > .05f; reach -= .5f)
+            {
+                var point = origin + direction * reach;
+                if ((arena == null || arena.IsInsideArena(point, .15f)) && TryArenaGround(physics, point, floorHeight, out _)) return reach;
+            }
+            return 0;
+        }
+
+        private void PrepareCryptLanes()
+        {
+            var physics = Runner.GetPhysicsScene();
+            var arena = BeastArena();
+            for (int i = 0; i < CryptCombat.LaneCount; i++)
+            {
+                var direction = CryptCombat.LaneRotation(transform.rotation, i) * Vector3.forward;
+                float maximum = Pattern == BossPattern.CryptSentence ? Crypt.Sentence.Range : Crypt.WaveReach(i, Attack.Range);
+                CryptLaneLengths.Set(i, CryptGroundReach(physics, arena, transform.position, direction, maximum, SpawnPosition.y));
+            }
+        }
+
+        private void PrepareCryptStrips()
+        {
+            var physics = Runner.GetPhysicsScene();
+            var arena = BeastArena();
+            var forward = AshRotation * Vector3.forward;
+            var first = AshCenter - forward * (definition.AshSize.y * .5f);
+            var side = AshRotation * Vector3.right * CryptStripSeparation;
+            CryptStripLengths = new Vector2(
+                CryptGroundReach(physics, arena, first - side, forward, definition.AshSize.y, SpawnPosition.y),
+                CryptGroundReach(physics, arena, first + side, forward, definition.AshSize.y, SpawnPosition.y));
+        }
+
         private bool CryptClear(Vector3 point)
         {
             foreach (var player in Runner.ActivePlayers)
@@ -99,23 +164,31 @@ namespace ContractSlayers
         {
             var from = FlatDirection(center, transform.position);
             if (from == Vector3.zero) from = -transform.forward;
-            var physics = Runner.GetPhysicsScene();
             for (int i = 0; i < 8; i++)
             {
                 float angle = 45 * ((i + directionIndex) % 8);
                 var candidate = center + Quaternion.Euler(0, angle, 0) * from * distance;
-                if (avoid.HasValue && !CryptCombat.HasSpace(candidate, avoid.Value, minimumSeparation) ||
-                    !TryArenaGround(candidate, out point) || !CryptClear(point)) continue;
-                var path = point - center;
-                int hits = physics.Raycast(center + Vector3.up * .8f, path.normalized, arenaGroundHits,
-                    path.magnitude, 5, QueryTriggerInteraction.Ignore);
-                bool blocked = hits == arenaGroundHits.Length;
-                for (int j = 0; j < hits && !blocked; j++)
-                    blocked = arenaGroundHits[j].collider.GetComponentInParent<Combatant>() == null;
-                if (!blocked) return true;
+                if ((!avoid.HasValue || CryptCombat.HasSpace(candidate, avoid.Value, minimumSeparation)) &&
+                    TryCryptPosition(center, candidate, out point)) return true;
             }
             point = default;
             return false;
+        }
+
+        private bool TryCryptPosition(Vector3 center, Vector3 candidate, out Vector3 point)
+        {
+            return TryArenaGround(candidate, out point) && CryptClear(point) && CryptPathClear(Runner.GetPhysicsScene(), center, point);
+        }
+
+        private bool CryptPathClear(PhysicsScene physics, Vector3 center, Vector3 point)
+        {
+            var path = point - center;
+            int hits = physics.Raycast(center + Vector3.up * .8f, path.normalized, arenaGroundHits,
+                path.magnitude, 5, QueryTriggerInteraction.Ignore);
+            if (hits == arenaGroundHits.Length) return false;
+            for (int i = 0; i < hits; i++)
+                if (arenaGroundHits[i].collider.GetComponentInParent<Combatant>() == null) return false;
+            return true;
         }
 
         private void PrepareCryptStrike()
@@ -129,10 +202,12 @@ namespace ContractSlayers
                 if (facing != Vector3.zero) transform.rotation = Quaternion.LookRotation(facing);
             }
             if (CryptCombat.DescendingChain(Pattern) && Step == 0) CreateAsh();
-            if (Pattern == BossPattern.CryptEchoes) PrepareCryptEchoes(false);
-            if (Pattern == BossPattern.CryptReplay && Step == 1) PrepareCryptEchoes(true);
-            if (Pattern == BossPattern.CryptHands) PrepareCryptHands();
+            if (Pattern == BossPattern.CryptEchoes) PrepareCryptEchoes();
+            if (Pattern == BossPattern.CryptReplay && Step == 1) PrepareCryptReplayEcho();
+            if (Pattern == BossPattern.CryptHands) BeginCryptHands(false);
             if (Pattern == BossPattern.CryptSouls) PrepareCryptSouls();
+            if (Pattern is BossPattern.CryptWave or BossPattern.CryptSentence) PrepareCryptLanes();
+            if (Pattern == BossPattern.CryptSentence) cryptHitboxes[CryptCombat.SentenceDamageSlot].BeginStrike();
         }
 
         private bool AdvanceCryptStep()
@@ -163,14 +238,20 @@ namespace ContractSlayers
 
         private void ResolveCryptAttack()
         {
+            if (Pattern == BossPattern.CryptSentence) { ResolveCryptSentence(); return; }
             if (!CryptCasting) hitbox.Resolve(Attack);
             if (CryptReleased || State != BossState.Attacking || Health <= 0) return;
             CryptReleased = true;
             if (Pattern == BossPattern.CryptWave)
             {
-                Vector3 from = transform.position + transform.forward * (Attack.Range + Crypt.Wave.Range);
-                if (!hitbox.AreaHasCover(Runner.GetPhysicsScene(), from + Vector3.up))
-                    AddCryptHazard(CryptHazardKind.Wave, from, transform.forward, .35f, Crypt.WaveLifetime);
+                float start = Crypt.WaveStart(Attack.Range);
+                for (int i = 0; i < CryptCombat.LaneCount; i++)
+                {
+                    float travel = CryptLaneLength(i) - start - Crypt.Wave.Range;
+                    var direction = CryptCombat.LaneRotation(transform.rotation, i) * Vector3.forward;
+                    if (travel > .05f && TryArenaGround(transform.position + direction * start, out var ground))
+                        AddCryptHazard(CryptHazardKind.Wave, ground, direction, CryptCombat.WaveLaunchDelay, travel / Crypt.WaveSpeed);
+                }
             }
             else if (Pattern == BossPattern.CryptCircle && Crypt.Focus != null &&
                 TryArenaGround(CryptDestination, out var ground) && CryptClear(ground) && FindCryptFormation(ground, 2) >= 2)
@@ -182,9 +263,26 @@ namespace ContractSlayers
             }
             else if (Pattern == BossPattern.CryptLegion)
             {
-                int desired = ParticipantCount >= 3 ? 3 : 2;
+                int desired = CryptCombat.BatchCount(TacticalRoll(421), CryptCombat.MinLegion,
+                    Mathf.Clamp(Crypt.MaxSummons, CryptCombat.MinLegion, CryptCombat.SummonCapacity));
                 int ready = FindCryptFormation(CryptDestination, desired);
-                if (ready >= 2) SpawnCryptLegion(default, ready);
+                if (ready >= CryptCombat.MinLegion) SpawnCryptLegion(default, ready);
+            }
+        }
+
+        private void ResolveCryptSentence()
+        {
+            var strike = cryptHitboxes[CryptCombat.SentenceDamageSlot];
+            Vector3 origin = transform.position;
+            var facing = transform.rotation;
+            for (int i = 0; i < CryptCombat.LaneCount; i++)
+            {
+                float range = CryptLaneLength(i);
+                if (range <= .05f) continue;
+                var rotation = CryptCombat.LaneRotation(facing, i);
+                var center = origin + rotation * Vector3.forward * (range * .5f);
+                strike.transform.SetPositionAndRotation(center, rotation);
+                strike.ResolveBeam(Crypt.Sentence, origin + Vector3.up, new Vector2(CryptCombat.SentenceWidth, range));
             }
         }
 
@@ -204,9 +302,10 @@ namespace ContractSlayers
         {
             int count = 0;
             int limit = Mathf.Min(requested, Mathf.Clamp(Crypt.MaxSummons, 2, CryptCombat.SummonCapacity));
-            for (int i = 0; i < 8 && count < limit; i++)
+            int attempts = limit > 2 ? 16 : 8;
+            for (int i = 0; i < attempts && count < limit; i++)
             {
-                if (!TryCryptPlacement(center, 2.25f, i * 3, out var point)) continue;
+                if (!TryCryptPlacement(center, i < 8 ? 2.25f : 3.2f, i * 3, out var point)) continue;
                 bool overlap = false;
                 for (int j = 0; j < count; j++) overlap |= !CryptCombat.HasSpace(point, cryptFormation[j], 1.35f);
                 if (!overlap) cryptFormation[count++] = point;
@@ -268,6 +367,7 @@ namespace ContractSlayers
                 CryptSummons.Set(i, default);
             }
             CryptWeakenedUntil = CryptDebrisUntil = TickTimer.None;
+            CryptPhaseHandsReady = TickTimer.None;
             CryptPactTick = CryptFocusBreakTick = 0;
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter))
@@ -280,7 +380,12 @@ namespace ContractSlayers
             CryptChargePosture = 0;
             CryptReleased = false;
             if (clearHazards)
+            {
+                CryptHandCount = 0;
+                CryptEchoesRemaining = 0;
+                CryptEchoTarget = null;
                 for (int i = 0; i < CryptHazards.Length; i++) CryptHazards.Set(i, default);
+            }
         }
     }
 }

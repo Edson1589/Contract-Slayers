@@ -156,8 +156,9 @@ namespace ContractSlayers
             return (active & BossThreat.Obstacle & move.Threats) == 0;
         }
 
-        public static int Pick(ReadOnlySpan<float> weights, float roll)
+        public static int Pick(ReadOnlySpan<float> weights, float roll, int priority = -1)
         {
+            if (priority >= 0 && priority < weights.Length && weights[priority] > 0) return priority;
             float total = 0;
             foreach (float weight in weights) total += weight;
             if (total <= 0) return -1;

@@ -173,6 +173,7 @@ namespace ContractSlayers
                 recent[i] = MoveHistory[i];
                 combos[i] = ComboHistory[i];
             }
+            int priority = -1;
             for (int i = 0; i < count; i++)
             {
                 scores[i] = 0;
@@ -194,11 +195,13 @@ namespace ContractSlayers
                 if (usedStrikes + length > limit) continue;
                 strikes[i] = length;
                 scores[i] = score * SignatureMoveWeight(move.Pattern);
+                if (!linked && IsExecutioner && move.Pattern == BossPattern.CryptSentence && MoveReadyTicks[i] == 0)
+                    priority = i;
             }
 
             for (int retry = 0; retry < count; retry++)
             {
-                int index = BossTacticsRules.Pick(scores, TacticalRoll(71 + retry * 131));
+                int index = BossTacticsRules.Pick(scores, TacticalRoll(71 + retry * 131), priority);
                 if (index < 0) break;
                 var move = moves[index];
                 Target = move.Pattern == BossPattern.Tail ? rear : target;
@@ -293,6 +296,8 @@ namespace ContractSlayers
                     return roll < chance ? 2 : 1;
                 case BossPattern.MonolithThrow:
                     return MonolithCombat.BatchCount(roll, MonolithCombat.MinThrowVolleys, maximum);
+                case BossPattern.CryptStep:
+                    return CryptCombat.BatchCount(roll, CryptCombat.MinSteps, maximum);
                 default:
                     return maximum;
             }
@@ -301,6 +306,7 @@ namespace ContractSlayers
         private bool ContinueNativeSequence()
         {
             if (!LivingTarget()) return false;
+            if (IsExecutioner && Pattern == BossPattern.CryptStep) return PrepareCryptStep(Step + 1);
             if (IsMonolith && Pattern == BossPattern.MonolithThrow)
                 return PlanMonolithThrow(Runner.GetPhysicsScene(), BeastArena(), Target.transform.position);
             if (IsAshGuardian && Pattern == BossPattern.BurningRush)

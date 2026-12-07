@@ -147,6 +147,7 @@ namespace ContractSlayers
             if (distance < .001f) return;
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), turnSpeed * Runner.DeltaTime);
             bool sovereign = owner != null && owner.IsSovereign;
+            bool cryptLegion = owner != null && owner.IsExecutioner && LinkedFocus == default;
             bool retreat = rangedSpacing > 0 && distance < rangedSpacing;
             bool inRange = !retreat && distance <= attack.Range * .86f;
             bool lineClear = inRange && !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up);
@@ -155,7 +156,7 @@ namespace ContractSlayers
                 if (Cooldown.ExpiredOrNotRunning(Runner) && CombatRules.InArc(transform.forward, offset, 40) &&
                     lineClear && (owner == null || (sovereign && rangedSpacing > 0 ?
                         owner.QueueRuinGuardianBolt(transform.position, offset / distance, attack) :
-                        owner.ReserveSummonAttack(attack.Timing))))
+                        owner.ReserveSummonAttack(attack.Timing, cryptLegion))))
                 {
                     Striking = true;
                     AttackTick = Runner.Tick.Raw;
@@ -164,7 +165,9 @@ namespace ContractSlayers
                 return;
             }
             Vector3 forward = offset / distance * (retreat ? -1 : 1);
-            float speed = CircleBuff(owner) ? moveSpeed * owner.Crypt.LinkedSpeed : moveSpeed;
+            float speed = moveSpeed;
+            if (CircleBuff(owner)) speed *= owner.Crypt.LinkedSpeed;
+            else if (cryptLegion) speed *= owner.Crypt.LegionSpeed;
             float stride = Mathf.Min(speed * Runner.DeltaTime,
                 retreat ? rangedSpacing - distance : sovereign && !lineClear ? distance : distance - attack.Range * .8f);
             float direct = ClearTravel(forward, stride);
