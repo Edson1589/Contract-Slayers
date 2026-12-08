@@ -128,6 +128,7 @@ namespace ContractSlayers
                 return;
             }
             if (!IsStanding) { kcc.Move(Vector3.zero); return; }
+            if (WaitingForArenaCombat) input = input.MovementOnly();
             ApplyTechniqueHealing();
             if (input.TestAttack != TrainingAttack.None && Runner.GameMode == GameMode.Single && trial != null)
                 trial.EmitTestAttack(input.TestAttack);
@@ -186,7 +187,7 @@ namespace ContractSlayers
             if (trial == null || trial.Boss == null) ResolveSwordTick();
             // Resolve test hits after this tick's defensive intent and KCC displacement.
             if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveTrainingTick();
-            if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveExpeditionTick(input, movementOrigin);
+            if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveExpeditionTick(input);
         }
 
         void IAfterTick.AfterTick() => ResolveSwordTick();
@@ -366,9 +367,11 @@ namespace ContractSlayers
             return true;
         }
 
+        private bool WaitingForArenaCombat => Phase == AttemptPhase.Preparation && trial != null && trial.SceneContext is { IsRefuge: false };
+
         protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack, bool weakPoint)
         {
-            if (!IsStanding || Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat || Phase == AttemptPhase.Abandoned)
+            if (!IsStanding || WaitingForArenaCombat || Phase == AttemptPhase.Victory || Phase == AttemptPhase.Defeat || Phase == AttemptPhase.Abandoned)
                 return new HitResolution(DamageOutcome.Rejected);
             return CombatRules.ResolveDefense(attack, IsInvulnerable, Action == HunterAction.Block,
                 CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
@@ -502,7 +505,7 @@ namespace ContractSlayers
             var state = Cooperation; state.EndAttempt(); Cooperation = state;
             Phase = result;
             AbilityState = default;
-            Enter(Health <= 0 ? HunterAction.Dead : HunterAction.Ready);
+            if (Health > 0 || Action != HunterAction.Dead) Enter(Health <= 0 ? HunterAction.Dead : HunterAction.Ready);
             HealApplied = false;
             hitbox.BeginStrike();
             LocomotionVelocity = Vector3.zero;

@@ -7,7 +7,7 @@ namespace ContractSlayers
     {
         public PlayerProgression Progression { get; private set; }
         public RewardReceipt AppliedReward { get; private set; }
-        public bool CanResetAttempt => !PendingVictory && (!IsExpedition || Boss == null || Boss.Result != AttemptPhase.Combat) &&
+        public bool CanResetAttempt => !PendingVictory && !PresentingEncounter && (!IsExpedition || Boss == null || Boss.Result != AttemptPhase.Combat) &&
             (!IsOnline || IsHost && Room != null && !Room.Travelling && PaymentsSaved);
         public bool PendingVictory => ConfirmedResult != null && AppliedReward == null;
         public RewardReceipt ConfirmedResult { get; private set; }

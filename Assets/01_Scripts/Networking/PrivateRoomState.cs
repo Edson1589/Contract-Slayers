@@ -13,6 +13,7 @@ namespace ContractSlayers
         [Networked] public NetworkBool Travelling { get; private set; }
         [Networked] public NetworkBool VictoryConfirmed { get; private set; }
         [Networked] public NetworkBool ResultConfirmed { get; private set; }
+        [Networked] public int ArenaReadyCount { get; private set; }
         [Networked] public NetworkString<_64> AttemptId { get; private set; }
         [Networked] public int SceneGeneration { get; private set; }
         [Networked] public int Revision { get; private set; }
@@ -160,7 +161,7 @@ namespace ContractSlayers
                 Members.Set(player, member);
             }
             Travelling = true; InRefuge = false; SceneGeneration++;
-            VictoryConfirmed = false; ResultConfirmed = false; AttemptId = ""; Revision++;
+            VictoryConfirmed = false; ResultConfirmed = false; AttemptId = ""; ArenaReadyCount = 0; Revision++;
             Runner.SessionInfo.IsOpen = false;
             return true;
         }
@@ -175,20 +176,24 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority || InRefuge || Travelling || session == null || session.SceneContext == null) return;
             var boss = session.Boss;
-            if (boss == null || !boss.Object.IsValid) return;
-            if (!boss.EncounterEnabled)
+            if (boss == null || !boss.Object.IsValid || !boss.CanBeginEncounter) return;
+            int participants = 0, inside = 0;
+            foreach (var pair in Members)
             {
-                var positions = new List<Vector3>();
-                foreach (var pair in Members)
-                {
-                    if (!pair.Value.Participant) continue;
-                    if (pair.Value.SceneGeneration != SceneGeneration || !Runner.TryGetPlayerObject(pair.Key, out var obj) || !obj.IsValid) return;
-                    positions.Add(obj.transform.position);
-                }
-                if (!session.SceneContext.AreHuntersInsideArena(positions)) return;
-                string id = System.Guid.NewGuid().ToString("N");
-                if (boss.BeginEncounter(id, positions.Count)) { AttemptId = id; Revision++; }
+                if (!pair.Value.Participant) continue;
+                participants++;
+                if (pair.Value.SceneGeneration == SceneGeneration && Runner.TryGetPlayerObject(pair.Key, out var obj) && obj.IsValid &&
+                    session.SceneContext.IsInsideArena(obj.transform.position)) inside++;
             }
+            ArenaReadyCount = inside;
+            if (inside > 0 && inside == participants) session.BeginArenaPresentation(participants);
+        }
+
+        internal void BeginAttempt(string attemptId)
+        {
+            if (!HasStateAuthority) return;
+            AttemptId = attemptId;
+            Revision++;
         }
 
         public void ConfirmVictory(string attemptId)

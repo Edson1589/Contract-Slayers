@@ -102,16 +102,17 @@ namespace ContractSlayers
         private void OnMenuChanged(bool open)
         {
             if (changing) return;
-            if (ShowingSovereignDefeat()) return;
+            if (session.PresentingEncounter)
+            {
+                if (open) Show(ExpeditionScreen.None);
+                return;
+            }
             if (IsFinished()) Show(ExpeditionScreen.Result);
             else if (!session.IsRunning) Show(ExpeditionScreen.Main);
             else Show(open ? ExpeditionScreen.Pause : ExpeditionScreen.None);
         }
-        private bool IsFinished() => session.Boss != null && session.Boss.AttemptFinished ||
+        private bool IsFinished() => session.ArenaStage == EncounterStage.Results ||
             !session.IsRunning && session.ConfirmedResult != null;
-
-        private bool ShowingSovereignDefeat() => session.IsRunning && session.Boss != null && session.Boss.IsSovereign &&
-            session.Boss.TryGetComponent<SovereignIndicators>(out var effects) && effects.IsShowingDefeat;
 
         public void ShowService(RefugeService service)
         {
@@ -331,7 +332,9 @@ namespace ContractSlayers
                     }
                     else
                     {
-                        Action(2, "Abandonar contrato", session.AbandonAttempt, session.IsHost && session.PaymentsSaved);
+                        if (session.ArenaStage == EncounterStage.Waiting)
+                            Action(2, "Volver al refugio", session.ReturnToRefuge, session.IsHost && session.PaymentsSaved);
+                        else Action(2, "Abandonar contrato", session.AbandonAttempt, session.IsHost && session.PaymentsSaved);
                         Action(3, "Reintentar desde la zona segura", session.RetryExpedition, session.CanResetAttempt);
                     }
                     if (session.IsOnline) Action(4, "Sala y participantes", () => OpenPage(ExpeditionScreen.Room));
@@ -480,12 +483,14 @@ namespace ContractSlayers
         private void Update()
         {
             bool ready = session.Hunter != null && session.Hunter.Object != null && session.Hunter.Object.IsValid;
+            bool presenting = session.PresentingEncounter;
+            if (presenting && screen != ExpeditionScreen.None) Show(ExpeditionScreen.None);
             foreach (var element in gameplayHud) element.SetActive(ready);
-            RenderHudPrompts(ready && !session.Busy && screen == ExpeditionScreen.None);
+            RenderHudPrompts(ready && !presenting && !session.Busy && screen == ExpeditionScreen.None);
             if (wasBusy != session.Busy) { wasBusy = session.Busy; RenderScreen(); }
             input.SetUiCapture(screen != ExpeditionScreen.None || session.Busy);
             if (session.Busy) return;
-            if (session.Progression != null && (profileRevision != session.Progression.Revision || shownReward != session.AppliedReward))
+            if (!presenting && session.Progression != null && (profileRevision != session.Progression.Revision || shownReward != session.AppliedReward))
             {
                 profileRevision = session.Progression.Revision;
                 shownReward = session.AppliedReward;
@@ -499,11 +504,7 @@ namespace ContractSlayers
             else if (!session.IsRunning && screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Options && screen != ExpeditionScreen.Join && screen != ExpeditionScreen.Help &&
                 !(screen == ExpeditionScreen.Result && IsFinished())) Show(IsFinished() ? ExpeditionScreen.Result : ExpeditionScreen.Main);
             else if (ready && (screen == ExpeditionScreen.Main || screen == ExpeditionScreen.Join)) Show(session.IsOnline ? ExpeditionScreen.Room : ExpeditionScreen.None);
-            if (ready && IsFinished() && ShowingSovereignDefeat())
-            {
-                if (screen != ExpeditionScreen.None) Show(ExpeditionScreen.None);
-            }
-            else if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
+            if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
             else if (!IsFinished() && screen == ExpeditionScreen.Result) Show(ExpeditionScreen.None);
             if (ready && session.IsRefuge && !session.IsOnline && !session.PracticeOffered)
             { session.PracticeOffered = true; Show(ExpeditionScreen.Training); }
@@ -516,7 +517,7 @@ namespace ContractSlayers
             presentation?.RenderInteractionPrompt(interactionHint, station != null ? station.DisplayName : null, station != null ? station.Service : default);
             string hint = null, state = null;
             Color accent = UiPalette.Gold;
-            if (visible && session.IsOnline && !session.IsRefuge && session.Boss != null && session.Boss.EncounterEnabled && !IsFinished())
+            if (visible && session.IsOnline && session.ArenaStage == EncounterStage.Combat)
             {
                 var hunter = session.Hunter;
                 hint = hunter.CooperationHint();
@@ -546,11 +547,15 @@ namespace ContractSlayers
             {
                 hint = state = PracticeInstruction(session.PracticeStep);
             }
-            else if (visible && !session.IsRefuge && session.Boss is { } boss && boss.Object != null && boss.Object.IsValid &&
-                boss.Result == AttemptPhase.Preparation && !boss.EncounterEnabled)
+            else if (visible && session.ArenaStage == EncounterStage.Waiting && session.PresentationSettings is { } presentation)
             {
                 state = "SafeZone";
-                hint = session.IsOnline ? "Cruza el umbral con tu grupo." : "Cruza el umbral para iniciar la cacería.";
+                hint = presentation.EntryHint;
+                if (session.IsOnline && session.Room != null && session.Room.Object.IsValid)
+                {
+                    int participants = session.Room.Members.Count;
+                    hint = $"{presentation.PartyEntryHint} · {Mathf.Min(session.Room.ArenaReadyCount, participants)}/{participants} {presentation.ReadyLabel}";
+                }
             }
             presentation?.RenderFieldPrompt(practiceHint, hint, state, accent);
         }

@@ -8866,6 +8866,7 @@ MonoBehaviour:
     MusicVolume: 0.5
     EffectsVolume: 1
     InterfaceVolume: 0.75
+  presentationSettings: {fileID: 11400000, guid: 0fa8bb7dbfa7ce24092bd21ee7641be5, type: 2}
   privateRoomPrefab: {fileID: 8138423763687403871, guid: 9ab8c9933d7c11345aba47b47a7b86d0, type: 3}
   hunterPrefab: {fileID: 2190094461145352264, guid: 00111c9d8719c65409bf2800ff6c0d98, type: 3}
   spawnPoint: {fileID: 7915694354166522301}

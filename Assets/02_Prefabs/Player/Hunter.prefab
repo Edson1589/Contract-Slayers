@@ -285,6 +285,7 @@ MonoBehaviour:
   leftFoot: {fileID: 3476304236297666893}
   rightFoot: {fileID: 4741007067318019915}
   effects: {fileID: 3911502210899194796}
+  fallAnimation: {fileID: 7400000, guid: cdbf0e7508686f74883c2b800caed9c4, type: 2}
   parryAudio: {fileID: 7727351892274145337}
   lightImpact: {fileID: 8300000, guid: 24b065176535a5941a3be21603902bda, type: 3}
   finisherImpact: {fileID: 8300000, guid: 4860e5c811a7caf4995e795435244033, type: 3}

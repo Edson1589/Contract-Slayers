@@ -8,6 +8,7 @@ namespace ContractSlayers
         [SerializeField] private Transform swordPivot, shieldPivot;
         [SerializeField] private Transform bladeBase, bladeTip, shieldFace, flaskHand, leftFoot, rightFoot;
         [SerializeField] private HunterVfxRig effects;
+        [SerializeField] private AnimationClip fallAnimation;
         [SerializeField] private AudioSource parryAudio;
         [SerializeField] private AudioClip lightImpact, finisherImpact, heavyImpact, perfectDodgeAudio;
         private Quaternion swordRest, shieldRest;
@@ -15,6 +16,7 @@ namespace ContractSlayers
         private int lastParrySequence = -1, lastImpactSequence = -1, lastTechniqueSequence = -1;
         private int lastPerfectDodgeSequence = -1, poseStamp = int.MinValue, lastHitstopStamp = int.MinValue;
         private HunterAction poseAction;
+        private GameObject fallRig;
         private float poseBlendStarted, hitstopEnds;
         private int lastDefenseTick, lastFlasks, lastLoadout;
         private int lastDodge = int.MinValue, lastRelease = int.MinValue;
@@ -34,6 +36,7 @@ namespace ContractSlayers
         {
             if (swordPivot != null) swordRest = swordPivot.localRotation;
             if (shieldPivot != null) shieldRest = shieldPivot.localRotation;
+            if (fallAnimation != null && GetComponentInChildren<Animator>() is Animator animator) fallRig = animator.gameObject;
         }
 
         private void LateUpdate()
@@ -48,6 +51,8 @@ namespace ContractSlayers
             var window = hunter.VisualWindow;
             now = Time.unscaledTime;
             reduced = UiFeedback.ReducedMotion;
+            if (action == HunterAction.Dead && fallRig != null)
+                fallAnimation.SampleAnimation(fallRig, Mathf.Min(fallAnimation.length, hunter.VisualElapsedTickTime * hunter.Runner.DeltaTime));
             bool parry = AcceptParry(hunter.ParrySequence);
             bool impact = AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence);
             bool perfect = AcceptSequence(ref lastPerfectDodgeSequence, hunter.PerfectDodgeSequence);

@@ -131,7 +131,7 @@ namespace ContractSlayers
             }
             if (Boss != null)
             {
-                SceneContext.ArenaGate.enabled = Boss.EncounterEnabled;
+                SceneContext.ArenaGate.enabled = Boss.ArenaClosed;
                 if (onlineLockTarget != Boss.LockPoint) { onlineLockTarget = Boss.LockPoint; hunterCamera.SetLockTarget(onlineLockTarget); }
             }
             else if (SceneContext.IsRefuge && onlineLockTarget != SceneContext.TrainingFocus)

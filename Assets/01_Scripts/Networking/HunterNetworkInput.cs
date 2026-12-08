@@ -14,5 +14,13 @@ namespace ContractSlayers
         // Presses survive render frames without a simulation tick, then are consumed once.
         public NetworkButtons Presses;
         public TrainingAttack TestAttack;
+
+        internal HunterNetworkInput MovementOnly()
+        {
+            var movement = new HunterNetworkInput { Sequence = Sequence, Move = Move, CameraYaw = CameraYaw };
+            movement.Buttons.Set(HunterButton.Sprint, Buttons.IsSet(HunterButton.Sprint));
+            movement.Buttons.Set(HunterButton.ActionsSuppressed, Buttons.IsSet(HunterButton.ActionsSuppressed));
+            return movement;
+        }
     }
 }

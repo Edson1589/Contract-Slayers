@@ -12,9 +12,14 @@ namespace ContractSlayers
         public const string RefugeScenePath = "Assets/00_Scenes/Refuge/GuildRefuge.unity";
         [SerializeField] private bool expeditionFlow;
         [SerializeField] private ExpeditionOptions options = new ExpeditionOptions();
+        [SerializeField] private EncounterPresentationSettings presentationSettings;
         public static TrialSession Active { get; private set; }
         public bool IsExpedition => expeditionFlow;
         public ExpeditionOptions Options => options;
+        public EncounterPresentationSettings PresentationSettings => presentationSettings;
+        internal EncounterStage ArenaStage => IsExpedition && SceneContext is { IsRefuge: false } &&
+            Boss != null && Boss.Object != null && Boss.Object.IsValid ? Boss.Stage : EncounterStage.None;
+        internal bool PresentingEncounter => EncounterPresentationSettings.IsSequence(ArenaStage);
         public SoloPreparation Preparation { get; } = new SoloPreparation();
         public EncounterCondition Condition => IsOnline && Room != null && Room.Object.IsValid ? Room.Condition : Preparation.Condition;
         public string ConditionDescription => "Encuentro único";
@@ -136,7 +141,7 @@ namespace ContractSlayers
         }
         public async void ReturnToRefuge()
         {
-            if (!IsExpedition || !IsRunning || busy || IsRefuge) return;
+            if (!IsExpedition || !IsRunning || busy || IsRefuge || PresentingEncounter) return;
             CloseAttempt();
             if (!SettleVictory()) return;
             if (IsOnline && (!IsHost || !PaymentsSaved || !Room.StartTravel(true)))
@@ -242,21 +247,31 @@ namespace ContractSlayers
             Options.Apply(hunterCamera);
         }
 
-        public void ResolveExpeditionTick(HunterNetworkInput intent, Vector3? movementOrigin = null)
+        internal void BeginArenaPresentation(int participants)
+        {
+            if (Boss.BeginEncounter(participants)) SceneContext.ArenaGate.enabled = true;
+        }
+
+        internal void OnArenaCombatStarted(BossController boss)
+        {
+            if (boss != Boss) return;
+            string attemptId = boss.AttemptId.ToString();
+            if (IsOnline) Room.BeginAttempt(attemptId);
+            else
+            {
+                CaptureAttemptReward(attemptId);
+                AttemptNumber++;
+                Status = "Contrato en combate";
+            }
+        }
+
+        public void ResolveExpeditionTick(HunterNetworkInput intent)
         {
             if (!IsExpedition || Busy || Hunter == null || (!IsOnline && !Hunter.HasStateAuthority) || SceneContext == null) return;
             if (!SceneContext.IsRefuge)
             {
-                if (!IsOnline && !PendingVictory && Boss != null && !Boss.EncounterEnabled &&
-                    (SceneContext.IsAtThreshold(Hunter.transform.position) ||
-                     (movementOrigin.HasValue && SceneContext.CrossesThreshold(movementOrigin.Value, Hunter.transform.position))) &&
-                    Boss.BeginEncounter(Guid.NewGuid().ToString("N")))
-                {
-                    CaptureAttemptReward(Boss.AttemptId.ToString());
-                    AttemptNumber++;
-                    SceneContext.ArenaGate.enabled = true;
-                    Status = "Contrato en combate";
-                }
+                if (!IsOnline && !PendingVictory && Boss != null && Boss.CanBeginEncounter && SceneContext.IsInsideArena(Hunter.transform.position))
+                    BeginArenaPresentation(1);
                 return;
             }
             CurrentInteraction = null;

@@ -7,7 +7,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 - One to four hunters; solo or a private room joined by code. Join only in the refuge; reject a fifth player and joins during an arena attempt.
 - The host proposes one of five unique boss contracts. Every profile must satisfy its own introduction/seal access and confirm readiness. Host unlocks do not grant client access.
 - Changing contract, membership, or any player's equipment/tree/technique configuration clears readiness for the entire group. Revalidate all requirements at departure.
-- Prepare configuration in the refuge. Travel together to a safe vestibule; crossing the threshold as a group or confirming entry starts combat. Freeze initial roster and configuration, create a fresh attempt ID and clock, and restore health, stamina, flasks, and cooldowns once.
+- Prepare configuration in the refuge. Travel together to a safe vestibule. Once every connected participant crosses the threshold, authority closes the gate and starts the encounter introduction. Freeze scaling at gate closure. Allow movement and suppress combat intent during the introduction. Start the attempt ID and combat clock and restore resources at the end of the introduction.
 - Retry uses the same configuration with a new attempt and restored resources. Return to the refuge to edit configuration. Online menus do not pause the attempt clock or simulation.
 
 ## Scaling snapshot
@@ -38,6 +38,7 @@ The room is trusted and saves are local. Host validation does not make this a ch
 
 ## Disconnect and results
 
+- Settle victory or defeat and clean up hazards at the authoritative outcome tick. Deliver personal receipts immediately. Show the synchronized presentation interval before opening the existing results screen. A hunter's individual fall can show a local notice while the remaining party fights and the rescue rules continue.
 - A departing client abandons locally; the remaining group continues with fixed scaling. No combat reconnection.
 - Host departure before confirmation cancels the session. Abandonment/cancellation grants no payment, victory, or defeat. Group defeat increments the defeat counter only for present profiles with valid participation.
 - A confirmed personal receipt already received remains applicable after the room closes, even if the local save is pending. Do not discard it because the host left.

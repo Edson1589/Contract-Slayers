@@ -143,10 +143,6 @@ namespace ContractSlayers
         private float Age(int stamp) => clock - stamp * delta;
 
         internal bool HasCameraBloom => isActiveAndEnabled && rig != null && rig.bloom.weight > .02f;
-        internal bool IsShowingDefeat => IsConfigured && boss.Object != null && boss.Object.IsValid &&
-            boss.Result == AttemptPhase.Victory && (boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime) -
-            boss.StartedTick * boss.Runner.DeltaTime < (UiFeedback.ReducedMotion ? 1.46f : DefeatDuration);
-
         private void CameraPulse(Vector3 point, float strength)
         {
             if (reduced) return;

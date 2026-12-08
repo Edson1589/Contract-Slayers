@@ -1,0 +1,158 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c863164e3d1ca9d48867c4e9a3f65230, type: 3}
+  m_Name: EncounterPresentation
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.EncounterPresentationSettings
+  EntryHint: "Cruza el umbral para iniciar la cacer\xEDa."
+  PartyEntryHint: Cruza el umbral con tu grupo.
+  ReadyLabel: preparados
+  Intro:
+    Seconds: 3
+    Title: CONTRATO INICIADO
+    Subtitle:
+    Emblem: {fileID: 0}
+    Particles: 0
+    Accent: {r: 1, g: 1, b: 1, a: 1}
+    Darkness: 0.3
+    Saturation: 0
+    Reveal: 0
+  Victory:
+    Seconds: 4
+    Title: CONTRATO CUMPLIDO
+    Subtitle:
+    Emblem: {fileID: 21300000, guid: cf51bf99dee645c40b087bb2a15ca289, type: 3}
+    Particles: 10
+    Accent: {r: 1, g: 0.76, b: 0.36, a: 1}
+    Darkness: 0.24
+    Saturation: 0
+    Reveal: 0.21
+  Defeat:
+    Seconds: 3
+    Title: CONTRATO FALLIDO
+    Subtitle: "La cacer\xEDa a\xFAn no ha terminado"
+    Emblem: {fileID: 21300000, guid: 97d7fdafbf6cbd04da1366c94b278514, type: 3}
+    Particles: 11
+    Accent: {r: 0.78, g: 0.35, b: 0.36, a: 1}
+    Darkness: 0.54
+    Saturation: -76
+    Reveal: 0.23
+  Fallen:
+    Seconds: 2.65
+    Title: "HUNTER CA\xCDDO"
+    Subtitle: "Tus compa\xF1eros contin\xFAan la cacer\xEDa"
+    Emblem: {fileID: 21300000, guid: 0c180fcddde6f4f4bbcb6325341f9523, type: 3}
+    Particles: 11
+    Accent: {r: 0.83, g: 0.44, b: 0.42, a: 1}
+    Darkness: 0
+    Saturation: 0
+    Reveal: 0
+  Bosses:
+  - Boss: "Guardi\xE1n de Ceniza"
+    Subtitle: Custodio de las llamas eternas.
+    Emblem: {fileID: 21300000, guid: 6a8776096a3964b4b8b0d1549dd389f7, type: 3}
+    Particles: 1
+    Accent: {r: 1, g: 0.54, b: 0.27, a: 1}
+  - Boss: Colmillo del Brezal
+    Subtitle: Depredador del bosque olvidado.
+    Emblem: {fileID: 21300000, guid: 0b34235567b53e243a02f60785988cee, type: 3}
+    Particles: 14
+    Accent: {r: 0.66, g: 0.83, b: 0.46, a: 1}
+  - Boss: Centinela del Monolito
+    Subtitle: "Guardi\xE1n de la piedra ancestral."
+    Emblem: {fileID: 21300000, guid: 126f41a640071da48a9e3f91f88ed006, type: 3}
+    Particles: 15
+    Accent: {r: 0.71, g: 0.81, b: 0.87, a: 1}
+  - Boss: Verdugo de la Cripta
+    Subtitle: Ejecutor de las almas condenadas.
+    Emblem: {fileID: 21300000, guid: b6325a501760b564cba2925e976f4dcc, type: 3}
+    Particles: 16
+    Accent: {r: 0.47, g: 0.9, b: 0.84, a: 1}
+  - Boss: Soberano
+    Subtitle: "\xDAltimo rey del reino ca\xEDdo."
+    Emblem: {fileID: 21300000, guid: b80754eec88794f41af1f7c49e62ffd3, type: 3}
+    Particles: 17
+    Accent: {r: 0.83, g: 0.52, b: 0.87, a: 1}
+  Opacity:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.16
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.78
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  Scale:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.97
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.24
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 1.015
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4

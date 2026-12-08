@@ -27,6 +27,8 @@ namespace ContractSlayers
         [Networked] private int TransitionAfterTick { get; set; }
         [Networked] public int AttemptStartedTick { get; private set; }
         [Networked] public int AttemptEndedTick { get; private set; }
+        [Networked] private int PresentationStartedTick { get; set; }
+        [Networked] private TickTimer PresentationTimer { get; set; }
         [Networked] private Vector3 SpawnPosition { get; set; }
         [Networked] private Quaternion SpawnRotation { get; set; }
         [Networked] public NetworkBool AshPresent { get; private set; }
@@ -44,6 +46,14 @@ namespace ContractSlayers
         public float ParticipantScale => CooperationRules.ParticipantScale(ParticipantCount);
         public bool IsAshGuardian => definition.IsAshGuardian;
         public bool AttemptFinished => Result == AttemptPhase.Victory || Result == AttemptPhase.Defeat || Result == AttemptPhase.Abandoned;
+        internal bool CanBeginEncounter => !EncounterEnabled && Result == AttemptPhase.Preparation && !PresentationTimer.IsRunning;
+        internal bool ArenaClosed => EncounterEnabled || PresentationTimer.IsRunning;
+        private float PresentationRenderTick => (HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime) / Runner.DeltaTime;
+        internal float PresentationProgress => PresentationTimer.TargetTick is int end
+            ? EncounterPresentationSettings.Progress(PresentationStartedTick, end, PresentationRenderTick) : 1f;
+        internal float PresentationAge => Mathf.Max(0, (PresentationRenderTick - PresentationStartedTick) * Runner.DeltaTime);
+        internal EncounterStage Stage => EncounterPresentationSettings.Stage(Result,
+            Result == AttemptPhase.Preparation ? PresentationTimer.IsRunning : PresentationProgress < 1);
         public int SequenceId => SequenceNumber;
         public float AttemptSeconds => Result == AttemptPhase.Preparation ? 0 :
             Mathf.Max(0, (AttemptFinished ? AttemptEndedTick : Runner.Tick.Raw) - AttemptStartedTick) * Runner.DeltaTime;
@@ -129,6 +139,8 @@ namespace ContractSlayers
             }
             TransitionPending = false; TransitionAfterTick = 0;
             AttemptStartedTick = AttemptEndedTick = 0;
+            PresentationStartedTick = 0;
+            PresentationTimer = TickTimer.None;
             Pattern = IsGuardian ? BossPattern.Punch : IsBeast ? BossPattern.Charge : BossPattern.Combo;
             Step = 0;
             Target = null;
@@ -149,7 +161,13 @@ namespace ContractSlayers
         public override void FixedUpdateNetwork()
         {
             if (!HasStateAuthority && cryptBody != null) cryptBody.enabled = !CryptVanished;
-            if (!HasStateAuthority || !EncounterEnabled || AttemptFinished || Health <= 0) return;
+            if (!HasStateAuthority) return;
+            if (!EncounterEnabled)
+            {
+                if (Result == AttemptPhase.Preparation && PresentationTimer.Expired(Runner)) ActivateEncounter();
+                return;
+            }
+            if (AttemptFinished || Health <= 0) return;
             if (IsExecutioner && CryptVanished && !InSequence)
             {
                 SetCryptVanished(false);
@@ -547,6 +565,7 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority) return;
             EncounterEnabled = false;
+            PresentationTimer = TickTimer.None;
             Target = null;
             EndCombo();
             SummonAttackWindow = TickTimer.None;
@@ -559,14 +578,28 @@ namespace ContractSlayers
             Enter(BossState.Idle);
         }
 
-        public bool BeginEncounter(string attemptId, int participants = 1)
+        internal bool BeginEncounter(int participants)
         {
-            if (!HasStateAuthority || EncounterEnabled || Result != AttemptPhase.Preparation || string.IsNullOrWhiteSpace(attemptId) || attemptId.Length > 64 || participants < 1 || participants > 4) return false;
+            if (!HasStateAuthority || !CanBeginEncounter || participants < 1 || participants > 4) return false;
             if (!EncounterConditionRules.Compatible(IsBeast ? 2 : IsExecutioner ? 4 : IsSovereign ? 5 : IsGuardian ? 3 : 1, Difficulty, SelectedCondition)) return false;
             ParticipantCount = participants;
+            StartPresentation(TrialSession.Active?.PresentationSettings?.Intro.Seconds ?? EncounterPresentationSettings.DefaultIntroSeconds);
+            return true;
+        }
+
+        private void StartPresentation(float seconds)
+        {
+            PresentationStartedTick = Runner.Tick.Raw;
+            PresentationTimer = TickTimer.CreateFromTicks(Runner, CombatRules.Ticks(Mathf.Max(.25f, seconds), Runner.DeltaTime));
+        }
+
+        private void ActivateEncounter()
+        {
+            PresentationTimer = TickTimer.None;
             Health = MaxHealth; Posture = 0; RecentDamage.Clear();
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.BeginCooperativeAttempt();
+            string attemptId = System.Guid.NewGuid().ToString("N");
             AttemptId = attemptId;
             foreach (char character in attemptId) DecisionSeed = unchecked(DecisionSeed * 31 + character);
             AttemptStartedTick = Runner.Tick.Raw; AttemptEndedTick = 0;
@@ -574,7 +607,7 @@ namespace ContractSlayers
             EncounterEnabled = true;
             ScheduleArenaHazards();
             BeginCondition();
-            return true;
+            TrialSession.Active?.OnArenaCombatStarted(this);
         }
         public void AbandonEncounter()
         {
@@ -607,6 +640,13 @@ namespace ContractSlayers
             if (AttemptFinished) return;
             Result = result;
             AttemptEndedTick = Runner.Tick.Raw;
+            var session = TrialSession.Active;
+            if (session != null && session.IsExpedition && session.Boss == this)
+            {
+                var presentation = session.PresentationSettings;
+                if (result == AttemptPhase.Victory) StartPresentation(presentation != null ? presentation.Victory.Seconds : EncounterPresentationSettings.DefaultVictorySeconds);
+                else if (result == AttemptPhase.Defeat) StartPresentation(presentation != null ? presentation.Defeat.Seconds : EncounterPresentationSettings.DefaultDefeatSeconds);
+            }
             TransitionPending = false; TransitionAfterTick = 0; Target = null;
             EndCombo();
             SummonAttackWindow = TickTimer.None;

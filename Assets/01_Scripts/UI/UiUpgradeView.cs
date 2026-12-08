@@ -153,11 +153,13 @@ namespace ContractSlayers
             var hunter = session.Hunter;
             bool ready = hunter != null && hunter.Object != null && hunter.Object.IsValid;
             bool menuOpen = hud != null && hud.Screen != ExpeditionScreen.None;
-            hunterCard.SetActive(ready && !menuOpen);
-            combatExtras.SetActive(ready && !menuOpen);
+            bool encounterSequence = session.PresentingEncounter;
+            RenderEncounterPresentation(session, ready && !session.Busy);
+            hunterCard.SetActive(ready && !menuOpen && !encounterSequence);
+            combatExtras.SetActive(ready && !menuOpen && !encounterSequence);
             RenderRefugeControls(ready && session.IsRefuge && !menuOpen);
             var boss = session.Boss;
-            bool fighting = ready && !session.IsRefuge && boss != null && boss.Object != null && boss.Object.IsValid;
+            bool fighting = ready && session.ArenaStage == EncounterStage.Combat;
             bool practicing = ready && session.IsRefuge && (session.PracticeActive || session.TechniquePractice.HasValue ||
                 session.Emitter != null && session.Emitter.Object != null && session.Emitter.Object.IsValid && session.Emitter.Mode != TrainingAttack.None);
             bossCard.SetActive(!menuOpen && (fighting || practicing || !session.IsExpedition));
@@ -225,7 +227,7 @@ namespace ContractSlayers
             }
             allyText.gameObject.SetActive(false);
             int row = 0;
-            if (session.IsOnline && !session.IsRefuge)
+            if (session.IsOnline && fighting)
                 foreach (var player in hunter.Runner.ActivePlayers)
                     if (row < allies.Length && hunter.Runner.TryGetPlayerObject(player, out var obj) && obj != hunter.Object && obj.TryGetComponent<HunterController>(out var ally))
                     {
@@ -253,8 +255,15 @@ namespace ContractSlayers
         {
             announcementBoss = null;
             HideBossAnnouncement();
+            HideEncounterCard();
             ReleasePreviews();
             lastScreen = (ExpeditionScreen)(-1);
+        }
+
+        private void OnDestroy()
+        {
+            UnityEngine.Rendering.CoreUtils.Destroy(encounterColor);
+            UnityEngine.Rendering.CoreUtils.Destroy(encounterVolumeProfile);
         }
     }
 }

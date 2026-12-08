@@ -5,13 +5,14 @@ namespace ContractSlayers
     [DisallowMultipleComponent, RequireComponent(typeof(CanvasRenderer))]
     public sealed class UiSurfaceEffect : UnityEngine.UI.MaskableGraphic
     {
-        public enum Style { None, Embers, Forge, Parchment, Ink, Runes, Steel, Frost, Practice, Smoke, Triumph, Ash, Shine, Pulse }
+        public enum Style { None, Embers, Forge, Parchment, Ink, Runes, Steel, Frost, Practice, Smoke, Triumph, Ash, Shine, Pulse, Briar, Stone, Spectral, Corruption }
 
         private const float Frame = 1f / 30;
         private static Texture2D glowTexture;
         private static readonly Vector2 SolidUv = Vector2.one * .5f;
         private Style style;
         private bool ambient;
+        private bool sampled;
         private bool reduced;
         private float age;
         private float frameTime;
@@ -79,6 +80,7 @@ namespace ContractSlayers
         {
             style = effect;
             ambient = continuous;
+            sampled = false;
             age = frameTime = 0;
             origin = Mathf.Clamp01(position);
             reduced = UiFeedback.ReducedMotion;
@@ -90,7 +92,22 @@ namespace ContractSlayers
 
         private void LateUpdate()
         {
-            if (Application.isPlaying) Advance(Time.unscaledDeltaTime);
+            if (Application.isPlaying && !sampled) Advance(Time.unscaledDeltaTime);
+        }
+
+        internal void Sample(Style effect, Color tint, float seconds)
+        {
+            float time = Mathf.Floor(Mathf.Max(0, seconds) / Frame) * Frame;
+            bool reduce = UiFeedback.ReducedMotion;
+            if (sampled && style == effect && color == tint && age == time && reduced == reduce) return;
+            sampled = ambient = true;
+            style = effect;
+            age = time;
+            duration = 1.3f;
+            reduced = reduce;
+            color = tint;
+            enabled = effect != Style.None;
+            SetVerticesDirty();
         }
 
         protected override void OnDisable()
@@ -133,6 +150,11 @@ namespace ContractSlayers
         private void DrawAtmosphere(UnityEngine.UI.VertexHelper mesh, Rect rect)
         {
             float time = reduced ? 0 : age;
+            if (style is Style.Briar or Style.Stone or Style.Spectral or Style.Corruption)
+            {
+                DrawEncounterMotes(mesh, rect, time);
+                return;
+            }
             bool fire = style == Style.Embers || style == Style.Forge;
             bool constellation = style == Style.Runes || style == Style.Frost;
             bool radiant = style == Style.Triumph;
@@ -202,6 +224,51 @@ namespace ContractSlayers
                     Diamond(mesh, point, new Vector2(size * .65f, size * (fire ? 1.4f : .7f)), Tint(intensity));
                 }
             }
+        }
+
+        private void DrawEncounterMotes(UnityEngine.UI.VertexHelper mesh, Rect rect, float time)
+        {
+            for (int i = 0; i < 20; i++)
+            {
+                float side = i % 2 == 0 ? -1 : 1;
+                float seed = Fraction((i + 1) * .618034f);
+                float phase = Fraction((i + 1) * .414214f + time * (.12f + seed * .15f));
+                float opacity = .78f * Mathf.Sin(phase * Mathf.PI);
+                float sway = Mathf.Sin(time * (1.1f + seed) + i);
+                var point = Point(rect, .5f + side * (.20f + seed * .27f + sway * .03f),
+                    style == Style.Stone ? .86f - phase * .69f : .14f + phase * .71f);
+                float size = Mathf.Lerp(4, 13, seed);
+                switch (style)
+                {
+                    case Style.Briar:
+                        Shard(mesh, point, size, i % 3 == 0 ? .11f : .43f, sway + side, Tint(opacity));
+                        break;
+                    case Style.Stone:
+                        Shard(mesh, point, size * .8f, .68f, i + time * .85f, Tint(opacity));
+                        break;
+                    case Style.Spectral:
+                        SoftDisc(mesh, point, new Vector2(size * 1.5f, size * 3.6f), Tint(opacity * .55f));
+                        SoftDisc(mesh, point + Vector2.down * size * 1.1f, new Vector2(size * .5f, size * 1.8f), Tint(opacity * .42f));
+                        break;
+                    case Style.Corruption:
+                        SoftDisc(mesh, point, Vector2.one * size * 2.6f, Tint(opacity * .43f));
+                        Shard(mesh, point, size, .26f, i - time * .9f, Tint(opacity));
+                        break;
+                }
+            }
+        }
+
+        private static void Shard(UnityEngine.UI.VertexHelper mesh, Vector2 center, float size, float width, float angle, Color tint)
+        {
+            var axis = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * size;
+            var edge = new Vector2(axis.y, -axis.x) * width;
+            int start = mesh.currentVertCount;
+            mesh.AddVert(center + axis, tint, SolidUv);
+            mesh.AddVert(center + edge + axis * .23f, tint, SolidUv);
+            mesh.AddVert(center - axis * .66f, tint * new Color(.62f, .62f, .62f, 1), SolidUv);
+            mesh.AddVert(center - edge - axis * .16f, tint * new Color(.72f, .72f, .72f, 1), SolidUv);
+            mesh.AddTriangle(start, start + 1, start + 2);
+            mesh.AddTriangle(start, start + 2, start + 3);
         }
 
         private void DrawAccent(UnityEngine.UI.VertexHelper mesh, Rect rect)
