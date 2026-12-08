@@ -71,7 +71,7 @@ namespace ContractSlayers
                 style.Lifetime = Mathf.Lerp(style.Lifetime, ashBlade.Lifetime, .25f);
                 style.Strength *= ashBlade.Strength;
             }
-            if (empowered) style.Edge = Color.Lerp(style.Edge, new Color(.76f, .87f, 1.35f), .55f);
+            if (empowered) style.Edge = Color.Lerp(style.Edge, new Color(2.3f, 1.54f, .72f), .40f);
             if (reduced) style.Lifetime *= .68f;
             var sample = new BladeSample { Inner = Vector3.Lerp(inner, tip, style.Inner), Tip = tip, Time = now };
 
@@ -106,8 +106,10 @@ namespace ContractSlayers
                 var sample = samples[(firstSample + i) % TrailSamples];
                 float age = Mathf.Clamp01((now - sample.Time) / lifetime);
                 int v = i * 2;
-                vertices[v] = transform.InverseTransformPoint(Vector3.Lerp(sample.Inner, sample.Tip, age * .45f));
-                vertices[v + 1] = transform.InverseTransformPoint(sample.Tip);
+                vertices[v] = transform.InverseTransformPoint(Vector3.Lerp(sample.Inner, sample.Tip, age * .48f));
+                Vector3 tip = sample.Tip;
+                if (!ReducedMotion) tip += (sample.Tip - sample.Inner) * (.13f * (1 - age));
+                vertices[v + 1] = transform.InverseTransformPoint(tip);
                 uv[v] = new Vector2(1 - age, 0);
                 uv[v + 1] = new Vector2(1 - age, 1);
                 colors[v] = colors[v + 1] = new Color(1, 1, 1, 1 - age);
@@ -120,6 +122,9 @@ namespace ContractSlayers
             properties.SetColor(TintId, ribbonStyle.Body);
             properties.SetColor(AccentId, ribbonStyle.Edge);
             properties.SetFloat(StrengthId, ribbonStyle.Strength * trailGain);
+            properties.SetFloat(MotionId, ReducedMotion ? 0 : 1);
+            properties.SetFloat(RiseId, 0);
+            properties.SetFloat(SeedId, (ribbonStamp & 63) * .17f);
             ribbon.Renderer.SetPropertyBlock(properties);
             ribbon.Renderer.enabled = true;
         }

@@ -12,7 +12,8 @@ namespace ContractSlayers
         CutGlint, HeavyCharge, HeavyRelease, Contact, WeakPoint, PostureBreak, Block, Parry, GuardBreak,
         Evade, Flask, Heal, Critical, Exhausted, Slowed, Fall, Downed, Rescue, Revived,
         Impulso, Aliento, ReturnAnchor, ReturnStep, Brasa, Zarpazo, Bastion, BastionBreak, Corte, Juramento,
-        AshSword, HeathAmulet, MonolithShield, CryptGauntlets, RuinArmor, FlaskMote, PerfectDodge
+        AshSword, HeathAmulet, MonolithShield, CryptGauntlets, RuinArmor, FlaskMote, PerfectDodge,
+        BladeFire, DashWake, HeavyImpact
     }
 
     public sealed partial class HunterVfxRig : MonoBehaviour
@@ -22,6 +23,9 @@ namespace ContractSlayers
         {
             public Mesh Mesh;
             [ColorUsage(true, true)] public Color Color;
+            [ColorUsage(true, true)] public Color Accent;
+            [Range(0, 1)] public float Flame;
+            [Range(0, 1)] public float Rise;
             public Vector3 StartScale, EndScale;
             [Min(.01f)] public float Lifetime;
             [Min(0)] public float Strength;
@@ -44,6 +48,10 @@ namespace ContractSlayers
         private static readonly int AccentId = Shader.PropertyToID("_Accent");
         private static readonly int ProgressId = Shader.PropertyToID("_Progress");
         private static readonly int StrengthId = Shader.PropertyToID("_Strength");
+        private static readonly int FlameId = Shader.PropertyToID("_Flame");
+        private static readonly int MotionId = Shader.PropertyToID("_Motion");
+        private static readonly int RiseId = Shader.PropertyToID("_Rise");
+        private static readonly int SeedId = Shader.PropertyToID("_Seed");
         private Slot[] bursts;
         private Slot[] loops;
         private MaterialPropertyBlock properties;
@@ -56,13 +64,14 @@ namespace ContractSlayers
             public Cue Style;
             public Vector3 Point;
             public Quaternion Rotation;
-            public float Started, Ends, Scale, Gain;
+            public float Started, Ends, Scale, Gain, Seed;
             public bool Follow;
         }
 
         public bool IsConfigured => energyMaterial != null && bladeMaterial != null && trailStyles?.Length == 5 &&
-            cues?.Length == (int)HunterVfxCue.PerfectDodge + 1 && surfaces?.Length == (int)HunterVfxSurface.Grass + 1 &&
+            cues?.Length == (int)HunterVfxCue.HeavyImpact + 1 && surfaces?.Length == (int)HunterVfxSurface.Grass + 1 &&
             emitters?.Length == (int)HunterVfxParticle.Chip + 1;
+        public bool ReducedMotion { get; set; }
 
         private void Awake()
         {
@@ -94,7 +103,7 @@ namespace ContractSlayers
             renderer.lightProbeUsage = LightProbeUsage.Off;
             renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
             renderer.enabled = false;
-            return new Slot { Filter = filter, Renderer = renderer };
+            return new Slot { Filter = filter, Renderer = renderer, Seed = (float)random.NextDouble() * 4 };
         }
 
         public Surface Look(HunterVfxSurface surface) => surfaces[(int)surface];
@@ -114,14 +123,14 @@ namespace ContractSlayers
                     available = slot;
             }
             if (available == null) return;
-            available.Style = style;
-            available.Filter.sharedMesh = style.Mesh;
+            SetStyle(available, style);
             available.Point = follow ? transform.InverseTransformPoint(point) : point;
             available.Rotation = follow ? Quaternion.Inverse(transform.rotation) * rotation : rotation;
             available.Started = now;
             available.Ends = now + style.Lifetime;
             available.Scale = scale;
             available.Gain = gain;
+            available.Seed = (float)random.NextDouble() * 4;
             available.Follow = follow;
             Draw(available, point, rotation, style.StartScale * scale, 0, gain);
         }
@@ -132,9 +141,24 @@ namespace ContractSlayers
             var slot = loops[(int)loop];
             if (gain <= .003f) { slot.Renderer.enabled = false; return; }
             var style = cues[(int)cue];
-            slot.Style = style;
-            if (slot.Filter.sharedMesh != style.Mesh) slot.Filter.sharedMesh = style.Mesh;
+            SetStyle(slot, style);
             Draw(slot, point, rotation, style.StartScale * scale, -1, gain);
+        }
+
+        private static void SetStyle(Slot slot, Cue style)
+        {
+            if (slot.Filter.sharedMesh != style.Mesh || slot.Style.Rise != style.Rise)
+            {
+                slot.Filter.sharedMesh = style.Mesh;
+                if (style.Rise > 0 && style.Mesh != null)
+                {
+                    var bounds = style.Mesh.bounds;
+                    bounds.Expand(new Vector3(0, style.Rise * 2, style.Rise));
+                    slot.Renderer.localBounds = bounds;
+                }
+                else slot.Renderer.ResetLocalBounds();
+            }
+            slot.Style = style;
         }
 
         public void Hide(HunterVfxLoop loop)
@@ -164,8 +188,13 @@ namespace ContractSlayers
             slot.Filter.transform.SetPositionAndRotation(point, rotation);
             slot.Filter.transform.localScale = scale;
             properties.SetColor(TintId, slot.Style.Color);
+            properties.SetColor(AccentId, slot.Style.Accent);
             properties.SetFloat(ProgressId, age);
             properties.SetFloat(StrengthId, slot.Style.Strength * gain);
+            properties.SetFloat(FlameId, slot.Style.Flame);
+            properties.SetFloat(MotionId, ReducedMotion ? 0 : 1);
+            properties.SetFloat(RiseId, slot.Style.Rise);
+            properties.SetFloat(SeedId, slot.Seed);
             slot.Renderer.SetPropertyBlock(properties);
             slot.Renderer.enabled = true;
         }

@@ -38,6 +38,7 @@ Read [combat and input rules](references/combat-rules.md) for [GDD v0.2](../../.
 - Rig constraints adjust visuals; they cannot decide hits or displace the network root. Inspect the existing Animator and rig evaluation order before adding constraints.
 - Confirmed parry audio uses `HunterController.ParrySequence` and `HunterCombatVisuals.AcceptParry`; retain the monotonic sequence across attempt resets and ignore initial history/replayed snapshots. The Hunter prefab's `ParryAudio` source uses `SessionAudioVolume` for effects volume. Do not emit its sound directly from simulation callbacks.
 - Perfect dodge uses the same confirmed sequence pattern. Apply hitstop to the local weapon pose for the confirmed swing and release it on an action change. Keep simulation, the action buffer, and KCC movement advancing.
+- Use the Hunter's shared VFX pools for flame on the blade, cinder wakes along the rendered dash path, and colored flame accents on utility cues. Preserve distinct healing, parry, perfect dodge, and technique colors. Reduced motion keeps the initial cues and stops the scrolling flame pattern and repeated dash wakes.
 
 Use official Unity skills for package-specific rigging, UI, physics, or package operations when available. Use the MCP orchestration skill for requested editor changes; inspect live state and preserve unrelated objects. These instructions do not authorize Play Mode or package installs on their own.
 

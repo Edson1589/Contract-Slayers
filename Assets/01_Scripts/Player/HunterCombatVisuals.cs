@@ -25,9 +25,10 @@ namespace ContractSlayers
         private bool observed, reduced, bastionActive;
         private float now;
         private static readonly Color Silver = new Color(.79f, .89f, 1);
-        private static readonly Color Gold = new Color(1, .77f, .39f);
-        private static readonly Color WarmSpark = new Color(1, .49f, .21f);
-        private static readonly Color Healing = new Color(.68f, 1, .53f);
+        private static readonly Color Gold = new Color(1, .73f, .32f);
+        private static readonly Color WarmSpark = new Color(1, .35f, .10f);
+        private static readonly Color CinderSmoke = new Color(.24f, .15f, .12f, .46f);
+        private static readonly Color Healing = new Color(.59f, 1, .61f);
 
         private void Awake()
         {
@@ -57,6 +58,7 @@ namespace ContractSlayers
             if (perfect && parryAudio != null && perfectDodgeAudio != null) parryAudio.PlayOneShot(perfectDodgeAudio, .80f);
             if (technique && parryAudio != null && lightImpact != null) parryAudio.PlayOneShot(lightImpact, .32f);
             if (effects == null || !effects.IsConfigured) return;
+            effects.ReducedMotion = reduced;
 
             var position = transform.position;
             var life = hunter.Cooperation.Life;
@@ -206,31 +208,37 @@ namespace ContractSlayers
             float elapsed = hunter.VisualElapsedTickTime * hunter.Runner.DeltaTime;
             float windup = attack ? Mathf.Clamp01(hunter.VisualElapsedTickTime /
                 Mathf.Max(1, CombatRules.Ticks(timing.Windup, hunter.Runner.DeltaTime))) : 0;
-            if (heavy && window == ActionWindow.Windup)
+            bool finisher = action == HunterAction.Light3;
+            bool active = attack && window == ActionWindow.Active;
+            bool techniqueCut = action == HunterAction.TechniqueCut && elapsed < .16f;
+            bool sweep = active || attack && window == ActionWindow.Windup && windup >= .68f || techniqueCut;
+            bool charging = heavy && window == ActionWindow.Windup;
+            var blade = bladeTip.position - bladeBase.position;
+            if (charging || sweep)
             {
-                var charge = Vector3.Lerp(bladeBase.position, bladeTip.position, .12f);
-                effects.Hold(HunterVfxLoop.Charge, HunterVfxCue.HeavyCharge, charge,
-                    Quaternion.FromToRotation(Vector3.up, bladeTip.position - bladeBase.position),
-                    .72f + .46f * windup, (.12f + windup * windup * .72f) * MotionGain());
+                float gain = charging ? .15f + windup * windup * .72f : heavy ? .86f : finisher ? .69f : .54f;
+                effects.Hold(HunterVfxLoop.Charge, charging ? HunterVfxCue.HeavyCharge : HunterVfxCue.BladeFire,
+                    bladeBase.position + blade * .10f, Quaternion.FromToRotation(Vector3.up, blade),
+                    charging ? .74f + .40f * windup : 1, gain * MotionGain());
             }
             else effects.Hide(HunterVfxLoop.Charge);
 
-            bool active = attack && window == ActionWindow.Active;
-            if (active || attack && window == ActionWindow.Windup && windup >= .70f ||
-                action == HunterAction.TechniqueCut && elapsed < .16f)
+            if (sweep)
                 effects.SampleBlade(action, stamp, bladeBase.position, bladeTip.position, now, hunter.AshSword,
                     hunter.JuramentoSwing || (hunter.EquippedAbility == ActiveAbility.Impulso && hunter.AbilityActiveSeconds > 0), reduced);
             if (active && stamp > lastRelease)
             {
                 lastRelease = stamp;
                 var point = Vector3.Lerp(bladeBase.position, bladeTip.position, .73f);
-                var tint = hunter.AshSword ? WarmSpark : Silver;
-                bool finisher = action == HunterAction.Light3;
-                float size = heavy ? 1 : finisher ? .8f : .56f;
+                var tint = hunter.AshSword ? WarmSpark : Gold;
+                float size = heavy ? 1 : finisher ? .84f : .61f;
                 effects.Burst(heavy ? HunterVfxCue.HeavyRelease : HunterVfxCue.CutGlint, point,
                     Facing(transform.forward), now, size, MotionGain());
-                Spray(HunterVfxParticle.Spark, point, transform.forward * 1.4f, tint, heavy ? 8 : finisher ? 5 : 3,
-                    1.55f, .065f * size, .15f);
+                Spray(HunterVfxParticle.Spark, point, transform.forward * 1.55f + blade.normalized * .92f, tint,
+                    heavy ? 9 : finisher ? 6 : 4, 1.65f, .069f * size, .18f);
+                if (heavy || finisher)
+                    Spray(HunterVfxParticle.Mote, point, Vector3.up * .86f + transform.forward * .7f,
+                        WarmSpark, heavy ? 6 : 3, .95f, .066f, .23f);
                 if (heavy && hunter.CryptGauntlets)
                     effects.Burst(HunterVfxCue.CryptGauntlets, swordPivot.position, Facing(transform.forward), now, .85f, MotionGain());
                 if (hunter.JuramentoSwing)
@@ -239,8 +247,7 @@ namespace ContractSlayers
                     effects.Burst(HunterVfxCue.Juramento, hunter.AimPoint, SliceRotation(action), now, reach, MotionGain());
                 }
             }
-            DrawSceneryContact(attack && (active || window == ActionWindow.Windup) || action == HunterAction.TechniqueCut && elapsed < .16f,
-                active || action == HunterAction.TechniqueCut && elapsed < .16f, stamp, heavy);
+            DrawSceneryContact(attack && (active || window == ActionWindow.Windup) || techniqueCut, active || techniqueCut, stamp, heavy);
         }
 
         private void PlayImpactAudio(HunterImpact impact)
@@ -254,20 +261,24 @@ namespace ContractSlayers
         {
             bool weak = hunter.ImpactWasWeakPoint;
             bool broken = impact == HunterImpact.PostureBreak;
+            bool heavy = impact >= HunterImpact.Heavy;
             float force = impact switch { HunterImpact.PostureBreak => 1.55f, HunterImpact.Heavy => 1.26f,
                 HunterImpact.Finisher => .91f, _ => .63f };
             var outward = (hunter.AimPoint - point).normalized;
             var surface = effects.Look(hunter.ImpactSurface);
             var rotation = Facing(outward);
-            effects.Burst(weak ? HunterVfxCue.WeakPoint : HunterVfxCue.Contact, point, rotation, now, force, MotionGain());
+            effects.Burst(weak ? HunterVfxCue.WeakPoint : heavy ? HunterVfxCue.HeavyImpact : HunterVfxCue.Contact,
+                point, rotation, now, force, MotionGain());
             if (broken)
                 effects.Burst(HunterVfxCue.PostureBreak, point + outward * .09f, rotation, now, 1, MotionGain());
             Spray(surface.Particle, point + outward * .06f, outward * (1.7f * force) + Vector3.up * .65f,
                 surface.Fleck, Mathf.RoundToInt(7 * force), 2.55f * force, .075f * force, .22f);
             if (surface.Dust.a > 0)
                 Spray(HunterVfxParticle.Dust, point, outward * .65f, surface.Dust, broken ? 4 : 2, .48f, .29f * force, .33f);
-            if (weak || broken)
-                Spray(HunterVfxParticle.Mote, point, outward * .95f + Vector3.up, Gold, broken ? 9 : 5, 1.65f, .095f, .28f);
+            Spray(HunterVfxParticle.Mote, point, outward * .95f + Vector3.up, weak || heavy ? Gold : WarmSpark,
+                broken ? 9 : heavy ? 7 : weak ? 5 : 3, 1.18f, .070f * force, .26f);
+            if (heavy && !reduced)
+                Spray(HunterVfxParticle.Dust, point, Vector3.up * .62f, CinderSmoke, 3, .48f, .29f, .29f);
         }
 
         private void PlayParry()
@@ -277,7 +288,7 @@ namespace ContractSlayers
             var rotation = Facing(forward);
             effects.Burst(HunterVfxCue.Parry, point, rotation, now, 1, MotionGain());
             effects.Burst(HunterVfxCue.WeakPoint, point + forward * .045f, rotation, now, 1.2f, MotionGain());
-            Spray(HunterVfxParticle.Spark, point, forward * 3.1f + Vector3.up * .9f, WarmSpark, 15, 4.1f, .093f, .23f);
+            Spray(HunterVfxParticle.Spark, point, forward * 3.1f + Vector3.up * .9f, Gold, 13, 3.8f, .087f, .22f);
             Spray(HunterVfxParticle.Mote, point, forward * 1.35f, Gold, 8, 2.5f, .075f, .27f);
             if (hunter.AshSword)
                 effects.Burst(HunterVfxCue.AshSword, bladeTip.position, rotation, now, .8f, MotionGain());
@@ -291,6 +302,8 @@ namespace ContractSlayers
             effects.Burst(HunterVfxCue.PerfectDodge, point, GroundFacing(direction, Vector3.up), now, 1, MotionGain());
             Spray(HunterVfxParticle.Mote, point + Vector3.up * .26f, -direction * 1.4f + Vector3.up,
                 new Color(.34f, .95f, .83f), 8, 1.4f, .07f, .23f);
+            Spray(HunterVfxParticle.Spark, point + Vector3.up * .09f, -direction * 2.6f + Vector3.up * 1.2f,
+                Gold, 5, .84f, .057f, .21f);
         }
 
         private void PlayDefense(DamageOutcome outcome)
@@ -311,10 +324,12 @@ namespace ContractSlayers
                     break;
                 case DamageOutcome.GuardBroken:
                     effects.Burst(HunterVfxCue.GuardBreak, shieldFace.position, rotation, now, 1, MotionGain());
-                    Spray(HunterVfxParticle.Chip, shieldFace.position, forward * 1.6f, Gold, 10, 2.8f, .084f, .30f);
+                    Spray(HunterVfxParticle.Chip, shieldFace.position, forward * 1.6f, WarmSpark, 8, 2.7f, .084f, .30f);
+                    if (!reduced)
+                        Spray(HunterVfxParticle.Dust, shieldFace.position, Vector3.up * .72f, CinderSmoke, 3, .56f, .25f, .27f);
                     break;
                 case DamageOutcome.Absorbed:
-                    effects.Burst(HunterVfxCue.Block, hunter.AimPoint + forward * .53f, rotation, now, 1.08f, MotionGain());
+                    effects.Burst(HunterVfxCue.BastionBreak, hunter.AimPoint + forward * .53f, rotation, now, .79f, MotionGain());
                     Spray(HunterVfxParticle.Mote, hunter.AimPoint + forward * .53f, forward * 1.2f, Silver, 6, 1.4f, .09f, .28f);
                     break;
                 case DamageOutcome.Hit:
@@ -327,7 +342,7 @@ namespace ContractSlayers
                         effects.Burst(HunterVfxCue.RuinArmor, hunter.AimPoint, rotation, now, .68f, MotionGain());
                     break;
                 case DamageOutcome.Evaded:
-                    Spray(HunterVfxParticle.Mote, hunter.AimPoint - forward * .26f, -forward, Silver, 3, .95f, .06f, .19f);
+                    Spray(HunterVfxParticle.Mote, hunter.AimPoint - forward * .26f, -forward, WarmSpark, 3, .95f, .06f, .19f);
                     break;
             }
         }

@@ -30,6 +30,7 @@ namespace ContractSlayers
                     MotionGain(), follow: true);
                 effects.Burst(HunterVfxCue.Rescue, point + Vector3.up * .053f, transform.rotation, now, .68f, .62f * MotionGain());
                 Spray(HunterVfxParticle.Mote, flaskHand.position, Vector3.up * 1.2f, Healing, 10, .76f, .074f, .45f);
+                Spray(HunterVfxParticle.Spark, point + Vector3.up * .27f, Vector3.up * .96f, Gold, 4, .53f, .048f, .29f);
             }
         }
 
@@ -53,7 +54,7 @@ namespace ContractSlayers
                     case ActiveAbility.Aliento:
                         effects.Burst(HunterVfxCue.Aliento, position + Vector3.up * .08f, rotation, now, 1, strength, follow: true);
                         effects.Burst(HunterVfxCue.Exhausted, position + Vector3.up * .05f, rotation, now, 1.1f, strength);
-                        Spray(HunterVfxParticle.Mote, point, Vector3.up, Silver, 7, 1.05f, .067f, .39f);
+                        Spray(HunterVfxParticle.Mote, point, Vector3.up, new Color(.48f, .94f, 1), 7, 1.05f, .067f, .39f);
                         break;
                     case ActiveAbility.ReturnStep:
                         PlayStep(departure);
@@ -68,18 +69,20 @@ namespace ContractSlayers
                             new Color(.69f, .92f, .80f), 7, 1.2f, .051f, .27f);
                         break;
                     case ActiveAbility.Bastion:
-                        effects.Burst(HunterVfxCue.Block, point + transform.forward * .57f, rotation, now, 1.2f, strength);
+                        effects.Burst(HunterVfxCue.BastionBreak, point + transform.forward * .57f, rotation, now, .92f, strength);
                         Spray(HunterVfxParticle.Mote, point, Vector3.up * .6f, Silver, 7, 1.08f, .093f, .31f);
                         break;
                     case ActiveAbility.Corte:
                         float range = ActiveAbilityState.Cut(hunter.Tree).Range;
                         effects.Burst(HunterVfxCue.Corte, point, rotation * Quaternion.Euler(-12, 0, -28), now, range, strength);
                         Spray(HunterVfxParticle.Spark, bladeTip.position, transform.forward * 2.2f,
-                            new Color(.76f, .85f, 1), 9, 2f, .071f, .25f);
+                            new Color(.95f, .54f, .83f), 9, 2f, .071f, .25f);
                         break;
                     case ActiveAbility.Juramento:
                         effects.Burst(HunterVfxCue.Juramento, point, rotation, now, 1.45f, .75f * strength);
                         effects.Burst(HunterVfxCue.Impulso, bladeTip.position, Facing(transform.forward), now, 1.2f, strength);
+                        Spray(HunterVfxParticle.Mote, bladeTip.position, Vector3.up * .86f,
+                            new Color(.77f, .53f, 1), 5, .94f, .066f, .25f);
                         break;
                 }
             }

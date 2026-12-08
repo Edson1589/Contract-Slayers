@@ -43,28 +43,29 @@ Shader "ContractSlayers/Hunter Particles"
                 half4 color = input.color;
                 if (_Mode < .5)
                 {
-                    float taper = saturate(1 - abs(shape.y));
-                    float edge = saturate(1 - abs(shape.x) / (.14 + taper * .80));
+                    float taper = 1 - smoothstep(.06, 1, abs(shape.y));
+                    float edge = 1 - smoothstep(.10, .37 + taper * .46, abs(shape.x));
+                    float core = edge * edge * taper;
                     color.a *= taper * edge;
-                    color.rgb = color.rgb * (1.08 + .82 * edge * taper);
+                    color.rgb = lerp(color.rgb * .72, color.rgb * 1.55 + half3(.62, .37, .15), core * .84);
                 }
                 else if (_Mode < 1.5)
                 {
-                    float diamond = 1 - smoothstep(.12, .95, abs(shape.x) + abs(shape.y));
-                    float halo = saturate(1 - dot(shape, shape));
-                    color.a *= max(halo * halo * .35, diamond);
-                    color.rgb *= .9 + .8 * diamond;
+                    float ember = 1 - smoothstep(.17, .80, abs(shape.x + .24 * shape.y) + abs(shape.y) * .82);
+                    float halo = 1 - smoothstep(.1, 1, dot(shape, shape));
+                    color.a *= max(halo * halo * .26, ember);
+                    color.rgb = lerp(color.rgb * .70, color.rgb * 1.42 + half3(.36, .25, .16), ember * .80);
                 }
                 else if (_Mode < 2.5)
                 {
-                    float textureMask = SAMPLE_TEXTURE2D(_Flow, sampler_Flow, input.uv * .88 + .07).r;
-                    float density = saturate(1.0 - dot(shape, shape) + (textureMask - .6) * .38);
-                    color.a *= density * density;
-                    color.rgb *= .65 + .46 * textureMask + .12 * shape.y;
+                    half2 grain = SAMPLE_TEXTURE2D(_Flow, sampler_Flow, input.uv * .88 + .07).rg;
+                    float density = saturate(1 - dot(shape, shape) + (grain.r - .58) * .48);
+                    color.a *= density * density * (.65 + .35 * grain.g);
+                    color.rgb *= .54 + .42 * grain.r + .12 * shape.y;
                 }
                 else
                 {
-                    color.rgb *= .60 + input.uv.y * .50;
+                    color.rgb *= .48 + smoothstep(.22, .88, input.uv.y) * .69;
                 }
                 return half4(color.rgb * color.a, color.a);
             }

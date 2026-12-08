@@ -43,10 +43,22 @@ namespace ContractSlayers.Editor
 
             var data = new SerializedObject(kit);
             var cues = data.FindProperty("cues");
-            var usedMeshes = Enumerable.Range(0, cues.arraySize)
-                .Select(i => cues.GetArrayElementAtIndex(i).FindPropertyRelative("Mesh").objectReferenceValue).ToArray();
+            var profiles = Enumerable.Range(0, cues.arraySize).Select(cues.GetArrayElementAtIndex).ToArray();
+            var usedMeshes = profiles.Select(cue => cue.FindPropertyRelative("Mesh").objectReferenceValue).ToArray();
             Require(usedMeshes.All(mesh => mesh != null) && meshes.Where(m => m.name != "Hunter_Chip").All(usedMeshes.Contains),
                 "Every authored cue must have a mesh, and every energy mesh must be in use.");
+            Require(profiles.All(cue => cue.FindPropertyRelative("Color").colorValue.a > 0 &&
+                cue.FindPropertyRelative("Accent").colorValue.a > 0 && cue.FindPropertyRelative("Flame").floatValue is >= 0 and <= 1),
+                "All cues must have an authored body, core and flame amount.");
+            Require(profiles[(int)HunterVfxCue.Evade].FindPropertyRelative("Rise").floatValue > 0 &&
+                profiles[(int)HunterVfxCue.DashWake].FindPropertyRelative("Rise").floatValue > 0,
+                "Dash flames need volume at takeoff and along the wake.");
+            Require(HunterCombatVisuals.DashWakeSamples(0, 0) == 0 &&
+                HunterCombatVisuals.DashWakeSamples(.55f, 0) == 1 &&
+                HunterCombatVisuals.DashWakeSamples(3, 0) == 4 &&
+                HunterCombatVisuals.DashWakeSamples(3, 3) == 1 &&
+                HunterCombatVisuals.DashWakeSamples(3, 4) == 0,
+                "Dash wake samples must follow traveled distance and stay within the per-dash budget.");
             var emitters = kit.GetComponentsInChildren<ParticleSystem>(true);
             Require(emitters.Length == 4 && emitters.Sum(p => p.main.maxParticles) <= 104 &&
                 emitters.All(p => !p.main.playOnAwake && !p.emission.enabled && !p.collision.enabled &&
@@ -69,7 +81,7 @@ namespace ContractSlayers.Editor
                 HunterCombatVisuals.SurfaceFrom("CourtyardFloor", "AshGuardianArena") == HunterVfxSurface.Ash,
                 "Use contact surface labels before arena fallbacks.");
             CheckLifetime(kit);
-            Debug.Log("Hunter VFX checks passed: prefab, anchors, ten imported meshes, two URP shaders, surfaces, bounded pooling and cleanup. Edit Mode only.");
+            Debug.Log("Hunter VFX checks passed: prefab, anchors, flame profiles, URP shaders, dash wake budget, bounded pooling and cleanup. Edit Mode only.");
         }
 
         private static Transform Anchor(SerializedObject source, string field) =>
@@ -84,6 +96,7 @@ namespace ContractSlayers.Editor
                 var root = (GameObject)PrefabUtility.InstantiatePrefab(asset.gameObject, scene);
                 var rig = root.GetComponent<HunterVfxRig>();
                 rig.Initialize();
+                rig.ReducedMotion = true;
                 var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
                 var sweep = renderers.Single(r => r.name == "Blade sweep");
                 generated = sweep.GetComponent<MeshFilter>().sharedMesh;
@@ -95,13 +108,31 @@ namespace ContractSlayers.Editor
                 Require(sweep.enabled && generated.GetIndexCount(0) == 6 &&
                     Vector3.Distance(sweep.transform.TransformPoint(generated.vertices[3]), tip) < .001f,
                     "The rendered ribbon must stay on the sampled world path when the Hunter moves.");
+                var properties = new MaterialPropertyBlock();
+                int motionId = Shader.PropertyToID("_Motion");
+                sweep.GetPropertyBlock(properties);
+                Require(properties.GetFloat(motionId) == 0, "Reduced motion must stop animated shader flow.");
+                rig.ReducedMotion = false;
+                rig.Advance(.055f);
+                sweep.GetPropertyBlock(properties);
+                float extension = Vector3.Distance(sweep.transform.TransformPoint(generated.vertices[3]), tip);
+                Require(extension is > .03f and < .16f && properties.GetFloat(motionId) == 1,
+                    "The outer flame edge must stay close to the blade's sampled path.");
                 rig.SampleBlade(HunterAction.Light3, 13, Vector3.up, tip, .08f, false, false, false);
                 rig.Advance(.09f);
                 Require(!sweep.enabled, "The next strike must not connect the ribbon across unrelated poses.");
 
+                rig.Burst(HunterVfxCue.DashWake, Vector3.zero, Quaternion.identity, .09f);
+                rig.Advance(.13f);
+                var wake = renderers.Single(renderer => renderer.enabled &&
+                    renderer.GetComponent<MeshFilter>().sharedMesh?.name == "Hunter_Wake");
+                wake.GetPropertyBlock(properties);
+                Require(properties.GetFloat(Shader.PropertyToID("_Rise")) > 0 &&
+                    wake.localBounds.size.y > wake.GetComponent<MeshFilter>().sharedMesh.bounds.size.y,
+                    "The pooled dash wake needs room for its elevated flame geometry.");
                 for (int i = 0; i < 18; i++)
-                    rig.Burst(HunterVfxCue.CutGlint, Vector3.right * i, Quaternion.identity, .09f);
-                rig.Burst(HunterVfxCue.Parry, Vector3.up, Quaternion.identity, .09f);
+                    rig.Burst(HunterVfxCue.CutGlint, Vector3.right * i, Quaternion.identity, .13f);
+                rig.Burst(HunterVfxCue.Parry, Vector3.up, Quaternion.identity, .13f);
                 rig.Hold(HunterVfxLoop.Flask, HunterVfxCue.Flask, Vector3.up, Quaternion.identity, 1, 1);
                 rig.Spray(HunterVfxParticle.Spark, Vector3.zero, Vector3.up, Color.white, 15, 1, .1f, .25f, true);
                 Require(root.GetComponentsInChildren<ParticleSystem>().Single(p => p.name == "Sparks").particleCount == 2 &&

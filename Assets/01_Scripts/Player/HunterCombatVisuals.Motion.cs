@@ -6,11 +6,13 @@ namespace ContractSlayers
 {
     public sealed partial class HunterCombatVisuals
     {
-        private Vector3 previousTravel, previousBladeBase, previousBladeTip;
+        private const float DashWakeSpacing = .54f;
+        private const int DashWakeLimit = 4;
+        private Vector3 previousTravel, previousBladeBase, previousBladeTip, dashWakePosition;
         private Vector2 footLevels, footMotion;
         private bool grounded, trackingBlade;
         private float stride, airbornePeak, nextGroundAccent, nextCritical, nextStamina, nextSlow, nextPull;
-        private int sceneryStamp = int.MinValue, brasaPulses;
+        private int sceneryStamp = int.MinValue, brasaPulses, dashWakes;
         private Collider lastSurfaceCollider;
         private HunterVfxSurface lastSurface;
 
@@ -21,20 +23,7 @@ namespace ContractSlayers
             var travel = Vector3.ProjectOnPlane(position - previousPosition, Vector3.up);
             var direction = travel.sqrMagnitude > .0001f ? travel.normalized : hunter.VisualDodgeDirection;
             if (direction.sqrMagnitude < .001f) direction = transform.forward;
-            int stamp = hunter.VisualActionStamp;
-
-            if (action == HunterAction.Dodge && stamp > lastDodge)
-            {
-                lastDodge = stamp;
-                if (Ground(position, out var hit))
-                {
-                    effects.Burst(HunterVfxCue.Evade, hit.point + hit.normal * .035f,
-                        GroundFacing(direction, hit.normal), now, 1, MotionGain());
-                    GroundBurst(hit, -direction, 1.3f, true);
-                }
-                if (hunter.HeathAmulet)
-                    effects.Burst(HunterVfxCue.HeathAmulet, hunter.AimPoint, Facing(direction), now, .65f, MotionGain());
-            }
+            if (action == HunterAction.Dodge) DrawDash(position, direction, reset);
             if (reset) return;
 
             if (!onGround)
@@ -94,6 +83,57 @@ namespace ContractSlayers
             grounded = onGround;
         }
 
+        private void DrawDash(Vector3 position, Vector3 direction, bool reset)
+        {
+            int stamp = hunter.VisualActionStamp;
+            if (stamp > lastDodge)
+            {
+                lastDodge = stamp;
+                dashWakePosition = reset ? position : previousPosition;
+                dashWakes = 0;
+                DashFlame(dashWakePosition, direction, true);
+                if (hunter.HeathAmulet)
+                    effects.Burst(HunterVfxCue.HeathAmulet, hunter.AimPoint, Facing(direction), now, .65f, MotionGain());
+            }
+
+            if (reset || reduced || hunter.VisualWindow != ActionWindow.Active)
+            {
+                dashWakePosition = position;
+                return;
+            }
+
+            Vector3 offset = position - dashWakePosition;
+            float distance = Vector3.ProjectOnPlane(offset, Vector3.up).magnitude;
+            int samples = DashWakeSamples(distance, dashWakes);
+            if (samples == 0) return;
+            Vector3 step = offset * (DashWakeSpacing / distance);
+            for (int i = 0; i < samples; i++)
+            {
+                dashWakePosition += step;
+                DashFlame(dashWakePosition, direction, false);
+            }
+            dashWakes += samples;
+        }
+
+        public static int DashWakeSamples(float distance, int emitted) =>
+            Mathf.Clamp(Mathf.FloorToInt(distance / DashWakeSpacing), 0, Mathf.Max(0, DashWakeLimit - emitted));
+
+        private void DashFlame(Vector3 position, Vector3 direction, bool takeoff)
+        {
+            bool onGround = Ground(position, out var hit);
+            Vector3 point = onGround ? hit.point + hit.normal * .06f : position + Vector3.up * .21f;
+            Vector3 normal = onGround ? hit.normal : Vector3.up;
+            if (onGround || takeoff)
+                effects.Burst(takeoff ? HunterVfxCue.Evade : HunterVfxCue.DashWake, point,
+                    GroundFacing(direction, normal), now, reduced ? .82f : 1, MotionGain());
+            if (onGround && takeoff) GroundBurst(hit, -direction, 1.15f, true);
+            Spray(HunterVfxParticle.Spark, point + normal * .09f, -direction * 3.0f + normal * .85f,
+                takeoff ? Gold : WarmSpark, takeoff ? 9 : 4, 1.20f, takeoff ? .070f : .052f, .23f);
+            if (!reduced)
+                Spray(HunterVfxParticle.Dust, point, -direction * .68f + normal * .55f, CinderSmoke,
+                    takeoff ? 3 : 1, .36f, takeoff ? .34f : .22f, .29f);
+        }
+
         private void DrawSceneryContact(bool track, bool active, int stamp, bool heavy)
         {
             if (!track) { trackingBlade = false; return; }
@@ -134,6 +174,9 @@ namespace ContractSlayers
                 heavy ? 9 : 5, 2 * force, .076f, .25f);
             if (surface.Dust.a > 0)
                 Spray(HunterVfxParticle.Dust, point, hit.normal * .55f, surface.Dust, heavy ? 4 : 2, .56f, .29f * force, .36f);
+            if (heavy || surface.Particle == HunterVfxParticle.Spark)
+                Spray(HunterVfxParticle.Mote, point, hit.normal * .86f + Vector3.up * .62f,
+                    WarmSpark, heavy ? 5 : 2, .87f, .054f, .23f);
         }
 
         private bool Ground(Vector3 foot, out RaycastHit hit) =>
@@ -159,6 +202,9 @@ namespace ContractSlayers
             if (fragments || dust.a == 0)
                 Spray(surface.Particle, point, direction * (1.25f * force) + hit.normal, surface.Fleck,
                     fragments ? 4 : 2, .95f * force, .045f * force, .21f);
+            if (fragments && !reduced)
+                Spray(HunterVfxParticle.Mote, point, direction * .9f + hit.normal * .58f,
+                    WarmSpark, 3, .7f, .043f, .19f);
         }
 
         private HunterVfxSurface SurfaceAt(Collider collider)
@@ -203,6 +249,8 @@ namespace ContractSlayers
             stride = 0;
             nextGroundAccent = nextCritical = nextStamina = nextSlow = nextPull = now;
             previousTravel = Vector3.zero;
+            dashWakePosition = position;
+            dashWakes = DashWakeLimit;
             footLevels = FootLevels(position);
             footMotion = Vector2.zero;
             trackingBlade = false;
@@ -214,8 +262,10 @@ namespace ContractSlayers
             if (hunter.Health <= hunter.MaxHealth * .24f && now >= nextCritical)
             {
                 nextCritical = now + (reduced ? 2f : 1.35f);
-                effects.Burst(HunterVfxCue.Critical, hunter.AimPoint - Vector3.up * .18f, Facing(transform.forward),
-                    now, .80f, MotionGain(), follow: true);
+                Vector3 point = hunter.AimPoint - Vector3.up * .18f;
+                effects.Burst(HunterVfxCue.Critical, point, Facing(transform.forward), now, .80f, MotionGain(), follow: true);
+                if (!reduced)
+                    Spray(HunterVfxParticle.Mote, point, Vector3.up * .58f, WarmSpark, 2, .50f, .040f, .21f);
             }
             if (hunter.Stamina <= hunter.MaxStamina * .09f && !hunter.UnlimitedStamina && now >= nextStamina)
             {
@@ -260,8 +310,10 @@ namespace ContractSlayers
             effects.Burst(revived ? HunterVfxCue.Revived : HunterVfxCue.Fall, point,
                 transform.rotation, now, 1, MotionGain());
             Spray(revived ? HunterVfxParticle.Mote : HunterVfxParticle.Dust, point, Vector3.up * (revived ? 1.7f : .3f),
-                revived ? Healing : new Color(.51f, .38f, .35f, .43f), revived ? 11 : 7, 1.2f,
+                revived ? Healing : CinderSmoke, revived ? 11 : 7, 1.2f,
                 revived ? .075f : .26f, .44f);
+            Spray(HunterVfxParticle.Mote, point + Vector3.up * .25f,
+                Vector3.up * (revived ? 1.6f : .7f), revived ? Gold : WarmSpark, revived ? 6 : 3, .88f, .057f, .28f);
         }
     }
 }

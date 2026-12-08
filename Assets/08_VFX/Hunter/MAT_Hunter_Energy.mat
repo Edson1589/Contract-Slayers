@@ -29,11 +29,14 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
+    - _Flame: 0.82
+    - _Motion: 1
     - _Progress: 0
     - _Ribbon: 0
+    - _Seed: 0
     - _Strength: 1
     m_Colors:
-    - _Accent: {r: 0.95, g: 1, b: 1.15, a: 1}
-    - _Tint: {r: 0.55, g: 0.69, b: 0.84, a: 1}
+    - _Accent: {r: 2.14, g: 1.37, b: 0.6, a: 1}
+    - _Tint: {r: 1.12, g: 0.21, b: 0.035, a: 0.88}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
