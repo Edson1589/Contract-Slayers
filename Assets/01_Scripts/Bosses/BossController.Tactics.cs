@@ -266,11 +266,7 @@ namespace ContractSlayers
                     return context.Distance >= definition.Combo[0].Range * .48f &&
                         TacticalRoll(918) < Ash.DelayedSlashChance * chance ? 3 : 2;
                 case BossPattern.BurningRush:
-                    var rush = Ash.Move(move);
-                    int overhead = Array.FindIndex(Tactics.Moves, entry => entry.Pattern == BossPattern.Overhead);
-                    return rush != null && overhead >= 0 && CooldownReady(overhead, Runner.Tick.Raw) &&
-                        context.Distance <= rush.Travel + .8f && AshHeat + rush.Heat < Ash.HeatLimit &&
-                        roll < Ash.RushLinkChance * chance ? 2 : 1;
+                    return AshGuardianCombat.BatchCount(roll, AshGuardianCombat.MinRushCount, maximum);
                 case BossPattern.Charge:
                     return (ActiveCondition == EncounterCondition.ContinuousStalking || roll < chance * Heath.DoubleChargeChance) &&
                         context.Distance <= definition.ChargeDistance ? 2 : 1;
@@ -296,12 +292,7 @@ namespace ContractSlayers
             if (IsMonolith && Pattern == BossPattern.MonolithThrow)
                 return PlanMonolithThrow(Runner.GetPhysicsScene(), BeastArena(), Target.transform.position);
             if (IsAshGuardian && Pattern == BossPattern.BurningRush)
-            {
-                int index = Array.FindIndex(Tactics.Moves, move => move.Pattern == BossPattern.Overhead);
-                if (AshRushParried || index < 0 || !CooldownReady(index, Runner.Tick.Raw) || !CanLinkAshDescent()) return false;
-                CommitCooldown(index);
-                PushHistory(MoveHistory, index + 1);
-            }
+                return !AshRushParried && PlanAshRush(Runner.GetPhysicsScene(), BeastArena(), Ash.Move(Pattern), Target.transform.position);
             if (IsBeast)
             {
                 var direction = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);

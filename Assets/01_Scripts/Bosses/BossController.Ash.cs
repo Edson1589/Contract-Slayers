@@ -5,24 +5,34 @@ namespace ContractSlayers
 {
     public sealed partial class BossController
     {
-        public const int AshVolumeCapacity = 45;
-        internal const int AshCutWaveCount = 3;
-        internal const int AshPhaseColumnCapacity = 50;
-        private const float AshPhaseColumnStagger = .28f;
-        private const int MinimumAshColumns = 30;
-        private static readonly int[] EruptionSectors = { 0, 3, 1, 4, 2, 5 };
-        [Networked, Capacity(5)] private NetworkArray<ElementalVolume> AshVolumes => default;
+        public const int AshVolumeCapacity = 50;
+        internal const int AshPhaseColumnCapacity = AshVolumeCapacity;
+        internal const int AshCutWaveCount = 10;
+        internal const int AshTrailLaneCount = 3;
+        internal const int AshTrailPatches = 4;
+        internal const int AshBlastCapacity = 10;
+        internal const int MinimumAshColumns = 40;
+        private const int MinimumAshBlasts = 6;
+        internal const float AshExtraBlastRadius = 2.65f;
+        private const float AshCutStartDistance = 3.05f;
+        private const float AshCutDepth = 1.05f;
+        private static readonly float[] RushHeadings = { 0, -35, 35, -70, 70, -115, 115, 180 };
+        [Networked, Capacity(AshTrailLaneCount * AshTrailPatches)] private NetworkArray<ElementalVolume> AshVolumes => default;
         [Networked, Capacity(AshVolumeCapacity - 1)] private NetworkArray<Vector3> AshColumnCenters => default;
         [Networked] public int AshVolumeCount { get; private set; }
         [Networked, Capacity(AshPhaseColumnCapacity)] private NetworkArray<Vector3> AshPhaseColumnCenters => default;
         [Networked] internal int AshPhaseColumnCount { get; private set; }
         [Networked] private int AshPhaseColumnWarningTick { get; set; }
+        [Networked] private bool AshPhaseColumnsFromCast { get; set; }
         [Networked] private TickTimer AshPhaseColumnCooldown { get; set; }
         [Networked] public float AshHeat { get; private set; }
         [Networked] public bool AshRushParried { get; private set; }
         [Networked] public int AshHeavyImpactTick { get; private set; }
-        private readonly Vector3[] plannedAshColumns = new Vector3[System.Math.Max(AshVolumeCapacity, AshPhaseColumnCapacity)];
-        private int plannedAshColumnCount;
+        private readonly Vector3[] plannedAshGroundPoints = new Vector3[AshVolumeCapacity];
+        private readonly Vector3[] plannedAshLaneEnds = new Vector3[AshCutWaveCount];
+        private int plannedAshGroundCount;
+        private Vector3 plannedAshRushEnd;
+        private Quaternion plannedAshRushFacing;
         private AshGuardianCombat Ash => definition.Ash;
         public float AshHeatFraction => IsAshGuardian ? Mathf.Clamp01(AshHeat / Mathf.Max(1, Ash.HeatLimit)) : 0;
         public bool AshOverload => IsAshGuardian && State == BossState.Overloaded;
@@ -38,23 +48,29 @@ namespace ContractSlayers
         public float AshRenderTime => HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime;
         public int AshRenderTick => Mathf.FloorToInt(AshRenderTime / Runner.DeltaTime + .00001f);
 
-        internal ElementalVolume AshPhaseColumn(int index, AttackDefinition eruption, float delta) =>
-            PhaseColumnVolume(AshPhaseColumnCenters[index], eruption, AshPhaseColumnWarningTick, index, delta);
+        internal ActionTiming AshPhaseColumnTiming => AshPhaseColumnsFromCast
+            ? TimingFor(BossPattern.AshEruption)
+            : Ash.Move(BossPattern.AshEruption).Attack.Timing;
 
-        private static ElementalVolume PhaseColumnVolume(Vector3 center, AttackDefinition eruption, int warningTick, int index, float delta)
+        internal ElementalVolume AshPhaseColumn(int index, float radius, ActionTiming timing, float delta) =>
+            PhaseColumnVolume(AshPhaseColumnCenters[index], radius, timing, AshPhaseColumnWarningTick, index, Phase, delta);
+
+        private static ElementalVolume PhaseColumnVolume(Vector3 center, float radius, ActionTiming timing, int warningTick,
+            int index, int phase, float delta)
         {
-            int start = warningTick + CombatRules.Ticks(eruption.Timing.Windup, delta) +
-                index / 2 * CombatRules.Ticks(AshPhaseColumnStagger, delta);
+            int stagger = phase == 2 ? index * CombatRules.Ticks(.1f, delta) : index / 2 * CombatRules.Ticks(.28f, delta);
+            int start = warningTick + CombatRules.Ticks(timing.Windup, delta) + stagger;
             return new ElementalVolume
             {
                 Shape = ElementalShape.Column, Origin = center, Destination = center, Rotation = Quaternion.identity,
-                Size = Vector2.one * eruption.Range * 2, StartTick = start, EndTick = start + CombatRules.Ticks(eruption.Timing.Active, delta)
+                Size = Vector2.one * radius * 2, StartTick = start, EndTick = start + CombatRules.Ticks(timing.Active, delta)
             };
         }
 
         private void ClearAshPhaseColumns()
         {
             AshPhaseColumnCount = 0;
+            AshPhaseColumnsFromCast = false;
             AshPhaseColumnCooldown = TickTimer.None;
         }
 
@@ -68,28 +84,56 @@ namespace ContractSlayers
 
         private bool AshMoveHasEscape(AshGuardianMove move)
         {
-            if (move.Pattern == BossPattern.AshBlast) return OpenAshRadialLanes(transform.position, move.Attack.Range + .85f) >= 3;
-            if (move.Pattern == BossPattern.AshEruption)
+            var physics = Runner.GetPhysicsScene();
+            switch (move.Pattern)
             {
-                int wanted = MinimumAshColumns + (int)(TacticalRoll(187) * (AshVolumeCapacity - MinimumAshColumns + 1));
-                // PrepareAshStrike consumes this plan on the same simulation tick.
-                plannedAshColumnCount = PlanAshColumns(Runner.GetPhysicsScene(), SpawnPosition, transform.position,
-                    Target.transform.position, move.Attack.Range, wanted, TacticalRoll(193) * 360);
-                return plannedAshColumnCount >= MinimumAshColumns;
+                case BossPattern.AshEruption:
+                {
+                    int wanted = AshGuardianCombat.BatchCount(TacticalRoll(187), MinimumAshColumns, AshVolumeCapacity);
+                    plannedAshGroundCount = PlanAshGroundHazards(physics, BeastArena(), move.Attack.Range, wanted, AshSeed(193));
+                    return plannedAshGroundCount == wanted;
+                }
+                case BossPattern.AshBlast:
+                {
+                    if (OpenAshRadialLanes(transform.position, move.Attack.Range + .85f) < 3) return false;
+                    int wanted = AshGuardianCombat.BatchCount(TacticalRoll(191), MinimumAshBlasts, AshBlastCapacity) - 1;
+                    plannedAshGroundCount = PlanAshGroundHazards(physics, BeastArena(), AshExtraBlastRadius, wanted, AshSeed(195),
+                        move.Attack.Range + AshExtraBlastRadius + .8f);
+                    return plannedAshGroundCount >= MinimumAshBlasts - 1;
+                }
+                case BossPattern.BurningRush:
+                    return PlanAshRush(physics, BeastArena(), move, Target.transform.position);
+                case BossPattern.AshCut:
+                case BossPattern.BurningTrail:
+                    return PlanAshLanes(physics, BeastArena(), move);
+                case BossPattern.Overhead:
+                    return HasAshTravelExit(move, transform.forward);
+                default:
+                    return true;
             }
-            if (move.Pattern == BossPattern.AshCut) return HasAshCutExit(move);
-            var direction = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up).normalized;
-            if (direction.sqrMagnitude < .001f) direction = transform.forward;
-            return move.Travel <= 0 || HasAshTravelExit(move, direction);
         }
 
-        private bool CanLinkAshDescent()
+        private bool PlanAshRush(PhysicsScene physics, ExpeditionScene arena, AshGuardianMove move, Vector3 target)
         {
-            if (!LivingTarget()) return false;
-            var direction = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
-            return direction.sqrMagnitude <= definition.Overhead.Range * definition.Overhead.Range &&
-                Vector3.Angle(transform.forward, direction) <= 50 &&
-                HasAshTravelExit(Ash.Move(BossPattern.Overhead), direction.sqrMagnitude > .001f ? direction.normalized : transform.forward);
+            if (arena == null) return false;
+            var origin = transform.position;
+            var offset = Vector3.ProjectOnPlane(target - origin, Vector3.up);
+            var facing = offset.sqrMagnitude > .001f ? Quaternion.LookRotation(offset) : transform.rotation;
+            float travel = Mathf.Clamp(offset.magnitude + .85f, 4, move.Travel);
+            foreach (float angle in RushHeadings)
+            {
+                var rotation = facing * Quaternion.Euler(0, angle, 0);
+                var direction = rotation * Vector3.forward;
+                var end = ClipBossDestination(physics, origin + direction * travel, direction, out _);
+                var side = rotation * Vector3.right * (move.Width * .5f + .8f);
+                if ((end - origin).sqrMagnitude < 4 || !arena.IsInsideArena(end, .35f) ||
+                    !TryArenaGround(physics, end, arena.BossSpawn.position.y, out _) ||
+                    !HasAshLaneExit(physics, origin, end, side)) continue;
+                plannedAshRushEnd = end;
+                plannedAshRushFacing = rotation;
+                return true;
+            }
+            return false;
         }
 
         private bool HasAshTravelExit(AshGuardianMove move, Vector3 direction)
@@ -100,28 +144,50 @@ namespace ContractSlayers
             return HasAshLaneExit(Runner.GetPhysicsScene(), transform.position, destination, side);
         }
 
-        private bool HasAshCutExit(AshGuardianMove move)
+        private bool PlanAshLanes(PhysicsScene physics, ExpeditionScene arena, AshGuardianMove move)
         {
-            var physics = Runner.GetPhysicsScene();
-            var origin = GroundPosition(transform.position);
-            bool openSide = false;
-            for (int wave = 0; wave < AshCutWaveCount; wave++)
+            if (arena == null) return false;
+            bool radial = move.Pattern == BossPattern.AshCut;
+            int lanes = radial ? AshCutWaveCount : AshTrailLaneCount;
+            float floorHeight = arena.BossSpawn.position.y;
+            var origin = transform.position;
+            origin.y = floorHeight;
+            bool escape = false;
+            for (int lane = 0; lane < lanes; lane++)
             {
-                var rotation = AshCutRotation(transform.rotation, wave);
-                var destination = AshCutDestination(origin, rotation, move.Travel);
-                if ((destination - origin).sqrMagnitude < (wave == 0 ? 4 : 1) || !TryArenaGround(destination, out _)) return false;
-                if (wave == 0) continue;
-                float side = (wave == 1 ? -1 : 1) * (move.Width * .5f + .8f);
-                openSide |= HasAshLaneSide(physics, origin, destination, rotation * Vector3.right * side);
+                var rotation = radial ? AshCutRotation(transform.rotation, lane) : AshTrailRotation(transform.rotation, lane);
+                var direction = rotation * Vector3.forward;
+                var start = radial ? origin + direction * AshCutStartDistance : origin;
+                var end = ClipBossDestination(physics, origin + direction * move.Travel, direction, out _);
+                end.y = floorHeight;
+                if (Vector3.Dot(end - start, direction) < 2 || !arena.IsInsideArena(end, .35f) ||
+                    !TryArenaGround(physics, end, floorHeight, out _)) return false;
+                plannedAshLaneEnds[lane] = end;
+
+                if (radial && !escape)
+                {
+                    // Between adjacent waves, leave room for a hunter outside both swept boxes.
+                    const float halfSector = 180f / AshCutWaveCount;
+                    float gapDistance = (move.Width * .5f + .55f) / Mathf.Sin(halfSector * Mathf.Deg2Rad);
+                    var gap = origin + (rotation * Quaternion.Euler(0, halfSector, 0) * Vector3.forward) * gapDistance;
+                    ashHitbox.transform.position = origin;
+                    escape = arena.IsInsideArena(gap, .35f) && TryArenaGround(physics, gap, floorHeight, out var floor) &&
+                        !ashHitbox.AreaHasCover(physics, floor + Vector3.up);
+                }
+                else if (!radial && lane != 0)
+                {
+                    float side = (lane == 1 ? -1 : 1) * (move.Width * .5f + .8f);
+                    escape |= HasAshLaneSide(physics, origin, end, rotation * Vector3.right * side);
+                }
             }
-            return openSide;
+            return escape;
         }
 
         private static Quaternion AshCutRotation(Quaternion facing, int wave) =>
-            facing * Quaternion.Euler(0, wave switch { 1 => -45, 2 => 45, _ => 0 }, 0);
+            facing * Quaternion.Euler(0, wave * (360f / AshCutWaveCount), 0);
 
-        private Vector3 AshCutDestination(Vector3 origin, Quaternion rotation, float travel) =>
-            GroundPosition(ClipBossDestination(origin + rotation * Vector3.forward * travel));
+        private static Quaternion AshTrailRotation(Quaternion facing, int lane) =>
+            facing * Quaternion.Euler(0, lane == 1 ? -38 : lane == 2 ? 38 : 0, 0);
 
         private bool HasAshLaneExit(PhysicsScene physics, Vector3 from, Vector3 to, Vector3 side) =>
             HasAshLaneSide(physics, from, to, side) || HasAshLaneSide(physics, from, to, -side);
@@ -155,57 +221,36 @@ namespace ContractSlayers
 
         private Vector3 GroundPosition(Vector3 point) => new Vector3(point.x, SpawnPosition.y, point.z);
 
-        private int PlanAshColumns(PhysicsScene physics, Vector3 arenaCenter, Vector3 caster, Vector3 target,
-            float radius, int wanted, float heading)
-        {
-            float separation = radius * 2 + .8f;
-            float spacing = Mathf.Max(Ash.EruptionSpacing, separation + .05f);
-            int count = 0;
-            Place(target);
-            // Visit opposite sectors and alternate radii before filling the intervening arcs.
-            for (int offset = 0; offset < 3 && count < wanted; offset++)
-                foreach (int sector in EruptionSectors)
-                    for (int ring = 3; ring > offset && count < wanted; ring--)
-                    {
-                        float angle = heading + sector * 60 + offset * (60f / ring);
-                        Place(arenaCenter + Quaternion.Euler(0, angle, 0) * Vector3.forward * (ring * spacing));
-                    }
-            if (count < wanted) Place(arenaCenter);
-            return count;
+        private int AshSeed(int salt) => (int)(TacticalRoll(salt) * 16777216);
 
-            void Place(Vector3 point)
-            {
-                point.y = arenaCenter.y;
-                for (int i = 0; i < count; i++)
-                    if (Vector3.ProjectOnPlane(point - plannedAshColumns[i], Vector3.up).sqrMagnitude < separation * separation)
-                        return;
-                if (!TryArenaGround(physics, point, arenaCenter.y, out var floor)) return;
-                ashHitbox.transform.position = caster;
-                if (ashHitbox.AreaHasCover(physics, floor + Vector3.up) ||
-                    OpenAshRadialLanes(physics, floor, radius + .75f, arenaCenter.y) < 3) return;
-                plannedAshColumns[count++] = floor;
-            }
-        }
-
-        private int PlanAshPhaseColumns(PhysicsScene physics, ExpeditionScene arena, float radius, int seed)
+        private int PlanAshGroundHazards(PhysicsScene physics, ExpeditionScene arena, float radius, int wanted, int seed,
+            float exclusionRadius = 0)
         {
+            if (arena == null) return 0;
             const int side = 13;
             const float jitter = .015f;
             // Align the hex rows with the patio so the outer rows fit without closing the entry route.
             var inward = FlatDirection(arena.HunterSpawn.position, arena.Threshold.bounds.center);
             if (inward == Vector3.zero) return 0;
             var across = Vector3.Cross(Vector3.up, inward);
-            float spacing = radius * 2 + .88f;
+            float spacing = Mathf.Max(Ash.EruptionSpacing, radius * 2 + .88f);
             float rowSpacing = spacing * Mathf.Sqrt(3) * .5f;
             var random = new System.Random(seed);
-            var rotation = Quaternion.LookRotation(inward) * Quaternion.Euler(0, 30, 0);
+            bool aroundBlast = exclusionRadius > 0;
+            var rotation = Quaternion.LookRotation(inward) * Quaternion.Euler(0, aroundBlast ? 0 : 30, 0);
+            // Wider blast discs fit around the central detonation when the rows start farther toward the entry.
+            float rowOffset = aroundBlast ? 4f : 1.55f;
             var origin = arena.BossSpawn.position + across * Mathf.Lerp(-.65f, .65f, (float)random.NextDouble()) -
-                inward * Mathf.Lerp(1.3f, 1.8f, (float)random.NextDouble());
+                inward * Mathf.Lerp(rowOffset - .25f, rowOffset + .25f, (float)random.NextDouble());
             System.Span<int> cells = stackalloc int[side * side];
             for (int i = 0; i < cells.Length; i++) cells[i] = i;
 
             int count = 0;
-            for (int remaining = cells.Length; remaining > 0 && count < AshPhaseColumnCapacity; remaining--)
+            var caster = transform.position;
+            caster.y = origin.y;
+            int minimumExits = aroundBlast ? 8 : 3;
+            float exclusionSquared = exclusionRadius * exclusionRadius;
+            for (int remaining = cells.Length; remaining > 0 && count < wanted; remaining--)
             {
                 int pick = random.Next(remaining);
                 int row = cells[pick] / side - side / 2;
@@ -213,9 +258,10 @@ namespace ContractSlayers
                 cells[pick] = cells[remaining - 1];
                 var cell = new Vector3((column + (row & 1) * .5f) * spacing, 0, row * rowSpacing);
                 var point = origin + rotation * (cell + Offset(jitter));
-                if (!arena.IsInsideArena(point, radius + .5f) || !TryArenaGround(physics, point, origin.y, out var floor) ||
-                    OpenAshRadialLanes(physics, floor, radius + .75f, origin.y) < 3) continue;
-                plannedAshColumns[count++] = floor;
+                if ((point - caster).sqrMagnitude < exclusionSquared ||
+                    !arena.IsInsideArena(point, radius + .5f) || !TryArenaGround(physics, point, origin.y, out var floor) ||
+                    OpenAshRadialLanes(physics, floor, radius + .75f, origin.y) < minimumExits) continue;
+                plannedAshGroundPoints[count++] = floor;
             }
             return count;
 
@@ -225,12 +271,6 @@ namespace ContractSlayers
 
         private void PrepareAshStrike()
         {
-            if (Pattern == BossPattern.BurningRush && Step == 1)
-            {
-                var direction = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
-                if (direction.sqrMagnitude > .001f && Vector3.Angle(transform.forward, direction) <= 50)
-                    transform.rotation = Quaternion.LookRotation(direction);
-            }
             MotionOrigin = MotionDestination = GroundPosition(transform.position);
             MotionRotation = transform.rotation;
             AshVolumeCount = 0;
@@ -240,46 +280,68 @@ namespace ContractSlayers
             if (move == null) return;
             int start = StartedTick + CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
             int active = CombatRules.Ticks(AttackTiming.Active, Runner.DeltaTime);
-            if (move.Travel > 0)
+            switch (action)
             {
-                float travel = move.Travel;
-                if (action == BossPattern.BurningRush)
-                    travel = Mathf.Clamp(Vector3.Distance(transform.position, Target.transform.position) - 1.05f, 0, move.Travel);
-                MotionDestination = GroundPosition(ClipBossDestination(MotionOrigin + transform.forward * travel));
+                case BossPattern.BurningRush:
+                    transform.rotation = MotionRotation = plannedAshRushFacing;
+                    MotionDestination = GroundPosition(plannedAshRushEnd);
+                    break;
+                case BossPattern.AshCut:
+                    for (int wave = 0; wave < AshCutWaveCount; wave++)
+                    {
+                        var rotation = AshCutRotation(MotionRotation, wave);
+                        var from = MotionOrigin + rotation * Vector3.forward * AshCutStartDistance;
+                        AddAshVolume(ElementalShape.Wave, from, plannedAshLaneEnds[wave],
+                            new Vector2(move.Width, AshCutDepth), start, active, rotation);
+                    }
+                    break;
+                case BossPattern.Overhead:
+                    MotionDestination = GroundPosition(ClipBossDestination(MotionOrigin + transform.forward * move.Travel));
+                    AddAshVolume(ElementalShape.Wave, MotionOrigin, MotionDestination, new Vector2(move.Width, .85f), start,
+                        CombatRules.Ticks(Ash.DescentWave.Timing.Active, Runner.DeltaTime));
+                    break;
+                case BossPattern.AshBlast:
+                    AddAshVolume(ElementalShape.Disc, MotionOrigin, MotionOrigin, Vector2.one * Attack.Range * 2, start, active);
+                    for (int i = 0; i < plannedAshGroundCount; i++)
+                    {
+                        var center = plannedAshGroundPoints[i];
+                        AddAshVolume(ElementalShape.Disc, center, center, Vector2.one * AshExtraBlastRadius * 2, start, active);
+                    }
+                    break;
+                case BossPattern.AshEruption:
+                    if (Phase == 2)
+                    {
+                        // Ambient columns and staggered casts share the field and its hit registry.
+                        StartAshPhaseColumns(plannedAshGroundCount, true);
+                        break;
+                    }
+                    var first = plannedAshGroundPoints[0];
+                    AddAshVolume(ElementalShape.Column, first, first, Vector2.one * Attack.Range * 2, start, active);
+                    for (int i = 1; i < plannedAshGroundCount; i++) AshColumnCenters.Set(i - 1, plannedAshGroundPoints[i]);
+                    AshVolumeCount = plannedAshGroundCount;
+                    break;
+                case BossPattern.BurningTrail:
+                    MotionDestination = plannedAshLaneEnds[0];
+                    AddAshTrail(move, start, active);
+                    break;
             }
-            if (action == BossPattern.AshCut)
+        }
+
+        private void AddAshTrail(AshGuardianMove move, int start, int active)
+        {
+            int warning = CombatRules.Ticks(Ash.TrailWarning, Runner.DeltaTime);
+            int duration = CombatRules.Ticks(Ash.TrailDuration, Runner.DeltaTime);
+            int spread = Mathf.Max(0, active - warning);
+            for (int lane = 0; lane < AshTrailLaneCount; lane++)
             {
-                for (int wave = 0; wave < AshCutWaveCount; wave++)
+                var rotation = AshTrailRotation(MotionRotation, lane);
+                var end = plannedAshLaneEnds[lane];
+                var size = new Vector2(move.Width, Vector3.Distance(MotionOrigin, end) / AshTrailPatches);
+                for (int patch = 0; patch < AshTrailPatches; patch++)
                 {
-                    var rotation = AshCutRotation(MotionRotation, wave);
-                    var destination = wave == 0 ? MotionDestination : AshCutDestination(MotionOrigin, rotation, move.Travel);
-                    AddAshVolume(ElementalShape.Wave, MotionOrigin, destination, new Vector2(move.Width, .85f), start, active, rotation);
-                }
-            }
-            else if (action == BossPattern.Overhead)
-            {
-                AddAshVolume(ElementalShape.Wave, MotionOrigin, MotionDestination, new Vector2(move.Width, .85f), start,
-                    CombatRules.Ticks(Ash.DescentWave.Timing.Active, Runner.DeltaTime));
-            }
-            else if (action == BossPattern.AshBlast)
-                AddAshVolume(ElementalShape.Disc, MotionOrigin, MotionOrigin, Vector2.one * Attack.Range * 2, start, active);
-            else if (action == BossPattern.AshEruption)
-            {
-                var first = plannedAshColumns[0];
-                AddAshVolume(ElementalShape.Column, first, first, Vector2.one * Attack.Range * 2, start, active);
-                for (int i = 1; i < plannedAshColumnCount; i++) AshColumnCenters.Set(i - 1, plannedAshColumns[i]);
-                AshVolumeCount = plannedAshColumnCount;
-                plannedAshColumnCount = 0;
-            }
-            else if (action == BossPattern.BurningTrail)
-            {
-                float length = Vector3.Distance(MotionOrigin, MotionDestination);
-                for (int i = 0; i < 4; i++)
-                {
-                    var point = Vector3.Lerp(MotionOrigin, MotionDestination, (i + .5f) / 4);
-                    int warning = CombatRules.Ticks(Ash.TrailWarning, Runner.DeltaTime);
-                    AddAshVolume(ElementalShape.Trail, point, point, new Vector2(move.Width, length / 4),
-                        start + Mathf.Max(warning, (i + 1) * active / 4), CombatRules.Ticks(Ash.TrailDuration, Runner.DeltaTime));
+                    var center = Vector3.Lerp(MotionOrigin, end, (patch + .5f) / AshTrailPatches);
+                    int impact = start + warning + patch * spread / (AshTrailPatches - 1);
+                    AddAshVolume(ElementalShape.Trail, center, center, size, impact, duration, rotation);
                 }
             }
         }
@@ -316,7 +378,8 @@ namespace ContractSlayers
                 bool first = ElapsedTicks == CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
                 if (first)
                 {
-                    AshHeat = Mathf.Min(Ash.HeatLimit, AshHeat + (Ash.Move(action)?.Heat ?? 0));
+                    if (action != BossPattern.BurningRush || Step == 0)
+                        AshHeat = Mathf.Min(Ash.HeatLimit, AshHeat + (Ash.Move(action)?.Heat ?? 0));
                     if (action is BossPattern.AshBlast or BossPattern.AshEruption or BossPattern.Overhead)
                         AshHeavyImpactTick = Runner.Tick.Raw;
                 }
@@ -356,7 +419,7 @@ namespace ContractSlayers
 
         private bool BeginAshOverload()
         {
-            if (AshHeat < Ash.HeatLimit || AshVolumeCount != 0) return false;
+            if (AshHeat < Ash.HeatLimit || AshVolumeCount != 0 || AshPhaseColumnsFromCast && AshPhaseColumnCount > 0) return false;
             ClearAshPhaseColumns();
             Target = null;
             Enter(BossState.Overloaded);
@@ -369,23 +432,34 @@ namespace ContractSlayers
             var eruption = Ash.Move(BossPattern.AshEruption).Attack;
             int tick = Runner.Tick.Raw;
             float delta = Runner.DeltaTime;
-            if (AshPhaseColumnCount > 0 && tick >= AshPhaseColumn(AshPhaseColumnCount - 1, eruption, delta).EndTick)
-                AshPhaseColumnCount = 0;
-            if (AshHeat < Ash.HeatLimit && AshPhaseColumnCount == 0 && ArenaHazardReady(AshPhaseColumnCooldown))
+            var timing = AshPhaseColumnTiming;
+            if (AshPhaseColumnCount > 0 && tick >= AshPhaseColumn(AshPhaseColumnCount - 1, eruption.Range, timing, delta).EndTick)
             {
-                var session = TrialSession.Active;
-                if (session == null || session.Boss != this || session.SceneContext == null) return;
-                int seed = (int)(TacticalRoll(197) * 16777216);
-                AshPhaseColumnCount = PlanAshPhaseColumns(Runner.GetPhysicsScene(), session.SceneContext, eruption.Range, seed);
-                AshPhaseColumnWarningTick = tick;
-                for (int i = 0; i < AshPhaseColumnCount; i++) AshPhaseColumnCenters.Set(i, plannedAshColumns[i]);
-                terrainHitbox.BeginStrike();
-                int end = AshPhaseColumnCount > 0 ? AshPhaseColumn(AshPhaseColumnCount - 1, eruption, delta).EndTick : tick;
-                AshPhaseColumnCooldown = NextArenaHazard(end);
+                AshPhaseColumnCount = 0;
+                AshPhaseColumnsFromCast = false;
+            }
+            if (AshHeat < Ash.HeatLimit && AshPhaseColumnCount == 0 && ArenaHazardReady(AshPhaseColumnCooldown) && BeastArena() is { } arena)
+            {
+                int wanted = AshGuardianCombat.BatchCount(TacticalRoll(199), MinimumAshColumns, AshPhaseColumnCapacity);
+                int count = PlanAshGroundHazards(Runner.GetPhysicsScene(), arena, eruption.Range, wanted, AshSeed(197));
+                if (count == wanted) StartAshPhaseColumns(count, false);
+                else AshPhaseColumnCooldown = NextArenaHazard(tick);
+                timing = eruption.Timing;
             }
 
             for (int i = 0; i < AshPhaseColumnCount; i++)
-                AshPhaseColumn(i, eruption, delta).Resolve(terrainHitbox, eruption, tick);
+                AshPhaseColumn(i, eruption.Range, timing, delta).Resolve(terrainHitbox, eruption, tick);
+        }
+
+        private void StartAshPhaseColumns(int count, bool fromCast)
+        {
+            AshPhaseColumnCount = count;
+            AshPhaseColumnsFromCast = fromCast;
+            AshPhaseColumnWarningTick = Runner.Tick.Raw;
+            for (int i = 0; i < count; i++) AshPhaseColumnCenters.Set(i, plannedAshGroundPoints[i]);
+            terrainHitbox.BeginStrike();
+            float radius = Ash.Move(BossPattern.AshEruption).Attack.Range;
+            AshPhaseColumnCooldown = NextArenaHazard(AshPhaseColumn(count - 1, radius, AshPhaseColumnTiming, Runner.DeltaTime).EndTick);
         }
 
     }

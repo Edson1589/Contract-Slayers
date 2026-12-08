@@ -482,7 +482,7 @@ namespace ContractSlayers
                 if (IsAshGuardian && ActionPattern == BossPattern.BurningRush)
                 {
                     AshRushParried = true;
-                    PlannedStrikes = 1;
+                    PlannedStrikes = Step + 1;
                 }
                 AddPosture(result.PostureContribution * definition.ParryPostureMultiplier);
             }

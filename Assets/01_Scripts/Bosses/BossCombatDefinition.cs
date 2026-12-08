@@ -122,7 +122,6 @@ namespace ContractSlayers
         public BossPattern ActionPattern(BossPattern pattern, int step) =>
             IsMonolith ? MonolithCombat.Action(pattern) :
             Variant == BossVariant.Executioner ? CryptCombat.Action(pattern, step) :
-            pattern == BossPattern.BurningRush && step == 1 ? BossPattern.Overhead :
             pattern == BossPattern.PredatorStalk && step > 0 ? BossPattern.Leap : LaterBossRules.ActionPattern(pattern, step);
         public AttackDefinition Attack(BossPattern pattern, int step) => pattern switch
         {
@@ -168,7 +167,7 @@ namespace ContractSlayers
                 BossPattern.Stomp or BossPattern.DoubleSlam => 2,
                 _ => 1
             };
-            return pattern == BossPattern.Combo ? 3 : pattern == BossPattern.BurningRush ? 2 : 1;
+            return pattern == BossPattern.Combo ? 3 : IsAshGuardian && pattern == BossPattern.BurningRush ? AshGuardianCombat.MaxRushCount : 1;
         }
 
         public bool VariableStrikes(BossPattern pattern) => Variant == BossVariant.Executioner ? pattern == BossPattern.CryptStep :
@@ -192,6 +191,7 @@ namespace ContractSlayers
                 _ => action switch
                 {
                     BossPattern.Charge or BossPattern.Leap or BossPattern.BurningTrail => .64f,
+                    BossPattern.BurningRush => .55f,
                     BossPattern.MonolithThrow => Monolith.ThrowFlight + .28f,
                     BossPattern.MonolithColumns or BossPattern.RuinRain or BossPattern.RuinFracture => .8f,
                     BossPattern.QuillRain => Heath.QuillFlight + .3f,
@@ -203,8 +203,9 @@ namespace ContractSlayers
             {
                 BossPattern.CoreBeam => 7.6f,
                 BossPattern.Stomp => .78f,
-                BossPattern.Charge or BossPattern.BurningRush or BossPattern.BurningTrail => .40f,
-                BossPattern.AshCut => .55f,
+                BossPattern.Charge or BossPattern.BurningTrail => .40f,
+                BossPattern.BurningRush => .38f,
+                BossPattern.AshCut => .50f,
                 BossPattern.RuinArsenal or BossPattern.RuinRain => .75f,
                 _ => authored.Active
             };
@@ -266,7 +267,7 @@ namespace ContractSlayers
         public static float AshRecovery(BossCombatDefinition data, BossPattern pattern, int step, int count) =>
             pattern == BossPattern.Combo && step + 1 < count ? 0 :
             pattern == BossPattern.Combo && count == 1 ? data.Ash.SingleSlashRecovery :
-            pattern == BossPattern.BurningRush && step == 0 && count == 2 ? data.Ash.RushLinkRecovery :
+            pattern == BossPattern.BurningRush && step + 1 < count ? data.Ash.RushLinkRecovery :
             data.Attack(pattern, step).Timing.Recovery;
         public static float EffectivePosture(float current, float contribution, float maximum, BossState state) =>
             state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? 0 :

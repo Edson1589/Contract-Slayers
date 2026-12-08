@@ -21,10 +21,10 @@ namespace ContractSlayers.Editor
             data.Boss.MaxHealth = 2400; data.Boss.MaxPosture = 160;
             data.TransitionDuration = 1.2f;
             data.PostureBreakDuration = 3;
-            data.Combo[0].Damage = 18; data.Combo[0].Timing.Windup = .60f;
-            data.Combo[1].Damage = 20; data.Combo[1].Timing.Windup = .45f - data.Combo[0].Timing.Active;
+            data.Combo[0].Damage = 18; data.Combo[0].Timing.Windup = .56f;
+            data.Combo[1].Damage = 20; data.Combo[1].Timing.Windup = .43f - data.Combo[0].Timing.Active;
             data.Combo[1].Timing.Recovery = .90f;
-            data.Combo[2].Damage = 26; data.Combo[2].Timing.Windup = .82f - data.Combo[1].Timing.Active;
+            data.Combo[2].Damage = 26; data.Combo[2].Timing.Windup = .77f - data.Combo[1].Timing.Active;
             data.Combo[2].Timing.Recovery = 1.35f;
             data.Thrust.Damage = 24; data.Thrust.Timing.Windup = .72f; data.Thrust.Timing.Recovery = 1.05f;
             data.Thrust.Parryable = true; data.Thrust.Unblockable = false;

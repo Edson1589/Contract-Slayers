@@ -52,15 +52,15 @@ namespace ContractSlayers
 
         private readonly ElementalVolume[] volumes = new ElementalVolume[AttackCapacity];
         private readonly int[] ignited = new int[Capacity];
-        private readonly AshGuardianFlame[] columns = new AshGuardianFlame[Capacity];
+        private readonly AshGuardianFlame[] columns = new AshGuardianFlame[BossController.AshPhaseColumnCapacity];
         private readonly AshGuardianFlame[] waves = new AshGuardianFlame[BossController.AshCutWaveCount];
+        private readonly MeshRenderer[] blastShells = new MeshRenderer[BossController.AshBlastCapacity];
         private readonly MeshRenderer[] ground = new MeshRenderer[Capacity + 2];
         private readonly MeshRenderer[] rings = new MeshRenderer[SharedRippleCount + Capacity];
         private readonly Ripple[] ripples = new Ripple[SharedRippleCount + Capacity];
         private MaterialPropertyBlock properties;
         private Mesh quad;
         private AshGuardianVfxRig rig;
-        private MeshRenderer blastShell;
         private float blastMeshRadius;
         private BossState lastState;
         private int lastAttempt = -1;
@@ -187,12 +187,12 @@ namespace ContractSlayers
                 Array.Clear(volumes, 0, volumes.Length);
                 volumeOwner = present && boss.InSequence ? boss.StartedTick : int.MinValue;
             }
-            int column = 0, wave = 0;
+            int column = 0, wave = 0, blast = 0;
             int phaseColumns = present ? boss.AshPhaseColumnCount : 0;
             var eruption = phaseColumns > 0 ? boss.Definition.Ash.Move(BossPattern.AshEruption).Attack : null;
-            int phaseWindupTicks = eruption != null ? CombatRules.Ticks(eruption.Timing.Windup, delta) : 0;
+            var phaseTiming = eruption != null ? boss.AshPhaseColumnTiming : null;
+            int phaseWindupTicks = phaseTiming != null ? CombatRules.Ticks(phaseTiming.Windup, delta) : 0;
             float attackWindup = boss.AttackTiming.Windup;
-            bool showBlast = false;
             for (int i = 0; i < Capacity; i++)
             {
                 ElementalVolume volume;
@@ -212,7 +212,7 @@ namespace ContractSlayers
                         ripples[SharedRippleCount + i] = default;
                         continue;
                     }
-                    volume = boss.AshPhaseColumn(phaseIndex, eruption, delta);
+                    volume = boss.AshPhaseColumn(phaseIndex, eruption.Range, phaseTiming, delta);
                     if (tick < volume.StartTick - phaseWindupTicks)
                     {
                         ground[i].enabled = false;
@@ -225,13 +225,14 @@ namespace ContractSlayers
                     ground[i].enabled = false;
                     continue;
                 }
-                if (volume.Shape == ElementalShape.Disc && tick >= volume.StartTick)
-                    showBlast = DrawBlastShell(volume, Mathf.Max(0, renderTime - volume.StartTick * delta), (volume.EndTick - volume.StartTick) * delta);
+                if (volume.Shape == ElementalShape.Disc && tick >= volume.StartTick &&
+                    DrawBlastShell(blastShells[blast], volume, Mathf.Max(0, renderTime - volume.StartTick * delta),
+                        (volume.EndTick - volume.StartTick) * delta)) blast++;
                 DrawVolume(i, volume, tick, delta, clock, windup, ref column, ref wave, ref lightPoint, ref light);
             }
             for (int i = column; i < columns.Length; i++) columns[i].Hide();
             for (int i = wave; i < waves.Length; i++) waves[i].Hide();
-            blastShell.enabled = showBlast;
+            for (int i = blast; i < blastShells.Length; i++) blastShells[i].enabled = false;
 
             DrawWarnings(boss, preparing, striking, charge);
             ground[Capacity + 1].enabled = planted || overloaded;
@@ -399,7 +400,7 @@ namespace ContractSlayers
             DrawGround(marker, center, volume.Rotation, size, shape, Surface.Active, Amber, envelope.y, 1, mark: mark);
             if (AcceptTick(volume.StartTick, ref ignited[index]))
             {
-                if (disc) GroundBurst(center, size.x, clock - age, Gold, .52f, eruption ? index : -1);
+                if (disc) GroundBurst(center, size.x, clock - age, Gold, .52f, index);
                 else if (volume.Shape == ElementalShape.Trail)
                 {
                     Spray(rig.Flame, center, Vector3.up * 1.65f, Coal, .49f, .48f, 5);
@@ -443,7 +444,7 @@ namespace ContractSlayers
             }
         }
 
-        private bool DrawBlastShell(ElementalVolume volume, float age, float active)
+        private bool DrawBlastShell(MeshRenderer blastShell, ElementalVolume volume, float age, float active)
         {
             Vector2 envelope = BlastEnvelope(age, active);
             if (envelope.y <= 0) return false;
@@ -455,6 +456,7 @@ namespace ContractSlayers
             properties.SetFloat(Progress, envelope.x);
             properties.SetFloat(Motion, reduced ? 0 : 1);
             blastShell.SetPropertyBlock(properties);
+            blastShell.enabled = true;
             return true;
         }
 
@@ -484,12 +486,11 @@ namespace ContractSlayers
             marker.enabled = true;
         }
 
-        private void GroundBurst(Vector3 point, float diameter, float clock, Color color, float duration, int columnIndex = -1)
+        private void GroundBurst(Vector3 point, float diameter, float clock, Color color, float duration, int volumeIndex = -1)
         {
-            bool eruption = columnIndex >= 0;
-            int ring = eruption ? SharedRippleCount + columnIndex : nextRing;
+            int ring = volumeIndex >= 0 ? SharedRippleCount + volumeIndex : nextRing;
             ripples[ring] = new Ripple { Center = point, Started = clock, Duration = duration, Diameter = diameter, Color = color };
-            if (!eruption) nextRing = (nextRing + 1) % SharedRippleCount;
+            if (volumeIndex < 0) nextRing = (nextRing + 1) % SharedRippleCount;
             Spray(rig.Sparks, point, Vector3.up * 2.5f, color, .087f, .48f, 13, diameter * .28f);
             Spray(rig.Flame, point, Vector3.up * 2.2f, Coal, .63f, .46f, 8, diameter * .25f);
             if (reduced) return;
@@ -584,7 +585,7 @@ namespace ContractSlayers
             for (int i = 0; i < waves.Length; i++) waves[i] = Instantiate(wavePrefab, transform);
             var sphere = Resources.GetBuiltinResource<Mesh>("Sphere.fbx");
             blastMeshRadius = sphere.bounds.extents.x;
-            blastShell = Marker("Ash Blast Shell", sphere, blastShellMaterial);
+            for (int i = 0; i < blastShells.Length; i++) blastShells[i] = Marker("Ash Blast Shell", sphere, blastShellMaterial);
         }
 
         private MeshRenderer Marker(string label, Mesh mesh, Material material)
@@ -628,7 +629,7 @@ namespace ContractSlayers
             foreach (var ring in rings) ring.enabled = false;
             foreach (var column in columns) column.Hide();
             foreach (var wave in waves) wave.Hide();
-            blastShell.enabled = false;
+            foreach (var shell in blastShells) shell.enabled = false;
             lastAttempt = -1;
         }
 

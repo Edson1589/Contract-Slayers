@@ -45,7 +45,7 @@ namespace ContractSlayers.Editor
             CheckAssets(data, contract);
             CheckLateralCover();
             CheckArena(contract.ArenaScenePath, data);
-            CheckEruptionPlacement(contract.ArenaScenePath, data.Ash.Move(BossPattern.AshEruption).Attack.Range);
+            CheckAttackPlacement(contract.ArenaScenePath, data);
             BossRuleChecks.Run(data, AssetDatabase.LoadAssetAtPath<CombatDefinition>(CombatSetup.DataPath));
             Check(SceneManager.GetActiveScene() == currentScene && currentScene.isDirty == dirty &&
                 UnityEngine.Object.FindObjectsByType<NetworkRunner>(FindObjectsSortMode.None).Length == 0,
@@ -96,8 +96,7 @@ namespace ContractSlayers.Editor
             var rotationForWave = typeof(BossController).GetMethod("AshCutRotation",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             var facing = Quaternion.Euler(0, 63, 0);
-            var offsets = new[] { 0, -45, 45 };
-            for (int i = 0; i < offsets.Length; i++)
+            for (int i = 0; i < 10; i++)
             {
                 var rotation = (Quaternion)rotationForWave.Invoke(null, new object[] { facing, i });
                 var direction = rotation * Vector3.forward;
@@ -108,9 +107,11 @@ namespace ContractSlayers.Editor
                 };
                 AshGuardianEffects.FootprintAt(volume, 9, out var center, out var size);
                 float angle = Vector3.SignedAngle(facing * Vector3.forward, direction, Vector3.up);
-                Check(Mathf.Abs(angle - offsets[i]) < .01f && (center - volume.Destination * .5f).sqrMagnitude < .0001f &&
+                Check(Mathf.Abs(Mathf.DeltaAngle(angle, i * 36)) < .01f && (center - volume.Destination * .5f).sqrMagnitude < .0001f &&
                     Mathf.Approximately(size.y, move.Travel + .85f), "Each Ash Cut wave needs its own aligned warning and sweep.");
             }
+            Check(move.Width > 2.55f && move.Travel > 9.4f && move.Attack.Timing.Active < .82f,
+                "Radial Ash Cut waves must be wider, travel farther and resolve faster.");
         }
 
         private static void CheckAttacks(BossCombatDefinition data)
@@ -119,31 +120,44 @@ namespace ContractSlayers.Editor
                 "Threshold transition and posture break retain their existing durations.");
             Check(data.Combo.Select(a => a.Damage).SequenceEqual(new[] { 18f, 20f, 26f }) &&
                 data.Combo.All(a => !a.Parryable && !a.Unblockable && a.BlockCost == 30), "Slashes are distinct blockable impacts.");
-            Check(data.Combo[0].Timing.Windup == .60f && data.Thrust.Damage == 24 && data.Thrust.Timing.Windup == .72f &&
+            Check(data.Combo[0].Timing.Windup == .56f &&
+                data.Combo.Select(a => a.Range).SequenceEqual(new[] { 3.8f, 3.8f, 4f }) &&
+                data.Combo.Select(a => a.Arc).SequenceEqual(new[] { 136f, 136f, 146f }),
+                "All slash branches must have wider and longer sectors with a faster opener.");
+            Check(data.Thrust.Damage == 24 && data.Thrust.Timing.Windup < .72f &&
+                data.Thrust.Range > 4.2f && data.Thrust.Arc > 30 &&
                 data.Thrust.Timing.Recovery == 1.05f && data.Thrust.Parryable && !data.Thrust.Unblockable &&
-                data.Overhead.Damage == 34 && data.Overhead.Timing.Windup == .95f && data.Overhead.Timing.Recovery == 1.65f &&
-                data.Overhead.Unblockable && !data.Overhead.Parryable, "Opening attacks must match GDD damage, defense and windows.");
+                data.Overhead.Damage == 34 && data.Overhead.Timing.Windup < .95f && data.Overhead.Timing.Recovery == 1.65f &&
+                data.Overhead.Range > 4.5f && data.Overhead.Arc > 38 && data.Overhead.Unblockable && !data.Overhead.Parryable,
+                "The faster, wider sword attacks preserve their damage and defense rules.");
             Check(data.Combo[1].Timing.Recovery == .90f && data.Combo[2].Timing.Recovery == 1.35f &&
-                Mathf.Approximately(data.Combo[0].Timing.Active + data.Combo[1].Timing.Windup, .45f) &&
-                Mathf.Approximately(data.Combo[1].Timing.Active + data.Combo[2].Timing.Windup, .82f), "Follow-ups are measured from the prior impact, without an extra link recovery.");
+                Mathf.Approximately(data.Combo[0].Timing.Active + data.Combo[1].Timing.Windup, .43f) &&
+                Mathf.Approximately(data.Combo[1].Timing.Active + data.Combo[2].Timing.Windup, .77f),
+                "Follow-ups are measured from the prior impact, without an extra link recovery.");
             var ash = data.Ash;
+            Check(ash.HeatLimit == 135f && ash.OverloadDuration == 2.9f, "Overload must need more heat and end sooner.");
             Check(ash.Moves.Length == 9 && ash.Moves.All(move => data.Tactics.Moves.Any(tuning => tuning.Pattern == move.Pattern)),
                 "Each elemental move has one entry in the shared catalog.");
             var rush = ash.Move(BossPattern.BurningRush);
             var blast = ash.Move(BossPattern.AshBlast);
             Check(data.Strikes(BossPattern.Combo) == 3 && data.VariableStrikes(BossPattern.Combo),
                 "The delayed slash stays available as a contextual extension.");
-            Check(data.Attack(BossPattern.BurningRush, 1) == data.Overhead &&
-                data.Recovery(BossPattern.BurningRush, 0, 2) == ash.RushLinkRecovery &&
-                data.Recovery(BossPattern.BurningRush, 0, 1) > ash.RushLinkRecovery,
-                "Rush cancellation or a single pass must retain a full punish window.");
+            CheckRushChain(data, rush);
             Check(ash.Moves.Where(move => move.Pattern != BossPattern.Combo)
                 .All(move => BossVisuals.AnimationName(BossState.Attacking, move.Pattern, 0, false) == move.Pattern.ToString()) &&
                 ash.PhaseIgnitionFraction > 0 && ash.PhaseIgnitionFraction < 1,
                 "Elemental actions need dedicated animations and the ignition must occur during the phase change.");
             var charged = data.Attack(BossPattern.ChargedThrust, 0);
-            Check(charged.Timing.Windup > data.Thrust.Timing.Windup && ash.OverloadDamageMultiplier > 1 && ash.OverloadPostureMultiplier > 1,
-                "Charged thrust and overload must have distinct authored timings and effects.");
+            Check(charged.Timing.Windup > data.Thrust.Timing.Windup && charged.Timing.Windup < 1.35f &&
+                charged.Range > 4.65f && charged.Arc > 27 && ash.OverloadDamageMultiplier > 1 && ash.OverloadPostureMultiplier > 1,
+                "The wider charged thrust and overload retain distinct timings and effects.");
+            var firstPhase = data.Tactics.Aggression(1);
+            var secondPhase = data.Tactics.Aggression(2);
+            Check(firstPhase.AttackSpeed > 1.30f && secondPhase.AttackSpeed > 1.50f &&
+                firstPhase.MoveMultiplier > 1.30f && secondPhase.MoveMultiplier > 1.66f &&
+                firstPhase.RecoveryMultiplier < .64f && secondPhase.RecoveryMultiplier < .47f &&
+                secondPhase.AttackSpeed > firstPhase.AttackSpeed && secondPhase.RecoveryMultiplier < firstPhase.RecoveryMultiplier,
+                "Both phases increase pressure, with a faster second phase.");
             HitResolution Defend(AttackDefinition attack, bool dodge) => CombatRules.ResolveDefense(attack, dodge, true, true, true, 100, .2f, 35);
             Check(Defend(charged, false).Outcome == DamageOutcome.Parried && Defend(rush.Attack, false).Outcome == DamageOutcome.Parried &&
                 Defend(blast.Attack, false).Outcome == DamageOutcome.Hit && Defend(blast.Attack, true).Outcome == DamageOutcome.Evaded,
@@ -162,7 +176,7 @@ namespace ContractSlayers.Editor
                         Check(step + 1 < count ? recovery == 0 : recovery >= .9f, "Only the closing strike opens a punish window.");
                         if (step == 0) continue;
                         float gap = (CombatRules.Ticks(data.Combo[step - 1].Timing.Active, delta) + start) * delta;
-                        float intended = step == 1 ? .45f : .82f;
+                        float intended = step == 1 ? .43f : .77f;
                         Check(gap >= intended - .0001f && gap <= intended + delta * 2, "Linked impact delay exceeds independent tick rounding.");
                     }
                 }
@@ -178,6 +192,28 @@ namespace ContractSlayers.Editor
                 !BossVisuals.AcceptCue(BossState.Preparation, 100, ref tick, ref stage) &&
                 !BossVisuals.AcceptCue(BossState.Preparation, 90, ref tick, ref stage) &&
                 BossVisuals.AcceptCue(BossState.PhaseTransition, 110, ref tick, ref stage), "Repeated/rewound observations must not replay cues.");
+        }
+
+        private static void CheckRushChain(BossCombatDefinition data, AshGuardianMove rush)
+        {
+            const BossPattern pattern = BossPattern.BurningRush;
+            var batch = typeof(AshGuardianCombat).GetMethod("BatchCount",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            int maximum = data.Strikes(pattern);
+            Check(maximum == 5 && data.VariableStrikes(pattern) && rush.Width > 2.1f && rush.Travel > 7.9f &&
+                rush.Attack.Timing.Windup < .96f &&
+                new[] { 0f, .5f, 1f }.Select(roll => (int)batch.Invoke(null, new object[] { roll, 3, maximum }))
+                    .SequenceEqual(new[] { 3, 4, 5 }), "Rush must choose between three and five wider, faster passes.");
+            for (int count = 3; count <= maximum; count++)
+                for (int step = 0; step < count; step++)
+                {
+                    Check(data.ActionPattern(pattern, step) == pattern && data.Attack(pattern, step) == rush.Attack,
+                        "Every pass uses the rush attack and animation.");
+                    Check(data.Recovery(pattern, step, count) ==
+                        (step + 1 < count ? data.Ash.RushLinkRecovery : rush.Attack.Timing.Recovery) &&
+                        data.Recovery(pattern, step, step + 1) == rush.Attack.Timing.Recovery,
+                        "Closing or interrupting any pass exposes the full closing recovery.");
+                }
         }
 
         private static void CheckResolution(BossCombatDefinition data)
@@ -274,33 +310,22 @@ namespace ContractSlayers.Editor
                 "Eruption needs three UV-mapped flame meshes and a bounded heat veil, disabled outside its window.");
         }
 
-        private static void CheckEruptionPlacement(string path, float radius)
+        private static void CheckAttackPlacement(string path, BossCombatDefinition data)
         {
             var scene = EditorSceneManager.OpenPreviewScene(path);
             try
             {
-                var context = ExpeditionScene.RequireContext(scene);
-                var arena = context.BossSpawn.position;
-                context.ArenaGate.enabled = true;
+                var arena = ExpeditionScene.RequireContext(scene);
+                var origin = arena.BossSpawn.position;
+                arena.ArenaGate.enabled = true;
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BossSetup.PrefabPath);
                 var boss = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, scene)).GetComponent<BossController>();
                 var flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-                var plan = typeof(BossController).GetMethod("PlanAshColumns", flags);
-                var points = (Vector3[])typeof(BossController).GetField("plannedAshColumns", flags).GetValue(boss);
+                var plan = typeof(BossController).GetMethod("PlanAshGroundHazards", flags);
+                var points = (Vector3[])typeof(BossController).GetField("plannedAshGroundPoints", flags).GetValue(boss);
+                var physics = scene.GetPhysicsScene();
+                boss.transform.position = origin;
                 Physics.SyncTransforms();
-                foreach (var offset in new[] { Vector3.zero, new Vector3(-12, 0, -9), new Vector3(12, 0, 8) })
-                    foreach (int wanted in new[] { 10, 20 })
-                    {
-                        int count = (int)plan.Invoke(boss, new object[] { scene.GetPhysicsScene(), arena, arena + offset,
-                            arena + offset * .6f - Vector3.forward * 4, radius, wanted, 37f });
-                        Check(count >= 10 && count <= wanted && (offset != Vector3.zero || count == wanted) &&
-                            context.AreHuntersInsideArena(points.Take(count).ToArray()),
-                            "Eruption must place 10–20 columns inside the closed arena, including near its edges.");
-                        for (int i = 0; i < count; i++)
-                            for (int j = 0; j < i; j++)
-                                Check(Vector3.Distance(points[i], points[j]) >= radius * 2 + .79f,
-                                    "Eruption must leave at least 0.8 m between neighboring danger circles.");
-                    }
 
                 var serialized = new SerializedObject(boss);
                 var attackHitbox = (MeleeHitbox)serialized.FindProperty("ashHitbox").objectReferenceValue;
@@ -309,41 +334,124 @@ namespace ContractSlayers.Editor
                     new SerializedObject(phaseHitbox).FindProperty("collisionMask").intValue ==
                     new SerializedObject(attackHitbox).FindProperty("collisionMask").intValue,
                     "Arena columns need a separate strike registry with the original eruption's collision layers.");
-                var eruption = boss.Definition.Ash.Move(BossPattern.AshEruption).Attack;
-                var phasePlan = typeof(BossController).GetMethod("PlanAshPhaseColumns", flags);
-                var volumePlan = typeof(BossController).GetMethod("PhaseColumnVolume", flags | System.Reflection.BindingFlags.Static);
-                const int warningTick = 100;
-                const float delta = 1f / 60;
-                var inward = Vector3.ProjectOnPlane(context.Threshold.bounds.center - context.HunterSpawn.position, Vector3.up).normalized;
+
+                var eruption = data.Ash.Move(BossPattern.AshEruption).Attack;
+                float radius = eruption.Range;
+                var threshold = arena.Threshold.bounds.center;
+                var inward = Vector3.ProjectOnPlane(threshold - arena.HunterSpawn.position, Vector3.up).normalized;
                 var before = default(Vector3);
                 bool reachedCenter = false;
-                for (int seed = 0; seed < 32; seed++)
+                for (int seed = 0; seed < 64; seed++)
                 {
-                    int count = (int)phasePlan.Invoke(boss, new object[] { scene.GetPhysicsScene(), context, radius, seed });
-                    Check(count == 50 && points.Take(count).All(point =>
-                        Vector3.Dot(point - context.Threshold.bounds.center, inward) >= radius) && points[0] != before,
-                        $"Recurring fields must place 50 columns inside the arena and vary the positions by seed. Seed {seed} placed {count}.");
+                    int wanted = 40 + seed % 11;
+                    int count = (int)plan.Invoke(boss, new object[] { physics, arena, radius, wanted, seed, 0f });
+                    Check(count == wanted && points[0] != before,
+                        $"A seeded eruption must place all {wanted} columns. Seed {seed} placed {count}.");
+                    CheckGroundCircles(points, count, radius, threshold, inward);
                     before = points[0];
-                    ElementalVolume previous = default;
-                    for (int i = 0; i < count; i++)
+                    reachedCenter |= points.Take(count).Any(point => Vector3.Distance(point, origin) < radius);
+                }
+                Check(reachedCenter, "The center of the arena must be eligible for eruption fields.");
+                CheckColumnTiming(data, eruption, origin);
+
+                const float extraRadius = 2.65f;
+                float exclusion = data.Ash.Move(BossPattern.AshBlast).Attack.Range + extraRadius + .8f;
+                var openLanes = typeof(BossController).GetMethod("OpenAshRadialLanes", flags, null,
+                    new[] { typeof(PhysicsScene), typeof(Vector3), typeof(float), typeof(float) }, null);
+                foreach (var offset in new[] { Vector3.zero, new Vector3(-9, 0, -8), new Vector3(9, 0, 7) })
+                {
+                    boss.transform.position = origin + offset;
+                    for (int wanted = 5; wanted <= 9; wanted++)
                     {
-                        reachedCenter |= Vector3.Distance(points[i], arena) < radius;
-                        for (int j = 0; j < i; j++)
-                            Check(Vector3.Distance(points[i], points[j]) >= radius * 2 + .79f,
-                                "Recurring arena columns must leave gaps between danger circles.");
-                        var volume = (ElementalVolume)volumePlan.Invoke(null, new object[] { points[i], eruption, warningTick, i, delta });
-                        Check(volume.Shape == ElementalShape.Column && volume.Size == Vector2.one * radius * 2 &&
-                            volume.Origin == points[i] && volume.Destination == points[i] &&
-                            volume.EndTick - volume.StartTick == CombatRules.Ticks(eruption.Timing.Active, delta) &&
-                            (i == 0 ? volume.StartTick == warningTick + CombatRules.Ticks(eruption.Timing.Windup, delta) :
-                                i % 2 == 0 ? volume.StartTick > previous.StartTick : volume.StartTick == previous.StartTick),
-                            "Recurring columns reuse the original eruption's warning, radius and active time, with staggered pairs.");
-                        previous = volume;
+                        bool reachedTotal = false;
+                        for (int seed = 0; seed < 16; seed++)
+                        {
+                            int count = (int)plan.Invoke(boss, new object[] { physics, arena, extraRadius, wanted, seed, exclusion });
+                            Check(count >= 5 && count <= wanted && points.Take(count).All(point =>
+                                Vector3.Distance(point, boss.transform.position) >= exclusion - .01f &&
+                                (int)openLanes.Invoke(boss, new object[] { physics, point, extraRadius + .75f, origin.y }) == 8),
+                                "Extra blasts must fit inside the courtyard without overlapping the central blast.");
+                            CheckGroundCircles(points, count, extraRadius, threshold, inward);
+                            reachedTotal |= count == wanted;
+                        }
+                        Check(reachedTotal, $"The layout must support {wanted + 1} total blasts at {offset}.");
                     }
                 }
-                Check(reachedCenter, "The center of the arena must be eligible for recurring columns.");
+
+                CheckTravellingAttacks(boss, arena, data);
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
+        }
+
+        private static void CheckGroundCircles(Vector3[] points, int count, float radius, Vector3 threshold, Vector3 inward)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Check(Vector3.Dot(points[i] - threshold, inward) >= radius + .49f, "Ground attacks must leave the entry clear.");
+                for (int j = 0; j < i; j++)
+                    Check(Vector3.Distance(points[i], points[j]) >= radius * 2 + .79f,
+                        "Ground attacks must leave gaps between neighboring circles.");
+            }
+        }
+
+        private static void CheckColumnTiming(BossCombatDefinition data, AttackDefinition eruption, Vector3 center)
+        {
+            var plan = typeof(BossController).GetMethod("PhaseColumnVolume",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            const int warning = 100;
+            foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
+                foreach (var (phase, timing) in new[] { (1, eruption.Timing), (2, eruption.Timing),
+                    (2, data.StrikeTiming(BossPattern.AshEruption, 0, 2)) })
+                    for (int index = 0; index < 50; index++)
+                    {
+                        var volume = (ElementalVolume)plan.Invoke(null, new object[] { center, eruption.Range, timing, warning, index, phase, delta });
+                        int expected = warning + CombatRules.Ticks(timing.Windup, delta) +
+                            (phase == 2 ? index * CombatRules.Ticks(.1f, delta) : index / 2 * CombatRules.Ticks(.28f, delta));
+                        Check(volume.StartTick == expected && !volume.Active(expected - 1) && volume.Active(expected) &&
+                            volume.EndTick == expected + CombatRules.Ticks(timing.Active, delta) && !volume.Active(volume.EndTick) &&
+                            volume.Size == Vector2.one * eruption.Range * 2 && volume.Origin == center,
+                            "Individual phase II columns must be staggered by 0.1 s and strike inside their displayed windows.");
+                    }
+        }
+
+        private static void CheckTravellingAttacks(BossController boss, ExpeditionScene arena, BossCombatDefinition data)
+        {
+            const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var physics = arena.gameObject.scene.GetPhysicsScene();
+            var origin = arena.BossSpawn.position;
+            var planLanes = typeof(BossController).GetMethod("PlanAshLanes", flags);
+            var ends = (Vector3[])typeof(BossController).GetField("plannedAshLaneEnds", flags).GetValue(boss);
+            var rotation = Quaternion.Euler(0, 25, 0);
+            boss.transform.SetPositionAndRotation(origin, rotation);
+            var cut = data.Ash.Move(BossPattern.AshCut);
+            Check((bool)planLanes.Invoke(boss, new object[] { physics, arena, cut }) &&
+                arena.AreHuntersInsideArena(ends.Take(10).ToArray()), "All ten radial waves need traversable lanes and a gap.");
+            var trail = data.Ash.Move(BossPattern.BurningTrail);
+            Check(trail.Attack.Timing.Windup < 1.04f && (bool)planLanes.Invoke(boss, new object[] { physics, arena, trail }),
+                "The faster trail must still find three legal paths.");
+            for (int lane = 0; lane < 3; lane++)
+                Check(Mathf.Abs(Vector3.SignedAngle(rotation * Vector3.forward, ends[lane] - origin, Vector3.up) -
+                    (lane == 1 ? -38 : lane == 2 ? 38 : 0)) < .01f, "Trail paths must follow the front and both diagonals.");
+
+            var rush = data.Ash.Move(BossPattern.BurningRush);
+            var planRush = typeof(BossController).GetMethod("PlanAshRush", flags);
+            var destination = typeof(BossController).GetField("plannedAshRushEnd", flags);
+            var direction = typeof(BossController).GetField("plannedAshRushFacing", flags);
+            foreach (var target in new[] { origin + Vector3.forward * 4, origin + new Vector3(12, 0, -8) })
+            {
+                boss.transform.SetPositionAndRotation(origin, rotation);
+                for (int pass = 0; pass < 5; pass++)
+                {
+                    Check((bool)planRush.Invoke(boss, new object[] { physics, arena, rush, target }),
+                        "A standing target, including near the edge, must admit five consecutive rush routes.");
+                    var end = (Vector3)destination.GetValue(boss);
+                    var facing = (Quaternion)direction.GetValue(boss);
+                    Check((end - boss.transform.position).sqrMagnitude >= 4 && arena.AreHuntersInsideArena(new[] { end }) &&
+                        Vector3.Angle(facing * Vector3.forward, end - boss.transform.position) < .01f,
+                        "Each new rush needs actual travel along its announced facing.");
+                    boss.transform.SetPositionAndRotation(end, facing);
+                }
+            }
         }
 
         private static void CheckBladeFire(SerializedObject presentation, SkinnedMeshRenderer sword)

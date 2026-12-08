@@ -93,14 +93,17 @@ namespace ContractSlayers
 
         private Vector3 ClipBossDestination(Vector3 destination) => ClipBossDestination(destination, out _);
 
-        private Vector3 ClipBossDestination(Vector3 destination, out Collider blocker)
+        private Vector3 ClipBossDestination(Vector3 destination, out Collider blocker) =>
+            ClipBossDestination(Runner.GetPhysicsScene(), destination, transform.forward, out blocker);
+
+        private Vector3 ClipBossDestination(PhysicsScene physics, Vector3 destination, Vector3 facing, out Collider blocker)
         {
             blocker = null;
             Vector3 offset = destination - transform.position;
             if (offset.sqrMagnitude < 0.00001f) return transform.position;
             Vector3 center = transform.position + Vector3.up * (definition.BodyRadius + 0.15f);
-            Vector3 axis = transform.forward * definition.BodyHalfLength;
-            int count = Runner.GetPhysicsScene().CapsuleCast(center - axis, center + axis, definition.BodyRadius, offset.normalized,
+            Vector3 axis = facing * definition.BodyHalfLength;
+            int count = physics.CapsuleCast(center - axis, center + axis, definition.BodyRadius, offset.normalized,
                 motionHits, offset.magnitude + 0.08f, 5, QueryTriggerInteraction.Ignore);
             // A saturated query must not silently miss a wall. Hunters are handled by active strikes, not movement damage.
             if (count == motionHits.Length) return transform.position;
