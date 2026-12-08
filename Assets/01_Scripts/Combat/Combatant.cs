@@ -5,6 +5,7 @@ namespace ContractSlayers
 {
     public abstract class Combatant : NetworkBehaviour, IBeforeTick
     {
+        protected const float FeedbackSeconds = .65f;
         [Networked] public float Health { get; protected set; }
         [Networked] public DamageOutcome LastOutcome { get; private set; }
         [Networked] private TickTimer FeedbackTimer { get; set; }
@@ -47,7 +48,7 @@ namespace ContractSlayers
                 resolved.StaminaCost, resolved.PostureContribution, resolved.WeakPoint);
             Health = Mathf.Clamp(Health - result.Damage, 0, MaxHealth);
             LastOutcome = result.Outcome;
-            FeedbackTimer = TickTimer.CreateFromSeconds(Runner, 0.65f);
+            FeedbackTimer = TickTimer.CreateFromSeconds(Runner, FeedbackSeconds);
             OnHitResolved(result, source);
             return result;
         }

@@ -93,7 +93,7 @@ namespace ContractSlayers
 
         public override void Spawned()
         {
-            animator.applyRootMotion = false;
+            InitializeAnimation();
             trial = FindAnyObjectByType<TrialSession>();
             if (HasStateAuthority)
             {
@@ -494,6 +494,7 @@ namespace ContractSlayers
             LocomotionVelocity = Vector3.zero;
             RegenerationTimer = TickTimer.None;
             AbilityState = default;
+            TechniquePoseTick = RevivePoseTick = 0;
             ReactiveUntilTick = ReactiveCharge = NextEvasionRestoreTick = 0;
             ReactiveParry = false;
         }
@@ -561,14 +562,5 @@ namespace ContractSlayers
                 Health = Mathf.Min(Health, MaxHealth * 0.6f);
         }
 
-        public override void Render()
-        {
-            float speed = PlanarSpeed;
-            bool planted = CombatRules.IsAttack(Action) || (Action == HunterAction.Dodge && VisualWindow == ActionWindow.Active);
-            animator.SetFloat(SpeedId, planted ? 0 : speed, .05f, Time.deltaTime);
-            animator.SetBool(SprintingId, IsSprinting && speed > 0.1f);
-            animator.SetFloat(PlaybackId, Mathf.Clamp(speed /
-                (IsSprinting ? definition.SprintAnimationSpeed : definition.WalkAnimationSpeed), 0.3f, 2.5f));
-        }
     }
 }

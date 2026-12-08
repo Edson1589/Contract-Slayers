@@ -132,22 +132,7 @@ namespace ContractSlayers.Editor
 
         private static void CheckHunterFall()
         {
-            var scene = EditorSceneManager.NewPreviewScene();
-            try
-            {
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefabs/Player/Hunter.prefab");
-                var hunter = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
-                var visual = hunter.GetComponent<HunterCombatVisuals>();
-                var clip = (AnimationClip)new SerializedObject(visual).FindProperty("fallAnimation").objectReferenceValue;
-                Require(clip != null && clip.length > .8f && AnimationUtility.GetCurveBindings(clip).All(binding => !string.IsNullOrEmpty(binding.path)),
-                    "The fall must animate the rig while leaving the controller root in place.");
-                var rig = hunter.GetComponentInChildren<Animator>();
-                var head = rig.GetBoneTransform(HumanBodyBones.Head);
-                float standing = head.position.y;
-                clip.SampleAnimation(rig.gameObject, clip.length);
-                Require(head.position.y < standing - .6f, "The fall was not sampled on the Hunter rig.");
-            }
-            finally { EditorSceneManager.ClosePreviewScene(scene); }
+            HunterAnimationChecks.ValidateDeath();
         }
 
         private static void Require(bool condition, string message)

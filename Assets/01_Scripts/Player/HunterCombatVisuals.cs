@@ -5,19 +5,17 @@ namespace ContractSlayers
     public sealed partial class HunterCombatVisuals : MonoBehaviour
     {
         [SerializeField] private HunterController hunter;
-        [SerializeField] private Transform swordPivot, shieldPivot;
+        [SerializeField] private Transform swordPivot, shieldPivot, shieldCarry;
         [SerializeField] private Transform bladeBase, bladeTip, shieldFace, flaskHand, leftFoot, rightFoot;
         [SerializeField] private HunterVfxRig effects;
-        [SerializeField] private AnimationClip fallAnimation;
+        [SerializeField] private GameObject flask;
         [SerializeField] private AudioSource parryAudio;
         [SerializeField] private AudioClip lightImpact, finisherImpact, heavyImpact, perfectDodgeAudio;
-        private Quaternion swordRest, shieldRest;
-        private Quaternion swordBlendFrom, shieldBlendFrom;
+        private Vector3 shieldGripPosition;
+        private Quaternion shieldGripRotation;
+        private float shieldCarryWeight;
         private int lastParrySequence = -1, lastImpactSequence = -1, lastTechniqueSequence = -1;
-        private int lastPerfectDodgeSequence = -1, poseStamp = int.MinValue, lastHitstopStamp = int.MinValue;
-        private HunterAction poseAction;
-        private GameObject fallRig;
-        private float poseBlendStarted, hitstopEnds;
+        private int lastPerfectDodgeSequence = -1, bladeStamp = int.MinValue;
         private int lastDefenseTick, lastFlasks, lastLoadout;
         private int lastDodge = int.MinValue, lastRelease = int.MinValue;
         private Vector3 previousPosition;
@@ -34,9 +32,9 @@ namespace ContractSlayers
 
         private void Awake()
         {
-            if (swordPivot != null) swordRest = swordPivot.localRotation;
-            if (shieldPivot != null) shieldRest = shieldPivot.localRotation;
-            if (fallAnimation != null && GetComponentInChildren<Animator>() is Animator animator) fallRig = animator.gameObject;
+            if (shieldPivot == null) return;
+            shieldGripPosition = shieldPivot.localPosition;
+            shieldGripRotation = shieldPivot.localRotation;
         }
 
         private void LateUpdate()
@@ -51,13 +49,16 @@ namespace ContractSlayers
             var window = hunter.VisualWindow;
             now = Time.unscaledTime;
             reduced = UiFeedback.ReducedMotion;
-            if (action == HunterAction.Dead && fallRig != null)
-                fallAnimation.SampleAnimation(fallRig, Mathf.Min(fallAnimation.length, hunter.VisualElapsedTickTime * hunter.Runner.DeltaTime));
             bool parry = AcceptParry(hunter.ParrySequence);
             bool impact = AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence);
             bool perfect = AcceptSequence(ref lastPerfectDodgeSequence, hunter.PerfectDodgeSequence);
             bool technique = AcceptSequence(ref lastTechniqueSequence, hunter.TechniqueSequence);
-            PoseWeapons(action, impact);
+            UpdateHealingEquipment(action);
+            if (bladeStamp != hunter.VisualActionStamp)
+            {
+                bladeStamp = hunter.VisualActionStamp;
+                trackingBlade = false;
+            }
             if (parry && parryAudio != null && parryAudio.clip != null) parryAudio.PlayOneShot(parryAudio.clip);
             if (impact) PlayImpactAudio(hunter.ImpactKind);
             if (perfect && parryAudio != null && perfectDodgeAudio != null) parryAudio.PlayOneShot(perfectDodgeAudio, .80f);
@@ -133,73 +134,23 @@ namespace ContractSlayers
             lastLoadout = loadout;
         }
 
-        private void PoseWeapons(HunterAction action, bool impact)
+        private void UpdateHealingEquipment(HunterAction action)
         {
-            int stamp = hunter.VisualActionStamp;
-            if (action != poseAction || stamp != poseStamp)
+            bool healing = action == HunterAction.Heal;
+            float pose = healing ? HunterController.TimedPose(hunter.Timing, hunter.VisualElapsedTickTime,
+                hunter.Runner.DeltaTime, HunterController.FlaskApplicationPose, HunterController.FlaskFollowThroughPose) : 0;
+            float carry = healing ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.02f, .21f, pose)) *
+                (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.84f, 1, pose))) : 0;
+            if (flask != null)
             {
-                poseAction = action;
-                poseStamp = stamp;
-                hitstopEnds = 0;
-                trackingBlade = false;
-                BeginPoseBlend();
+                bool visible = healing && pose is > .13f and < .91f;
+                if (flask.activeSelf != visible) flask.SetActive(visible);
             }
-            if (!reduced && now < hitstopEnds) return;
-            if (hitstopEnds > 0)
-            {
-                hitstopEnds = 0;
-                BeginPoseBlend();
-            }
-
-            float swing = 0;
-            bool attack = CombatRules.IsAttack(action);
-            if (attack) swing = SwingPose(hunter.Timing, hunter.VisualElapsedTickTime, hunter.Runner.DeltaTime, action == HunterAction.Heavy);
-            else if (action == HunterAction.TechniqueCut)
-                swing = 1f - Mathf.Clamp01(hunter.VisualElapsedTicks * hunter.Runner.DeltaTime / .25f);
-
-            // These visual pivots do not own the KCC root or the hit volumes.
-            bool overhead = action is HunterAction.Light3 or HunterAction.Heavy;
-            var swordPose = swordRest * (overhead ? Quaternion.Euler(swing * (action == HunterAction.Heavy ? 105 : 85), 0, 0) :
-                Quaternion.Euler(0, swing * (action == HunterAction.Light2 ? -85 : 85), -25));
-            var shieldPose = shieldRest * Quaternion.Euler(action == HunterAction.Block ? -25 : swing * -9, 0, 0);
-            if (action == HunterAction.Dodge && hunter.VisualWindow == ActionWindow.Active)
-            {
-                swordPose = swordRest * Quaternion.Euler(18, -22, -35);
-                shieldPose = shieldRest * Quaternion.Euler(-15, 0, 8);
-            }
-            float blend = Mathf.SmoothStep(0, 1, (now - poseBlendStarted) / Mathf.Max(.001f, hunter.Combat.AttackBlendSeconds));
-            swordPivot.localRotation = Quaternion.Slerp(swordBlendFrom, swordPose, blend);
-            shieldPivot.localRotation = Quaternion.Slerp(shieldBlendFrom, shieldPose, blend);
-
-            // Keep the pause on the confirmed swing's pose so a dash or a combo can replace it immediately.
-            if (impact && attack && !reduced && hunter.HasInputAuthority && hunter.ImpactActionTick == stamp && lastHitstopStamp != stamp)
-            {
-                lastHitstopStamp = stamp;
-                hitstopEnds = now + (action == HunterAction.Heavy ? hunter.Combat.HeavyHitstop : hunter.Combat.LightHitstop);
-            }
-        }
-
-        private void BeginPoseBlend()
-        {
-            poseBlendStarted = now;
-            swordBlendFrom = swordPivot.localRotation;
-            shieldBlendFrom = shieldPivot.localRotation;
-        }
-
-        private static float SwingPose(ActionTiming timing, float elapsed, float delta, bool heavy)
-        {
-            int contact = CombatRules.Ticks(timing.Windup, delta);
-            int active = Mathf.Max(1, CombatRules.Ticks(timing.Active, delta));
-            if (elapsed < contact)
-            {
-                float progress = elapsed / contact;
-                float loaded = heavy ? -.66f : -.43f;
-                return progress < .64f ? Mathf.SmoothStep(0, loaded, progress / .64f) :
-                    Mathf.SmoothStep(loaded, .24f, (progress - .64f) / .36f);
-            }
-            if (elapsed < contact + active)
-                return Mathf.SmoothStep(.24f, 1, (elapsed - contact) / active);
-            return Mathf.SmoothStep(1, 0, (elapsed - contact - active) / Mathf.Max(1, CombatRules.Ticks(timing.Recovery, delta)));
+            if (shieldPivot == null || shieldCarry == null || shieldCarryWeight <= 0 && carry <= 0) return;
+            shieldCarryWeight = Mathf.MoveTowards(shieldCarryWeight, carry, Time.deltaTime * 14f);
+            var grip = shieldPivot.parent;
+            shieldPivot.SetPositionAndRotation(Vector3.Lerp(grip.TransformPoint(shieldGripPosition), shieldCarry.position, shieldCarryWeight),
+                Quaternion.Slerp(grip.rotation * shieldGripRotation, shieldCarry.rotation, shieldCarryWeight));
         }
 
         private void DrawAttacks(HunterAction action, ActionWindow window)
@@ -385,8 +336,10 @@ namespace ContractSlayers
             observed = false;
             lastParrySequence = lastImpactSequence = lastTechniqueSequence = -1;
             lastPerfectDodgeSequence = -1;
-            poseStamp = lastHitstopStamp = int.MinValue;
-            hitstopEnds = 0;
+            bladeStamp = int.MinValue;
+            shieldCarryWeight = 0;
+            if (shieldPivot != null) shieldPivot.SetLocalPositionAndRotation(shieldGripPosition, shieldGripRotation);
+            if (flask != null && flask.activeSelf) flask.SetActive(false);
             lastDefenseTick = 0;
             lastRelease = lastDodge = sceneryStamp = int.MinValue;
         }

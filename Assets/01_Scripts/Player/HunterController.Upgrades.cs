@@ -66,6 +66,7 @@ namespace ContractSlayers
             AbilityState = state;
             if (!activated) return false;
             TechniqueSequence++;
+            TechniquePoseTick = tick;
             if (HasStateAuthority && EquippedAbility == ActiveAbility.Bastion && trial != null && trial.TechniquePractice == EquippedAbility)
                 trial.EmitTestAttack(TrainingAttack.Unblockable);
             if (EquippedAbility != ActiveAbility.Corte) return false;
@@ -97,6 +98,7 @@ namespace ContractSlayers
             else state.ReturnAnchor = origin;
             AbilityState = state;
             TechniqueSequence++;
+            TechniquePoseTick = Runner.Tick.Raw;
             if (Action != HunterAction.Staggered) Enter(HunterAction.Ready);
             kcc.SetPosition(destination);
             kcc.ResetVelocity();

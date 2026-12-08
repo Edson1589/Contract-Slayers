@@ -86,6 +86,7 @@ namespace ContractSlayers
                 target.RecordHealing(health - target.Health);
                 target.Health = health;
                 target.Enter(HunterAction.Ready);
+                target.RevivePoseTick = Runner.Tick.Raw;
                 target.HealApplied = false; target.ClearFeedback(); target.hitbox.BeginStrike(); target.kcc.ResetVelocity();
             }
             CancelRescue();

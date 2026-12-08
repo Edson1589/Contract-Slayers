@@ -9,7 +9,7 @@ namespace ContractSlayers
             if (action == HunterAction.Heal && window == ActionWindow.Windup && !hunter.HealthRestorationBlocked)
             {
                 float progress = Mathf.Clamp01(hunter.VisualElapsedTicks * hunter.Runner.DeltaTime / hunter.Timing.Windup);
-                var vial = flaskHand.position + transform.forward * .19f - transform.right * .08f;
+                var vial = flaskHand.position;
                 effects.Hold(HunterVfxLoop.Flask, HunterVfxCue.Flask, vial,
                     Facing(transform.forward), .75f + .34f * progress, (.20f + .54f * progress) * MotionGain());
                 var offset = reduced ? Vector3.up * .08f :

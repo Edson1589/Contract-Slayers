@@ -92,8 +92,6 @@ namespace ContractSlayers.Editor
             Require(PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(animator.gameObject) == ModelPath,
                 "Hunter prefab must use the current Hunter model.");
             var controller = (AnimatorController)animator.runtimeAnimatorController;
-            Require(controller.animationClips.Select(c => c.name).Distinct().OrderBy(n => n).SequenceEqual(
-                new[] { "Hunter_Idle", "Hunter_Run", "Hunter_Walk" }), "Expected the three Mixamo locomotion clips.");
             var states = controller.layers[0].stateMachine.states.Select(s => s.state).ToArray();
             foreach (var entry in new[] { ("Idle", ModelPath), ("Walk", WalkClipPath), ("Run", RunClipPath) })
             {
