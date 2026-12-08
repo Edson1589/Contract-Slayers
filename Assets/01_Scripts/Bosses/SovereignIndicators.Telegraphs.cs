@@ -32,11 +32,11 @@ namespace ContractSlayers
         internal static float HazardRadius(RuinHazard hazard) =>
             hazard.Kind == RuinHazardKind.Sector ? hazard.Volume.Size.x : hazard.Volume.Size.x * .5f;
 
-        internal static Vector2 PulseBand(BossCombatDefinition definition, int elapsed, float deltaTime, int step)
+        internal static Vector2 PulseBand(BossCombatDefinition definition, int elapsed, float deltaTime, int step, ActionTiming timing)
         {
             float halfWidth = definition.WaveThickness * .5f;
-            return new Vector2(Mathf.Max(0, GuardianRules.WaveRadius(definition, elapsed - 1, deltaTime, step) - halfWidth),
-                GuardianRules.WaveRadius(definition, elapsed, deltaTime, step) + halfWidth);
+            return new Vector2(Mathf.Max(0, GuardianRules.WaveRadius(definition, elapsed - 1, deltaTime, step, timing) - halfWidth),
+                GuardianRules.WaveRadius(definition, elapsed, deltaTime, step, timing) + halfWidth);
         }
 
         private void GroundMark(Layer layer, Vector3 point, Quaternion facing, Vector2 halfSize, GroundPattern pattern,
@@ -70,8 +70,8 @@ namespace ContractSlayers
             var attack = boss.Attack;
             var action = boss.ActionPattern;
             int elapsed = boss.VisualElapsedTicks;
-            int contact = CombatRules.Ticks(attack.Timing.Windup, delta);
-            int activeTicks = Mathf.Max(1, CombatRules.Ticks(attack.Timing.Active, delta));
+            int contact = CombatRules.Ticks(boss.AttackTiming.Windup, delta);
+            int activeTicks = Mathf.Max(1, CombatRules.Ticks(boss.AttackTiming.Active, delta));
             bool active = state == BossState.Attacking;
             float charge = Mathf.Clamp01((float)elapsed / Mathf.Max(1, contact));
             float swing = Mathf.Clamp01((elapsed - contact + 1f) / activeTicks);
@@ -104,7 +104,7 @@ namespace ContractSlayers
             else if (action == BossPattern.Stomp)
             {
                 float arc = boss.SovereignPulseArc(boss.Pattern, boss.Step);
-                var band = PulseBand(boss.Definition, elapsed, delta, boss.Step);
+                var band = PulseBand(boss.Definition, elapsed, delta, boss.Step, boss.AttackTiming);
                 float outer = active ? band.y : boss.Definition.Stomp.Range + boss.Definition.WaveThickness * .5f;
                 float inner = active ? band.x : 0;
                 GroundMark(attackMark, origin, facing, Vector2.one * outer, GroundPattern.Pulse,

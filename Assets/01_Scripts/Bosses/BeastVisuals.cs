@@ -142,8 +142,8 @@ namespace ContractSlayers
             else if (boss.InSequence)
             {
                 time = boss.ActionPattern == BossPattern.Leap ?
-                    LeapAnimationTime(boss.Attack.Timing, boss.RecoverySeconds, ticks, delta, boss.Definition.LeapFlightSeconds) :
-                    AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds, ticks, delta);
+                    LeapAnimationTime(boss.AttackTiming, boss.RecoverySeconds, ticks, delta, boss.BeastLeapFlight) :
+                    AttackAnimationTime(boss.AttackTiming, boss.RecoverySeconds, ticks, delta);
             }
             else
             {
@@ -193,7 +193,7 @@ namespace ContractSlayers
             warning.enabled = visible; direction.enabled = visible && pattern == BossPattern.Charge;
             if (!visible) return;
             float windup = boss.Runner != null ?
-                Mathf.Clamp01(boss.VisualElapsedTicks * boss.Runner.DeltaTime / Mathf.Max(.01f, boss.Attack.Timing.Windup)) : 0;
+                Mathf.Clamp01(boss.VisualElapsedTicks * boss.Runner.DeltaTime / Mathf.Max(.01f, boss.AttackTiming.Windup)) : 0;
             Color color = state == BossState.Attacking ? new Color(1, .25f, .08f) :
                 Color.Lerp(new Color(1, .73f, .17f), new Color(1, .93f, .54f), windup);
             warning.startColor = warning.endColor = direction.startColor = direction.endColor = color;

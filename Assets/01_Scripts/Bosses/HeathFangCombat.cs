@@ -38,7 +38,6 @@ namespace ContractSlayers
         public const int PackSize = 3;
         public const int SummonCapacity = 4;
         internal const float PhaseRootInterval = .1f;
-        internal const float PhaseRootPause = .1f;
         public AttackDefinition Cast = Strike(0, 1, 360, .95f, .12f, 1.15f);
         public AttackDefinition Stalk = Strike(0, 1, 360, 1.45f, .04f, .15f);
         public AttackDefinition[] Rend =

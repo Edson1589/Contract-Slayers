@@ -5,12 +5,10 @@ namespace ContractSlayers
 {
     public sealed partial class BossController
     {
-        private const float PhaseHandPause = 3f;
         [Networked, Capacity(CryptCombat.HandCapacity)] private NetworkArray<Vector3> CryptHandCenters => default;
         [Networked] internal int CryptHandCount { get; private set; }
         [Networked] private int CryptFirstHandRelease { get; set; }
         [Networked] private int CryptHandIntervalTicks { get; set; }
-        [Networked] private NetworkBool CryptHandsArePhaseHazards { get; set; }
         [Networked] private TickTimer CryptPhaseHandsReady { get; set; }
         [Networked] private NetworkObject CryptEchoTarget { get; set; }
         [Networked] private int CryptEchoesRemaining { get; set; }
@@ -23,6 +21,9 @@ namespace ContractSlayers
         private int plannedCryptHandCount, plannedCryptSoulCount;
 
         internal Vector3 CryptHandCenter(int index) => CryptHandCenters[index];
+        internal float CryptHandWarning => Mathf.Max(TimingFor(BossPattern.CryptHands).Windup,
+            Aggression.Accelerate(Crypt.Hands.Timing.Windup, .8f));
+        internal float CryptSoulWarning => Aggression.Accelerate(Crypt.Soul.Timing.Windup, .72f);
         internal int CryptHandRelease(int index) => CryptCombat.HandReleaseTick(CryptFirstHandRelease, index, CryptHandIntervalTicks);
         private int CryptHandsActiveEnd(float delta) => CryptHandRelease(CryptHandCount - 1) + CombatRules.Ticks(Crypt.Hands.Timing.Active, delta);
 
@@ -52,8 +53,8 @@ namespace ContractSlayers
             CryptEchoTarget = Target;
             CryptEchoesRemaining = CryptCombat.BatchCount(TacticalRoll(423), CryptCombat.MinEchoes, CryptCombat.MaxEchoes);
             CryptEchoDirection = (int)(TacticalRoll(439) * 8);
-            CryptEchoNextTick = Runner.Tick.Raw + CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime) +
-                CombatRules.Ticks(Attack.Timing.Active, Runner.DeltaTime);
+            CryptEchoNextTick = Runner.Tick.Raw + CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime) +
+                CombatRules.Ticks(AttackTiming.Active, Runner.DeltaTime);
         }
 
         private void ResolveCryptEchoes()
@@ -83,7 +84,7 @@ namespace ContractSlayers
             var center = Target.transform.position;
             if (!TryCryptPlacement(center, 3.15f, 2, out var point, transform.position, 2.35f)) return;
             float warning = CryptCombat.ReplayEchoWarning;
-            float delay = Attack.Timing.Windup + Attack.Timing.Active + warning;
+            float delay = AttackTiming.Windup + AttackTiming.Active + warning;
             if (AshPresent) delay = Mathf.Max(delay, AshWarningSeconds + definition.AshDuration - AshElapsed + warning);
             AddCryptHazard(CryptHazardKind.ReplayEcho, point, FlatDirection(point, center), delay,
                 Crypt.Echo.Timing.Active + Crypt.Echo.Timing.Recovery);
@@ -147,10 +148,9 @@ namespace ContractSlayers
         private void BeginCryptHands(bool phase)
         {
             for (int i = 0; i < plannedCryptHandCount; i++) CryptHandCenters.Set(i, plannedCryptHands[i]);
-            CryptHandsArePhaseHazards = phase;
             CryptHandCount = plannedCryptHandCount;
             float delta = Runner.DeltaTime;
-            CryptFirstHandRelease = Runner.Tick.Raw + CombatRules.Ticks(Crypt.HandWarning, delta);
+            CryptFirstHandRelease = Runner.Tick.Raw + CombatRules.Ticks(CryptHandWarning, delta);
             CryptHandIntervalTicks = CombatRules.Ticks(phase ? CryptCombat.PhaseHandInterval : CryptCombat.CastHandInterval, delta);
             cryptHitboxes[CryptCombat.HandsDamageSlot].BeginStrike();
         }
@@ -161,13 +161,11 @@ namespace ContractSlayers
             float delta = Runner.DeltaTime;
             if (CryptHandCount > 0 && tick >= CryptHandsActiveEnd(delta) + CombatRules.Ticks(CryptCombat.HandTail, delta))
                 CryptHandCount = 0;
-            if (Phase == 2 && !InSequence && CryptHandCount == 0 && CryptPhaseHandsReady.ExpiredOrNotRunning(Runner) &&
-                (ReadThreats(out _) & (BossThreat.Area | BossThreat.Projectile | BossThreat.Control | BossThreat.SummonStrike)) == 0)
+            if (CryptHandCount == 0 && ArenaHazardReady(CryptPhaseHandsReady))
             {
                 bool planned = PlanCryptHandBatch() >= CryptCombat.MinHands;
                 if (planned) BeginCryptHands(true);
-                int wait = planned ? CryptHandsActiveEnd(delta) - tick + CombatRules.Ticks(PhaseHandPause, delta) : CombatRules.Ticks(1, delta);
-                CryptPhaseHandsReady = TickTimer.CreateFromTicks(Runner, wait);
+                CryptPhaseHandsReady = NextArenaHazard(planned ? CryptHandsActiveEnd(delta) : tick);
             }
 
             int active = CombatRules.Ticks(Crypt.Hands.Timing.Active, delta);
@@ -215,7 +213,7 @@ namespace ContractSlayers
 
         private void PrepareCryptSouls()
         {
-            float delay = Mathf.Max(Crypt.Cast.Timing.Windup, Crypt.Soul.Timing.Windup);
+            float delay = Mathf.Max(AttackTiming.Windup, CryptSoulWarning);
             int targetCount = 1;
             cryptSoulTargets[0] = Target.InputAuthority;
             foreach (var player in Runner.ActivePlayers)

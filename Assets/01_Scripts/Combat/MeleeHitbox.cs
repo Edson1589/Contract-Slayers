@@ -139,6 +139,8 @@ namespace ContractSlayers
                 owner?.OnAttackResolved(result);
                 if (owner is BossController attackingBoss && target is HunterController defendingHunter)
                 {
+                    if (attackingBoss.IsBeast && result.Outcome == DamageOutcome.Evaded && attack == attackingBoss.Attack)
+                        attackingBoss.RecordBeastLandingEvade(defendingHunter.Object);
                     defendingHunter.RecordDefense(result.Outcome, attackingBoss, Mathf.Max(0, attackingBoss.Posture - postureBefore), attack);
                     if (parryCouldBreak && attackingBoss.State == BossState.Staggered)
                         defendingHunter.RecordImpact(attackingBoss.AimPoint, true, attackingBoss);

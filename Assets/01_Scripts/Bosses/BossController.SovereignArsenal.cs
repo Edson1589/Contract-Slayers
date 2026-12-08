@@ -47,7 +47,7 @@ namespace ContractSlayers
             var arena = BeastArena();
             int flight = RuinTicks(Sovereign.SwordFlight);
             int age = tick - RuinSwordWarning;
-            int windup = RuinTicks(Sovereign.Arsenal.Timing.Windup);
+            int windup = RuinTicks(TimingFor(BossPattern.RuinArsenal).Windup);
             float spread = SovereignCombat.SwordSpreadProgress(age, windup);
             float stride = SovereignCombat.SwordSpreadDistance * (SovereignCombat.SwordSpreadProgress(age + 1, windup) - spread);
             for (int i = 0; i < RuinSwords.Length; i++)

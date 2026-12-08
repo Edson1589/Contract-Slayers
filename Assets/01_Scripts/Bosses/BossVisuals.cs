@@ -65,7 +65,7 @@ namespace ContractSlayers
             }
             var state = boss.VisualState;
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
-            var timing = boss.Attack.Timing;
+            var timing = boss.AttackTiming;
             float preparation = Mathf.Clamp01(elapsed / Mathf.Max(0.01f, timing.Windup));
             // Reach the raised pose early, then hold it until the delayed impact.
             if (boss.IsExecutioner && boss.ActionPattern == BossPattern.Overhead) preparation = Mathf.Clamp01(elapsed / .55f);
@@ -89,7 +89,7 @@ namespace ContractSlayers
                 boss.ActionPattern is BossPattern.Combo or BossPattern.Thrust or BossPattern.ChargedThrust or BossPattern.Overhead);
             if (boss.IsExecutioner)
             {
-                float firstBeat = boss.Definition.Overhead.Timing.Windup;
+                float firstBeat = boss.CryptFeintBeat;
                 bool feintBeat = boss.Pattern == BossPattern.CryptFeint && boss.Step == 0 && elapsed >= firstBeat && elapsed < firstBeat + .22f;
                 if (boss.CryptCasting || boss.CryptVanished || boss.Pattern == BossPattern.CryptSentence || feintBeat)
                     attackLine.enabled = false;
@@ -154,12 +154,12 @@ namespace ContractSlayers
             string name = AnimationName(state, boss.ActionPattern, boss.Step, boss.Difficulty == 2 && boss.StrikeCount == 3);
             if (state == BossState.Approach)
             {
-                int strafe = boss.AshStrafeDirection != 0 ? boss.AshStrafeDirection : boss.ApproachStrafe;
+                int strafe = boss.ApproachStrafe;
                 string strafeState = strafe < 0 ? "CombatLeft" : "CombatRight";
                 if (strafe != 0 && animator.HasState(0, Animator.StringToHash("Base Layer." + strafeState))) name = strafeState;
             }
             float elapsed = boss.VisualElapsedTicks * boss.Runner.DeltaTime;
-            float time = boss.InSequence ? BeastVisuals.AttackAnimationTime(boss.Attack.Timing, boss.RecoverySeconds,
+            float time = boss.InSequence ? BeastVisuals.AttackAnimationTime(boss.AttackTiming, boss.RecoverySeconds,
                 boss.VisualElapsedTicks, boss.Runner.DeltaTime) : state == BossState.Dead ? Mathf.Clamp01(elapsed / 4) :
                 state == BossState.Staggered ? Mathf.Clamp01(elapsed / boss.Definition.PostureBreakDuration) :
                 state == BossState.Overloaded ? Mathf.Clamp01(elapsed / boss.Definition.Ash.OverloadDuration) :

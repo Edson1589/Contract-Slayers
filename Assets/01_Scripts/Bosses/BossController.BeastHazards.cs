@@ -36,7 +36,7 @@ namespace ContractSlayers
             BeastHazardStartTick = tick;
             if (ActionPattern == BossPattern.Leap)
             {
-                int landing = tick + CombatRules.Ticks(Attack.Timing.Windup, delta);
+                int landing = tick + CombatRules.Ticks(AttackTiming.Windup, delta);
                 int rings = BeastRules.LandingRingCount(Pattern);
                 for (int ring = 0; ring < rings; ring++)
                 {
@@ -52,8 +52,8 @@ namespace ContractSlayers
                 float travel = Vector3.Distance(MotionOrigin, MotionDestination);
                 float motionLength = BeastChargeWillCrash ? definition.ChargeDistance : travel;
                 Vector3 flank = MotionRotation * Vector3.right * (definition.ChargeWidth * .5f + Heath.Thorns.Range + .9f);
-                int start = tick + CombatRules.Ticks(Attack.Timing.Windup, delta);
-                int active = CombatRules.Ticks(Attack.Timing.Active, delta);
+                int start = tick + CombatRules.Ticks(AttackTiming.Windup, delta);
+                int active = CombatRules.Ticks(AttackTiming.Active, delta);
                 for (float distance = 1.2f; distance <= travel && BeastHazardCount <= HeathFangCombat.HazardCapacity - 2;
                     distance += Heath.ThornSpacing)
                 {
@@ -70,7 +70,7 @@ namespace ContractSlayers
                     var heading = Vector3.ProjectOnPlane(Target.transform.position - MotionOrigin, Vector3.up);
                     if (heading.sqrMagnitude > .001f) forward = heading.normalized;
                 }
-                int first = tick + CombatRules.Ticks(Heath.Thorns.Timing.Windup, delta);
+                int first = tick + CombatRules.Ticks(AttackTiming.Windup, delta);
                 ThornLine(forward, 1.8f, Heath.ThornCount, first);
                 for (int spoke = 1; spoke < 7; spoke++)
                     ThornLine(Quaternion.Euler(0, spoke * (360f / 7), 0) * forward, 3.5f, 2, first);
@@ -83,7 +83,7 @@ namespace ContractSlayers
                     (int)(TacticalRoll(179) * 16777216));
                 if (count < HeathFangCombat.MinimumArenaHazards) return;
                 if (kind == HeathHazardKind.Quill) BeastQuillLaunch = MotionOrigin + Vector3.up * 1.65f;
-                int first = tick + CombatRules.Ticks(attack.Timing.Windup, delta);
+                int first = tick + CombatRules.Ticks(AttackTiming.Windup, delta);
                 for (int i = 0; i < count; i++)
                     AddBeastHazard(kind, plannedBeastCenters[i], first + BeastRules.ArenaHazardDelay(i, delta), delta);
             }
@@ -158,6 +158,10 @@ namespace ContractSlayers
 
         private bool HasLiveBeastHazards() => BeastHazardCount > 0 && Runner.Tick.Raw < BeastHazardEndTick;
 
+        private bool HasLiveBeastPhaseRoots() => BeastPhaseRootCount > 0 &&
+            Runner.Tick.Raw < BeastHazardPoints[HeathFangCombat.HazardCapacity + BeastPhaseRootCount - 1].ImpactTick +
+                CombatRules.Ticks(Heath.Roots.Timing.Active, Runner.DeltaTime);
+
         internal HeathHazard BeastHazardAt(int index, float delta)
         {
             var point = BeastHazardPoints[index];
@@ -166,7 +170,8 @@ namespace ContractSlayers
             {
                 Kind = kind, Center = point.Center, ImpactTick = point.ImpactTick, Launch = BeastQuillLaunch,
                 WarningTick = kind == HeathHazardKind.Thorns ? BeastHazardStartTick :
-                    point.ImpactTick - CombatRules.Ticks(Heath.HazardAttack(kind).Timing.Windup, delta),
+                    point.ImpactTick - CombatRules.Ticks(TimingFor(
+                        kind == HeathHazardKind.Quill ? BossPattern.QuillRain : BossPattern.TrappingRoots).Windup, delta),
                 LaunchTick = kind == HeathHazardKind.Quill ? point.ImpactTick - CombatRules.Ticks(Heath.QuillFlight, delta) : 0
             };
         }
@@ -223,11 +228,11 @@ namespace ContractSlayers
             if (BeastPhaseRootCount > 0 && now >= BeastHazardPoints[offset + BeastPhaseRootCount - 1].ImpactTick + visible)
                 BeastPhaseRootCount = 0;
 
-            if (BeastPhaseRootCooldown.ExpiredOrNotRunning(Runner) && !HasLiveBeastHazards() && BeastArena() is { } arena)
+            if (BeastPhaseRootCount == 0 && ArenaHazardReady(BeastPhaseRootCooldown) && BeastArena() is { } arena)
             {
                 BeastPhaseRootCount = PlanBeastArenaHazards(Runner.GetPhysicsScene(), arena, attack.Range,
                     HeathFangCombat.PhaseRootCount, (int)(TacticalRoll(181) * 16777216));
-                int first = now + CombatRules.Ticks(attack.Timing.Windup, delta);
+                int first = now + CombatRules.Ticks(TimingFor(BossPattern.TrappingRoots).Windup, delta);
                 int impact = now;
                 for (int i = 0; i < BeastPhaseRootCount; i++)
                 {
@@ -235,8 +240,7 @@ namespace ContractSlayers
                     BeastHazardPoints.Set(offset + i, new HeathHazardPoint { Center = plannedBeastCenters[i], ImpactTick = impact });
                 }
                 beastPhaseHitbox.BeginStrike();
-                BeastPhaseRootCooldown = TickTimer.CreateFromTicks(Runner, impact - now + active +
-                    CombatRules.Ticks(HeathFangCombat.PhaseRootPause, delta));
+                BeastPhaseRootCooldown = NextArenaHazard(impact + active);
             }
 
             ResolveBeastHazardPoints(offset, BeastPhaseRootCount, HeathHazardKind.Roots, beastPhaseHitbox, now);

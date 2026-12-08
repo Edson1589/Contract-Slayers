@@ -43,7 +43,7 @@ namespace ContractSlayers.Editor
             Check(data.Strikes(BossPattern.Charge) == 2 && data.Strikes(BossPattern.Bite) == 3 &&
                 data.Strikes(BossPattern.Leap) == 2 && data.Strikes(BossPattern.SavageRend) == 3 &&
                 data.ActionPattern(BossPattern.PredatorStalk, 1) == BossPattern.Leap,
-                "Optional extensions and the authored claw sequence fit the combo limit.");
+                "Each leap, charge and claw sequence has its authored strikes.");
             Check(data.Boss.MaxHealth == 2650 && data.Boss.MaxPosture == 165 && Mathf.Approximately(data.TransitionDuration, 1.2f), "v0.2 Heath base stats and transition.");
             Check(Mathf.Approximately(data.Charge.Timing.Windup, .78f) && Mathf.Approximately(data.ChargeLinkRecovery, .65f) && Mathf.Approximately(data.Leap.Timing.Windup, .90f) &&
                 data.LeapFlightSeconds < data.Leap.Timing.Windup && data.ChargeWidth >= data.BodyRadius * 2, "Readable and physically consistent telegraphs.");
@@ -71,14 +71,13 @@ namespace ContractSlayers.Editor
             Check(HeathFangCombat.PackSize == 3 && heath.MaxSummons == 3, "Pack Call can reserve three distinct packlings.");
             Check(BeastRules.ArenaHazardCount(0) == 50 && BeastRules.ArenaHazardCount(.9999f) == 65,
                 "Arena casts must roll an inclusive range of 50 to 65 points.");
-            Check(HeathFangCombat.PhaseRootCount == 55, "Phase II must plan 55 roots per batch.");
+            Check(HeathFangCombat.PhaseRootCount == 55, "Recurring roots have a fixed 55-slot batch.");
             Check(!BeastRules.CanCrash(heath.MinimumCollisionTravel, heath.MinimumCollisionTravel, false) &&
                 !BeastRules.CanCrash(heath.MinimumCollisionTravel * .5f, heath.MinimumCollisionTravel, true) &&
                 BeastRules.CanCrash(heath.MinimumCollisionTravel, heath.MinimumCollisionTravel, true) &&
                 heath.CollisionCooldown > heath.CollisionStun && heath.CollisionPosture > 0 &&
-                heath.ExhaustionDuration > data.Tactics.Phases[0].Pause.y &&
-                data.Tactics.Phases[1].Pause.y < data.Tactics.Phases[0].Pause.y,
-                "Short dashes cannot farm stone stuns and fury still has a vulnerable break.");
+                heath.ExhaustionDuration > 0 && heath.ExhaustionDamageMultiplier > 1,
+                "Short dashes cannot farm stone stuns. Exhaustion provides a separate punish window.");
             Check(BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.back * 3, data.Tail.Range) &&
                 !BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.forward * 3, data.Tail.Range) &&
                 !BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.back * 20, data.Tail.Range), "Rear threat uses the rear sector and range.");

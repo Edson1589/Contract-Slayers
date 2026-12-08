@@ -28,6 +28,8 @@ namespace ContractSlayers
         private readonly Collider[] cryptOverlaps = new Collider[24];
         private readonly RaycastHit[] arenaGroundHits = new RaycastHit[16];
         public CryptCombat Crypt => definition.Crypt;
+        internal float CryptStepArrival => Mathf.Min(Crypt.StepReappearTime, Mathf.Max(.1f, AttackTiming.Windup - .28f));
+        internal float CryptFeintBeat => TimingFor(BossPattern.Overhead).Windup;
         public bool CryptWeakened => IsExecutioner && !CryptWeakenedUntil.ExpiredOrNotRunning(Runner);
         public bool CryptDebrisVisible => !CryptDebrisUntil.ExpiredOrNotRunning(Runner);
         public bool CryptCasting => Pattern is BossPattern.CryptLegion or BossPattern.CryptCircle or BossPattern.CryptEchoes
@@ -212,7 +214,7 @@ namespace ContractSlayers
 
         private bool AdvanceCryptStep()
         {
-            if (!CryptVanished || ElapsedTicks < CombatRules.Ticks(Crypt.StepReappearTime, Runner.DeltaTime)) return true;
+            if (!CryptVanished || ElapsedTicks < CombatRules.Ticks(CryptStepArrival, Runner.DeltaTime)) return true;
             if (!TryArenaGround(CryptDestination, out var ground) || !CryptClear(ground))
             {
                 CancelSequence();
@@ -229,7 +231,8 @@ namespace ContractSlayers
             {
                 if (!TryCryptPlacement(transform.position, 1.65f, 3, out var retreat) &&
                     !TryCryptPlacement(transform.position, 3.3f, 3, out retreat) &&
-                    !TryCryptPlacement(SpawnPosition, 2.65f, 0, out retreat)) return;
+                    !TryCryptPlacement(SpawnPosition, 2.65f, 0, out retreat) &&
+                    !TryCryptPlacement(SpawnPosition, 5.3f, 0, out retreat)) return;
                 GetComponent<NetworkTransform>().Teleport(retreat, transform.rotation);
             }
             CryptVanished = vanished;

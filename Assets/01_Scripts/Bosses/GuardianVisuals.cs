@@ -37,7 +37,7 @@ namespace ContractSlayers
             if (boss.Object == null || !boss.Object.IsValid) return;
             var state = boss.VisualState;
             int elapsed = boss.VisualElapsedTicks;
-            var timing = boss.Attack.Timing;
+            var timing = boss.AttackTiming;
             float seconds = elapsed * boss.Runner.DeltaTime;
             bool exposed = boss.CoreVisuallyExposed || state == BossState.PhaseTransition;
             bool shutterOpen = boss.IsMonolith ? boss.MonolithCoreVisuallyExposed || state == BossState.PhaseTransition : exposed;
@@ -158,7 +158,8 @@ namespace ContractSlayers
             Vector3 center = slam ? impact : origin;
             if (wave || slam)
             {
-                float radius = wave && state == BossState.Attacking ? GuardianRules.WaveRadius(boss.Definition, elapsed, delta, step) : attack.Range;
+                float radius = wave && state == BossState.Attacking ?
+                    GuardianRules.WaveRadius(boss.Definition, elapsed, delta, step, boss.AttackTiming) : attack.Range;
                 float arc = !wave ? 360 : sector ? boss.Definition.Monolith.SectorArc :
                     boss.IsSovereign ? boss.SovereignPulseArc(original, step) : 360;
                 float outer = radius + (wave && state == BossState.Attacking ? boss.Definition.WaveThickness * .5f : 0);

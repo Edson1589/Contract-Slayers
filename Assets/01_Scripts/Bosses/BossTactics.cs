@@ -20,7 +20,8 @@ namespace ContractSlayers
         [Min(0)] public float MinimumDistance;
         [Min(.1f)] public float MaximumDistance = 4;
         [Min(0)] public float Weight = 1;
-        [Min(.1f)] public float Cooldown = 2;
+        [Min(0)] public float Cooldown = 2;
+        [Min(0)] public float MinimumCooldown;
         public BossCooldownGroup Group;
         [Min(0)] public float SharedCooldown;
         public BossThreat Threats;
@@ -28,6 +29,8 @@ namespace ContractSlayers
         public bool CanCastThroughCover;
         [Range(0, 180)] public float FacingLimit = 24;
         [Range(.5f, 1)] public float LinkRecoveryFraction = 1;
+
+        public float CooldownSeconds(BossAggression pace) => Mathf.Max(MinimumCooldown, Cooldown * pace.CooldownMultiplier);
     }
 
     [Serializable]
@@ -42,19 +45,23 @@ namespace ContractSlayers
     [Serializable]
     public sealed class BossAggression
     {
+        [Min(1)] public float AttackSpeed = 1;
         [Min(.1f)] public float MoveMultiplier = 1;
         [Range(.65f, 1.15f)] public float SpacingMultiplier = 1;
-        [Range(.75f, 1)] public float CooldownMultiplier = 1;
+        [Range(.15f, 1)] public float CooldownMultiplier = 1;
+        [Range(.25f, 1)] public float RecoveryMultiplier = 1;
         [Min(0)] public float SpecialWeight = 1;
         [Range(0, 1)] public float ComboChance = .4f;
-        [Range(.75f, 1)] public float LinkTimeMultiplier = 1;
-        [Min(.05f)] public float DecisionInterval = .15f;
-        public Vector2 Pause = new Vector2(.16f, .32f);
+        [Range(.5f, 1)] public float LinkTimeMultiplier = 1;
+        [Min(0)] public float DecisionInterval = .15f;
+        [Min(.1f)] public float ArenaHazardDelay = 6;
         [Min(1)] public int SoloPressure = 4;
         [Min(0)] public int ExtraHunterPressure = 1;
-        [Min(1)] public int AttacksBeforeRest = 4;
 
         public int PressureBudget(int activeHunters) => SoloPressure + Mathf.Clamp(activeHunters - 1, 0, 3) * ExtraHunterPressure;
+
+        public float Accelerate(float authored, float minimum) =>
+            Mathf.Max(Mathf.Min(authored, minimum), authored / Mathf.Max(1, AttackSpeed));
     }
 
     [Serializable]
@@ -65,9 +72,6 @@ namespace ContractSlayers
         public BossMoveTuning[] Moves = Array.Empty<BossMoveTuning>();
         public BossComboLink[] Links = Array.Empty<BossComboLink>();
         public BossAggression[] Phases = { new BossAggression() };
-        [Range(1, HistoryCapacity)] public int MaximumRepeat = 1;
-        [Range(1, 8)] public int MaximumComboStrikes = 4;
-        [Min(1)] public float RepeatWindow = 9;
         [Header("Pursuit")]
         [Range(.5f, 1)] public float StrafeSpeed = .7f;
 
@@ -124,30 +128,30 @@ namespace ContractSlayers
             return weight;
         }
 
-        public static float HistoryWeight(int move, ReadOnlySpan<int> history, BossMoveTuning[] moves, int repeatLimit, bool enforceLimit)
+        public static float HistoryWeight(int move, ReadOnlySpan<int> history, BossMoveTuning[] moves)
         {
-            int recentMoves = 0, recentCategories = 0, consecutive = 0;
+            int recentMoves = 0, recentCategories = 0;
             float novelty = 1;
             for (int i = 0; i < history.Length && history[i] != 0; i++)
             {
                 int previous = history[i] - 1;
                 if (previous == move)
                 {
-                    if (i == consecutive) consecutive++;
                     recentMoves++;
-                    novelty *= Mathf.Lerp(.24f, .84f, (float)i / BossTactics.HistoryCapacity);
+                    novelty *= Mathf.Lerp(.09f, .85f, (float)i / BossTactics.HistoryCapacity);
                 }
                 if (moves[previous].Category == moves[move].Category) recentCategories++;
             }
-            if (enforceLimit && consecutive >= Mathf.Max(1, repeatLimit)) return 0;
             return novelty / (1 + .42f * recentCategories + .18f * recentMoves);
         }
 
         public static bool FitsPressure(int budget, int activePressure, BossThreat active, BossMoveTuning move)
         {
-            if (activePressure + move.Pressure > budget) return false;
             const BossThreat exclusive = BossThreat.Control | BossThreat.Ultimate;
             if ((active & (exclusive | BossThreat.SummonStrike)) != 0) return false;
+            if (move.Threats == BossThreat.None)
+                return move.Category != BossAttackCategory.Charge || (active & BossThreat.Area) == 0;
+            if (activePressure + move.Pressure > budget) return false;
             if ((move.Threats & exclusive) != 0) return active == BossThreat.None;
             if ((active & BossThreat.Area) != 0 || (active & BossThreat.Projectile) != 0 &&
                 (move.Threats & (BossThreat.Projectile | BossThreat.Area | BossThreat.Obstacle | BossThreat.Summon)) != 0) return false;
@@ -156,9 +160,8 @@ namespace ContractSlayers
             return (active & BossThreat.Obstacle & move.Threats) == 0;
         }
 
-        public static int Pick(ReadOnlySpan<float> weights, float roll, int priority = -1)
+        public static int Pick(ReadOnlySpan<float> weights, float roll)
         {
-            if (priority >= 0 && priority < weights.Length && weights[priority] > 0) return priority;
             float total = 0;
             foreach (float weight in weights) total += weight;
             if (total <= 0) return -1;

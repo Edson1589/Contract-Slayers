@@ -83,15 +83,20 @@ namespace ContractSlayers.Editor
             Require(Mathf.Approximately((float)Call("HazardRadius", null, new RuinHazard { Kind = RuinHazardKind.Sector, Volume = volume }),
                 data.Sovereign.KingdomEnd.Range), "Kingdom End matches ResolveRing's sector radius.");
 
-            foreach (int hz in new[] { 30, 60, 120 })
+            for (int phase = 1; phase <= data.Tactics.Phases.Length; phase++)
             {
-                float delta = 1f / hz;
-                int contact = CombatRules.Ticks(data.Stomp.Timing.Windup, delta);
-                var band = (Vector2)Call("PulseBand", null, data, contact, delta, 0);
-                Require(band.y > band.x &&
-                    GuardianRules.InWave(Vector3.forward * ((band.x + band.y) * .5f), Vector3.zero,
-                        GuardianRules.WaveRadius(data, contact - 1, delta), GuardianRules.WaveRadius(data, contact, delta), data.WaveThickness),
-                    $"The expanding pulse follows the swept band at {hz} Hz.");
+                var timing = data.StrikeTiming(BossPattern.Stomp, 0, phase);
+                foreach (int hz in new[] { 30, 60, 120 })
+                {
+                    float delta = 1f / hz;
+                    int contact = CombatRules.Ticks(timing.Windup, delta);
+                    var band = (Vector2)Call("PulseBand", null, data, contact, delta, 0, timing);
+                    Require(band.y > band.x &&
+                        GuardianRules.InWave(Vector3.forward * ((band.x + band.y) * .5f), Vector3.zero,
+                            GuardianRules.WaveRadius(data, contact - 1, delta, timing: timing),
+                            GuardianRules.WaveRadius(data, contact, delta, timing: timing), data.WaveThickness),
+                        $"The expanding pulse follows the swept band in phase {phase} at {hz} Hz.");
+                }
             }
 
             var preview = EditorSceneManager.NewPreviewScene();

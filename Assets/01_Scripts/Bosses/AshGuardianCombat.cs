@@ -31,7 +31,6 @@ namespace ContractSlayers
         [Min(.1f)] public float TrailWarning = .5f;
         [Min(.1f)] public float TrailDuration = 1.25f;
         [Min(0)] public float StrafeSpeed = 2.05f;
-        [Min(0)] public float StrafeDuration = .44f;
         [Min(.1f)] public float SingleSlashRecovery = .95f;
         public AttackDefinition DescentWave;
 

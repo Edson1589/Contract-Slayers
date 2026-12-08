@@ -23,6 +23,7 @@ MonoBehaviour:
       MaximumDistance: 3.25
       Weight: 3.5
       Cooldown: 1.35
+      MinimumCooldown: 0
       Group: 0
       SharedCooldown: 0
       Threats: 0
@@ -36,6 +37,7 @@ MonoBehaviour:
       MaximumDistance: 4
       Weight: 3.1
       Cooldown: 2.35
+      MinimumCooldown: 0
       Group: 0
       SharedCooldown: 0
       Threats: 0
@@ -49,6 +51,7 @@ MonoBehaviour:
       MaximumDistance: 4.3
       Weight: 2.45
       Cooldown: 4.2
+      MinimumCooldown: 0
       Group: 1
       SharedCooldown: 1.8
       Threats: 1
@@ -62,6 +65,7 @@ MonoBehaviour:
       MaximumDistance: 4.4
       Weight: 2.2
       Cooldown: 4.3
+      MinimumCooldown: 0
       Group: 0
       SharedCooldown: 0
       Threats: 0
@@ -73,8 +77,9 @@ MonoBehaviour:
       Category: 1
       MinimumDistance: 3.05
       MaximumDistance: 9.4
-      Weight: 3.1
+      Weight: 3.65
       Cooldown: 4.1
+      MinimumCooldown: 0
       Group: 1
       SharedCooldown: 2.45
       Threats: 1
@@ -86,8 +91,9 @@ MonoBehaviour:
       Category: 5
       MinimumDistance: 2.25
       MaximumDistance: 10.5
-      Weight: 2.75
+      Weight: 3.35
       Cooldown: 6.5
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 3.5
       Threats: 2
@@ -97,10 +103,11 @@ MonoBehaviour:
       LinkRecoveryFraction: 1
     - Pattern: 18
       Category: 3
-      MinimumDistance: 2.85
+      MinimumDistance: 2.55
       MaximumDistance: 8.5
-      Weight: 2.65
+      Weight: 3.3
       Cooldown: 5.8
+      MinimumCooldown: 0
       Group: 4
       SharedCooldown: 2.3
       Threats: 0
@@ -112,8 +119,9 @@ MonoBehaviour:
       Category: 2
       MinimumDistance: 0
       MaximumDistance: 4.7
-      Weight: 1.75
+      Weight: 2.1
       Cooldown: 8.6
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 3.8
       Threats: 2
@@ -125,8 +133,9 @@ MonoBehaviour:
       Category: 5
       MinimumDistance: 2.4
       MaximumDistance: 7.5
-      Weight: 2.3
+      Weight: 2.7
       Cooldown: 7.35
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 3.6
       Threats: 2
@@ -183,32 +192,55 @@ MonoBehaviour:
       To: 16
       Chance: 0.68
       Weight: 1
+    - From: 0
+      To: 16
+      Chance: 0.85
+      Weight: 1
+    - From: 16
+      To: 0
+      Chance: 0.92
+      Weight: 1.2
+    - From: 15
+      To: 17
+      Chance: 0.82
+      Weight: 1.1
+    - From: 17
+      To: 18
+      Chance: 0.8
+      Weight: 1
+    - From: 2
+      To: 0
+      Chance: 0.93
+      Weight: 1.2
+    - From: 1
+      To: 20
+      Chance: 0.78
+      Weight: 1
     Phases:
-    - MoveMultiplier: 1.04
-      SpacingMultiplier: 1
-      CooldownMultiplier: 1
-      SpecialWeight: 1
-      ComboChance: 0.55
-      LinkTimeMultiplier: 1
-      DecisionInterval: 0.13
-      Pause: {x: 0.19, y: 0.36}
+    - AttackSpeed: 1.3
+      MoveMultiplier: 1.3
+      SpacingMultiplier: 0.95
+      CooldownMultiplier: 0.5
+      RecoveryMultiplier: 0.64
+      SpecialWeight: 1.17
+      ComboChance: 0.8
+      LinkTimeMultiplier: 0.82
+      DecisionInterval: 0.065
+      ArenaHazardDelay: 9
       SoloPressure: 5
       ExtraHunterPressure: 1
-      AttacksBeforeRest: 4
-    - MoveMultiplier: 1.19
-      SpacingMultiplier: 0.92
-      CooldownMultiplier: 0.88
-      SpecialWeight: 1.18
-      ComboChance: 0.78
-      LinkTimeMultiplier: 0.9
-      DecisionInterval: 0.1
-      Pause: {x: 0.09, y: 0.21}
+    - AttackSpeed: 1.5
+      MoveMultiplier: 1.66
+      SpacingMultiplier: 0.84
+      CooldownMultiplier: 0.3
+      RecoveryMultiplier: 0.47
+      SpecialWeight: 1.38
+      ComboChance: 0.96
+      LinkTimeMultiplier: 0.68
+      DecisionInterval: 0.032
+      ArenaHazardDelay: 4
       SoloPressure: 6
       ExtraHunterPressure: 1
-      AttacksBeforeRest: 4
-    MaximumRepeat: 1
-    MaximumComboStrikes: 4
-    RepeatWindow: 8
     StrafeSpeed: 0.72
   FuryExhaustion: 4
   TerrainWarning: 4
@@ -501,7 +533,6 @@ MonoBehaviour:
     TrailWarning: 0.5
     TrailDuration: 1.25
     StrafeSpeed: 2.05
-    StrafeDuration: 0.44
     SingleSlashRecovery: 0.95
     DescentWave:
       Timing:

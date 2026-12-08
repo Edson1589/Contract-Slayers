@@ -268,7 +268,7 @@ namespace ContractSlayers
             if (sword.LaunchTick == 0) return;
             view.Sigil.Hide();
             bool flying = tick >= sword.LaunchTick;
-            int windup = CombatRules.Ticks(boss.Sovereign.Arsenal.Timing.Windup, delta);
+            int windup = CombatRules.Ticks(boss.TimingFor(BossPattern.RuinArsenal).Windup, delta);
             float reveal = Mathf.InverseLerp(warning, warning + windup, tick);
             var hue = phase == 3 ? Magenta : Crimson;
             var point = sword.Position;

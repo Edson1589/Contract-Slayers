@@ -70,8 +70,8 @@ namespace ContractSlayers
             {
                 name = CryptAnimations.AttackClip(boss.Pattern, boss.Step);
                 var attack = cryptClips[name];
-                float pose = CryptAnimations.AttackTime(name, boss.Attack.Timing, boss.RecoverySeconds,
-                    elapsedTicks, delta, attack.Contact, attack.Recovery, boss.Crypt.StepReappearTime);
+                float pose = CryptAnimations.AttackTime(name, boss.AttackTiming, boss.RecoverySeconds,
+                    elapsedTicks, delta, attack.Contact, attack.Recovery, boss.CryptStepArrival);
                 SampleAnimation(attack.Hash, tick, clock, pose, .085f);
                 return;
             }

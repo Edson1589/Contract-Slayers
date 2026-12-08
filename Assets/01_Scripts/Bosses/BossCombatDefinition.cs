@@ -176,6 +176,62 @@ namespace ContractSlayers
             IsMonolith ? pattern is BossPattern.Stomp or BossPattern.MonolithThrow : Family == BossFamily.Quadruped &&
             pattern is BossPattern.Bite or BossPattern.Charge or BossPattern.Leap;
 
+        public ActionTiming StrikeTiming(BossPattern pattern, int step, int phase)
+        {
+            var attack = Attack(pattern, step);
+            var authored = attack.Timing;
+            var pace = Tactics.Aggression(phase);
+            var action = ActionPattern(pattern, step);
+            float warning = pattern switch
+            {
+                BossPattern.CryptStep => .56f,
+                BossPattern.CryptSentence => 1.4f,
+                BossPattern.CryptFeint when step == 0 => 1.2f,
+                BossPattern.RuinFinale => 1.25f,
+                BossPattern.RuinVortex => 1.5f,
+                _ => action switch
+                {
+                    BossPattern.Charge or BossPattern.Leap or BossPattern.BurningTrail => .64f,
+                    BossPattern.MonolithThrow => Monolith.ThrowFlight + .28f,
+                    BossPattern.MonolithColumns or BossPattern.RuinRain or BossPattern.RuinFracture => .8f,
+                    BossPattern.QuillRain => Heath.QuillFlight + .3f,
+                    BossPattern.AshBlast or BossPattern.DoubleSlam or BossPattern.CoreBeam => .72f,
+                    _ => attack.Unblockable || attack.IsArea ? .53f : attack.Parryable ? .44f : .34f
+                }
+            };
+            float active = action switch
+            {
+                BossPattern.CoreBeam => 7.6f,
+                BossPattern.Stomp => .78f,
+                BossPattern.Charge or BossPattern.BurningRush or BossPattern.BurningTrail => .40f,
+                BossPattern.AshCut => .55f,
+                BossPattern.RuinArsenal or BossPattern.RuinRain => .75f,
+                _ => authored.Active
+            };
+            return new ActionTiming
+            {
+                Windup = pace.Accelerate(authored.Windup, warning),
+                Active = pace.Accelerate(authored.Active, active),
+                Recovery = authored.Recovery,
+                AllowDodgeCancel = authored.AllowDodgeCancel,
+                DodgeCancelFrom = authored.DodgeCancelFrom
+            };
+        }
+
+        public bool PreservesRecovery(BossPattern pattern, int step, int count) => step + 1 == count &&
+            (IsMonolith && (pattern == BossPattern.GraniteLine || MonolithCombat.Exposes(pattern, step, count)) ||
+             Variant == BossVariant.Executioner && (CryptCombat.DescendingChain(pattern) || pattern == BossPattern.CryptSentence) ||
+             Variant == BossVariant.Sovereign && (LaterBossRules.IsRoyalChain(pattern) ||
+                SovereignCombat.Ultimate(ActionPattern(pattern, step)) || ActionPattern(pattern, step) == BossPattern.DoubleSlam));
+
+        public float StrikeRecovery(BossPattern pattern, int step, int count, int phase)
+        {
+            float authored = Recovery(pattern, step, count);
+            if (PreservesRecovery(pattern, step, count)) return authored;
+            float minimum = step + 1 < count ? 0 : pattern == BossPattern.Charge ? .65f : .36f;
+            return Mathf.Max(Mathf.Min(authored, minimum), authored * Tactics.Aggression(phase).RecoveryMultiplier);
+        }
+
         public float Recovery(BossPattern pattern, int step, int strikeCount = 0)
         {
             int count = strikeCount > 0 ? strikeCount : Strikes(pattern);

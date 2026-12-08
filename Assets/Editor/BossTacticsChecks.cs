@@ -22,7 +22,7 @@ namespace ContractSlayers.Editor
             CheckSelection();
             CheckPressure();
             CheckComboWindows();
-            Debug.Log("Shared boss tactics: PASS. Five authored arsenals, Fusion prefab bindings, context, variety, pressure, and combo limits. Edit Mode only.");
+            Debug.Log("Shared boss tactics: PASS. Five arsenals, Fusion prefab bindings, phase timing, variety, safe pressure and recovery. Edit Mode only.");
         }
 
         private static void CheckCatalog(string assetPath, string prefabPath, int expectedMoves)
@@ -37,12 +37,15 @@ namespace ContractSlayers.Editor
             Require(moves.Length == expectedMoves && moves.Length <= BossTactics.MoveCapacity &&
                 moves.Select(move => move.Pattern).Distinct().Count() == moves.Length, assetPath + " has one slot per move.");
             Require(tactics.Phases.Length == (data.Variant == BossVariant.Sovereign ? 3 : 2), assetPath + " has independent phase tuning.");
+            Require(tactics.Phases[0].AttackSpeed >= 1.2f && tactics.Phases[0].MoveMultiplier >= 1.2f &&
+                tactics.Phases[0].CooldownMultiplier <= .5f, assetPath + " opens with increased attack and pursuit speed.");
             for (int i = 1; i < tactics.Phases.Length; i++)
             {
                 var previous = tactics.Phases[i - 1];
                 var phase = tactics.Phases[i];
-                Require(phase.MoveMultiplier > previous.MoveMultiplier && phase.SpacingMultiplier < previous.SpacingMultiplier &&
-                    phase.Pause.y < previous.Pause.y && phase.DecisionInterval < previous.DecisionInterval &&
+                Require(phase.AttackSpeed > previous.AttackSpeed && phase.MoveMultiplier > previous.MoveMultiplier &&
+                    phase.RecoveryMultiplier < previous.RecoveryMultiplier && phase.ArenaHazardDelay < previous.ArenaHazardDelay &&
+                    phase.SpacingMultiplier < previous.SpacingMultiplier && phase.DecisionInterval < previous.DecisionInterval &&
                     phase.CooldownMultiplier < previous.CooldownMultiplier && phase.SpecialWeight > previous.SpecialWeight &&
                     phase.ComboChance > previous.ComboChance && phase.SoloPressure >= previous.SoloPressure,
                     assetPath + " increases attack tempo in each phase.");
@@ -54,17 +57,10 @@ namespace ContractSlayers.Editor
                 foreach (var phase in tactics.Phases)
                     Require(BossTacticsRules.ContextWeight(move, context, phase) > 0 &&
                         BossTacticsRules.FitsPressure(phase.PressureBudget(1), 0, BossThreat.None, move) &&
-                        move.Cooldown * phase.CooldownMultiplier > 0, assetPath + " can choose " + move.Pattern + " in a clear field.");
+                        move.CooldownSeconds(phase) >= move.MinimumCooldown, assetPath + " can choose " + move.Pattern + " in a clear field.");
                 int count = data.Strikes(move.Pattern);
-                int limit = data.IsMonolith && move.Pattern == BossPattern.MonolithThrow ?
-                    MonolithCombat.MaxThrowVolleys : tactics.MaximumComboStrikes;
-                Require(count <= limit && count >= 1, "Bounded strike count for " + move.Pattern);
                 for (int step = 0; step < count; step++)
-                {
-                    var attack = data.Attack(move.Pattern, step);
-                    Require(attack != null && attack.Timing != null && attack.Timing.Windup > 0 &&
-                        attack.Timing.Active > 0 && data.Recovery(move.Pattern, step, count) >= 0, "Authored tell for " + move.Pattern);
-                }
+                    CheckStrikeTiming(data, move.Pattern, step, count);
             }
 
             Require(tactics.Links.GroupBy(link => link.From).Any(group => group.Count() > 1) &&
@@ -74,6 +70,37 @@ namespace ContractSlayers.Editor
                 Require(link.From != link.To && moves.Any(move => move.Pattern == link.From) &&
                     moves.Any(move => move.Pattern == link.To) && link.Chance > 0 && link.Weight > 0,
                     "A linked strike has a distinct authored target and a positive selection chance.");
+            }
+        }
+
+        private static void CheckStrikeTiming(BossCombatDefinition data, BossPattern pattern, int step, int count)
+        {
+            var authored = data.Attack(pattern, step).Timing;
+            float originalRecovery = data.Recovery(pattern, step, count);
+            float previousWarning = authored.Windup;
+            for (int phase = 1; phase <= data.Tactics.Phases.Length; phase++)
+            {
+                var timing = data.StrikeTiming(pattern, step, phase);
+                float recovery = data.StrikeRecovery(pattern, step, count, phase);
+                Require(timing.Windup > 0 && timing.Windup <= previousWarning && timing.Active > 0 &&
+                    timing.Active <= authored.Active && recovery >= 0 && recovery <= originalRecovery,
+                    pattern + " preserves a warning and active window at the phase rate.");
+                if (data.PreservesRecovery(pattern, step, count))
+                    Require(recovery == originalRecovery, pattern + " keeps its punish window.");
+                previousWarning = timing.Windup;
+                foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
+                {
+                    int contact = CombatRules.Ticks(timing.Windup, delta);
+                    int activeEnd = contact + CombatRules.Ticks(timing.Active, delta);
+                    Require(CombatRules.Window(timing, contact - 1, delta) == ActionWindow.Windup &&
+                        CombatRules.Window(timing, contact, delta) == ActionWindow.Active &&
+                        CombatRules.Window(timing, activeEnd, delta) == ActionWindow.Recovery &&
+                        Mathf.Approximately(MonolithVisuals.AttackTime(timing, recovery, contact, delta, .46f, .68f), .46f),
+                        pattern + " has one contact boundary for the hit window and sampled pose.");
+                    if (data.ActionPattern(pattern, step) == BossPattern.Stomp)
+                        Require(Mathf.Approximately(GuardianRules.WaveRadius(data, activeEnd - 1, delta, step, timing), data.Stomp.Range),
+                            "The faster pulse still sweeps its full range.");
+                }
             }
         }
 
@@ -96,10 +123,10 @@ namespace ContractSlayers.Editor
                 BossTacticsRules.ContextWeight(area, Context(2), phase), "Cover and clustering affect move choice.");
             var moves = new[] { melee, otherMelee, shot };
             int[] history = { 1, 2, 1, 0 };
-            float Weight(int move, int limit, bool enforce = true) => BossTacticsRules.HistoryWeight(move, history, moves, limit, enforce);
-            Require(Weight(0, 1) == 0 && Weight(0, 2) > 0 && Weight(0, 1, false) > 0 &&
-                Weight(0, 2) < Weight(1, 2) && Weight(1, 2) < Weight(2, 2),
-                "Repeat caps and both kinds of recent history reduce weight before variety is restored.");
+            float Weight(int move) => BossTacticsRules.HistoryWeight(move, history, moves);
+            Require(Weight(0) > 0 && Weight(0) < Weight(1) && Weight(1) < Weight(2) &&
+                BossTacticsRules.Pick(new[] { Weight(0), 0f, 0f }, .99f) == 0,
+                "Recent move and category lower the draw without rejecting the last available attack.");
             int[] draws = Enumerable.Range(1, 96).Select(seed => BossTacticsRules.Pick(new[] { 2f, 0, 1f },
                 BossTacticsRules.Roll(120, 1, seed))).ToArray();
             Require(draws.Contains(0) && draws.Contains(2) && !draws.Contains(1) &&
@@ -114,11 +141,13 @@ namespace ContractSlayers.Editor
             var ultimate = new BossMoveTuning { Pressure = 3, Threats = BossThreat.Ultimate };
             Require(!BossTacticsRules.FitsPressure(phase.PressureBudget(1), 2, BossThreat.Obstacle, terrain) &&
                 BossTacticsRules.FitsPressure(phase.PressureBudget(3), 2, BossThreat.Obstacle, terrain), "A shared budget scales with living hunters.");
-            Require(BossTacticsRules.FitsPressure(4, 1, BossThreat.Projectile, melee) &&
+            Require(BossTacticsRules.FitsPressure(4, 12, BossThreat.Area, melee) &&
+                BossTacticsRules.FitsPressure(4, 1, BossThreat.Projectile, melee) &&
+                !BossTacticsRules.FitsPressure(16, 1, BossThreat.Area, terrain) &&
                 !BossTacticsRules.FitsPressure(4, 1, BossThreat.Projectile, terrain) &&
                 !BossTacticsRules.FitsPressure(4, 1, BossThreat.Control, melee) &&
                 !BossTacticsRules.FitsPressure(4, 1, BossThreat.SummonStrike, melee),
-                "A light move can coexist with a projectile and waiting actors cannot stack hard control.");
+                "A light move can coexist with a field or projectile. Hard control and summon strikes reserve their defense window.");
             Require(!BossTacticsRules.FitsPressure(6, 1, BossThreat.Obstacle, ultimate) &&
                 BossTacticsRules.FitsPressure(4, 0, BossThreat.None, ultimate), "Ultimate needs clear routes and an empty field.");
         }

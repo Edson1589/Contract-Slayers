@@ -153,7 +153,7 @@ namespace ContractSlayers
             if (heat > lastHeat && !overloaded)
                 audio.PlayOneShot(kindlingCue, Mathf.Lerp(.3f, .67f, heat));
 
-            float charge = preparing ? Mathf.Clamp01(elapsed / Mathf.Max(.01f, boss.Attack.Timing.Windup)) : 0;
+            float charge = preparing ? Mathf.Clamp01(elapsed / Mathf.Max(.01f, boss.AttackTiming.Windup)) : 0;
             bool parryFlash = preparing && boss.Attack.Parryable;
             bool showBladeFire = weapon.enabled && weapon.gameObject.activeInHierarchy;
             bladeFire.enabled = showBladeFire;
@@ -191,7 +191,7 @@ namespace ContractSlayers
             int phaseColumns = present ? boss.AshPhaseColumnCount : 0;
             var eruption = phaseColumns > 0 ? boss.Definition.Ash.Move(BossPattern.AshEruption).Attack : null;
             int phaseWindupTicks = eruption != null ? CombatRules.Ticks(eruption.Timing.Windup, delta) : 0;
-            float attackWindup = boss.Attack.Timing.Windup;
+            float attackWindup = boss.AttackTiming.Windup;
             bool showBlast = false;
             for (int i = 0; i < Capacity; i++)
             {

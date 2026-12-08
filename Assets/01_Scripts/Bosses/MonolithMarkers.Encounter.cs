@@ -317,8 +317,8 @@ namespace ContractSlayers
                 Emit(rig.dust, root + Vector3.up * .24f, Vector3.up * .52f, 1.1f, .72f, .5f, .57f, 7, Clay);
 
             bool tired = boss.MonolithCoreVisuallyExposed;
-            float recoveryAge = elapsed - (CombatRules.Ticks(boss.Attack.Timing.Windup, delta) +
-                CombatRules.Ticks(boss.Attack.Timing.Active, delta)) * delta;
+            float recoveryAge = elapsed - (CombatRules.Ticks(boss.AttackTiming.Windup, delta) +
+                CombatRules.Ticks(boss.AttackTiming.Active, delta)) * delta;
             if (tired && AcceptEvent(boss.StartedTick, recoveryAge, .22f, ref fatigueStamp))
             {
                 Emit(rig.dust, CorePoint, -body.forward * .2f + Vector3.up * .75f, .7f, .25f, .59f, .58f, 5, Clay);

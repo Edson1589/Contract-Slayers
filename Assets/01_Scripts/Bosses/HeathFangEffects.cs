@@ -80,10 +80,10 @@ namespace ContractSlayers
             float fury = boss.Phase == 2 ? 1 : 0;
             Color energy = fury > 0 ? Lime : Jade;
             var pattern = boss.ActionPattern;
-            var timing = boss.Attack.Timing;
+            var timing = boss.AttackTiming;
             float charge = state == BossState.Preparation ? Mathf.Clamp01(elapsed / Mathf.Max(.01f, timing.Windup)) : 0;
             float flight = pattern == BossPattern.Leap && boss.InSequence ?
-                BeastRules.MotionProgress(pattern, timing, boss.VisualElapsedTicks, delta, boss.Definition.LeapFlightSeconds) : 0;
+                BeastRules.MotionProgress(pattern, timing, boss.VisualElapsedTicks, delta, boss.BeastLeapFlight) : 0;
             DrawBody(boss, state, pattern, elapsed, charge, flight, fury);
             DrawStatus(boss, state, elapsed, energy);
 

@@ -106,13 +106,12 @@ namespace ContractSlayers
             bool roots = hazard.Kind == HeathHazardKind.Roots;
             bool projectile = hazard.Kind == HeathHazardKind.Quill;
             float age = (tick - hazard.ImpactTick) * delta;
-            float remaining = -age;
             float phase = Reduced ? 0 : clock + hazard.Center.x * .19f + hazard.Center.z * .31f;
             float radius = attack.Range;
             Quaternion facing = Quaternion.Euler(0, hazard.Center.x * 31 + hazard.Center.z * 77, 0);
             var center = hazard.Center;
             bool warn = tick < hazard.ImpactTick + CombatRules.Ticks(attack.Timing.Active, delta);
-            float close = 1 - Mathf.Clamp01(remaining / attack.Timing.Windup);
+            float close = Mathf.InverseLerp(hazard.WarningTick, hazard.ImpactTick, tick);
             if (warn)
                 DrawTelegraph(slot.Telegraph.Renderer, properties, center, facing, Vector2.one * radius, TelegraphShape.Disc,
                     (int)hazard.Kind, close, age >= 0, phase);

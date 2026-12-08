@@ -34,15 +34,15 @@ namespace ContractSlayers
             if (ActionPattern == BossPattern.Stomp)
             {
                 ashHitbox.transform.SetPositionAndRotation(MotionOrigin, MotionRotation);
-                ashHitbox.ResolveRing(Attack, GuardianRules.WaveRadius(definition, ElapsedTicks - 1, Runner.DeltaTime, Step),
-                    GuardianRules.WaveRadius(definition, ElapsedTicks, Runner.DeltaTime, Step), definition.WaveThickness,
+                ashHitbox.ResolveRing(Attack, GuardianRules.WaveRadius(definition, ElapsedTicks - 1, Runner.DeltaTime, Step, AttackTiming),
+                    GuardianRules.WaveRadius(definition, ElapsedTicks, Runner.DeltaTime, Step, AttackTiming), definition.WaveThickness,
                     IsMonolith ? MonolithWaveArc : IsSovereign ? SovereignPulseArc(Pattern, Step) : 360);
             }
             else if (ActionPattern == BossPattern.DoubleSlam)
             {
                 ashHitbox.transform.SetPositionAndRotation(MotionDestination, MotionRotation);
                 if (!IsSovereign) ashHitbox.Resolve(Attack);
-                else if (ElapsedTicks == CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime)) ashHitbox.ResolveCollapse(Attack);
+                else if (ElapsedTicks == CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime)) ashHitbox.ResolveCollapse(Attack);
             }
             else hitbox.Resolve(Attack);
         }

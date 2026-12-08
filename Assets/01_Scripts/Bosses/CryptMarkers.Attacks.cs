@@ -173,7 +173,7 @@ namespace ContractSlayers
                 Dissolve(bossLook, Ground.y, 2.95f, .88f * fade, fade, Lilac, true);
                 var point = boss.CryptDestination;
                 Sector(specialWarning, point, boss.CryptFacing, .88f, 360, Sigil.Arrival, Arrival,
-                    Mathf.Clamp01(age / boss.Crypt.StepReappearTime), false);
+                    Mathf.Clamp01(age / boss.CryptStepArrival), false);
                 Paint(groundCharge, rig.seal, point + Vector3.up * .063f,
                     Quaternion.Euler(0, clock * -66, 0), new Vector3(.81f, 1, .81f), Surface.Seal, Soul, .92f);
                 return;
@@ -182,7 +182,7 @@ namespace ContractSlayers
             if (boss.Pattern == BossPattern.CryptStep && boss.InSequence &&
                 (Ground - boss.CryptDestination).sqrMagnitude < .65f)
             {
-                int landing = boss.StartedTick + Ticks(boss.Crypt.StepReappearTime);
+                int landing = boss.StartedTick + Ticks(boss.CryptStepArrival);
                 if (AcceptCue(landing, Age(landing), .45f, ref arrivalStamp))
                 {
                     returnedAt = clock;
@@ -207,9 +207,9 @@ namespace ContractSlayers
             bool heavy = action == BossPattern.Overhead;
             bool sentence = pattern == BossPattern.CryptSentence;
             float age = Age(boss.StartedTick);
-            float windup = Mathf.Clamp01(age / Mathf.Max(.05f, attack.Timing.Windup));
+            float windup = Mathf.Clamp01(age / Mathf.Max(.05f, Ticks(boss.AttackTiming.Windup) * delta));
             bool feint = pattern == BossPattern.CryptFeint && boss.Step == 0 && winding &&
-                age >= boss.Definition.Overhead.Timing.Windup && age < boss.Definition.Overhead.Timing.Windup + .22f;
+                age >= boss.CryptFeintBeat && age < boss.CryptFeintBeat + .22f;
             bool melee = !boss.CryptCasting && !boss.CryptVanished;
             if ((winding || striking) && melee && !feint)
             {
@@ -239,7 +239,7 @@ namespace ContractSlayers
                         Vector3.one * Mathf.Lerp(.20f, .47f, windup), Surface.Veil, Lilac, windup * .82f);
             }
 
-            int release = boss.StartedTick + Ticks(attack.Timing.Windup);
+            int release = boss.StartedTick + Ticks(boss.AttackTiming.Windup);
             float impactAge = Age(release);
             if (pattern == BossPattern.CryptWave && boss.InSequence && impactAge < CryptCombat.WaveLaunchDelay)
                 DrawLaneWarnings(attack.Range, boss.Crypt.Wave.Range, Sigil.Wave, Danger, windup, false);
@@ -322,7 +322,7 @@ namespace ContractSlayers
             else
                 Paint(weaponCharge, rig.veil, point - Vector3.up * .26f, tipFacing * Quaternion.Euler(0, clock * 60, 0),
                     new Vector3(.35f, .72f, .35f) * (1 + weight * .32f), Surface.Veil, tint, envelope);
-            if (feint && AcceptCue(boss.StartedTick, Age(boss.StartedTick), boss.Definition.Overhead.Timing.Windup + .24f, ref feintStamp))
+            if (feint && AcceptCue(boss.StartedTick, Age(boss.StartedTick), boss.CryptFeintBeat + .24f, ref feintStamp))
                 Sparks(point, Violet, 5, 1.1f);
         }
 
@@ -510,7 +510,7 @@ namespace ContractSlayers
             Paint(view.Eyes, rig.eyes, point + rotation * new Vector3(0, .065f, .235f) * size,
                 rotation, Vector3.one * (.43f * size), Surface.Eye, Soul * 1.35f, .94f);
             Sector(view.Warning, view.Position, view.Direction, boss.Crypt.Soul.Range, 360, Sigil.Soul,
-                age < 0 ? Arrival : Danger, Mathf.InverseLerp(-boss.Crypt.Soul.Timing.Windup, 0, age), age >= 0);
+                age < 0 ? Arrival : Danger, Mathf.InverseLerp(-boss.CryptSoulWarning, 0, age), age >= 0);
             var trailPoint = point - .26f * view.Direction + transform.right * (.06f * Mathf.Sin(clock * 18));
             DriveTrail(view.Trail, age >= 0, trailPoint, Soul, .34f);
             if (AcceptCue(view.Release, age + .56f, .36f, ref view.StartStamp))
@@ -524,7 +524,7 @@ namespace ContractSlayers
 
         private void DrawHandBatch()
         {
-            int warning = Ticks(boss.Crypt.HandWarning);
+            int warning = Ticks(boss.CryptHandWarning);
             int visible = Ticks(boss.Crypt.Hands.Timing.Active) + Ticks(CryptCombat.HandTail);
             for (int i = 0; i < boss.CryptHandCount; i++)
             {
@@ -576,7 +576,7 @@ namespace ContractSlayers
             if (age < active)
                 Sector(view.Warning, point, rotation * Vector3.forward, radius, 360, Sigil.Hands,
                     age < 0 ? Color.Lerp(Danger, Ivory, .29f) : Danger,
-                    Mathf.InverseLerp(-boss.Crypt.HandWarning, 0, age), age >= 0);
+                    Mathf.InverseLerp(-boss.CryptHandWarning, 0, age), age >= 0);
             Paint(view.Ground, rig.fracture, point + Vector3.up * .077f, rotation, new Vector3(radius, 1, radius),
                 Surface.Fissure, age < 0 ? Violet * 1.4f : Lilac, (.56f + rise * .40f) * end, .24f * (1 - rise));
             if (age >= 0)

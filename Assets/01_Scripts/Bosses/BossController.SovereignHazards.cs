@@ -11,7 +11,7 @@ namespace ContractSlayers
         {
             CloseSovereignCore();
             var config = Sovereign;
-            int impact = StartedTick + RuinTicks(Attack.Timing.Windup);
+            int impact = StartedTick + RuinTicks(AttackTiming.Windup);
             Vector3 forward = MotionRotation * Vector3.forward;
             switch (ActionPattern)
             {
@@ -44,7 +44,7 @@ namespace ContractSlayers
                         int release = impact + RuinTicks(i * config.FinaleInterval);
                         AddRuinHazard(RuinHazardKind.Sector, SpawnPosition, MotionRotation * Quaternion.Euler(0, 120 * i, 0),
                             config.KingdomEnd.Range, 0, release, RuinTicks(.20f),
-                            i == 0 ? StartedTick : release - RuinTicks(Mathf.Min(config.KingdomEnd.Timing.Windup, config.FinaleInterval)));
+                            i == 0 ? StartedTick : release - RuinTicks(Mathf.Min(AttackTiming.Windup, config.FinaleInterval)));
                     }
                     break;
             }
@@ -273,7 +273,7 @@ namespace ContractSlayers
             SovereignProtectionBrokenTick = Runner.Tick.Raw;
             ClearSovereignStrike();
             if (InSequence) CancelSequence();
-            RuinVulnerability = Pause = TickTimer.CreateFromSeconds(Runner, Sovereign.BrokenProtectionDuration);
+            RuinVulnerability = TickTimer.CreateFromSeconds(Runner, Sovereign.BrokenProtectionDuration);
         }
 
         private void SpawnRuinGuardian(int slot, ElementalVolume volume)

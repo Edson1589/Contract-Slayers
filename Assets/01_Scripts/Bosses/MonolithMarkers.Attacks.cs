@@ -65,7 +65,7 @@ namespace ContractSlayers
             }
         }
 
-        private float WindupSeconds => CombatRules.Ticks(boss.Attack.Timing.Windup, delta) * delta;
+        private float WindupSeconds => CombatRules.Ticks(boss.AttackTiming.Windup, delta) * delta;
 
         private void DrawAttacks(BossState state, float elapsed)
         {
@@ -88,7 +88,7 @@ namespace ContractSlayers
                 var hazard = isColumn ? boss.MonolithColumn(column, delta) : boss.MonolithHazards[i];
                 var volume = hazard.Volume;
                 float age = Age(volume.StartTick);
-                float windup = boss.MonolithHazardAttack(hazard.Kind).Timing.Windup;
+                float windup = CombatRules.Ticks(boss.MonolithHazardWarning(hazard.Kind), delta) * delta;
                 bool armed = tick >= volume.StartTick && tick < volume.EndTick;
                 bool visible = !isColumn || age >= -windup;
                 float progress = Mathf.Clamp01(1 + age / windup);
@@ -139,7 +139,7 @@ namespace ContractSlayers
                 DrawAttackTelegraph(action, warning, active, charge);
             }
             float impactAge = elapsed - WindupSeconds;
-            int stamp = boss.StartedTick + CombatRules.Ticks(boss.Attack.Timing.Windup, delta);
+            int stamp = boss.StartedTick + CombatRules.Ticks(boss.AttackTiming.Windup, delta);
             if (active && AcceptEvent(stamp, impactAge, .19f, ref impactStamp))
                 PlayBodyImpact(action);
 
@@ -354,8 +354,8 @@ namespace ContractSlayers
         private void DrawStomp()
         {
             int elapsed = boss.VisualElapsedTicks;
-            float radius = GuardianRules.WaveRadius(boss.Definition, elapsed, delta, boss.Step);
-            float previous = GuardianRules.WaveRadius(boss.Definition, elapsed - 1, delta, boss.Step);
+            float radius = GuardianRules.WaveRadius(boss.Definition, elapsed, delta, boss.Step, boss.AttackTiming);
+            float previous = GuardianRules.WaveRadius(boss.Definition, elapsed - 1, delta, boss.Step, boss.AttackTiming);
             float halfWidth = boss.Definition.WaveThickness * .5f;
             float inner = Mathf.Max(0, previous - halfWidth);
             float outer = radius + halfWidth;

@@ -105,8 +105,8 @@ namespace ContractSlayers.Editor
                     BossTacticsRules.FitsPressure(phase.PressureBudget(1), 0, BossThreat.None, ultimate) &&
                     !BossTacticsRules.FitsPressure(phase.PressureBudget(1), 1, BossThreat.Projectile, ultimate),
                     "Sentence can open at range in either phase and waits for other active attacks to end.");
-            Check(BossTacticsRules.Pick(new[] { 10f, 1f }, 0, 1) == 1 && BossTacticsRules.Pick(new[] { 10f, 0f }, 0, 1) == 0,
-                "Priority selects the first clean Sentence and leaves an invalid candidate out.");
+            Check(BossTacticsRules.Pick(new[] { 10f, 1f }, .99f) == 1 && BossTacticsRules.Pick(new[] { 10f, 0f }, .99f) == 0,
+                "The weighted opener can choose Sentence and leaves an invalid candidate out.");
             Check(Enumerable.Range(0, CryptCombat.MaxEchoes).Select(i => CryptCombat.EchoSector(0, i)).Distinct().Count() == 6,
                 "A series of echoes prefers a different side of the hunter for each arrival.");
             CheckSoulPaths(crypt);

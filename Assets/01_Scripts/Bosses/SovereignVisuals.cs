@@ -98,7 +98,7 @@ namespace ContractSlayers
 
             float sample;
             if (boss.InSequence)
-                sample = MonolithVisuals.AttackTime(boss.Attack.Timing, boss.RecoverySeconds, boss.VisualElapsedTicks, delta, contact, recovery);
+                sample = MonolithVisuals.AttackTime(boss.AttackTiming, boss.RecoverySeconds, boss.VisualElapsedTicks, delta, contact, recovery);
             else if (feet.Length > 0)
             {
                 float stride = (name == "Walk" ? WalkStride : StrafeStride) * animator.transform.lossyScale.x;
@@ -123,7 +123,7 @@ namespace ContractSlayers
                 _ => Mathf.Clamp01(elapsed / clip.length)
             };
 
-            float duration = boss.InSequence ? Mathf.Clamp(boss.Attack.Timing.Windup * .28f, .035f, .11f) : .12f;
+            float duration = boss.InSequence ? Mathf.Clamp(boss.AttackTiming.Windup * .28f, .035f, .11f) : .12f;
             float blend = Mathf.Clamp01((clock - blendStart) / duration);
             if (outgoingHash != 0 && blend < 1)
             {

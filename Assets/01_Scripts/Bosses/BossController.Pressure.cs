@@ -1,11 +1,34 @@
 using System;
 using Fusion;
+using UnityEngine;
 
 namespace ContractSlayers
 {
     public sealed partial class BossController
     {
         [Networked] private TickTimer SummonAttackWindow { get; set; }
+
+        private void ScheduleArenaHazards()
+        {
+            var ready = TickTimer.CreateFromSeconds(Runner, Aggression.ArenaHazardDelay);
+            if (IsAshGuardian) AshPhaseColumnCooldown = ready;
+            if (IsBeast) BeastPhaseRootCooldown = ready;
+            if (IsMonolith) MonolithPhaseColumnsReady = ready;
+            if (IsExecutioner) CryptPhaseHandsReady = ready;
+            if (IsSovereign)
+            {
+                RuinNextPhaseRain = ready;
+                RuinNextPhaseFractures = TickTimer.CreateFromSeconds(Runner, Aggression.ArenaHazardDelay + 2);
+            }
+        }
+
+        private bool ArenaHazardReady(TickTimer ready) =>
+            ready.ExpiredOrNotRunning(Runner) && !AttacksSuspended && SummonAttackWindow.ExpiredOrNotRunning(Runner) &&
+            (!InSequence || InFinalRecovery && !definition.PreservesRecovery(Pattern, Step, StrikeCount)) &&
+            (ReadThreats(out _) & (BossThreat.Area | BossThreat.Projectile | BossThreat.Control | BossThreat.Ultimate)) == 0;
+
+        private TickTimer NextArenaHazard(int endTick) => TickTimer.CreateFromTicks(Runner,
+            Mathf.Max(0, endTick - Runner.Tick.Raw) + CombatRules.Ticks(Aggression.ArenaHazardDelay, Runner.DeltaTime));
 
         private BossThreat ReadThreats(out int pressure)
         {
@@ -17,6 +40,11 @@ namespace ContractSlayers
                 threats |= BossThreat.Area;
                 pressure += AshVolumeCount + (AshPresent ? 2 : 0) + (TerrainMask != 0 ? 1 : 0);
             }
+            if (IsAshGuardian && AshPhaseColumnCount > 0)
+            {
+                threats |= BossThreat.Area;
+                pressure++;
+            }
 
             if (IsBeast)
             {
@@ -24,12 +52,15 @@ namespace ContractSlayers
                 {
                     var attack = Heath.HazardAttack(BeastCastKind);
                     int active = CombatRules.Ticks(attack.Timing.Active, Runner.DeltaTime);
-                    threats |= BeastCastKind == HeathHazardKind.Roots ? BossThreat.Control :
-                        BeastCastKind == HeathHazardKind.Quill ? BossThreat.Projectile : BossThreat.Area;
+                    threats |= BeastCastKind == HeathHazardKind.Quill ? BossThreat.Projectile : BossThreat.Area;
                     for (int i = 0; i < BeastHazardCount; i++)
                         if (tick < BeastHazardPoints[i].ImpactTick + active) pressure++;
                 }
-                if (BeastPhaseRootCount > 0) pressure++;
+                if (HasLiveBeastPhaseRoots())
+                {
+                    threats |= BossThreat.Area;
+                    pressure++;
+                }
                 AddActors(BeastSummons, BossThreat.Summon, ref threats, ref pressure);
             }
             if (IsMonolith)
@@ -70,7 +101,7 @@ namespace ContractSlayers
                 pressure += Math.Min(hazardPressure, 3);
                 if (CryptHandCount > 0 && tick < CryptHandsActiveEnd(Runner.DeltaTime))
                 {
-                    if (!CryptHandsArePhaseHazards) threats |= BossThreat.Control;
+                    threats |= BossThreat.Area;
                     pressure++;
                 }
                 int summonPressure = 0;
@@ -99,14 +130,17 @@ namespace ContractSlayers
                     threats |= BossThreat.Projectile;
                     pressure++;
                 }
-                // Each persistent field counts as one threat so the boss can act while it runs.
-                if (RuinCastRain.Count > 0 || RuinPhaseRain.Count > 0) pressure++;
-                if (HasRuinVortex()) pressure++;
+                if (RuinCastRain.Count > 0 || RuinPhaseRain.Count > 0 || HasRuinVortex())
+                {
+                    threats |= BossThreat.Area;
+                    pressure++;
+                }
                 if (HasRuinWallField())
                 {
                     threats |= BossThreat.Obstacle;
                     pressure++;
                 }
+                if (RuinFractures.Count > 0) threats |= BossThreat.Area;
                 AddActors(RuinPillars, BossThreat.Obstacle, ref threats, ref pressure);
                 int guardianPressure = 0;
                 AddActors(RuinGuardians, BossThreat.Summon, ref threats, ref guardianPressure);
@@ -143,7 +177,12 @@ namespace ContractSlayers
         internal bool ReserveSummonAttack(ActionTiming timing, bool cryptLegion = false, EncounterSummon guardian = null)
         {
             if (AttacksSuspended || !SummonAttackWindow.ExpiredOrNotRunning(Runner)) return false;
-            if (guardian != null ? !HasRuinGuardianTurn(guardian) : !CanReserveSummonAttack(cryptLegion)) return false;
+            if (guardian != null)
+            {
+                if (!HasRuinGuardianTurn(guardian) || (ReadThreats(out _) & (BossThreat.Area | BossThreat.Control | BossThreat.Ultimate)) != 0)
+                    return false;
+            }
+            else if (!CanReserveSummonAttack(cryptLegion)) return false;
 
             // Leave one readable warning before another summon can commit damage.
             SummonAttackWindow = TickTimer.CreateFromSeconds(Runner, timing.Windup + timing.Active + .3f);

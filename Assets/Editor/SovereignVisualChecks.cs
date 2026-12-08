@@ -37,11 +37,14 @@ namespace ContractSlayers.Editor
                 var animator = model.GetComponent<Animator>();
                 var skin = model.GetComponentInChildren<SkinnedMeshRenderer>();
                 var original = AssetDatabase.LoadAssetAtPath<GameObject>(Art + "Boss_5.fbx").GetComponentInChildren<MeshFilter>().sharedMesh;
+                var texture = skin.sharedMaterial.GetTexture("_BaseMap");
+                bool originalSkin = skin.sharedMesh.GetIndexCount(0) == original.GetIndexCount(0) &&
+                    texture == AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Boss_5.fbm/Boss_5_basecolor.jpg");
+                bool paintedSkin = skin.sharedMesh == AssetDatabase.LoadAssetAtPath<Mesh>("Assets/05_Art/Characters/Stylized/Meshes/RuinSovereign.asset") &&
+                    texture == AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/05_Art/Characters/Stylized/Textures/T_RuinSovereign_Painted.jpg");
                 Require(animator.avatar.isValid && !animator.avatar.isHuman && !animator.applyRootMotion &&
-                    skin.bones.Length >= 28 && skin.sharedMesh.GetIndexCount(0) == original.GetIndexCount(0) &&
-                    skin.sharedMaterial.GetTexture("_BaseMap") == AssetDatabase.LoadAssetAtPath<Texture2D>(Art + "Boss_5.fbm/Boss_5_basecolor.jpg") &&
-                    skin.sharedMaterial.GetTexture("_EmissionMap") != null &&
-                    model.GetComponentsInChildren<Collider>(true).Length == 0, "The original mesh and texture use the Generic rig with a separate simulation root.");
+                    skin.bones.Length >= 28 && (originalSkin || paintedSkin) && skin.sharedMaterial.GetTexture("_EmissionMap") != null &&
+                    model.GetComponentsInChildren<Collider>(true).Length == 0, "The authored skin uses the Generic rig with a separate simulation root.");
                 Require(skin.bounds.size.y is > 4.8f and < 6.1f && skin.bounds.center.y is > 1.7f and < 2.5f,
                     "Skinned culling bounds use the encounter scale: " + skin.bounds);
                 var clips = animator.runtimeAnimatorController.animationClips.ToDictionary(clip => clip.name);
@@ -59,16 +62,20 @@ namespace ContractSlayers.Editor
                         float recovery = Mark(clip, SovereignVisuals.RecoveryEvent);
                         Require(Mathf.Abs(contact - SovereignVisuals.Contact) < .01f &&
                             Mathf.Abs(recovery - SovereignVisuals.Recovery) < .01f, "Authored contact and recovery markers for " + name);
-                        var timing = data.Attack(tactic.Pattern, step).Timing;
-                        foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
+                        int count = data.Strikes(tactic.Pattern);
+                        for (int phase = 1; phase <= data.Tactics.Phases.Length; phase++)
                         {
-                            int hit = CombatRules.Ticks(timing.Windup, delta);
-                            int release = hit + CombatRules.Ticks(timing.Active, delta);
-                            float rest = LaterBossRules.Recovery(data, tactic.Pattern, step);
-                            Require(MonolithVisuals.AttackTime(timing, rest, hit - 1, delta, contact, recovery) < contact &&
-                                Mathf.Approximately(MonolithVisuals.AttackTime(timing, rest, hit, delta, contact, recovery), contact) &&
-                                Mathf.Approximately(MonolithVisuals.AttackTime(timing, rest, release, delta, contact, recovery), recovery),
-                                "Pose boundaries align with replicated combat ticks: " + name);
+                            var timing = data.StrikeTiming(tactic.Pattern, step, phase);
+                            float rest = data.StrikeRecovery(tactic.Pattern, step, count, phase);
+                            foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
+                            {
+                                int hit = CombatRules.Ticks(timing.Windup, delta);
+                                int release = hit + CombatRules.Ticks(timing.Active, delta);
+                                Require(MonolithVisuals.AttackTime(timing, rest, hit - 1, delta, contact, recovery) < contact &&
+                                    Mathf.Approximately(MonolithVisuals.AttackTime(timing, rest, hit, delta, contact, recovery), contact) &&
+                                    Mathf.Approximately(MonolithVisuals.AttackTime(timing, rest, release, delta, contact, recovery), recovery),
+                                    $"Pose boundaries align with phase {phase} combat ticks for {name}.");
+                            }
                         }
                     }
                 }

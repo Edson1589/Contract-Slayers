@@ -23,6 +23,7 @@ MonoBehaviour:
       MaximumDistance: 4.85
       Weight: 5
       Cooldown: 3
+      MinimumCooldown: 0
       Group: 0
       SharedCooldown: 0
       Threats: 0
@@ -36,6 +37,7 @@ MonoBehaviour:
       MaximumDistance: 5.8
       Weight: 4
       Cooldown: 4.5
+      MinimumCooldown: 0
       Group: 0
       SharedCooldown: 0
       Threats: 0
@@ -49,6 +51,7 @@ MonoBehaviour:
       MaximumDistance: 11.7
       Weight: 4
       Cooldown: 9
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 2.2
       Threats: 2
@@ -62,6 +65,7 @@ MonoBehaviour:
       MaximumDistance: 5.4
       Weight: 4
       Cooldown: 10
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 2.9
       Threats: 2
@@ -73,8 +77,9 @@ MonoBehaviour:
       Category: 5
       MinimumDistance: 1
       MaximumDistance: 8.2
-      Weight: 4
+      Weight: 4.4
       Cooldown: 7
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 2.5
       Threats: 2
@@ -88,6 +93,7 @@ MonoBehaviour:
       MaximumDistance: 10.5
       Weight: 4
       Cooldown: 7
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 2.4
       Threats: 2
@@ -101,6 +107,7 @@ MonoBehaviour:
       MaximumDistance: 18
       Weight: 8
       Cooldown: 8
+      MinimumCooldown: 0
       Group: 1
       SharedCooldown: 3.2
       Threats: 1
@@ -114,6 +121,7 @@ MonoBehaviour:
       MaximumDistance: 15
       Weight: 6
       Cooldown: 13
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 3
       Threats: 6
@@ -125,8 +133,9 @@ MonoBehaviour:
       Category: 1
       MinimumDistance: 2.65
       MaximumDistance: 17
-      Weight: 3.8
+      Weight: 4.75
       Cooldown: 16
+      MinimumCooldown: 7
       Group: 1
       SharedCooldown: 3.6
       Threats: 1
@@ -138,8 +147,9 @@ MonoBehaviour:
       Category: 4
       MinimumDistance: 0
       MaximumDistance: 18
-      Weight: 2.8
+      Weight: 3.05
       Cooldown: 20
+      MinimumCooldown: 8
       Group: 3
       SharedCooldown: 10
       Threats: 16
@@ -151,8 +161,9 @@ MonoBehaviour:
       Category: 5
       MinimumDistance: 0
       MaximumDistance: 12
-      Weight: 5
+      Weight: 5.3
       Cooldown: 10
+      MinimumCooldown: 0
       Group: 2
       SharedCooldown: 3.1
       Threats: 2
@@ -166,6 +177,7 @@ MonoBehaviour:
       MaximumDistance: 9
       Weight: 3
       Cooldown: 23
+      MinimumCooldown: 10
       Group: 0
       SharedCooldown: 0
       Threats: 0
@@ -230,32 +242,55 @@ MonoBehaviour:
       To: 28
       Chance: 0.74
       Weight: 1
+    - From: 29
+      To: 7
+      Chance: 0.93
+      Weight: 1.1
+    - From: 9
+      To: 27
+      Chance: 0.82
+      Weight: 1.1
+    - From: 32
+      To: 8
+      Chance: 0.88
+      Weight: 1.15
+    - From: 34
+      To: 27
+      Chance: 0.8
+      Weight: 1
+    - From: 33
+      To: 7
+      Chance: 0.91
+      Weight: 1.1
+    - From: 7
+      To: 30
+      Chance: 0.74
+      Weight: 1
     Phases:
-    - MoveMultiplier: 1.02
-      SpacingMultiplier: 1
-      CooldownMultiplier: 1
-      SpecialWeight: 1
-      ComboChance: 0.46
-      LinkTimeMultiplier: 1
-      DecisionInterval: 0.18
-      Pause: {x: 0.22, y: 0.38}
+    - AttackSpeed: 1.23
+      MoveMultiplier: 1.25
+      SpacingMultiplier: 0.97
+      CooldownMultiplier: 0.5
+      RecoveryMultiplier: 0.72
+      SpecialWeight: 1.14
+      ComboChance: 0.77
+      LinkTimeMultiplier: 0.85
+      DecisionInterval: 0.085
+      ArenaHazardDelay: 11
       SoloPressure: 5
       ExtraHunterPressure: 1
-      AttacksBeforeRest: 4
-    - MoveMultiplier: 1.15
-      SpacingMultiplier: 0.93
-      CooldownMultiplier: 0.9
-      SpecialWeight: 1.15
-      ComboChance: 0.66
-      LinkTimeMultiplier: 0.94
-      DecisionInterval: 0.12
-      Pause: {x: 0.12, y: 0.22}
+    - AttackSpeed: 1.42
+      MoveMultiplier: 1.55
+      SpacingMultiplier: 0.89
+      CooldownMultiplier: 0.3
+      RecoveryMultiplier: 0.54
+      SpecialWeight: 1.32
+      ComboChance: 0.93
+      LinkTimeMultiplier: 0.72
+      DecisionInterval: 0.045
+      ArenaHazardDelay: 6
       SoloPressure: 6
       ExtraHunterPressure: 1
-      AttacksBeforeRest: 4
-    MaximumRepeat: 1
-    MaximumComboStrikes: 4
-    RepeatWindow: 10
     StrafeSpeed: 0.61
   FuryExhaustion: 4
   TerrainWarning: 4

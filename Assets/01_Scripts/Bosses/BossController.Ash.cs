@@ -9,7 +9,6 @@ namespace ContractSlayers
         internal const int AshCutWaveCount = 3;
         internal const int AshPhaseColumnCapacity = 50;
         private const float AshPhaseColumnStagger = .28f;
-        private const float AshPhaseColumnPause = 0.1f;
         private const int MinimumAshColumns = 30;
         private static readonly int[] EruptionSectors = { 0, 3, 1, 4, 2, 5 };
         [Networked, Capacity(5)] private NetworkArray<ElementalVolume> AshVolumes => default;
@@ -21,10 +20,8 @@ namespace ContractSlayers
         [Networked] private TickTimer AshPhaseColumnCooldown { get; set; }
         [Networked] public float AshHeat { get; private set; }
         [Networked] public bool AshRushParried { get; private set; }
-        [Networked] private TickTimer AshStrafe { get; set; }
-        [Networked] public int AshStrafeDirection { get; private set; }
         [Networked] public int AshHeavyImpactTick { get; private set; }
-        private readonly Vector3[] plannedAshColumns = new Vector3[AshVolumeCapacity];
+        private readonly Vector3[] plannedAshColumns = new Vector3[System.Math.Max(AshVolumeCapacity, AshPhaseColumnCapacity)];
         private int plannedAshColumnCount;
         private AshGuardianCombat Ash => definition.Ash;
         public float AshHeatFraction => IsAshGuardian ? Mathf.Clamp01(AshHeat / Mathf.Max(1, Ash.HeatLimit)) : 0;
@@ -65,8 +62,6 @@ namespace ContractSlayers
         {
             AshVolumeCount = 0;
             AshHeat = 0;
-            AshStrafeDirection = 0;
-            AshStrafe = TickTimer.None;
             AshRushParried = false;
             AshHeavyImpactTick = 0;
         }
@@ -194,14 +189,18 @@ namespace ContractSlayers
 
         private int PlanAshPhaseColumns(PhysicsScene physics, ExpeditionScene arena, float radius, int seed)
         {
-            const int side = 9;
-            const float jitter = .15f;
-            // Randomize and shuffle a staggered grid while keeping escape gaps between every pair of columns.
-            float spacing = radius * 2 + 1.25f;
+            const int side = 13;
+            const float jitter = .015f;
+            // Align the hex rows with the patio so the outer rows fit without closing the entry route.
+            var inward = FlatDirection(arena.HunterSpawn.position, arena.Threshold.bounds.center);
+            if (inward == Vector3.zero) return 0;
+            var across = Vector3.Cross(Vector3.up, inward);
+            float spacing = radius * 2 + .88f;
             float rowSpacing = spacing * Mathf.Sqrt(3) * .5f;
             var random = new System.Random(seed);
-            var rotation = Quaternion.Euler(0, (float)random.NextDouble() * 360, 0);
-            var origin = arena.BossSpawn.position + Offset(spacing * .5f);
+            var rotation = Quaternion.LookRotation(inward) * Quaternion.Euler(0, 30, 0);
+            var origin = arena.BossSpawn.position + across * Mathf.Lerp(-.65f, .65f, (float)random.NextDouble()) -
+                inward * Mathf.Lerp(1.3f, 1.8f, (float)random.NextDouble());
             System.Span<int> cells = stackalloc int[side * side];
             for (int i = 0; i < cells.Length; i++) cells[i] = i;
 
@@ -239,8 +238,8 @@ namespace ContractSlayers
             var action = ActionPattern;
             var move = Ash.Move(action);
             if (move == null) return;
-            int start = StartedTick + CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime);
-            int active = CombatRules.Ticks(Attack.Timing.Active, Runner.DeltaTime);
+            int start = StartedTick + CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
+            int active = CombatRules.Ticks(AttackTiming.Active, Runner.DeltaTime);
             if (move.Travel > 0)
             {
                 float travel = move.Travel;
@@ -304,8 +303,8 @@ namespace ContractSlayers
 
         private float AshTravelProgress(int elapsed)
         {
-            int windup = CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime);
-            int active = CombatRules.Ticks(Attack.Timing.Active, Runner.DeltaTime);
+            int windup = CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
+            int active = CombatRules.Ticks(AttackTiming.Active, Runner.DeltaTime);
             return Mathf.Clamp01((float)(elapsed - windup + 1) / active);
         }
 
@@ -314,7 +313,7 @@ namespace ContractSlayers
             var action = ActionPattern;
             if (State == BossState.Attacking)
             {
-                bool first = ElapsedTicks == CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime);
+                bool first = ElapsedTicks == CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
                 if (first)
                 {
                     AshHeat = Mathf.Min(Ash.HeatLimit, AshHeat + (Ash.Move(action)?.Heat ?? 0));
@@ -345,13 +344,23 @@ namespace ContractSlayers
             if (!remaining) AshVolumeCount = 0;
         }
 
+        private float AshHazardRecovery()
+        {
+            if (ActionPattern is not (BossPattern.Overhead or BossPattern.BurningTrail)) return 0;
+            float delta = Runner.DeltaTime;
+            int active = CombatRules.Ticks(AttackTiming.Active, delta);
+            int lastImpact = ActionPattern == BossPattern.Overhead ? CombatRules.Ticks(Ash.DescentWave.Timing.Active, delta) :
+                Mathf.Max(CombatRules.Ticks(Ash.TrailWarning, delta), active) + CombatRules.Ticks(Ash.TrailDuration, delta);
+            return Mathf.Max(0, lastImpact - active) * delta;
+        }
+
         private bool BeginAshOverload()
         {
             if (AshHeat < Ash.HeatLimit || AshVolumeCount != 0) return false;
             ClearAshPhaseColumns();
             Target = null;
-            AshStrafeDirection = 0;
             Enter(BossState.Overloaded);
+            ScheduleArenaHazards();
             return true;
         }
 
@@ -360,8 +369,9 @@ namespace ContractSlayers
             var eruption = Ash.Move(BossPattern.AshEruption).Attack;
             int tick = Runner.Tick.Raw;
             float delta = Runner.DeltaTime;
-            if (AshPhaseColumnCooldown.ExpiredOrNotRunning(Runner) &&
-                (ActionPattern != BossPattern.AshEruption || AshVolumeCount == 0))
+            if (AshPhaseColumnCount > 0 && tick >= AshPhaseColumn(AshPhaseColumnCount - 1, eruption, delta).EndTick)
+                AshPhaseColumnCount = 0;
+            if (AshHeat < Ash.HeatLimit && AshPhaseColumnCount == 0 && ArenaHazardReady(AshPhaseColumnCooldown))
             {
                 var session = TrialSession.Active;
                 if (session == null || session.Boss != this || session.SceneContext == null) return;
@@ -371,33 +381,12 @@ namespace ContractSlayers
                 for (int i = 0; i < AshPhaseColumnCount; i++) AshPhaseColumnCenters.Set(i, plannedAshColumns[i]);
                 terrainHitbox.BeginStrike();
                 int end = AshPhaseColumnCount > 0 ? AshPhaseColumn(AshPhaseColumnCount - 1, eruption, delta).EndTick : tick;
-                AshPhaseColumnCooldown = TickTimer.CreateFromTicks(Runner, end - tick + CombatRules.Ticks(AshPhaseColumnPause, delta));
+                AshPhaseColumnCooldown = NextArenaHazard(end);
             }
 
             for (int i = 0; i < AshPhaseColumnCount; i++)
                 AshPhaseColumn(i, eruption, delta).Resolve(terrainHitbox, eruption, tick);
         }
 
-        private void RepositionAsh()
-        {
-            if (!LivingTarget() || AshVolumeCount > 0 || AshHeat >= Ash.HeatLimit) return;
-            AshStrafeDirection = TacticalRoll(31) < .5f ? -1 : 1;
-            AshStrafe = TickTimer.CreateFromSeconds(Runner, Ash.StrafeDuration);
-        }
-
-        private void AdvanceAshStrafe()
-        {
-            if (AshStrafeDirection == 0) return;
-            if (AshStrafe.ExpiredOrNotRunning(Runner) || !LivingTarget())
-            {
-                AshStrafeDirection = 0;
-                State = BossState.Idle;
-                return;
-            }
-            var radial = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up).normalized;
-            if (radial.sqrMagnitude < .001f) return;
-            State = BossState.Approach;
-            MoveWithDetour(Vector3.Cross(Vector3.up, radial) * AshStrafeDirection, Ash.StrafeSpeed * Aggression.MoveMultiplier);
-        }
     }
 }

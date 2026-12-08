@@ -55,7 +55,9 @@ namespace ContractSlayers
             if (exhausted)
             {
                 CancelHazard(); hitbox.BeginStrike(); Target = null; Posture = 0;
-                Enter(BossState.Idle); Pause = TickTimer.None;
+                EndCombo();
+                Enter(BossState.Idle);
+                ScheduleArenaHazards();
             }
             if (ActiveCondition == EncounterCondition.ProlongedFury && Phase == 2 && !InSequence &&
                 State != BossState.PhaseTransition && State != BossState.Staggered)

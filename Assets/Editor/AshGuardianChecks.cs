@@ -322,7 +322,7 @@ namespace ContractSlayers.Editor
                     int count = (int)phasePlan.Invoke(boss, new object[] { scene.GetPhysicsScene(), context, radius, seed });
                     Check(count == 50 && points.Take(count).All(point =>
                         Vector3.Dot(point - context.Threshold.bounds.center, inward) >= radius) && points[0] != before,
-                        $"Phase II must place 50 columns inside the arena and vary the positions by seed. Seed {seed} placed {count}.");
+                        $"Recurring fields must place 50 columns inside the arena and vary the positions by seed. Seed {seed} placed {count}.");
                     before = points[0];
                     ElementalVolume previous = default;
                     for (int i = 0; i < count; i++)
@@ -330,18 +330,18 @@ namespace ContractSlayers.Editor
                         reachedCenter |= Vector3.Distance(points[i], arena) < radius;
                         for (int j = 0; j < i; j++)
                             Check(Vector3.Distance(points[i], points[j]) >= radius * 2 + .79f,
-                                "Phase II arena columns must leave gaps between danger circles.");
+                                "Recurring arena columns must leave gaps between danger circles.");
                         var volume = (ElementalVolume)volumePlan.Invoke(null, new object[] { points[i], eruption, warningTick, i, delta });
                         Check(volume.Shape == ElementalShape.Column && volume.Size == Vector2.one * radius * 2 &&
                             volume.Origin == points[i] && volume.Destination == points[i] &&
                             volume.EndTick - volume.StartTick == CombatRules.Ticks(eruption.Timing.Active, delta) &&
                             (i == 0 ? volume.StartTick == warningTick + CombatRules.Ticks(eruption.Timing.Windup, delta) :
                                 i % 2 == 0 ? volume.StartTick > previous.StartTick : volume.StartTick == previous.StartTick),
-                            "Phase II must reuse the original eruption's warning, radius and active time, with staggered pairs.");
+                            "Recurring columns reuse the original eruption's warning, radius and active time, with staggered pairs.");
                         previous = volume;
                     }
                 }
-                Check(reachedCenter, "The center of the arena must be eligible for Phase II columns.");
+                Check(reachedCenter, "The center of the arena must be eligible for recurring columns.");
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
         }

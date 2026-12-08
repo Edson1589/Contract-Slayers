@@ -48,7 +48,7 @@ namespace ContractSlayers
         private void PrepareMonolithStrike()
         {
             ClearMonolithHazards();
-            int impact = Runner.Tick.Raw + CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime);
+            int impact = Runner.Tick.Raw + CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
             switch (ActionPattern)
             {
                 case BossPattern.MonolithThrow:
@@ -89,8 +89,17 @@ namespace ContractSlayers
         private void AddMonolithHazard(MonolithHazardKind kind, Vector3 center, Quaternion rotation, float width, float length, int impact)
         {
             if (MonolithHazardCount >= MonolithHazards.Length) return;
+            if (MonolithHazardCount == 0) terrainHitbox.BeginStrike();
             MonolithHazards.Set(MonolithHazardCount++, MonolithVolume(kind, center, rotation, width, length, impact, Runner.DeltaTime));
         }
+
+        internal float MonolithHazardWarning(MonolithHazardKind kind) => kind switch
+        {
+            MonolithHazardKind.Impact => TimingFor(BossPattern.MonolithThrow).Windup,
+            MonolithHazardKind.Pillar => TimingFor(BossPattern.MonolithColumns).Windup,
+            MonolithHazardKind.Fracture => TimingFor(BossPattern.EarthFracture).Windup,
+            _ => Monolith.GraniteRock.Timing.Windup
+        };
 
         private MonolithHazard MonolithVolume(MonolithHazardKind kind, Vector3 center, Quaternion rotation,
             float width, float length, int impact, float delta) =>
@@ -264,14 +273,13 @@ namespace ContractSlayers
             float delta = Runner.DeltaTime;
             if (MonolithColumnCount > 0 && tick >= MonolithColumnsEndTick(delta) + CombatRules.Ticks(MonolithCombat.ColumnVisualTail, delta))
                 MonolithColumnCount = 0;
-            if (Phase == 2 && !InSequence && MonolithHazardCount == 0 && MonolithColumnCount == 0 &&
-                MonolithPhaseColumnsReady.ExpiredOrNotRunning(Runner))
+            if (MonolithColumnCount == 0 && ArenaHazardReady(MonolithPhaseColumnsReady))
             {
                 BeginMonolithColumns(PlanMonolithColumnBatch(BeastArena(), true),
-                    tick + CombatRules.Ticks(Monolith.Columns.Timing.Windup, delta), CombatRules.Ticks(MonolithCombat.PhaseColumnInterval, delta));
-                float pause = MonolithColumnCount == 0 ? 1 : 3;
+                    tick + CombatRules.Ticks(MonolithHazardWarning(MonolithHazardKind.Pillar), delta),
+                    CombatRules.Ticks(MonolithCombat.PhaseColumnInterval, delta));
                 int end = MonolithColumnCount == 0 ? tick : MonolithColumnsEndTick(delta);
-                MonolithPhaseColumnsReady = TickTimer.CreateFromTicks(Runner, end - tick + CombatRules.Ticks(pause, delta));
+                MonolithPhaseColumnsReady = NextArenaHazard(end);
             }
             if (tick < MonolithFirstColumnTick || MonolithColumnCount == 0 || tick >= MonolithColumnsEndTick(delta)) return;
             for (int i = 0; i < MonolithColumnCount; i++)
@@ -328,7 +336,7 @@ namespace ContractSlayers
 
         private bool ResolveMonolithAttack()
         {
-            bool first = ElapsedTicks == CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime);
+            bool first = ElapsedTicks == CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
             switch (ActionPattern)
             {
                 case BossPattern.CoreBeam: ResolveMonolithBeam(); return true;
@@ -353,8 +361,8 @@ namespace ContractSlayers
             }
         }
 
-        private int MonolithBeamElapsed => ElapsedTicks - CombatRules.Ticks(Monolith.Beam.Timing.Windup, Runner.DeltaTime);
-        private int MonolithBeamDuration => CombatRules.Ticks(Monolith.Beam.Timing.Active, Runner.DeltaTime);
+        private int MonolithBeamElapsed => ElapsedTicks - CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
+        private int MonolithBeamDuration => CombatRules.Ticks(AttackTiming.Active, Runner.DeltaTime);
 
         private void RotateMonolithBeam() =>
             transform.rotation = MonolithCombat.BeamRotation(MotionRotation, MonolithBeamElapsed, MonolithBeamDuration);
@@ -468,7 +476,6 @@ namespace ContractSlayers
             MonolithBeamLength = 0;
             CoreExposure = TickTimer.None;
             if (monolithCore != null) monolithCore.enabled = false;
-            terrainHitbox.BeginStrike();
         }
 
         private void ClearMonolithColumns()

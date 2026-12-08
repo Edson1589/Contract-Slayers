@@ -4,9 +4,9 @@ namespace ContractSlayers
 {
     public static class GuardianRules
     {
-        public static float WaveRadius(BossCombatDefinition data, int elapsed, float delta, int step = 0)
+        public static float WaveRadius(BossCombatDefinition data, int elapsed, float delta, int step = 0, ActionTiming timing = null)
         {
-            var timing = data.Attack(BossPattern.Stomp, step).Timing;
+            timing ??= data.Attack(BossPattern.Stomp, step).Timing;
             int start = CombatRules.Ticks(timing.Windup, delta);
             int duration = CombatRules.Ticks(timing.Active, delta);
             // The first active tick sweeps the first segment; the last reaches the authored outer radius.

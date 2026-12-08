@@ -17,7 +17,7 @@ namespace ContractSlayers
         private readonly Vector3[] plannedRuinSites = new Vector3[SovereignCombat.MeteorCapacity];
 
         internal int RuinFieldWarning(RuinHazardKind kind, float delta) => CombatRules.Ticks(
-            kind == RuinHazardKind.Fracture ? Sovereign.Fracture.Timing.Windup : Sovereign.Rain.Timing.Windup, delta);
+            TimingFor(kind == RuinHazardKind.Fracture ? BossPattern.RuinFracture : BossPattern.RuinRain).Windup, delta);
 
         internal int RuinFieldActive(RuinHazardKind kind, float delta) => CombatRules.Ticks(
             kind == RuinHazardKind.Fracture ? Sovereign.Fracture.Timing.Active : .18f, delta);
@@ -152,20 +152,25 @@ namespace ContractSlayers
         private void ResolveRuinFields(int tick)
         {
             int interval = RuinTicks(SovereignCombat.FieldInterval);
-            if (!AttacksSuspended)
+            float delta = Runner.DeltaTime;
+            bool castingFracture = InSequence && (Pattern is BossPattern.RuinFracture or BossPattern.RuinFractureChain);
+            bool rainReady = RuinPhaseRain.Count == 0 && ArenaHazardReady(RuinNextPhaseRain);
+            bool fracturesReady = !castingFracture && ArenaHazardReady(RuinNextPhaseFractures) && CanQueueRuinFractures();
+            if (fracturesReady && (!rainReady || RuinNextPhaseFractures.TargetTick.GetValueOrDefault() < RuinNextPhaseRain.TargetTick.GetValueOrDefault()))
             {
-                if (Phase >= 2 && RuinPhaseRain.Count == 0 && RuinNextPhaseRain.ExpiredOrNotRunning(Runner))
-                {
-                    RuinPhaseRain = QueueRuinField(RuinHazardKind.Meteor, tick + RuinTicks(Sovereign.Rain.Timing.Windup), true);
-                    RuinNextPhaseRain = NextRuinField(RuinPhaseRain, tick, interval, 3);
-                }
-                bool castingFracture = InSequence && (Pattern is BossPattern.RuinFracture or BossPattern.RuinFractureChain);
-                if (Phase == 3 && !castingFracture &&
-                    RuinNextPhaseFractures.ExpiredOrNotRunning(Runner) && CanQueueRuinFractures())
-                {
-                    RuinFractures = QueueRuinField(RuinHazardKind.Fracture, tick + RuinTicks(Sovereign.Fracture.Timing.Windup), true);
-                    RuinNextPhaseFractures = NextRuinField(RuinFractures, tick, interval, Sovereign.FractureLifetime + 1.5f);
-                }
+                RuinFractures = QueueRuinField(RuinHazardKind.Fracture, tick + RuinFieldWarning(RuinHazardKind.Fracture, delta), true);
+                int last = RuinFractures.Count == 0 ? tick : RuinFractures.LastImpact(interval) + RuinTicks(Sovereign.FractureLifetime);
+                RuinNextPhaseFractures = NextArenaHazard(last + RuinTicks(2));
+                if (RuinFractures.Count > 0 && RuinNextPhaseRain.TargetTick.GetValueOrDefault() < last)
+                    RuinNextPhaseRain = NextArenaHazard(last);
+            }
+            else if (rainReady)
+            {
+                RuinPhaseRain = QueueRuinField(RuinHazardKind.Meteor, tick + RuinFieldWarning(RuinHazardKind.Meteor, delta), true);
+                int last = RuinPhaseRain.Count == 0 ? tick : RuinPhaseRain.LastImpact(interval) + RuinFieldActive(RuinHazardKind.Meteor, delta);
+                RuinNextPhaseRain = NextArenaHazard(last + RuinTicks(2));
+                if (RuinPhaseRain.Count > 0 && RuinNextPhaseFractures.TargetTick.GetValueOrDefault() < last)
+                    RuinNextPhaseFractures = NextArenaHazard(last);
             }
 
             bool rainStrike = false;
@@ -190,7 +195,5 @@ namespace ContractSlayers
             }
         }
 
-        private TickTimer NextRuinField(RuinField field, int tick, int interval, float pause) =>
-            TickTimer.CreateFromTicks(Runner, field.Count == 0 ? RuinTicks(1) : field.LastImpact(interval) - tick + RuinTicks(pause));
     }
 }

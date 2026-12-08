@@ -118,7 +118,7 @@ namespace ContractSlayers
             {
                 int contactLead = boss.ActionPattern == BossPattern.MonolithThrow ?
                     CombatRules.Ticks(boss.Definition.Monolith.ThrowFlight, delta) : 0;
-                sample = AttackTime(boss.Attack.Timing, boss.RecoverySeconds, boss.VisualElapsedTicks, delta, contact, recovery, contactLead);
+                sample = AttackTime(boss.AttackTiming, boss.RecoverySeconds, boss.VisualElapsedTicks, delta, contact, recovery, contactLead);
             }
             else if (locomotion && footEvents is { Length: > 0 })
             {

@@ -10,7 +10,7 @@ namespace ContractSlayers
         [Networked] public Quaternion MotionRotation { get; private set; }
         [Networked] private NetworkObject RearHunter { get; set; }
         [Networked] private int RearStartedTick { get; set; }
-        [Networked] private int BeastBurst { get; set; }
+        [Networked] private NetworkBool BeastLandingEvaded { get; set; }
         [Networked] private int BeastOrbitSign { get; set; }
         [Networked] private TickTimer BeastCollisionCooldown { get; set; }
         [Networked] public NetworkBool BeastCollisionStunned { get; private set; }
@@ -18,10 +18,12 @@ namespace ContractSlayers
         [Networked] private NetworkBool BeastChargeWillCrash { get; set; }
         private readonly RaycastHit[] motionHits = new RaycastHit[32];
         private HeathFangCombat Heath => definition.Heath;
+        internal float BeastLeapFlight => Mathf.Min(Aggression.Accelerate(definition.LeapFlightSeconds, .42f),
+            Mathf.Max(.01f, AttackTiming.Windup - .12f));
 
         private void RestoreBeast()
         {
-            BeastBurst = 0;
+            BeastLandingEvaded = false;
             BeastOrbitSign = 1;
             BeastCollisionCooldown = TickTimer.None;
             BeastCollisionStunned = false;
@@ -46,6 +48,7 @@ namespace ContractSlayers
             ashHitbox.BeginStrike();
             MotionOrigin = MotionDestination = transform.position;
             BeastChargeWillCrash = false;
+            BeastLandingEvaded = false;
             if (ActionPattern == BossPattern.Charge || ActionPattern == BossPattern.Leap || ActionPattern == BossPattern.SavageRend)
             {
                 Vector3 offset = LivingTarget() ? Vector3.ProjectOnPlane(Target.transform.position - MotionOrigin, Vector3.up) : transform.forward;
@@ -119,22 +122,24 @@ namespace ContractSlayers
             {
                 Vector3 offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
                 if (offset.sqrMagnitude < .001f) offset = transform.forward;
-                float retreat = ElapsedTicks < CombatRules.Ticks(Attack.Timing.Windup * .4f, Runner.DeltaTime) &&
+                float retreat = ElapsedTicks < CombatRules.Ticks(AttackTiming.Windup * .4f, Runner.DeltaTime) &&
                     offset.magnitude < Heath.StalkRetreatDistance ? .95f : .15f;
-                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), definition.TurnSpeed * Runner.DeltaTime);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset),
+                    definition.TurnSpeed * Aggression.MoveMultiplier * Runner.DeltaTime);
                 MoveWithDetour((Vector3.Cross(Vector3.up, offset.normalized) * BeastOrbitSign - offset.normalized * retreat).normalized,
                     Heath.StalkSpeed * Aggression.MoveMultiplier);
                 return;
             }
             if (ActionPattern == BossPattern.SavageRend)
             {
-                int movementTicks = CombatRules.Ticks(Attack.Timing.Windup * .68f, Runner.DeltaTime);
+                int movementTicks = CombatRules.Ticks(AttackTiming.Windup * .68f, Runner.DeltaTime);
                 if (ElapsedTicks <= movementTicks)
                     transform.position = Vector3.Lerp(MotionOrigin, MotionDestination, (float)ElapsedTicks / Mathf.Max(1, movementTicks));
                 return;
             }
             if (ActionPattern != BossPattern.Charge && ActionPattern != BossPattern.Leap) return;
-            float progress = BeastRules.MotionProgress(ActionPattern, Attack.Timing, ElapsedTicks, Runner.DeltaTime, definition.LeapFlightSeconds);
+            float progress = BeastRules.MotionProgress(ActionPattern, AttackTiming, ElapsedTicks, Runner.DeltaTime,
+                ActionPattern == BossPattern.Leap ? BeastLeapFlight : 0);
             if (BeastChargeWillCrash)
                 progress = Mathf.Clamp01(progress * definition.ChargeDistance / Vector3.Distance(MotionOrigin, MotionDestination));
             transform.position = BeastRules.MotionPosition(ActionPattern, MotionOrigin, MotionDestination, progress, definition.LeapHeight);
@@ -144,13 +149,13 @@ namespace ContractSlayers
                 BeastCollisionCooldown = TickTimer.CreateFromSeconds(Runner, Heath.CollisionCooldown);
                 Posture = BossRules.AddPosture(Posture, Heath.CollisionPosture, MaxPosture);
                 BeastCollisionStunned = true;
-                BeastBurst = 0;
                 hitbox.BeginStrike();
                 ClearBeastHazards();
                 ClearBeastPhaseRoots();
                 ClearBeastMotion();
                 EndCombo();
                 Enter(BossState.Staggered);
+                ScheduleArenaHazards();
             }
         }
 
@@ -158,7 +163,7 @@ namespace ContractSlayers
         {
             if (Pattern == BossPattern.PackCall)
             {
-                if (ElapsedTicks == CombatRules.Ticks(Attack.Timing.Windup, Runner.DeltaTime)) SpawnBeastSummons();
+                if (ElapsedTicks == CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime)) SpawnBeastSummons();
             }
             else if (ActionPattern == BossPattern.Charge)
             {
@@ -172,6 +177,36 @@ namespace ContractSlayers
             }
             else if (ActionPattern == BossPattern.Leap) hitbox.ResolveDisc(Attack, Attack.Range);
             else if (Pattern is BossPattern.Bite or BossPattern.SavageRend) hitbox.Resolve(Attack);
+        }
+
+        internal void RecordBeastLandingEvade(NetworkObject hunter)
+        {
+            if (IsBeast && Pattern == BossPattern.PredatorStalk && ActionPattern == BossPattern.Leap && Target == hunter)
+                BeastLandingEvaded = true;
+        }
+
+        private bool BeastNeedsExhaustion => Pattern == BossPattern.PredatorStalk && ActionPattern == BossPattern.Leap &&
+            (BeastLandingEvaded || !hitbox.HasContact);
+
+        private bool TryBeginBeastExhaustion()
+        {
+            if (!BeastNeedsExhaustion) return false;
+            EndCombo();
+            CancelHazard();
+            Target = null;
+            Enter(BossState.BeastExhausted);
+            ScheduleArenaHazards();
+            return true;
+        }
+
+        private float BeastLandingRecovery()
+        {
+            if (ActionPattern != BossPattern.Leap) return 0;
+            float delta = Runner.DeltaTime;
+            int lastRing = BeastRules.LandingRingCount(Pattern) - 1;
+            int end = CombatRules.Ticks(BeastRules.LandingRingDelay(Heath, lastRing), delta) +
+                CombatRules.Ticks(Heath.Thorns.Timing.Active, delta);
+            return Mathf.Max(0, end - CombatRules.Ticks(AttackTiming.Active, delta)) * delta;
         }
 
         private void ClearBeastMotion(bool resetThreat = true)

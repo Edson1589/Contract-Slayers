@@ -83,7 +83,7 @@ namespace ContractSlayers
             float breakAge = Age(boss.SovereignProtectionBrokenTick);
             bool weakened = boss.SovereignProtectionBrokenTick > 0 && breakAge >= 0 && breakAge < boss.Sovereign.BrokenProtectionDuration;
             float charge = casting
-                ? Mathf.Clamp01(boss.VisualElapsedTicks * delta / Mathf.Max(.1f, boss.Attack.Timing.Windup))
+                ? Mathf.Clamp01(boss.VisualElapsedTicks * delta / Mathf.Max(.1f, boss.AttackTiming.Windup))
                 : 0;
             float clockWave = .5f + .5f * Mathf.Sin(clock * (phase == 3 ? 8.2f : 4.3f));
             float transition = state == BossState.PhaseTransition ? Mathf.Clamp01(Age(phaseStamp) / boss.Definition.TransitionDuration) : 1;
