@@ -35,6 +35,7 @@ namespace ContractSlayers
         private int lastSovereignCue;
         private float shakeStarted;
         private float shakeStrength;
+        private float shakeDuration;
         public bool IsLocked { get; private set; }
         public float Yaw => pivot.eulerAngles.y;
         public float Sensitivity { get => sensitivity; set => sensitivity = Mathf.Clamp(value, 0.01f, 1f); }
@@ -154,26 +155,26 @@ namespace ContractSlayers
                 shakeStrength = 0;
                 return;
             }
-            if (newImpact && hunter.ImpactKind >= HunterImpact.Heavy)
+            bool strongImpact = newImpact && hunter.ImpactKind >= HunterImpact.Heavy;
+            if (newImpact)
             {
-                shakeStarted = Time.unscaledTime;
-                shakeStrength = hunter.ImpactKind == HunterImpact.PostureBreak ? 0.085f : 0.05f;
+                switch (hunter.ImpactKind)
+                {
+                    case HunterImpact.PostureBreak: Shake(.085f, .14f); break;
+                    case HunterImpact.Heavy: Shake(.065f, .13f); break;
+                    case HunterImpact.Finisher: Shake(.033f, .10f); break;
+                    default: Shake(.017f, .085f); break;
+                }
             }
-            else if (parry)
-            {
-                shakeStarted = Time.unscaledTime;
-                shakeStrength = .032f;
-            }
-            else if (ashGuardian != null && ashGuardian.Object != null && ashGuardian.Object.IsValid &&
+            if (parry && !strongImpact) Shake(.032f);
+            if (ashGuardian != null && ashGuardian.Object != null && ashGuardian.Object.IsValid &&
                 ashGuardian.AshHeavyImpactTick > lastAshImpactTick && ashGuardian.AshRenderTick >= ashGuardian.AshHeavyImpactTick)
             {
                 lastAshImpactTick = ashGuardian.AshHeavyImpactTick;
                 float distance = Vector3.Distance(pivot.position, ashGuardian.AimPoint);
-                if (distance < 12 && ashGuardian.AshRenderTick - lastAshImpactTick <= CombatRules.Ticks(.15f, ashGuardian.Runner.DeltaTime))
-                {
-                    shakeStarted = Time.unscaledTime;
-                    shakeStrength = .057f * (1 - distance / 12);
-                }
+                if (!parry && !strongImpact && distance < 12 &&
+                    ashGuardian.AshRenderTick - lastAshImpactTick <= CombatRules.Ticks(.15f, ashGuardian.Runner.DeltaTime))
+                    Shake(.057f * (1 - distance / 12));
             }
             if (monolith != null && monolith.Object != null && monolith.Object.IsValid && monolith.EncounterEnabled &&
                 !monolith.AttemptFinished && monolith.Pattern == BossPattern.DoubleSlam && monolith.VisualState == BossState.Attacking)
@@ -186,22 +187,24 @@ namespace ContractSlayers
                 {
                     float strength = (monolith.Step == 0 ? .041f : .066f) *
                         Mathf.Clamp01(1 - Vector3.Distance(pivot.position, monolith.MotionDestination) / 10);
-                    if (strength > 0 && !parry && !(newImpact && hunter.ImpactKind >= HunterImpact.Heavy))
-                    {
-                        shakeStarted = Time.unscaledTime;
-                        shakeStrength = strength;
-                    }
+                    if (strength > 0 && !parry && !strongImpact) Shake(strength);
                 }
             }
             if (sovereign != null && sovereign.TakeCameraPulse(pivot.position, ref lastSovereignCue, out float ruinStrength) &&
-                !parry && !(newImpact && hunter.ImpactKind >= HunterImpact.Heavy))
-            {
-                shakeStarted = Time.unscaledTime;
-                shakeStrength = ruinStrength;
-            }
-            float progress = (Time.unscaledTime - shakeStarted) / 0.14f;
-            if (shakeStrength > 0 && progress < 1)
-                pivot.position += pivot.right * (Mathf.Sin(progress * 4 * Mathf.PI) * (1 - progress) * shakeStrength);
+                !parry && !strongImpact) Shake(ruinStrength);
+            if (shakeStrength <= 0) return;
+            float progress = (Time.unscaledTime - shakeStarted) / shakeDuration;
+            if (progress >= 1) return;
+            float weight = (1 - progress) * shakeStrength;
+            pivot.position += pivot.right * (Mathf.Sin(progress * 4 * Mathf.PI) * weight) +
+                pivot.up * (Mathf.Sin(progress * 2 * Mathf.PI) * weight * .22f);
+        }
+
+        private void Shake(float strength, float duration = .14f)
+        {
+            shakeStarted = Time.unscaledTime;
+            shakeStrength = strength;
+            shakeDuration = duration;
         }
     }
 }

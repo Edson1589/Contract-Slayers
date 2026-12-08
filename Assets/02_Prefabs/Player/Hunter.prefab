@@ -232,7 +232,9 @@ MonoBehaviour:
   _HealingCharges: 0
   _FlaskUses: 0
   _ParrySequence: 0
+  _PerfectDodgeSequence: 0
   _ImpactSequence: 0
+  _ImpactActionTick: 0
   _Impact: 0
   _ImpactPoint: {x: 0, y: 0, z: 0}
   _SwordRank: 0
@@ -287,6 +289,7 @@ MonoBehaviour:
   lightImpact: {fileID: 8300000, guid: 24b065176535a5941a3be21603902bda, type: 3}
   finisherImpact: {fileID: 8300000, guid: 4860e5c811a7caf4995e795435244033, type: 3}
   heavyImpact: {fileID: 8300000, guid: 7bf631dc03b93ce4882263d853ced0b4, type: 3}
+  perfectDodgeAudio: {fileID: 8300000, guid: 8526cfc1f45db36439324360cfda732f, type: 3}
 --- !u!1 &2413254389607528949
 GameObject:
   m_ObjectHideFlags: 0

@@ -12,7 +12,7 @@ namespace ContractSlayers
         CutGlint, HeavyCharge, HeavyRelease, Contact, WeakPoint, PostureBreak, Block, Parry, GuardBreak,
         Evade, Flask, Heal, Critical, Exhausted, Slowed, Fall, Downed, Rescue, Revived,
         Impulso, Aliento, ReturnAnchor, ReturnStep, Brasa, Zarpazo, Bastion, BastionBreak, Corte, Juramento,
-        AshSword, HeathAmulet, MonolithShield, CryptGauntlets, RuinArmor, FlaskMote
+        AshSword, HeathAmulet, MonolithShield, CryptGauntlets, RuinArmor, FlaskMote, PerfectDodge
     }
 
     public sealed partial class HunterVfxRig : MonoBehaviour
@@ -61,7 +61,7 @@ namespace ContractSlayers
         }
 
         public bool IsConfigured => energyMaterial != null && bladeMaterial != null && trailStyles?.Length == 5 &&
-            cues?.Length == (int)HunterVfxCue.FlaskMote + 1 && surfaces?.Length == (int)HunterVfxSurface.Grass + 1 &&
+            cues?.Length == (int)HunterVfxCue.PerfectDodge + 1 && surfaces?.Length == (int)HunterVfxSurface.Grass + 1 &&
             emitters?.Length == (int)HunterVfxParticle.Chip + 1;
 
         private void Awake()

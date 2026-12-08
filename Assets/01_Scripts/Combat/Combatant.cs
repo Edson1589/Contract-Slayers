@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public abstract class Combatant : NetworkBehaviour
+    public abstract class Combatant : NetworkBehaviour, IBeforeTick
     {
         [Networked] public float Health { get; protected set; }
         [Networked] public DamageOutcome LastOutcome { get; private set; }
@@ -16,6 +16,23 @@ namespace ContractSlayers
         public bool HasFeedback => !FeedbackTimer.ExpiredOrNotRunning(Runner);
         public int FeedbackTick => FeedbackTimer.TargetTick ?? 0;
         internal virtual BoxCollider ActiveWeakPoint => null;
+        private Vector3 tickStartPosition;
+        private int positionTick = int.MinValue;
+
+        void IBeforeTick.BeforeTick()
+        {
+            if (!HasStateAuthority || Team != CombatTeam.Enemies) return;
+            tickStartPosition = transform.position;
+            positionTick = Runner.Tick.Raw;
+        }
+
+        internal Vector3 TravelThisTick(float maximum)
+        {
+            if (positionTick != Runner.Tick.Raw) return Vector3.zero;
+            var travel = transform.position - tickStartPosition;
+            // Teleports do not sweep a hurtbox through the arena.
+            return travel.sqrMagnitude <= maximum * maximum ? travel : Vector3.zero;
+        }
 
         public HitResolution ReceiveHit(MeleeHitbox source, AttackDefinition attack, bool weakPoint = false)
         {

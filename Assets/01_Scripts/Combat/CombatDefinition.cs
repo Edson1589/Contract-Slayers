@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace ContractSlayers
 {
@@ -16,8 +17,8 @@ namespace ContractSlayers
         [Min(0)] public float Windup = 0.22f;
         [Min(0.01f)] public float Active = 0.12f;
         [Min(0.01f)] public float Recovery = 0.35f;
-        public bool AllowDodgeCancel = true;
-        [Range(0, 1)] public float DodgeCancelFrom = 0.5f;
+        [HideInInspector] public bool AllowDodgeCancel = true;
+        [HideInInspector] public float DodgeCancelFrom = 0.5f;
     }
 
     [Serializable]
@@ -25,6 +26,7 @@ namespace ContractSlayers
     {
         public ActionTiming Timing = new ActionTiming();
         [Min(0)] public float StaminaCost = 12f;
+        [Min(0)] public float StaminaOnHit;
         [Min(0)] public float Damage = 20f;
         [Min(0)] public float BlockCost = 30f;
         [Min(0)] public float PostureContribution = 5f;
@@ -40,22 +42,33 @@ namespace ContractSlayers
     {
         public AttackDefinition[] LightAttacks =
         {
-            new AttackDefinition { StaminaCost = 10f, PostureContribution = 6f, Timing = new ActionTiming { Windup = 0.18f, Recovery = 0.22f } },
-            new AttackDefinition { StaminaCost = 11f, Damage = 22f, PostureContribution = 7f, Timing = new ActionTiming { Windup = 0.21f, Active = 0.14f, Recovery = 0.20f } },
-            new AttackDefinition { Damage = 26f, PostureContribution = 9f, Timing = new ActionTiming { Windup = 0.27f, Active = 0.16f, Recovery = 0.22f, AllowDodgeCancel = false } }
+            new AttackDefinition { StaminaCost = 9f, StaminaOnHit = 5f, PostureContribution = 6f,
+                Timing = new ActionTiming { Windup = .125f, Active = .085f, Recovery = .15f, DodgeCancelFrom = 0 } },
+            new AttackDefinition { StaminaCost = 10f, StaminaOnHit = 6f, Damage = 22f, PostureContribution = 7f,
+                Timing = new ActionTiming { Windup = .135f, Active = .10f, Recovery = .135f, DodgeCancelFrom = 0 } },
+            new AttackDefinition { StaminaOnHit = 9f, Damage = 26f, PostureContribution = 9f,
+                Timing = new ActionTiming { Windup = .18f, Active = .105f, Recovery = .15f, DodgeCancelFrom = 0 } }
         };
         public AttackDefinition HeavyAttack = new AttackDefinition
         {
-            StaminaCost = 24f, Damage = 40f, PostureContribution = 22f, Range = 2.7f,
-            Timing = new ActionTiming { Windup = 0.57f, Active = 0.2f, Recovery = 0.28f, DodgeCancelFrom = 0.7f }
+            StaminaCost = 22f, StaminaOnHit = 14f, Damage = 40f, PostureContribution = 22f, Range = 2.7f,
+            Timing = new ActionTiming { Windup = .42f, Active = .155f, Recovery = .215f, DodgeCancelFrom = 0 }
         };
-        [Range(0, 1)] public float ComboWindowFrom;
-        [Range(0, 1)] public float ComboWindowTo = 1f;
-        [Min(0)] public float FirstLightStepDistance = 0.5f;
-        [Min(0)] public float DodgeBufferSeconds = 0.12f;
-        public ActionTiming Dodge = new ActionTiming { Windup = 0, Active = 0.25f, Recovery = 0.16f, AllowDodgeCancel = false };
-        [Min(0)] public float DodgeCost = 20f;
-        [Min(0.1f)] public float DodgeSpeed = 9f;
+        [FormerlySerializedAs("DodgeBufferSeconds"), Range(.1f, .15f)] public float InputBufferSeconds = .13f;
+        [Min(0)] public float FirstLightStepDistance = .34f;
+        [Range(0, 1)] public float AttackMoveMultiplier = .24f;
+        [Min(0)] public float AttackTurnSpeed = 300f;
+        [Range(0, 25)] public float AttackAssistAngle = 12f;
+        [Min(0)] public float AttackAssistReach = .4f;
+        [Min(0)] public float AttackAssistTurnSpeed = 180f;
+        public ActionTiming Dodge = new ActionTiming { Windup = 0, Active = .20f, Recovery = .08f, AllowDodgeCancel = false };
+        [Min(0)] public float DodgeCost = 18f;
+        [Min(0.1f)] public float DodgeSpeed = 13.65f;
+        [Min(0)] public float PerfectDodgeWindow = .075f;
+        [Range(0, 1)] public float PerfectDodgeStaminaFraction = .15f;
+        [Min(0)] public float AttackBlendSeconds = .04f;
+        [Min(0)] public float LightHitstop = .02f;
+        [Min(0)] public float HeavyHitstop = .045f;
         [Min(0)] public float ParryWindow = 0.15f;
         [Min(0)] public float ParryCost = 12f;
         [Min(0)] public float ParryPostureContribution = 35f;

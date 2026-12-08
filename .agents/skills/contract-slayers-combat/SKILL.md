@@ -19,11 +19,13 @@ Read [combat and input rules](references/combat-rules.md) for [GDD v0.2](../../.
 ## Damage and defense
 
 - State Authority confirms damage, resource spending, healing, and posture changes. Clients cannot nominate an arbitrary victim, damage amount, or successful dodge.
-- Represent windup, active, and recovery phases explicitly. Enforce the allowed cancel windows and resource checks in simulation.
+- Represent windup, active, and recovery phases explicitly. Resolve a valid dash before the sword can hit on that tick. All four sword attacks allow a dash cancel throughout the action.
+- Keep one expiring action command in Fusion state. Dash takes priority, menus clear pending commands, and a failed stamina check consumes the command. Preserve the dedicated technique activation buffer.
 - Give each attack instance a stable simulated identity and an appropriate hit policy. A sword overlapping for several ticks must not deal unintended repeated damage; legitimate combo strikes remain separate attacks.
+- Resolve sword contact after movement while the attack is active. Use the same strike identity across the swept samples and all targets. Award the attack's stamina refund once per damaging strike and the perfect-dodge refund once per dash with a confirmed early evade.
 - Evaluate range, frontal blocking, parryable tags, dodge timing, target life state, and friendly-fire exclusion at the authoritative resolution point.
 - Record effective life loss, posture contribution, flask applications, healing received, validated evasions, and reactive hits at resolution. These feed personal achievements; an animation or button press is not proof of a contribution. Preserve attack and sequence IDs needed to associate identity events.
-- Consume a flask and record its use at the simulated application point, even at full health. An earlier interruption preserves the charge. Apply the confirmed loadout through the shared stat calculation and its caps; dodge and parry windows remain fixed.
+- Consume a flask and record its use at the simulated application point, even at full health. An earlier interruption preserves the charge. Apply the confirmed loadout through the shared stat calculation and its caps. Loadout modifiers preserve the authored defense windows.
 - Verify the chosen latency policy with Fusion's installed hitbox/query API. Lag-compensated queries cover registered hitboxes; ordinary PhysX colliders are not automatically rewound. Do not promise that enabling a checkbox fixes melee fairness.
 - Keep presentation repeat-safe under prediction and resimulation. Do not emit duplicate sounds, hit sparks, inventory writes, or rewards from replayed ticks. Confirmed results and predicted feedback must reconcile.
 
@@ -35,6 +37,7 @@ Read [combat and input rules](references/combat-rules.md) for [GDD v0.2](../../.
 - Match camera updates to KCC's rendered/interpolated pose and the existing Cinemachine Brain settings. Do not force every camera to `LateUpdate` without checking the integration.
 - Rig constraints adjust visuals; they cannot decide hits or displace the network root. Inspect the existing Animator and rig evaluation order before adding constraints.
 - Confirmed parry audio uses `HunterController.ParrySequence` and `HunterCombatVisuals.AcceptParry`; retain the monotonic sequence across attempt resets and ignore initial history/replayed snapshots. The Hunter prefab's `ParryAudio` source uses `SessionAudioVolume` for effects volume. Do not emit its sound directly from simulation callbacks.
+- Perfect dodge uses the same confirmed sequence pattern. Apply hitstop to the local weapon pose for the confirmed swing and release it on an action change. Keep simulation, the action buffer, and KCC movement advancing.
 
 Use official Unity skills for package-specific rigging, UI, physics, or package operations when available. Use the MCP orchestration skill for requested editor changes; inspect live state and preserve unrelated objects. These instructions do not authorize Play Mode or package installs on their own.
 

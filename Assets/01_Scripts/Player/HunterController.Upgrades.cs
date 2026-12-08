@@ -47,6 +47,12 @@ namespace ContractSlayers
         {
             int tick = Runner.Tick.Raw;
             var state = AbilityState;
+            if (input.Buttons.IsSet(HunterButton.ActionsSuppressed))
+            {
+                state.ClearBufferedActivation();
+                AbilityState = state;
+                return false;
+            }
             bool pressed = input.Presses.IsSet(HunterButton.Ability);
             if (ReturnStepOpen)
                 return pressed && TryMoveReturnStep(ref state, state.ReturnAnchor, returning: true);

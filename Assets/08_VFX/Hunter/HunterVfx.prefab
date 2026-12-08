@@ -14615,23 +14615,23 @@ MonoBehaviour:
   - Body: {r: 0.62, g: 0.74, b: 0.87, a: 0.84}
     Edge: {r: 0.77, g: 0.92, b: 1.22, a: 0.91}
     Inner: 0.28
-    Lifetime: 0.211
-    Strength: 0.87
+    Lifetime: 0.12
+    Strength: 0.78
   - Body: {r: 0.54, g: 0.69, b: 0.87, a: 0.91}
     Edge: {r: 0.89, g: 1.08, b: 1.33, a: 1}
     Inner: 0.14
-    Lifetime: 0.228
-    Strength: 0.95
+    Lifetime: 0.13
+    Strength: 0.84
   - Body: {r: 0.73, g: 0.81, b: 0.94, a: 0.98}
     Edge: {r: 1.12, g: 1.14, b: 1.31, a: 1}
     Inner: 0.06
-    Lifetime: 0.254
-    Strength: 1.19
+    Lifetime: 0.155
+    Strength: 0.98
   - Body: {r: 0.81, g: 0.93, b: 1.16, a: 1}
     Edge: {r: 1.43, g: 1.49, b: 1.63, a: 1}
     Inner: 0
-    Lifetime: 0.29
-    Strength: 1.42
+    Lifetime: 0.19
+    Strength: 1.25
   - Body: {r: 0.57, g: 0.65, b: 1.13, a: 0.9}
     Edge: {r: 0.85, g: 0.94, b: 1.48, a: 1}
     Inner: 0.09
@@ -14641,7 +14641,7 @@ MonoBehaviour:
     Body: {r: 0.91, g: 0.55, b: 0.32, a: 0.91}
     Edge: {r: 1.45, g: 1.16, b: 0.7, a: 1}
     Inner: 0.14
-    Lifetime: 0.24
+    Lifetime: 0.185
     Strength: 1.06
   energyMaterial: {fileID: 2100000, guid: b7871885407ef5a448fd4d0a75a1e64a, type: 2}
   cues:
@@ -14890,6 +14890,13 @@ MonoBehaviour:
     Lifetime: 0.31
     Strength: 0.92
     Priority: 2
+  - Mesh: {fileID: 102490463561608229, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
+    Color: {r: 0.32, g: 1.5, b: 1.1, a: 0.94}
+    StartScale: {x: 0.42, y: 0.48, z: 0.42}
+    EndScale: {x: 1.12, y: 0.61, z: 1.12}
+    Lifetime: 0.24
+    Strength: 1.08
+    Priority: 6
   surfaces:
   - Fleck: {r: 1, g: 0.54, b: 0.23, a: 1}
     Dust: {r: 0, g: 0, b: 0, a: 0}

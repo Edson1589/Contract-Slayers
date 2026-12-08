@@ -36,30 +36,29 @@ namespace ContractSlayers
         public static float RecoveryProgress(ActionTiming timing, int elapsed, float delta) => Mathf.Clamp01(
             (float)(elapsed - Ticks(timing.Windup, delta) - Ticks(timing.Active, delta)) / Mathf.Max(1, Ticks(timing.Recovery, delta)));
 
-        public static bool CanChain(HunterAction action, ActionTiming timing, int elapsed, float delta, float from, float to) =>
-            action >= HunterAction.Light1 && action < HunterAction.Light3 && Window(timing, elapsed, delta) == ActionWindow.Recovery &&
-            RecoveryProgress(timing, elapsed, delta) >= from && RecoveryProgress(timing, elapsed, delta) <= to;
-
-        public static HunterAction ComboFollowUp(HunterAction action, HunterAction queued, bool lightPressed, bool heavyPressed)
+        public static HunterAction BufferedAction(HunterAction queued, int expiresTick, HunterAction pressed, int tick)
         {
-            if (action == HunterAction.Light1) return lightPressed && !heavyPressed ? HunterAction.Light2 : queued;
-            if (action != HunterAction.Light2) return queued;
-            if (heavyPressed) return HunterAction.Heavy;
-            return lightPressed ? HunterAction.Light3 : queued;
+            if (tick > expiresTick) queued = HunterAction.Ready;
+            return pressed == HunterAction.Ready || queued == HunterAction.Dodge ? queued : pressed;
         }
 
-        private static int DodgeCancelTick(ActionTiming timing, float delta) => Ticks(timing.Windup, delta) +
-            Ticks(timing.Active, delta) + Mathf.CeilToInt(Ticks(timing.Recovery, delta) * timing.DodgeCancelFrom);
+        public static HunterAction ComboFollowUp(HunterAction previous, HunterAction requested) =>
+            requested != HunterAction.Light1 ? requested : previous switch
+            {
+                HunterAction.Light1 => HunterAction.Light2,
+                HunterAction.Light2 => HunterAction.Light3,
+                _ => HunterAction.Light1
+            };
 
-        public static bool CanDodgeCancel(HunterAction action, ActionTiming timing, int elapsed, float delta) =>
-            IsAttack(action) && timing.AllowDodgeCancel && elapsed >= DodgeCancelTick(timing, delta);
+        public static bool CanStartDodge(HunterAction action) => IsAttack(action) || action is HunterAction.Ready or HunterAction.Block;
 
-        public static bool CanBufferDodge(HunterAction action, ActionTiming timing, int elapsed, float delta, float bufferSeconds)
-        {
-            if (!IsAttack(action) || !timing.AllowDodgeCancel) return false;
-            int remaining = DodgeCancelTick(timing, delta) - elapsed;
-            return remaining > 0 && remaining <= Mathf.FloorToInt(bufferSeconds / delta + 0.00001f);
-        }
+        public static bool IsPerfectDodge(DamageOutcome outcome, bool rewarded, int elapsed, int perfectTicks) =>
+            outcome == DamageOutcome.Evaded && !rewarded && elapsed >= 0 && elapsed < perfectTicks;
+
+        public static bool CanRefundStrike(int strike, int refundedStrike, float damage) => strike != refundedStrike && damage > 0;
+
+        public static int SwordSweepSteps(Vector3 sourceTravel, Vector3 targetTravel) =>
+            Mathf.Clamp(Mathf.CeilToInt((sourceTravel.magnitude + targetTravel.magnitude) / .12f), 1, 16);
 
         public static bool TryStepDestination(PhysicsScene physics, Vector3 origin, Vector3 requested, float radius,
             float height, float clearance, LayerMask layers, Collider[] overlaps, RaycastHit[] hits, Collider self, bool returning, out Vector3 destination)

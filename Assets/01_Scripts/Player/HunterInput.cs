@@ -97,6 +97,7 @@ namespace ContractSlayers
                 input.Buttons.Set(HunterButton.HeavyAttack, gameplay.FindAction("HeavyAttack").IsPressed());
                 input.Presses = presses;
             }
+            else input.Buttons.Set(HunterButton.ActionsSuppressed, true);
             input.Presses.Set(HunterButton.Reset, resetRequested);
             input.TestAttack = testAttack;
             testAttack = TrainingAttack.None;

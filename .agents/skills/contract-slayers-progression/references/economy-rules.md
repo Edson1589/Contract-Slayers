@@ -60,10 +60,10 @@ Sum modifiers sharing a base; recompute from authored base values and the confir
 | --- | --- |
 | Outgoing damage / posture | Sum action bonuses on base; cap damage at +30% per impact and percentage posture at +35% per contribution |
 | Technique additions | Impulso adds flat damage after sword modifiers. Corte supplies its own attack and posture |
-| Maximum health / stamina | 112 / 132 at the current 120 stamina base (+10% with Fondo rank 2) |
+| Maximum health / stamina | 224 / 220 with Fortaleza and Fondo at rank 2, from bases of 200 each |
 | Walk and sprint speed | At most +7% base; do not change attack timing or defense windows |
 | General mitigation | At most 12%; apply to raw damage before shield absorbs 80% of the remainder |
-| Dodge cost | Sum adjustments on the current base of 20, with at most 10% reduction or 5% surcharge |
+| Dodge cost | Sum adjustments on the current base of 18, with at most 10% reduction or 5% surcharge |
 | Block cost | Sum shield, tree, and piece adjustments on the impact base, with at most 35% reduction. Aliento removes stamina spending while active |
 | Technique cooldown | Defined per technique. Ritmo reduces cooldown by 4 s |
 | Flask | At most 44% maximum health and still three charges |

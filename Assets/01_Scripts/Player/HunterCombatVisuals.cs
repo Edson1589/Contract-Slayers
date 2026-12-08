@@ -9,9 +9,13 @@ namespace ContractSlayers
         [SerializeField] private Transform bladeBase, bladeTip, shieldFace, flaskHand, leftFoot, rightFoot;
         [SerializeField] private HunterVfxRig effects;
         [SerializeField] private AudioSource parryAudio;
-        [SerializeField] private AudioClip lightImpact, finisherImpact, heavyImpact;
+        [SerializeField] private AudioClip lightImpact, finisherImpact, heavyImpact, perfectDodgeAudio;
         private Quaternion swordRest, shieldRest;
+        private Quaternion swordBlendFrom, shieldBlendFrom;
         private int lastParrySequence = -1, lastImpactSequence = -1, lastTechniqueSequence = -1;
+        private int lastPerfectDodgeSequence = -1, poseStamp = int.MinValue, lastHitstopStamp = int.MinValue;
+        private HunterAction poseAction;
+        private float poseBlendStarted, hitstopEnds;
         private int lastDefenseTick, lastFlasks, lastLoadout;
         private int lastDodge = int.MinValue, lastRelease = int.MinValue;
         private Vector3 previousPosition;
@@ -41,17 +45,19 @@ namespace ContractSlayers
 
             var action = hunter.Action;
             var window = hunter.VisualWindow;
-            PoseWeapons(action, window);
+            now = Time.unscaledTime;
+            reduced = UiFeedback.ReducedMotion;
             bool parry = AcceptParry(hunter.ParrySequence);
             bool impact = AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence);
+            bool perfect = AcceptSequence(ref lastPerfectDodgeSequence, hunter.PerfectDodgeSequence);
             bool technique = AcceptSequence(ref lastTechniqueSequence, hunter.TechniqueSequence);
+            PoseWeapons(action, impact);
             if (parry && parryAudio != null && parryAudio.clip != null) parryAudio.PlayOneShot(parryAudio.clip);
             if (impact) PlayImpactAudio(hunter.ImpactKind);
+            if (perfect && parryAudio != null && perfectDodgeAudio != null) parryAudio.PlayOneShot(perfectDodgeAudio, .80f);
             if (technique && parryAudio != null && lightImpact != null) parryAudio.PlayOneShot(lightImpact, .32f);
             if (effects == null || !effects.IsConfigured) return;
 
-            now = Time.unscaledTime;
-            reduced = UiFeedback.ReducedMotion;
             var position = transform.position;
             var life = hunter.Cooperation.Life;
             var phase = hunter.Phase;
@@ -80,7 +86,9 @@ namespace ContractSlayers
             {
                 if (impact && (!ended || phase != previousPhase)) PlayImpact(hunter.ImpactKind, hunter.ImpactPoint);
                 if (parry && !ended) PlayParry();
-                if (defense && (!ended || phase != previousPhase)) PlayDefense(hunter.LastOutcome);
+                if (perfect && !ended) PlayPerfectDodge();
+                if (defense && (!ended || phase != previousPhase) && !(perfect && hunter.LastOutcome == DamageOutcome.Evaded))
+                    PlayDefense(hunter.LastOutcome);
                 if (changedLife && (life == HunterLifeState.Standing || previousLife == HunterLifeState.Standing))
                     PlayLifeChange(life);
             }
@@ -118,31 +126,73 @@ namespace ContractSlayers
             lastLoadout = loadout;
         }
 
-        private void PoseWeapons(HunterAction action, ActionWindow window)
+        private void PoseWeapons(HunterAction action, bool impact)
         {
-            float swing = 0;
-            if (CombatRules.IsAttack(action))
+            int stamp = hunter.VisualActionStamp;
+            if (action != poseAction || stamp != poseStamp)
             {
-                float delta = hunter.Runner.DeltaTime;
-                int elapsed = hunter.VisualElapsedTicks;
-                var timing = hunter.Timing;
-                int contact = CombatRules.Ticks(timing.Windup, delta);
-                int active = Mathf.Max(1, CombatRules.Ticks(timing.Active, delta));
-                swing = window switch
-                {
-                    ActionWindow.Windup => -Mathf.Sin(Mathf.PI * elapsed / contact),
-                    ActionWindow.Active => Mathf.Clamp01((float)(elapsed - contact) / active),
-                    _ => 1 - CombatRules.RecoveryProgress(timing, elapsed, delta)
-                };
+                poseAction = action;
+                poseStamp = stamp;
+                hitstopEnds = 0;
+                trackingBlade = false;
+                BeginPoseBlend();
             }
+            if (!reduced && now < hitstopEnds) return;
+            if (hitstopEnds > 0)
+            {
+                hitstopEnds = 0;
+                BeginPoseBlend();
+            }
+
+            float swing = 0;
+            bool attack = CombatRules.IsAttack(action);
+            if (attack) swing = SwingPose(hunter.Timing, hunter.VisualElapsedTickTime, hunter.Runner.DeltaTime, action == HunterAction.Heavy);
             else if (action == HunterAction.TechniqueCut)
                 swing = 1f - Mathf.Clamp01(hunter.VisualElapsedTicks * hunter.Runner.DeltaTime / .25f);
 
             // These visual pivots do not own the KCC root or the hit volumes.
             bool overhead = action is HunterAction.Light3 or HunterAction.Heavy;
-            swordPivot.localRotation = swordRest * (overhead ? Quaternion.Euler(swing * 85, 0, 0) :
+            var swordPose = swordRest * (overhead ? Quaternion.Euler(swing * (action == HunterAction.Heavy ? 105 : 85), 0, 0) :
                 Quaternion.Euler(0, swing * (action == HunterAction.Light2 ? -85 : 85), -25));
-            shieldPivot.localRotation = shieldRest * Quaternion.Euler(action == HunterAction.Block ? -25 : 0, 0, 0);
+            var shieldPose = shieldRest * Quaternion.Euler(action == HunterAction.Block ? -25 : swing * -9, 0, 0);
+            if (action == HunterAction.Dodge && hunter.VisualWindow == ActionWindow.Active)
+            {
+                swordPose = swordRest * Quaternion.Euler(18, -22, -35);
+                shieldPose = shieldRest * Quaternion.Euler(-15, 0, 8);
+            }
+            float blend = Mathf.SmoothStep(0, 1, (now - poseBlendStarted) / Mathf.Max(.001f, hunter.Combat.AttackBlendSeconds));
+            swordPivot.localRotation = Quaternion.Slerp(swordBlendFrom, swordPose, blend);
+            shieldPivot.localRotation = Quaternion.Slerp(shieldBlendFrom, shieldPose, blend);
+
+            // Keep the pause on the confirmed swing's pose so a dash or a combo can replace it immediately.
+            if (impact && attack && !reduced && hunter.HasInputAuthority && hunter.ImpactActionTick == stamp && lastHitstopStamp != stamp)
+            {
+                lastHitstopStamp = stamp;
+                hitstopEnds = now + (action == HunterAction.Heavy ? hunter.Combat.HeavyHitstop : hunter.Combat.LightHitstop);
+            }
+        }
+
+        private void BeginPoseBlend()
+        {
+            poseBlendStarted = now;
+            swordBlendFrom = swordPivot.localRotation;
+            shieldBlendFrom = shieldPivot.localRotation;
+        }
+
+        private static float SwingPose(ActionTiming timing, float elapsed, float delta, bool heavy)
+        {
+            int contact = CombatRules.Ticks(timing.Windup, delta);
+            int active = Mathf.Max(1, CombatRules.Ticks(timing.Active, delta));
+            if (elapsed < contact)
+            {
+                float progress = elapsed / contact;
+                float loaded = heavy ? -.66f : -.43f;
+                return progress < .64f ? Mathf.SmoothStep(0, loaded, progress / .64f) :
+                    Mathf.SmoothStep(loaded, .24f, (progress - .64f) / .36f);
+            }
+            if (elapsed < contact + active)
+                return Mathf.SmoothStep(.24f, 1, (elapsed - contact) / active);
+            return Mathf.SmoothStep(1, 0, (elapsed - contact - active) / Mathf.Max(1, CombatRules.Ticks(timing.Recovery, delta)));
         }
 
         private void DrawAttacks(HunterAction action, ActionWindow window)
@@ -153,8 +203,9 @@ namespace ContractSlayers
             if (action is HunterAction.Staggered or HunterAction.Dodge or HunterAction.Heal or HunterAction.Block)
                 effects.ClearBlade();
             var timing = hunter.Timing;
-            float elapsed = hunter.VisualElapsedTicks * hunter.Runner.DeltaTime;
-            float windup = attack ? Mathf.Clamp01(elapsed / Mathf.Max(.02f, timing.Windup)) : 0;
+            float elapsed = hunter.VisualElapsedTickTime * hunter.Runner.DeltaTime;
+            float windup = attack ? Mathf.Clamp01(hunter.VisualElapsedTickTime /
+                Mathf.Max(1, CombatRules.Ticks(timing.Windup, hunter.Runner.DeltaTime))) : 0;
             if (heavy && window == ActionWindow.Windup)
             {
                 var charge = Vector3.Lerp(bladeBase.position, bladeTip.position, .12f);
@@ -165,7 +216,7 @@ namespace ContractSlayers
             else effects.Hide(HunterVfxLoop.Charge);
 
             bool active = attack && window == ActionWindow.Active;
-            if (active || attack && window == ActionWindow.Windup && windup >= .76f ||
+            if (active || attack && window == ActionWindow.Windup && windup >= .70f ||
                 action == HunterAction.TechniqueCut && elapsed < .16f)
                 effects.SampleBlade(action, stamp, bladeBase.position, bladeTip.position, now, hunter.AshSword,
                     hunter.JuramentoSwing || (hunter.EquippedAbility == ActiveAbility.Impulso && hunter.AbilityActiveSeconds > 0), reduced);
@@ -196,15 +247,15 @@ namespace ContractSlayers
         {
             var clip = impact == HunterImpact.Light ? lightImpact : impact == HunterImpact.Finisher ? finisherImpact : heavyImpact;
             if (parryAudio != null && clip != null)
-                parryAudio.PlayOneShot(clip, impact == HunterImpact.Light ? .65f : .85f);
+                parryAudio.PlayOneShot(clip, impact == HunterImpact.Light ? .60f : impact == HunterImpact.Finisher ? .75f : .90f);
         }
 
         private void PlayImpact(HunterImpact impact, Vector3 point)
         {
             bool weak = hunter.ImpactWasWeakPoint;
             bool broken = impact == HunterImpact.PostureBreak;
-            float force = impact switch { HunterImpact.PostureBreak => 1.55f, HunterImpact.Heavy => 1.12f,
-                HunterImpact.Finisher => .88f, _ => .68f };
+            float force = impact switch { HunterImpact.PostureBreak => 1.55f, HunterImpact.Heavy => 1.26f,
+                HunterImpact.Finisher => .91f, _ => .63f };
             var outward = (hunter.AimPoint - point).normalized;
             var surface = effects.Look(hunter.ImpactSurface);
             var rotation = Facing(outward);
@@ -230,6 +281,16 @@ namespace ContractSlayers
             Spray(HunterVfxParticle.Mote, point, forward * 1.35f, Gold, 8, 2.5f, .075f, .27f);
             if (hunter.AshSword)
                 effects.Burst(HunterVfxCue.AshSword, bladeTip.position, rotation, now, .8f, MotionGain());
+        }
+
+        private void PlayPerfectDodge()
+        {
+            var direction = hunter.VisualDodgeDirection;
+            if (direction.sqrMagnitude < .001f) direction = transform.forward;
+            var point = transform.position - direction * .34f + Vector3.up * .08f;
+            effects.Burst(HunterVfxCue.PerfectDodge, point, GroundFacing(direction, Vector3.up), now, 1, MotionGain());
+            Spray(HunterVfxParticle.Mote, point + Vector3.up * .26f, -direction * 1.4f + Vector3.up,
+                new Color(.34f, .95f, .83f), 8, 1.4f, .07f, .23f);
         }
 
         private void PlayDefense(DamageOutcome outcome)
@@ -303,6 +364,9 @@ namespace ContractSlayers
             if (effects != null) effects.Clear();
             observed = false;
             lastParrySequence = lastImpactSequence = lastTechniqueSequence = -1;
+            lastPerfectDodgeSequence = -1;
+            poseStamp = lastHitstopStamp = int.MinValue;
+            hitstopEnds = 0;
             lastDefenseTick = 0;
             lastRelease = lastDodge = sceneryStamp = int.MinValue;
         }

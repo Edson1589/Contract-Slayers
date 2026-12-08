@@ -17,6 +17,8 @@ namespace ContractSlayers
             return tick < bufferedUntilTick && TryActivate(ability, action, tick, deltaTime, tree);
         }
         public bool IsActive(int tick) => tick < ExpiresTick;
+        public void ClearBufferedActivation() => bufferedUntilTick = 0;
+
         public bool TryActivate(ActiveAbility ability, HunterAction action, int tick, float deltaTime,
             TreeAllocation tree = default)
         {
