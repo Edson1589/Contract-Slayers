@@ -14,6 +14,7 @@ namespace ContractSlayers
         private readonly List<UiPreviewImage> images = new();
         private readonly Dictionary<UiPreviewImage, Shot> shots = new();
         private Camera camera;
+        private Light key, rim, fill;
         private int cursor;
         private float nextFrame;
 
@@ -36,10 +37,12 @@ namespace ContractSlayers
 
         internal void Draw(float time, bool immediate = false)
         {
-            foreach (var image in images)
+            for (int index = images.Count - 1; index >= 0; index--)
             {
+                var image = images[index];
                 if (image != null && image.isActiveAndEnabled && image.Source != null) continue;
                 Forget(image);
+                images.RemoveAt(index);
             }
             if (images.Count == 0 || !immediate && time < nextFrame) return;
             int layer = LayerMask.NameToLayer(UiPreviewImage.PreviewLayer);
@@ -88,11 +91,12 @@ namespace ContractSlayers
             var data = camera.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = false;
             data.renderShadows = false;
-            AddLight(root.transform, camera.cullingMask, new Vector3(37, -32, 0), new Color(1, .81f, .61f), 1.75f);
-            AddLight(root.transform, camera.cullingMask, new Vector3(15, 138, 0), new Color(.50f, .72f, 1), 1.21f);
+            key = AddLight(root.transform, camera.cullingMask, new Vector3(37, -32, 0), new Color(1, .81f, .61f), 1.75f);
+            rim = AddLight(root.transform, camera.cullingMask, new Vector3(15, 138, 0), new Color(.50f, .72f, 1), 1.21f);
+            fill = AddLight(root.transform, camera.cullingMask, new Vector3(17, 32, 0), new Color(.70f, .80f, 1), .53f);
         }
 
-        private static void AddLight(Transform parent, int mask, Vector3 angles, Color tint, float intensity)
+        private static Light AddLight(Transform parent, int mask, Vector3 angles, Color tint, float intensity)
         {
             var light = new GameObject("Preview light", typeof(Light)).GetComponent<Light>();
             light.transform.SetParent(parent, false);
@@ -103,6 +107,7 @@ namespace ContractSlayers
             light.intensity = intensity;
             light.shadows = LightShadows.None;
             light.enabled = false;
+            return light;
         }
 
         private Shot CreateShot(UiPreviewImage image, int layer, float time)
@@ -122,8 +127,9 @@ namespace ContractSlayers
             shot.Visual.transform.position += Origin - shot.Bounds.center;
             var area = image.rectTransform.rect;
             float aspect = Mathf.Max(.2f, area.width / Mathf.Max(1, area.height));
-            int height = Mathf.Clamp(Mathf.RoundToInt(area.height * .88f), 160, 512);
-            shot.Target = new RenderTexture(Mathf.Clamp(Mathf.RoundToInt(height * aspect), 128, 768), height, 24, RenderTextureFormat.ARGB32)
+            bool themed = image.LightAccent.HasValue;
+            int height = Mathf.Clamp(Mathf.RoundToInt(area.height * .96f), 160, themed ? 704 : 512);
+            shot.Target = new RenderTexture(Mathf.Clamp(Mathf.RoundToInt(height * aspect), 128, themed ? 960 : 768), height, 24, RenderTextureFormat.ARGB32)
             { name = image.name + " preview", filterMode = FilterMode.Bilinear };
             shot.Target.Create();
             shot.Pivot.SetActive(false);
@@ -133,8 +139,11 @@ namespace ContractSlayers
         private void DrawShot(UiPreviewImage image, Shot shot, float time, bool still)
         {
             shot.Pivot.SetActive(true);
-            var lights = camera.GetComponentsInChildren<Light>();
-            foreach (var light in lights) light.enabled = true;
+            bool themed = image.LightAccent.HasValue;
+            key.color = themed ? new Color(1, .91f, .80f) : new Color(1, .81f, .61f);
+            rim.color = image.LightAccent ?? new Color(.50f, .72f, 1);
+            key.enabled = rim.enabled = true;
+            fill.enabled = themed;
             try
             {
                 float elapsed = Mathf.Clamp(time - shot.LastFrame, 0, .1f);
@@ -150,10 +159,12 @@ namespace ContractSlayers
                 float horizontal = Mathf.Sqrt(shot.Bounds.extents.x * shot.Bounds.extents.x + shot.Bounds.extents.z * shot.Bounds.extents.z);
                 float radius = Mathf.Max(.035f, shot.Bounds.extents.magnitude);
                 camera.aspect = (float)shot.Target.width / shot.Target.height;
-                camera.orthographicSize = Mathf.Max(shot.Bounds.extents.y, horizontal * .91f / camera.aspect) * 1.16f;
+                camera.orthographicSize = themed
+                    ? Mathf.Max(shot.Bounds.extents.y + horizontal * .09f, horizontal / camera.aspect) * 1.06f
+                    : Mathf.Max(shot.Bounds.extents.y, horizontal * .91f / camera.aspect) * 1.16f;
                 camera.nearClipPlane = .005f;
                 camera.farClipPlane = radius * 10 + .1f;
-                camera.transform.position = Origin + new Vector3(.08f, .17f, 1).normalized * radius * 4f;
+                camera.transform.position = Origin + new Vector3(themed ? 0 : .08f, themed ? .09f : .17f, 1).normalized * radius * 4f;
                 camera.transform.LookAt(Origin);
                 if (GraphicsSettings.currentRenderPipeline != null)
                     RenderPipeline.SubmitRenderRequest(camera, new UniversalRenderPipeline.SingleCameraRequest { destination = shot.Target });
@@ -170,7 +181,7 @@ namespace ContractSlayers
             }
             finally
             {
-                foreach (var light in lights) light.enabled = false;
+                key.enabled = rim.enabled = fill.enabled = false;
                 shot.Pivot.SetActive(false);
             }
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Runtime.InteropServices;
 using ContractSlayers;
 using Fusion;
 using TMPro;
@@ -20,7 +21,7 @@ namespace ContractSlayers.Editor
             CheckReadinessAndAccess();
             CheckCooperation();
             CheckTargetingAndTiming();
-            Check(PrivateRoomRules.Protocol == "CS04C:30" && PrivateRoomRules.SessionPrefix == "CS04C30-",
+            Check(PrivateRoomRules.Protocol == "CS04C:31" && PrivateRoomRules.SessionPrefix == "CS04C31-",
                 "Peers must share the current v0.2 room protocol and session namespace.");
             Check(!NetworkProjectConfig.Global.NetworkConditions.Enabled, "Checks must not enable simulated latency.");
             Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0 &&
@@ -39,7 +40,13 @@ namespace ContractSlayers.Editor
             Check(!PrivateRoomRules.CanConfirm(member, 4, 7, 8),
                 "A delayed ready request must fail after another member's loadout, join, leave or contract invalidates the group revision.");
             Check(!PrivateRoomRules.CanDepart(new[] { member, PrivateRoomRules.ClearReady(member) }, true),
-                "Invalidation must block departure until everybody confirms again.");
+                "A cancellation or new roster member must block departure until everybody is ready.");
+            Check(PrivateRoomRules.CanReplaceProposal(false, PlayerProfile.InitialContractId, PlayerProfile.InitialContractId, 7, 7) &&
+                PrivateRoomRules.CanReplaceProposal(true, PlayerProfile.InitialContractId, "heath-fang-normal", 7, 7),
+                "A current request can propose the default contract or replace it with a different contract.");
+            Check(!PrivateRoomRules.CanReplaceProposal(true, PlayerProfile.InitialContractId, PlayerProfile.InitialContractId, 7, 7) &&
+                !PrivateRoomRules.CanReplaceProposal(true, PlayerProfile.InitialContractId, "heath-fang-normal", 7, 8),
+                "A duplicate or concurrent request cannot override a proposal already accepted by the host.");
             member.CanSave = false;
             Check(!PrivateRoomRules.CanConfirm(member, 4, 7, 7), "An unavailable personal profile cannot confirm.");
             member.CanSave = true; member.ProfileReceived = false;
@@ -52,6 +59,15 @@ namespace ContractSlayers.Editor
             member.Introduction = true; member.Seals = 1; member.NormalVictories = 1;
             Check(PrivateRoomRules.Eligible(member, 2, 0) && !PrivateRoomRules.Eligible(member, 5, 0),
                 "Personal seals open intermediate contracts without bypassing Sovereign access.");
+            string missing = CampaignRules.MissingRequirements(5, 0, 1, 0, 1, false);
+            Check(missing.Contains("Introducción") && !missing.Contains(CampaignRules.SealNames[0]) &&
+                CampaignRules.SealNames.Skip(1).Take(3).All(missing.Contains),
+                "The individual blocker must list the introduction and each missing seal without listing earned seals.");
+            Check(PrivateRoomRules.NormalizeHunterName("  Ágata <VII>\n ") == "Ágata VII" &&
+                PrivateRoomRules.NormalizeHunterName(new string('A', 30)).Length == PrivateRoomRules.HunterNameLimit,
+                "Room aliases must keep Spanish characters and exclude markup, line breaks and overflow.");
+            Check(Marshal.SizeOf<RoomMember>() + 32 <= RpcAttribute.MaxPayloadSize,
+                "The room profile still needs to fit Fusion's RPC payload budget.");
         }
 
         [MenuItem("Contract Slayers/Configure Phase 7 Cooperation HUD")]
@@ -130,7 +146,7 @@ namespace ContractSlayers.Editor
             CheckHunterReferences(hunterPrefab);
             var definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             Check(definition.RecentDamageMemory > 0 && definition.RecentDamageWeight > 0, "Targeting must consider both distance and recent damage.");
-            Check(PrivateRoomRules.Protocol == "CS04C:30", "Earlier executables must not join the current v0.2 protocol.");
+            Check(PrivateRoomRules.Protocol == "CS04C:31", "Earlier executables must not join the current v0.2 protocol.");
             var conditions = NetworkProjectConfig.Global.NetworkConditions;
             Check(!conditions.Enabled, "Do not leave simulated network degradation enabled after authoring.");
             foreach (double delay in new[] { 0.080, 0.115, 0.150 })

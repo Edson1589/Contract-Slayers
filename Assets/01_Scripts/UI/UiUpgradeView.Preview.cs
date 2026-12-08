@@ -13,7 +13,8 @@ namespace ContractSlayers
         private GameObject EquipmentModel(int index) => equipmentModels != null && index >= 0 && index < equipmentModels.Length ? equipmentModels[index] : null;
 
         private void PreviewModel(Transform parent, string name, float x, float y, float width, float height, GameObject model,
-            Sprite fallback, RoomMember gear = default, Color? tint = null, bool rotation = true, bool interactive = true, Quaternion? orientation = null)
+            Sprite fallback, RoomMember gear = default, Color? tint = null, bool rotation = true, bool interactive = true,
+            Quaternion? orientation = null, Color? lightAccent = null)
         {
             var artwork = Artwork(parent, name + "Portrait", x, y, width, height, fallback, fallback != null ? Color.white : Color.clear, true);
             artwork.gameObject.SetActive(fallback != null);
@@ -31,11 +32,12 @@ namespace ContractSlayers
             image.Rotate = rotation;
             image.Orientation = orientation ?? Quaternion.identity;
             var color = tint ?? Color.white;
-            if (image.Source != model || image.Tint != color || !image.Gear.Equals(gear))
+            if (image.Source != model || image.Tint != color || !image.Gear.Equals(gear) || image.LightAccent != lightAccent)
             {
                 image.Source = model;
                 image.Gear = gear;
                 image.Tint = color;
+                image.LightAccent = lightAccent;
                 image.Changed = true;
             }
             if (model == null) return;

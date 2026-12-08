@@ -35,7 +35,7 @@ namespace ContractSlayers
             {
                 ExpeditionScreen.Main => new Vector2(1920, 1080),
                 ExpeditionScreen.Pause => new Vector2(590, 920),
-                ExpeditionScreen.Join => new Vector2(794, 572),
+                ExpeditionScreen.Join => new Vector2(794, 650),
                 ExpeditionScreen.Options => new Vector2(1344, 864),
                 ExpeditionScreen.Help => new Vector2(1192, 800),
                 ExpeditionScreen.Training => new Vector2(1440, 884),
@@ -46,6 +46,9 @@ namespace ContractSlayers
             menu.pivot = pause ? new Vector2(1, .5f) : new Vector2(.5f, .5f);
             menu.anchoredPosition = pause ? new Vector2(-54, 0) : Vector2.zero;
             menu.sizeDelta = sheetSize;
+            if (menu.TryGetComponent<UiPanelMotion>(out var motion))
+                motion.FitWithinParent(visible is ExpeditionScreen.Contracts or ExpeditionScreen.ContractDetails or
+                    ExpeditionScreen.Join or ExpeditionScreen.Room ? sheetSize : Vector2.zero);
             Fill(screenContent);
 
             var background = menu.Find("InnerSurface").GetComponent<Image>();

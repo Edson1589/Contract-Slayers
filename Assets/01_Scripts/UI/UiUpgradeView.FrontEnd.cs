@@ -52,33 +52,40 @@ namespace ContractSlayers
         private void DrawJoin(TrialSession session)
         {
             var page = Page(ExpeditionScreen.Join);
-            Artwork(page, "GuildCrest", 46, 144, 154, 163, guildCrest, Color.white, true);
-            Inscription(page, "Instructions", description.text, 229, 145, 515, 99, 29);
-            var input = menu.Find("RoomCode").GetComponent<TMP_InputField>();
-            Position((RectTransform)input.transform, 226, 264, 518, 85);
-            StyleText(input.textComponent, true, 40, 31, Gold);
-            input.textComponent.enableAutoSizing = false;
-            input.textComponent.characterSpacing = 14;
+            bool creating = hud.CreatingRoom;
+            Artwork(page, "GuildCrest", 46, 153, 154, 163, guildCrest, Color.white, true);
+            Inscription(page, "Instructions", description.text, 228, 136, 513, 98, 28);
+            Inscription(page, "NameLabel", "Nombre visible en la sala", 228, 244, 513, 36, 24, Gold);
+            StyleRoomField(menu.Find("HunterName").GetComponent<TMP_InputField>(), 286, 64, "Nombre de cazador (opcional)", false);
+            var code = menu.Find("RoomCode").GetComponent<TMP_InputField>();
+            bool valid = PrivateRoomRules.ValidCode(code.text);
+            Inscription(page, "CodeLabel", "Código del anfitrión", 228, 376, 513, 35, 24, Gold).gameObject.SetActive(!creating);
+            if (!creating) StyleRoomField(code, 417, 65, "Código de sala", true);
+            Inscription(page, "CodeState", valid ? "Código listo" : $"{code.text.Length} / 6 caracteres", 228, 490, 513, 32, 22,
+                valid ? UiPalette.Verdigris : UiPalette.Muted).gameObject.SetActive(!creating);
+            Inscription(page, "Status", session.Status == "Sin sesión" ? "" : session.Status, 49, 533, 345, 84, 23, UiPalette.Warning);
+            MoveAction(0, 431, creating ? 397 : 541, 310, primary: true);
+        }
+
+        private void StyleRoomField(TMP_InputField input, float y, float height, string hint, bool code)
+        {
+            Position((RectTransform)input.transform, 228, y, 513, height);
+            StyleText(input.textComponent, code, code ? 39 : 29, 24, Paper);
+            input.textComponent.characterSpacing = code ? 12 : 0;
             input.textComponent.alignment = TextAlignmentOptions.Center;
             if (input.placeholder is TMP_Text placeholder)
             {
                 StyleText(placeholder, false, 25, 20, UiPalette.Muted);
-                placeholder.text = "Código de sala";
+                placeholder.text = hint;
                 placeholder.alignment = TextAlignmentOptions.Center;
             }
-            int length = input.text.Length;
-            bool valid = PrivateRoomRules.ValidCode(input.text);
             if (input.targetGraphic is Image field)
             {
                 field.sprite = blackLeather;
                 field.type = Image.Type.Simple;
                 field.color = new Color(.42f, .40f, .42f);
             }
-            SetTrim(input.transform, "ThemeFrame", 518, 85, valid ? UiPalette.Verdigris : Gold);
-            Inscription(page, "CodeState", valid ? "Código listo" : $"{length} / 6 caracteres", 226, 363, 518, 34, 23,
-                valid ? UiPalette.Verdigris : UiPalette.Muted);
-            Inscription(page, "Status", session.Status == "Sin sesión" ? "" : session.Status, 49, 435, 339, 94, 25, UiPalette.Warning);
-            MoveAction(0, 434, 440, 310, primary: true);
+            SetTrim(input.transform, "ThemeFrame", 513, height, code && PrivateRoomRules.ValidCode(input.text) ? UiPalette.Verdigris : Gold);
         }
 
         private void DrawRoom(TrialSession session)
@@ -87,12 +94,14 @@ namespace ContractSlayers
             var status = Plaque(page, "Proposal", 48, 129, 1712, 108);
             string contract = session.ContractProposed ? session.Contract.DisplayName : "Pendiente de propuesta";
             Inscription(status, "Contract", contract, 26, 18, 827, 58, 36, Gold, true);
-            Inscription(status, "Readiness", session.PartyReady ? "Todos listos" : "El anfitrión propone y cada cazador confirma", 26, 69, 842, 28, 22, UiPalette.Muted);
+            Inscription(status, "Readiness", session.ContractProposed ?
+                $"{session.Room.ReadyCount}/{session.Room.Members.Count} cazadores listos · {session.Room.ProposerName}" :
+                "Cualquier cazador puede proponer un contrato", 26, 69, 1090, 28, 22, UiPalette.Muted);
             Inscription(status, "Code", "CÓDIGO  " + session.RoomCode, 1172, 23, 506, 59, 38, Paper, true, TextAlignmentOptions.Center);
             if (session.PartyReady && !wasPartyReady) Flash(ref roomReady, status, UiSurfaceEffect.Style.Frost, UiPalette.Verdigris);
             wasPartyReady = session.PartyReady;
             var room = session.Room;
-            var roster = room != null && room.Object != null && room.Object.IsValid ? room.Members.ToArray() : null;
+            var roster = session.HasRoom ? room.Members.OrderBy(p => p.Key != room.HostPlayer).ThenBy(p => p.Key.PlayerId).ToArray() : null;
             int count = roster?.Length ?? 0;
             for (int slot = 0; slot < PrivateRoomRules.Capacity; slot++)
             {
@@ -113,9 +122,8 @@ namespace ContractSlayers
                 if (card.Find("EmptyCrest") is Transform empty) empty.GetComponent<Image>().enabled = false;
                 var (player, member) = (roster[slot].Key, roster[slot].Value);
                 bool local = player == room.Runner.LocalPlayer;
-                bool host = room.Runner.IsServer ? local :
-                    room.Runner.SessionInfo.IsValid && player.AsIndex == room.Runner.SessionInfo.MaxPlayers - 1;
-                Inscription(card, "Name", $"Cazador {player.PlayerId}" + (local ? " · Tú" : ""), 18, 19, 377, 44, 30, Paper, true, TextAlignmentOptions.Center);
+                bool host = player == room.HostPlayer;
+                Inscription(card, "Name", room.MemberName(player) + (local ? " · Tú" : ""), 18, 19, 377, 44, 30, Paper, true, TextAlignmentOptions.Center);
                 Inscription(card, "Role", host ? "ANFITRIÓN" : "CAZADOR DE LA SALA", 23, 61, 367, 27, 20, host ? Gold : UiPalette.Muted,
                     alignment: TextAlignmentOptions.Center);
                 PreviewModel(card, "Model", 22, 97, 369, 353, member.ProfileReceived ? PortraitModel(0) : null,
@@ -123,13 +131,16 @@ namespace ContractSlayers
                 Inscription(card, "Gear", member.ProfileReceived ?
                     $"{CampaignRules.AbilityName(member.Ability)}  ·  Espada R{member.SwordRank}  ·  Escudo R{member.ShieldRank}" : "",
                     20, 452, 373, 38, 25, Gold, alignment: TextAlignmentOptions.Center);
-                bool ready = member.ProfileReceived && member.Ready && member.SceneGeneration == room.SceneGeneration;
-                string state = !member.ProfileReceived ? "Sincronizando perfil…" : !member.CanSave ? "Perfil no disponible" : ready ? "Listo" :
-                    !PrivateRoomRules.Eligible(member, session.Contract.BossNumber, session.Contract.DifficultyIndex) ? "Requisitos pendientes" : "Sin confirmar";
+                string blocker = PrivateRoomRules.AccessBlocker(member, session.Contract, room.SceneGeneration);
+                bool ready = session.ContractProposed && blocker == null && member.Ready;
+                string state = !session.ContractProposed ? "Sin propuesta" : blocker ?? (ready ? "Listo" : "Pendiente");
                 Inscription(card, "State", state, 24, 493, 365, 42, 27, ready ? UiPalette.Verdigris : UiPalette.Warning,
                     alignment: TextAlignmentOptions.Center);
             }
-            for (int i = 0; i < 5; i++) MoveAction(i, 48 + i * 345, 873, 332, primary: i == 2);
+            MoveAction(0, 48, 873, 391);
+            MoveAction(1, 485, 873, 391, primary: true);
+            MoveAction(3, 932, 873, 391);
+            MoveAction(4, 1369, 873, 391);
             Inscription(page, "Status", session.Status, 48, 945, 1712, 43, 24, UiPalette.Muted);
         }
 

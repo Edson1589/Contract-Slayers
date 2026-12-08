@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using Fusion;
 
 namespace ContractSlayers
@@ -42,10 +43,23 @@ namespace ContractSlayers
     public static class PrivateRoomRules
     {
         public const int Capacity = 4;
+        public const int HunterNameLimit = 24;
+        public const float DepartureSeconds = 3f;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         // Fusion requires matching scene build indices and networked state layouts.
-        public const string Protocol = "CS04C:30";
-        public const string SessionPrefix = "CS04C30-";
+        public const string Protocol = "CS04C:31";
+        public const string SessionPrefix = "CS04C31-";
+        public static string NormalizeHunterName(string name)
+        {
+            var valid = new StringBuilder(HunterNameLimit);
+            foreach (char character in (name ?? "").Trim())
+            {
+                if (char.IsLetterOrDigit(character) || character is ' ' or '-' or '\'' or '’')
+                    valid.Append(character);
+                if (valid.Length == HunterNameLimit) break;
+            }
+            return valid.ToString().TrimEnd();
+        }
         public static string NormalizeCode(string code) => (code ?? "").Trim().ToUpperInvariant();
         public static bool ValidCode(string code)
         {
@@ -74,6 +88,14 @@ namespace ContractSlayers
             CampaignRules.AbilityUnlocked(member.Ability, member.NormalVictories);
         public static bool Eligible(RoomMember member, int boss, int difficulty) => ValidLoadout(member) &&
             CampaignRules.Eligible(boss, difficulty, member.NormalVictories, member.DifficultVictories, member.Seals, member.Introduction);
+        public static string AccessBlocker(RoomMember member, ContractDefinition contract, int sceneGeneration)
+        {
+            if (!member.ProfileReceived || member.SceneGeneration != sceneGeneration) return "Sincronizando cazador…";
+            if (!member.CanSave) return "Perfil no disponible para guardar";
+            return Eligible(member, contract.BossNumber, contract.DifficultyIndex) ? null :
+                CampaignRules.MissingRequirements(contract.BossNumber, contract.DifficultyIndex,
+                    member.NormalVictories, member.DifficultVictories, member.Seals, member.Introduction);
+        }
         public static RoomMember Loadout(PlayerProfile profile) => new RoomMember
         {
             ProfileId = profile.ProfileId, Introduction = profile.TutorialCompleted || profile.TutorialSkipped,
@@ -91,13 +113,17 @@ namespace ContractSlayers
             foreach (var member in members)
             {
                 count++;
-                if (!member.ProfileReceived || !member.CanSave || !member.Ready || !Eligible(member, boss, difficulty)) return false;
+                if (!ReadyFor(member, boss, difficulty)) return false;
             }
             return proposed && count > 0 && count <= Capacity;
         }
+        public static bool ReadyFor(RoomMember member, int boss, int difficulty) =>
+            member.ProfileReceived && member.CanSave && member.Ready && Eligible(member, boss, difficulty);
         public static RoomMember ClearReady(RoomMember member) { member.Ready = false; return member; }
         public static bool CanConfirm(RoomMember member, int profileRevision, int requestedRevision, int roomRevision) =>
             member.ProfileReceived && member.CanSave && member.ProfileRevision == profileRevision && requestedRevision == roomRevision;
+        public static bool CanReplaceProposal(bool proposed, string activeId, string requestedId, int requestedRevision, int roomRevision) =>
+            requestedRevision == roomRevision && (!proposed || activeId != requestedId);
         public static bool CanPay(RoomMember member, bool victory) => victory && member.Participant && member.RewardEligible;
         public static bool FreshInput(int sequence, int previous) => unchecked(sequence - previous) > 0;
     }

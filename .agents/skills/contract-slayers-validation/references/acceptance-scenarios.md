@@ -10,7 +10,11 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 | Defeat Guardian, then choose different intermediate orders | II/III/IV open in parallel; V requires all four prior seals; five seals give Gremio Supremo |
 | Join an advanced host with an ineligible profile | Departure is blocked with the personal missing requirement; host progress does not grant access |
 | Repeat an unlocked boss | Same unique encounter remains available; resources repeat, unique seals/PM do not |
-| Change contract, membership, or any player's configuration | All ready confirmations clear; departure revalidates access |
+| From a solo refuge, open an eligible contract and start | One action loads its arena. Locked contracts display the missing personal requirements |
+| A guest proposes while another hunter uses a refuge service | Everyone sees the current proposal. The notice names the proposer and boss and opens the dossier on request. Only an eligible proposer starts ready |
+| Two hunters propose from the same room revision | One proposal wins. An outdated request cannot overwrite it. Changing the active contract resets the other hunters' readiness |
+| Join, leave, change a configuration, or cancel readiness during the countdown | Countdown cancels. New hunters remain pending. Departure revalidates personal access when everyone is ready again |
+| Host starts a fully ready group | All peers see the same three-second countdown and load the arena once. Guests can cancel their readiness |
 | Start/retry at group threshold or confirmation | New attempt ID/clock, fixed roster/configuration/scaling, resources/cooldowns reset once |
 | Inspect all active menus/routes | Five contracts; no active difficulty/mandatory-condition selector, XP, or levels |
 

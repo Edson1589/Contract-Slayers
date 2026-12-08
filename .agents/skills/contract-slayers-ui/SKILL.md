@@ -17,8 +17,8 @@ Source: [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Novembe
 
 ## Required screen behavior
 
-- **Board:** one illustrated poster per boss, personal seal/completion/lock state, material and payment; side dossier with arena, access requirements, and proposal action. No active difficulty/condition selection or XP/level badges.
-- **Room preparation:** participants, readiness, equipped technique, and individual access blockers. Configuration, membership, or contract changes clear the group's confirmations.
+- **Board:** one illustrated poster per boss with personal completion and lock state. The dossier shows the themed interactive idle preview, arena, access requirements and individual reward icons. Solo starts directly from this page.
+- **Room preparation:** show the proposer, participant names, host, readiness count and personal blockers. Provide only the applicable propose, ready, cancel and departure actions. Notify other hunters without taking focus. Present the host's synchronized countdown with a cancellation action above the current page.
 - **Tree and equipment:** four branches, 17 nodes (including exclusive Ritmo and Potencia), credited/available PM and active cap, current/next rank effect, cost, prerequisites, confirmed free full-tree reset, seven slots, variant comparison, and recipe access.
 - **Smithy:** resources, known/unlocked recipes, slot ranks and limits, cost, tradeoff, and purchase result. Show actionable rejection/pending states; duplicate confirmation cannot cause another purchase.
 - **Techniques:** show the applied effect and cooldown in the journal. The solo refuge trial uses a temporary selection, the shared dummy, and the emitter. Preserve the saved loadout.

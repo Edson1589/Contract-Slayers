@@ -23,7 +23,7 @@ Use ScriptableObjects for authored definitions such as boss, contract, recipe, a
 ## Contract lifecycle
 
 - Show one contract per boss: arena, payment, completion state, and each hunter's missing access requirement.
-- The host proposes; every participant qualifies and confirms. A contract, membership, or configuration change clears readiness for all. Revalidate before departure and freeze roster/configuration at combat start.
+- Every hunter qualifies through their own profile. Any synchronized room member can propose, and the host starts the [group ready check countdown](../contract-slayers-fusion/references/session-rules.md). Revalidate before departure and freeze roster/configuration at combat start.
 - Guardian access follows introduction completion or skipping. Its seal opens II/III/IV in parallel. All four earlier seals open V; five seals grant Gremio Supremo. Repetition remains available.
 - Achievements, mastery, purchases, and PM spending never gate campaign access. The active catalog has five contracts and no difficulty/condition selector, XP, or levels.
 - Freeze scaling at attempt start. Distinguish a valid victory, victory without participation, group defeat, abandonment, and technical cancellation. A spectator can earn base payment after contributing; feats have stricter requirements.

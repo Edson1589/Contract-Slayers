@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
@@ -30,6 +31,9 @@ namespace ContractSlayers
         [SerializeField] private TMP_Text practiceHint;
         [SerializeField] private GameObject[] gameplayHud;
         [SerializeField] private TMP_InputField roomCodeInput;
+        private const string HunterNameKey = "ContractSlayers.Ui.HunterName";
+        private TMP_InputField hunterNameInput;
+        private bool creatingRoom;
         private ExpeditionScreen screen;
         private readonly Stack<ExpeditionScreen> menuHistory = new();
         private bool changing;
@@ -63,6 +67,9 @@ namespace ContractSlayers
         public int SelectedTechnique => selectedAbility;
         public bool ConfirmingTreeReset => confirmTreeReset;
         internal bool HasParentPage => menuHistory.Count > 0 || screen == ExpeditionScreen.Join;
+        internal bool CreatingRoom => creatingRoom;
+        internal bool ViewingProposal => screen == ExpeditionScreen.ContractDetails && session.ContractProposed &&
+            contractIndex >= 0 && contractIndex < session.Contracts.Length && session.Contracts[contractIndex] == session.Contract;
 
         private void Awake()
         {
@@ -102,6 +109,13 @@ namespace ContractSlayers
         private void OnMenuChanged(bool open)
         {
             if (changing) return;
+            if (session.CountingDown)
+            {
+                changing = true;
+                input.SetMenuOpen(screen != ExpeditionScreen.None);
+                changing = false;
+                return;
+            }
             if (session.PresentingEncounter)
             {
                 if (open) Show(ExpeditionScreen.None);
@@ -116,7 +130,7 @@ namespace ContractSlayers
 
         public void ShowService(RefugeService service)
         {
-            if (!session.IsRefuge || session.Busy || screen != ExpeditionScreen.None) return;
+            if (!session.IsRefuge || session.Busy || session.CountingDown || screen != ExpeditionScreen.None) return;
             session.EndTechniquePractice();
             Show(service switch
             {
@@ -161,7 +175,7 @@ namespace ContractSlayers
             changing = true;
             input.ClearPending();
             input.SetMenuOpen(value != ExpeditionScreen.None);
-            input.SetUiCapture(value != ExpeditionScreen.None || session.Busy);
+            input.SetUiCapture(value != ExpeditionScreen.None || session.Busy || session.CountingDown);
             changing = false;
             RenderScreen();
         }
@@ -170,12 +184,13 @@ namespace ContractSlayers
         internal void RefreshMenu() => RenderScreen();
         private void FocusMenu(UnityEngine.EventSystems.EventSystem events)
         {
-            if (events == null || screen == ExpeditionScreen.None || session.Busy) return;
+            if (events == null || screen == ExpeditionScreen.None || session.Busy || session.CountingDown) return;
             var current = events.currentSelectedGameObject;
             if (current != null && current.activeInHierarchy && current.transform.IsChildOf(panel.transform) &&
                 current.TryGetComponent<UnityEngine.UI.Selectable>(out var selected) && selected.IsInteractable()) return;
             UnityEngine.UI.Selectable first = presentation?.PreferredFocus(screen) ??
-                (screen == ExpeditionScreen.Join ? roomCodeInput : screen == ExpeditionScreen.Options && horizontal.gameObject.activeInHierarchy ? horizontal : null);
+                (screen == ExpeditionScreen.Join ? creatingRoom ? hunterNameInput : roomCodeInput :
+                    screen == ExpeditionScreen.Options && horizontal.gameObject.activeInHierarchy ? horizontal : null);
             if (first == null)
                 foreach (var action in actions)
                     if (action.gameObject.activeInHierarchy && action.IsInteractable()) { first = action; break; }
@@ -218,7 +233,77 @@ namespace ContractSlayers
             feedback?.Play(UiSound.Contract);
             OpenPage(ExpeditionScreen.ContractDetails);
         }
-        private void Action(int index, string label, Action callback, bool enabled = true, UiSound cue = UiSound.Click)
+
+        internal void OpenProposedContract()
+        {
+            if (session.Busy || session.CountingDown || !session.IsRefuge || !session.ContractProposed) return;
+            int index = Array.IndexOf(session.Contracts, session.Contract);
+            if (index < 0) return;
+            contractIndex = index;
+            if (screen == ExpeditionScreen.ContractDetails) RenderScreen();
+            else OpenPage(ExpeditionScreen.ContractDetails);
+        }
+
+        private void OpenRoomEntry(bool create)
+        {
+            creatingRoom = create;
+            OpenPage(ExpeditionScreen.Join);
+        }
+
+        private void ShowHunterName(bool visible)
+        {
+            if (visible && hunterNameInput == null)
+            {
+                hunterNameInput = Instantiate(roomCodeInput, roomCodeInput.transform.parent);
+                hunterNameInput.name = "HunterName";
+                hunterNameInput.onValidateInput = null;
+                hunterNameInput.onValueChanged = new TMP_InputField.OnChangeEvent();
+                hunterNameInput.contentType = TMP_InputField.ContentType.Standard;
+                hunterNameInput.characterLimit = PrivateRoomRules.HunterNameLimit;
+                hunterNameInput.richText = false;
+                hunterNameInput.SetTextWithoutNotify(PrivateRoomRules.NormalizeHunterName(PlayerPrefs.GetString(HunterNameKey)));
+            }
+            if (hunterNameInput != null) hunterNameInput.gameObject.SetActive(visible);
+        }
+
+        private void ConnectRoom(string code)
+        {
+            string name = PrivateRoomRules.NormalizeHunterName(hunterNameInput.text);
+            PlayerPrefs.SetString(HunterNameKey, name);
+            PlayerPrefs.Save();
+            if (creatingRoom) session.CreatePrivateRoom(name);
+            else session.JoinPrivateRoom(code, name);
+            feedback?.WatchConnection();
+        }
+
+        private void ContractActions(ContractDefinition viewed)
+        {
+            if (!session.IsOnline)
+            {
+                Action(0, "Iniciar expedición", () => session.BeginExpedition(viewed.Id),
+                    session.IsRefuge && session.CanAccessContract(viewed), UiSound.Confirm);
+                return;
+            }
+
+            int revision = session.HasRoom ? session.Room.ProposalRevision : 0;
+            if (!session.ContractProposed || viewed != session.Contract)
+            {
+                Action(0, "Proponer contrato", () => session.ProposeContract(viewed.Id, revision),
+                    session.CanProposeContract, UiSound.Contract, session.LocalProfileBlocker);
+                return;
+            }
+
+            if (session.LocalHunterReady)
+            {
+                Action(0, "Cancelar preparación", () => session.SetPreparation(false, viewed.Id, revision), true, UiSound.Cancel);
+                if (session.IsHost && session.PartyReady && !session.CountingDown)
+                    Action(1, "Iniciar expedición", () => session.BeginExpedition(viewed.Id, revision), session.HostCanDepart, UiSound.Confirm);
+            }
+            else if (session.CanAccessContract(viewed))
+                Action(0, "Estoy listo", () => session.SetPreparation(true, viewed.Id, revision),
+                    session.CanProposeContract, UiSound.Confirm, session.LocalProfileBlocker);
+        }
+        private void Action(int index, string label, Action callback, bool enabled = true, UiSound cue = UiSound.Click, string blockedMessage = null)
         {
             var button = actions[index];
             renderedActions |= 1 << index;
@@ -231,9 +316,9 @@ namespace ContractSlayers
             if (presentation != null)
             {
                 presentation.Cue = profileAction ? UiSound.Click : cue;
-                presentation.BlockedMessage = screen == ExpeditionScreen.Smith ?
+                presentation.BlockedMessage = blockedMessage ?? (screen == ExpeditionScreen.Smith ?
                     (session.Progression.CanSave ? "Revisa rango máximo, propiedad, receta y recursos." : "GUARDADO NO DISPONIBLE · Revisa el estado del perfil.") :
-                    "ACCIÓN BLOQUEADA · Revisa requisitos, preparación y estado de la sala.";
+                    "ACCIÓN BLOQUEADA · Revisa requisitos, preparación y estado de la sala.");
             }
             button.onClick.RemoveAllListeners();
             button.onClick.AddListener(() =>
@@ -272,7 +357,8 @@ namespace ContractSlayers
                     style == Effect.Parchment || style == Effect.Ink ? UiSound.Contract : style == Effect.Forge ? UiSound.Click : UiSound.Open);
             else panel.SetActive(screen != ExpeditionScreen.None || busy);
             optionsPanel.SetActive(screen == ExpeditionScreen.Options && !busy);
-            if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !busy);
+            if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !busy && !creatingRoom);
+            ShowHunterName(screen == ExpeditionScreen.Join && !busy);
             body.enableAutoSizing = true;
             body.overflowMode = defaultOverflow;
             body.fontSizeMax = screen == ExpeditionScreen.Room || screen == ExpeditionScreen.Contracts || screen == ExpeditionScreen.Conditions || screen == ExpeditionScreen.Record ? 22 : 24;
@@ -296,25 +382,26 @@ namespace ContractSlayers
                     body.text = "GREMIO DE LOS CAZADORES\n\nPrepárate en el refugio. Estudia al Guardián de Ceniza.\nEsquiva, administra tu resistencia y aprovecha sus recuperaciones.\n\n" + session.Status;
                     if (session.Progression != null) body.text += "\n\n" + session.Progression.Message;
                     Action(0, "Jugar solo", () => { session.StartSession(); feedback?.WatchConnection(); });
-                    Action(1, "Crear sala privada", () => { session.CreatePrivateRoom(); feedback?.WatchConnection(); });
-                    Action(2, "Unirse mediante código", () => OpenPage(ExpeditionScreen.Join));
+                    Action(1, "Crear sala privada", () => OpenRoomEntry(true));
+                    Action(2, "Unirse mediante código", () => OpenRoomEntry(false));
                     Action(3, "Opciones", OpenOptions);
                     Action(4, session.PendingVictory ? "Reintentar guardado pendiente" : "Salir",
                         session.PendingVictory ? session.RetryProfileSave : session.QuitApplication);
                     break;
                 case ExpeditionScreen.Join:
-                    title.text = "UNIRSE A SALA PRIVADA";
-                    body.text = "Introduce el código de seis caracteres del anfitrión. Ambos deben usar la misma versión y región.";
+                    title.text = creatingRoom ? "CREAR SALA PRIVADA" : "UNIRSE A SALA PRIVADA";
+                    body.text = creatingRoom ? "Invita a tu equipo con el código de la sala." :
+                        "Usa el código de seis caracteres del anfitrión. Ambos deben tener la misma versión y región.";
                     string code = PrivateRoomRules.NormalizeCode(roomCodeInput.text);
-                    Action(0, "Conectar", () => { session.JoinPrivateRoom(code); feedback?.WatchConnection(); }, PrivateRoomRules.ValidCode(code));
+                    Action(0, creatingRoom ? "Crear sala" : "Conectar", () => ConnectRoom(code), creatingRoom || PrivateRoomRules.ValidCode(code));
                     break;
                 case ExpeditionScreen.Room:
                     title.text = "SALA PRIVADA";
                     body.text = session.RoomDescription() + "\n\n" + contract.DisplayName + "\n" + session.ConditionDescription + "\nPago individual: " + session.ExpectedReward +
-                        "\n\n" + (session.PartyReady ? "TODOS LISTOS" : "El anfitrión propone y todos confirman.") + "\n\n" + session.Status;
+                        "\n\n" + (session.PartyReady ? "TODOS LISTOS" : "Abre el contrato para preparar la salida.") + "\n\n" + session.Status;
                     Action(0, "Tablón de contratos", () => OpenPage(ExpeditionScreen.Contracts), session.IsRefuge);
-                    Action(1, "Confirmar preparación", session.ConfirmPreparation, session.IsRefuge && session.ContractProposed, UiSound.Confirm);
-                    Action(2, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.IsRefuge && session.PartyReady);
+                    if (session.IsRefuge && session.ContractProposed)
+                        Action(1, "Ver contrato", OpenProposedContract, true, UiSound.Contract);
                     Action(3, "Continuar", () => Show(ExpeditionScreen.None));
                     Action(4, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
                     break;
@@ -345,10 +432,7 @@ namespace ContractSlayers
                 case ExpeditionScreen.ContractDetails:
                     var viewed = session.Contracts.Length > 0 ? session.Contracts[contractIndex % session.Contracts.Length] : contract;
                     title.text = viewed.Boss.DisplayName;
-                    Action(2, "Proponer contrato", () => session.SelectContract(viewed.Id), session.IsHost && session.IsRefuge &&
-                        viewed.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, viewed.Id), UiSound.Contract);
-                    Action(3, "Confirmar propuesta", session.ConfirmPreparation, session.ContractProposed && contract.IsAvailable && CampaignRules.Eligible(session.Progression.Profile, contract.Id), UiSound.Confirm);
-                    Action(4, "Iniciar expedición", session.BeginExpedition, session.IsHost && session.PartyReady && contract.IsAvailable && session.Progression.CanSave);
+                    ContractActions(viewed);
                     break;
                 case ExpeditionScreen.Smith:
                     title.text = "HERRERÍA";
@@ -486,10 +570,14 @@ namespace ContractSlayers
             bool presenting = session.PresentingEncounter;
             if (presenting && screen != ExpeditionScreen.None) Show(ExpeditionScreen.None);
             foreach (var element in gameplayHud) element.SetActive(ready);
-            RenderHudPrompts(ready && !presenting && !session.Busy && screen == ExpeditionScreen.None);
+            RenderHudPrompts(ready && !presenting && !session.Busy && !session.CountingDown && screen == ExpeditionScreen.None);
             if (wasBusy != session.Busy) { wasBusy = session.Busy; RenderScreen(); }
-            input.SetUiCapture(screen != ExpeditionScreen.None || session.Busy);
-            if (session.Busy) return;
+            input.SetUiCapture(screen != ExpeditionScreen.None || session.Busy || session.CountingDown);
+            if (session.Busy)
+            {
+                presentation?.RenderContractActivity(session);
+                return;
+            }
             if (!presenting && session.Progression != null && (profileRevision != session.Progression.Revision || shownReward != session.AppliedReward))
             {
                 profileRevision = session.Progression.Revision;
@@ -509,6 +597,15 @@ namespace ContractSlayers
             if (ready && session.IsRefuge && !session.IsOnline && !session.PracticeOffered)
             { session.PracticeOffered = true; Show(ExpeditionScreen.Training); }
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
+            presentation?.RenderContractActivity(session);
+            if (presentation != null && presentation.ProposalNoticeVisible && Keyboard.current?.f6Key.wasPressedThisFrame == true)
+                OpenProposedContract();
+        }
+
+        internal void CancelCountdownPreparation()
+        {
+            if (session.CountingDown && session.LocalHunterReady)
+                session.SetPreparation(false, session.Contract.Id, session.Room.ProposalRevision);
         }
 
         private void RenderHudPrompts(bool visible)

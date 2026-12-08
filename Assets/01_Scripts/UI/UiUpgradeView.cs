@@ -86,7 +86,8 @@ namespace ContractSlayers
             {
                 var waiting = Page(ExpeditionScreen.None);
                 Artwork(waiting, "Seal", 68, 137, 120, 160, guildCrest, Color.white, true);
-                Inscription(waiting, "Status", session.Status, 238, 142, 604, 166, 34);
+                string status = session.HasRoom && session.Room.Travelling ? "Viajando con el equipo…" : session.Status;
+                Inscription(waiting, "Status", status, 238, 142, 604, 166, 34);
                 return;
             }
 

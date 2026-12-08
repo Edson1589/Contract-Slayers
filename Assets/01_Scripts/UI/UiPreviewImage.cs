@@ -11,6 +11,7 @@ namespace ContractSlayers
         internal Graphic Fallback;
         internal RoomMember Gear;
         internal Color Tint = Color.white;
+        internal Color? LightAccent;
         internal Quaternion Orientation = Quaternion.identity;
         internal bool Rotate;
         internal float Angle;

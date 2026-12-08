@@ -15,21 +15,43 @@ namespace ContractSlayers
         public bool IsOnline { get; private set; }
         public bool IsHost => !IsOnline || (runner != null && runner.IsServer);
         public string RoomCode { get; private set; } = "";
-        public bool ContractProposed => IsOnline ? Room != null && Room.Proposed : Preparation.Selected != null;
-        public bool PartyReady => IsOnline ? LocalProfileSynchronized && Room.AllReady : Preparation.Ready;
-        private bool LocalProfileSynchronized => Room != null && Room.Object.IsValid && runner != null && Progression != null &&
-            Room.Members.TryGet(runner.LocalPlayer, out var member) && member.ProfileReceived && member.CanSave &&
-            Progression.CanSave && member.ProfileRevision == Progression.Revision;
-        public bool PaymentsSaved => !IsOnline || Room != null && Room.AllPaymentsSaved;
+        internal bool HasRoom => Room != null && Room.Object != null && Room.Object.IsValid;
+        public bool ContractProposed => IsOnline && HasRoom && Room.Proposed;
+        public bool PartyReady => HasRoom && Room.AllReady;
+        internal bool CountingDown => IsRefuge && HasRoom && Room.DepartureCountdown.IsRunning;
+        internal float CountdownRemaining => CountingDown ? Room.DepartureCountdown.RemainingTime(runner) ?? 0 : 0;
+        internal bool LocalHunterReady => HasRoom && Room.Members.TryGet(runner.LocalPlayer, out var member) && member.Ready;
+        internal bool CanProposeContract => IsRefuge && !Busy && !CountingDown && LocalProfileBlocker == null;
+        internal bool HostCanDepart => IsHost && IsRefuge && !Busy && LocalProfileBlocker == null;
+        internal string LocalProfileBlocker
+        {
+            get
+            {
+                if (Progression == null || !Progression.CanSave) return "Tu perfil no está disponible para guardar.";
+                if (!HasRoom || runner == null || !Room.Members.TryGet(runner.LocalPlayer, out var member))
+                    return "Sincronizando tu cazador…";
+                if (!member.ProfileReceived && Room.ProfileInUse(runner.LocalPlayer, Progression.Profile.ProfileId))
+                    return "Otro cazador ya usa este perfil.";
+                if (!member.ProfileReceived || member.ProfileRevision != Progression.Revision)
+                    return "Sincronizando tu perfil con el anfitrión…";
+                if (!member.CanSave) return "El anfitrión no pudo validar tu perfil para la sala.";
+                if (member.SceneGeneration != Room.SceneGeneration || !Room.HunterNames.ContainsKey(runner.LocalPlayer))
+                    return "Sincronizando tu cazador con la sala…";
+                return null;
+            }
+        }
+        public bool PaymentsSaved => !IsOnline || HasRoom && Room.AllPaymentsSaved;
+        private string roomHunterName;
         private int sentProfileRevision = -1;
+        private bool sentProfileCanSave;
         private int sentSceneGeneration = -1;
         private bool sceneLoading;
         private bool roomDisconnected;
 
-        public async void CreatePrivateRoom() => await StartPrivateRoom(true, PrivateRoomRules.CreateCode());
-        public async void JoinPrivateRoom(string code) => await StartPrivateRoom(false, PrivateRoomRules.NormalizeCode(code));
+        public async void CreatePrivateRoom(string hunterName = "") => await StartPrivateRoom(true, PrivateRoomRules.CreateCode(), hunterName);
+        public async void JoinPrivateRoom(string code, string hunterName = "") => await StartPrivateRoom(false, PrivateRoomRules.NormalizeCode(code), hunterName);
 
-        private async Task StartPrivateRoom(bool host, string code)
+        private async Task StartPrivateRoom(bool host, string code, string hunterName)
         {
             if (!IsExpedition || busy || IsRunning || destroying || PendingVictory) return;
             if (!PrivateRoomRules.ValidCode(code)) { Status = "Código inválido: usa las seis letras o números de la sala."; return; }
@@ -43,6 +65,7 @@ namespace ContractSlayers
                 if (privateRoomPrefab == null || hunterPrefab == null || contract == null || !Contract.IsAvailable)
                     throw new InvalidOperationException("Private room references are incomplete.");
                 IsOnline = true; RoomCode = code;
+                roomHunterName = PrivateRoomRules.NormalizeHunterName(hunterName);
                 roomDisconnected = false;
                 sentProfileRevision = -1; sentSceneGeneration = -1;
                 runner = new GameObject("PrivateRoomRunner").AddComponent<NetworkRunner>();
@@ -121,6 +144,12 @@ namespace ContractSlayers
                 }
             }
             if (SceneContext == null) return;
+            if (runner.IsServer && !busy && HasRoom && Room.Travelling && SceneContext.IsRefuge)
+            {
+                // The room commits departure on a Fusion tick. Dispatch its scene load once.
+                _ = Travel(Contract.ArenaScenePath);
+                return;
+            }
             if (!SceneContext.IsRefuge && Boss == null) Boss = FindObjectsByType<BossController>().FirstOrDefault(b => b.Runner == runner && b.Object.IsValid);
             if (SceneContext.IsRefuge && Dummy == null) Dummy = FindObjectsByType<TrainingDummy>().FirstOrDefault(d => d.Runner == runner && d.Object.IsValid);
             if (SceneContext.IsRefuge && Emitter == null) Emitter = FindObjectsByType<TrainingEmitter>().FirstOrDefault(e => e.Runner == runner && e.Object.IsValid);
@@ -137,7 +166,8 @@ namespace ContractSlayers
             else if (SceneContext.IsRefuge && onlineLockTarget != SceneContext.TrainingFocus)
             { onlineLockTarget = SceneContext.TrainingFocus; hunterCamera.SetLockTarget(onlineLockTarget); }
             if (Room == null || !Room.Object.IsValid || Progression == null) return;
-            if (Room.InRefuge && !Room.Travelling && Room.Members.ContainsKey(runner.LocalPlayer) && sentProfileRevision != Progression.Revision)
+            if (Room.InRefuge && !Room.Travelling && Room.Members.ContainsKey(runner.LocalPlayer) &&
+                (sentProfileRevision != Progression.Revision || sentProfileCanSave != Progression.CanSave))
             {
                 SendLocalProfile();
             }
@@ -156,8 +186,10 @@ namespace ContractSlayers
         private void SendLocalProfile()
         {
             var profile = Progression.Profile;
+            if (!Room.HunterNames.ContainsKey(runner.LocalPlayer)) Room.RPC_HunterName(roomHunterName);
             sentProfileRevision = Progression.Revision;
-            Room.RPC_Profile(PrivateRoomRules.Loadout(profile), Progression.CanSave && profile.IsValid(), sentProfileRevision);
+            sentProfileCanSave = Progression.CanSave;
+            Room.RPC_Profile(PrivateRoomRules.Loadout(profile), sentProfileCanSave && profile.IsValid(), sentProfileRevision);
         }
 
         public string RoomDescription(bool loadout = true)
@@ -165,14 +197,13 @@ namespace ContractSlayers
             if (!IsOnline) return "";
             string region = Fusion.Photon.Realtime.PhotonAppSettings.Global.AppSettings.FixedRegion;
             string text = "SALA " + RoomCode + " · " + (IsHost ? "Anfitrión" : "Invitado") + " · Región " + region + "\n";
-            if (Room == null || !Room.Object.IsValid) return text + "Sincronizando participantes...";
+            if (!HasRoom) return text + "Sincronizando participantes...";
             foreach (var pair in Room.Members)
-                text += "Cazador " + pair.Key.PlayerId + (pair.Key == runner.LocalPlayer ? " (tú)" : "") + ": " +
+                text += Room.MemberName(pair.Key) + (pair.Key == Room.HostPlayer ? " (anfitrión)" : "") +
+                    (pair.Key == runner.LocalPlayer ? " (tú)" : "") + " · " +
                     (Room.ResultConfirmed && pair.Value.Participant ? ExpeditionHud.MemberResultDescription(pair.Value, DisplayedResult) :
-                    !pair.Value.ProfileReceived ? "sincronizando perfil" : !pair.Value.CanSave ? "perfil no disponible" :
-                    !PrivateRoomRules.Eligible(pair.Value, Contract.BossNumber, Contract.DifficultyIndex) ? CampaignRules.MissingRequirements(Contract.BossNumber, Contract.DifficultyIndex,
-                        pair.Value.NormalVictories, pair.Value.DifficultVictories, pair.Value.Seals, pair.Value.Introduction) :
-                    pair.Value.Saved ? "pago guardado" : pair.Value.Ready ? "LISTO" : "conectado · sin confirmar") +
+                    PrivateRoomRules.AccessBlocker(pair.Value, Contract, Room.SceneGeneration) ??
+                    (pair.Value.Saved ? "pago guardado" : pair.Value.Ready ? "Listo" : "Pendiente")) +
                     (loadout ? $"\nEspada {pair.Value.SwordRank}/Escudo {pair.Value.ShieldRank} · {CampaignRules.AbilityName(pair.Value.Ability)}" : "") + "\n";
             return text.TrimEnd();
         }

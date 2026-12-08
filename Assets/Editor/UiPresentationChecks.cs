@@ -101,16 +101,28 @@ namespace ContractSlayers.Editor
                     new[] { new Vector2(1920, 1080), new Vector2(1024, 768), new Vector2(2560, 1080) };
                 foreach (var resolution in resolutions)
                 {
-                    float scale = Mathf.Min(resolution.x / 1920f, resolution.y / 1080f);
-                    rect.sizeDelta = resolution / scale;
-                    captureCamera.orthographicSize = rect.rect.height / 2;
-                    captureCamera.aspect = resolution.x / resolution.y;
                     foreach (var screen in screens)
                     {
-                        int tabs = screen is ExpeditionScreen.Options or ExpeditionScreen.Record ? 4 : screen == ExpeditionScreen.Smith ? 3 : 1;
+                        bool responsiveRoom = screen is ExpeditionScreen.Contracts or ExpeditionScreen.ContractDetails or ExpeditionScreen.Join or ExpeditionScreen.Room;
+                        float widthScale = resolution.x / 1920f;
+                        float heightScale = resolution.y / 1080f;
+                        float scale = responsiveRoom ? Mathf.Sqrt(widthScale * heightScale) : Mathf.Min(widthScale, heightScale);
+                        rect.sizeDelta = resolution / scale;
+                        captureCamera.orthographicSize = rect.rect.height / 2;
+                        captureCamera.aspect = resolution.x / resolution.y;
+                        int tabs = screen switch
+                        {
+                            ExpeditionScreen.Options or ExpeditionScreen.Record => 4,
+                            ExpeditionScreen.Smith => 3,
+                            ExpeditionScreen.Join => 2,
+                            ExpeditionScreen.ContractDetails => expectedContracts.Length,
+                            _ => 1
+                        };
                         for (int tab = 0; tab < tabs; tab++)
                         {
                             Field(hud, "screen", screen);
+                            if (screen == ExpeditionScreen.Join) Field(hud, "creatingRoom", tab == 1);
+                            if (screen == ExpeditionScreen.ContractDetails) Field(hud, "contractIndex", tab);
                             Field(view, "settingsTab", screen == ExpeditionScreen.Options ? tab : 0);
                             Field(view, "journalTab", screen == ExpeditionScreen.Record ? tab : 0);
                             if (screen == ExpeditionScreen.Record && tab == 3)
@@ -144,6 +156,12 @@ namespace ContractSlayers.Editor
                                     "Browsing a poster must open details without changing the proposal.");
                                 Field(hud, "contractIndex", 0);
                                 if (captures != null) { Field(hud, "screen", screen); Call(hud, "RenderScreen"); menu.GetComponent<UiPanelMotion>().Advance(1); }
+                            }
+                            if (screen == ExpeditionScreen.ContractDetails)
+                            {
+                                CheckContractDetails(sheet, hud, strings, expectedContracts[tab]);
+                                if (tab == 0) CheckContractActivity(view, session, rect, captureCamera, resolution, captures, problems);
+                                if (tab == tabs - 1) CheckReadyRoster(sheet, view, hud, session, expectedContracts[tab], rect, problems);
                             }
                             if (screen == ExpeditionScreen.Result)
                             {
@@ -190,6 +208,77 @@ namespace ContractSlayers.Editor
             Require(problems.Count == 0, string.Join("\n", problems));
             Debug.Log($"Guild presentation verified in Edit Mode. {rounds} screen and tab layouts. " +
                 (captures != null ? "Captures: " + captures : "Three aspect ratios."));
+        }
+
+        private static void CheckContractDetails(Transform sheet, ExpeditionHud hud, SerializedObject view, ContractDefinition contract)
+        {
+            var preview = sheet.Find("BossStage/Boss").GetComponent<UiPreviewImage>();
+            var models = view.FindProperty("previewModels");
+            var model = (GameObject)models.GetArrayElementAtIndex(contract.BossNumber).objectReferenceValue;
+            var binding = new SerializedObject(model.GetComponent<UiPreviewModel>());
+            var idle = binding.FindProperty("idle").objectReferenceValue as AnimationClip;
+            Require(binding.FindProperty("animator").objectReferenceValue != null && idle != null &&
+                idle.name.Contains("Idle", StringComparison.OrdinalIgnoreCase) && idle.length > 0 && preview.raycastTarget,
+                contract.Boss.DisplayName + " must use its existing idle and retain drag interaction.");
+            var rewards = sheet.Find("Rewards").GetComponentsInChildren<Image>()
+                .Where(image => image.name == "Icon").Select(image => image.sprite).ToArray();
+            Require(rewards.Length == 3 && rewards.All(sprite => sprite != null) && rewards.Distinct().Count() == rewards.Length,
+                "Coins, guild fragments and the boss material need distinct reward icons.");
+            var activeActions = ((Button[])typeof(ExpeditionHud).GetField("actions", Fields).GetValue(hud))
+                .Where(button => button.gameObject.activeInHierarchy).ToArray();
+            Require(activeActions.Length == 1 && activeActions[0].GetComponentInChildren<TMP_Text>().text == "Iniciar expedición",
+                "Solo contracts expose a single departure action.");
+        }
+
+        private static void CheckContractActivity(UiUpgradeView view, TrialSession session, RectTransform canvas, Camera camera,
+            Vector2 resolution, string captures, HashSet<string> problems)
+        {
+            Call(view, "DrawProposalNotice", session, "Ágata del Gremio");
+            var notice = (RectTransform)canvas.Find("ContractNotice");
+            notice.GetComponent<UiPanelMotion>().Advance(1);
+            Canvas.ForceUpdateCanvases();
+            Inspect(notice, canvas, "ContractNotice", problems);
+            Require(notice.GetComponentsInChildren<Button>().Length == 2 &&
+                notice.Find("Portrait").GetComponent<Image>().sprite != null, "A proposal needs both actions and its boss portrait.");
+            if (captures != null) UiSmithChecks.Capture(camera, resolution, Path.Combine(captures, "ContractNotice.png"));
+            notice.gameObject.SetActive(false);
+
+            Call(view, "DrawDepartureCountdown", session.Contract, session.PresentationSettings.Bosses[0], 2.4f, true);
+            var countdown = (RectTransform)canvas.Find("DepartureCountdown");
+            countdown.GetComponent<UiPanelMotion>().Advance(1);
+            Canvas.ForceUpdateCanvases();
+            Inspect(countdown, canvas, "DepartureCountdown", problems);
+            Require(countdown.Find("Contract/Seconds").GetComponent<TMP_Text>().text == "3" &&
+                countdown.Find("Contract/Cancel").GetComponent<Button>().interactable &&
+                countdown.Find("Motes").GetComponent<UiSurfaceEffect>().enabled,
+                "The departure presentation must show the shared countdown, themed effect and cancellation action.");
+            if (captures != null) UiSmithChecks.Capture(camera, resolution, Path.Combine(captures, "DepartureCountdown.png"));
+            countdown.gameObject.SetActive(false);
+        }
+
+        private static void CheckReadyRoster(Transform sheet, UiUpgradeView view, ExpeditionHud hud, TrialSession session,
+            ContractDefinition contract, RectTransform canvas, HashSet<string> problems)
+        {
+            Set(session, "IsOnline", true);
+            Call(hud, "RenderScreen");
+            var roster = (RectTransform)sheet.Find("ReadyCheck");
+            Require(roster.gameObject.activeSelf && !sheet.Find("SealReward").gameObject.activeSelf,
+                "Online details must show the roster without the solo panel.");
+            var member = PrivateRoomRules.Loadout(new PlayerProfile());
+            member.ProfileReceived = true;
+            member.CanSave = true;
+            string missing = PrivateRoomRules.AccessBlocker(member, contract, 0);
+            var row = (RectTransform)roster.Find("Hunter0");
+            row.gameObject.SetActive(true);
+            Call(view, "DrawContractMember", row, "Ágata del Gremio", "Anfitrión · Tú", true, false, false, missing);
+            Canvas.ForceUpdateCanvases();
+            Inspect(roster, canvas, "ReadyCheck", problems);
+            Require(row.Find("Missing").GetComponent<TMP_Text>().text == missing,
+                "Each blocked hunter must see the exact missing requirements.");
+            Set(session, "IsOnline", false);
+            Call(hud, "RenderScreen");
+            Require(!roster.gameObject.activeSelf && sheet.Find("SealReward").gameObject.activeSelf,
+                "Returning to solo must restore the solo contract layout.");
         }
 
         internal static RawImage PreviewRefuge(Scene active, Canvas canvas, Vector2 resolution)

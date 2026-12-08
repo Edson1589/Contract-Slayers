@@ -13,6 +13,13 @@ namespace ContractSlayers
         private UiFeedback feedback;
         private Tween transition;
         private UiSurfaceEffect atmosphere;
+        private Vector2 fitSize;
+
+        internal void FitWithinParent(Vector2 size)
+        {
+            fitSize = size;
+            if (group != null) Apply();
+        }
 
         public void SetVisible(bool value, int key, UiSurfaceEffect.Style effect = UiSurfaceEffect.Style.Steel, UiSound openCue = UiSound.Open)
         {
@@ -64,7 +71,10 @@ namespace ContractSlayers
         private void Apply()
         {
             group.alpha = progress;
-            transform.localScale = Vector3.one * (UiFeedback.ReducedMotion ? 1 : Mathf.Lerp(.992f, 1, progress));
+            float fit = 1;
+            if (fitSize.x > 0 && transform.parent is RectTransform parent && parent.rect.width > 0 && parent.rect.height > 0)
+                fit = Mathf.Clamp01(Mathf.Min((parent.rect.width - 24) / fitSize.x, (parent.rect.height - 24) / fitSize.y));
+            transform.localScale = Vector3.one * (fit * (UiFeedback.ReducedMotion ? 1 : Mathf.Lerp(.992f, 1, progress)));
         }
 
         private void OnDisable()

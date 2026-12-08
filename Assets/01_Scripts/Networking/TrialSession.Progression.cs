@@ -24,15 +24,28 @@ namespace ContractSlayers
         private void InitializeProgression()
         {
             if (!IsExpedition || !Application.isPlaying) return;
-            string path = Path.Combine(Application.persistentDataPath, "Profiles", "hunter.json");
+            string fixture = null;
+            string virtualAssetsPath = null;
 #if UNITY_EDITOR
-            string fixture = UnityEditor.SessionState.GetString("ContractSlayers.Phase8FixturePath", "");
-            UsingTestProfile = !string.IsNullOrEmpty(fixture);
-            if (UsingTestProfile) path = fixture;
+            fixture = UnityEditor.SessionState.GetString("ContractSlayers.Phase8FixturePath", "");
+            if (!Unity.Multiplayer.PlayMode.CurrentPlayer.IsMainEditor)
+                virtualAssetsPath = Application.dataPath;
 #endif
+            UsingTestProfile = !string.IsNullOrEmpty(fixture) || virtualAssetsPath != null;
+            string path = ResolveProfilePath(Application.persistentDataPath, virtualAssetsPath, fixture);
             Progression = new PlayerProgression(new ProfileStore(path));
             ConfirmedResult = Progression.PendingReceipt;
             PracticeOffered = Progression.Profile.TutorialCompleted || Progression.Profile.TutorialSkipped;
+        }
+
+        private static string ResolveProfilePath(string persistentPath, string virtualAssetsPath, string fixture)
+        {
+            if (!string.IsNullOrEmpty(fixture)) return fixture;
+            string profiles = Path.Combine(persistentPath, "Profiles");
+            // Virtual editors share the Windows persistent data path but have separate clone projects.
+            if (virtualAssetsPath != null)
+                profiles = Path.Combine(profiles, "VirtualPlayers", Directory.GetParent(virtualAssetsPath).Name);
+            return Path.Combine(profiles, "hunter.json");
         }
 
         private void Update()

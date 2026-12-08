@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace ContractSlayers
@@ -60,8 +61,10 @@ namespace ContractSlayers
         public static bool Eligible(int boss, int difficulty, int normals, int difficult, int seals, bool introduction = true)
         {
             if (boss < 1 || boss > 5 || difficulty != 0 || !introduction) return false;
-            return boss == 1 || (boss == 5 ? (seals & 15) == 15 : (seals & 1) != 0);
+            int required = RequiredSeals(boss);
+            return (seals & required) == required;
         }
+        private static int RequiredSeals(int boss) => boss == 5 ? 15 : boss > 1 ? 1 : 0;
         public static bool Eligible(PlayerProfile profile, string id) => TryContract(id, out int boss, out int difficulty) &&
             Eligible(boss, difficulty, VictoryMask(profile, 0), 0, SealMask(profile), profile.TutorialCompleted || profile.TutorialSkipped);
         public static int CountBits(int mask) { int count = 0; for (; mask > 0; mask >>= 1) count += mask & 1; return count; }
@@ -70,8 +73,14 @@ namespace ContractSlayers
             "Completar u omitir la introducción." : boss == 5 ? "Reunir los cuatro sellos anteriores." : "Sello de la Ceniza.";
         public static string MissingRequirements(int boss, int difficulty, int normals, int difficult, int seals, bool introduction = true)
         {
-            if (!introduction) return "Falta completar u omitir la introducción.";
-            return Eligible(boss, difficulty, normals, difficult, seals, introduction) ? "Requisitos cumplidos" : Requirements(boss, difficulty);
+            if (boss < 1 || boss > 5 || difficulty != 0) return "Contrato retirado.";
+            if (Eligible(boss, difficulty, normals, difficult, seals, introduction)) return "Requisitos cumplidos";
+            var missing = new List<string>();
+            if (!introduction) missing.Add("Introducción");
+            int missingSeals = RequiredSeals(boss) & ~seals;
+            for (int i = 0; i < SealNames.Length; i++)
+                if ((missingSeals & (1 << i)) != 0) missing.Add(SealNames[i]);
+            return string.Join(" · ", missing);
         }
         public static float BossHealthMultiplier(int difficulty) => 1;
         public static float BossDamageMultiplier(int difficulty) => 1;

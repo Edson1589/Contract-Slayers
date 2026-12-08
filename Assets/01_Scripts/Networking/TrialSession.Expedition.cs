@@ -94,50 +94,36 @@ namespace ContractSlayers
             finally { busy = false; }
         }
 
-        public void ProposeContract()
+        internal bool CanAccessContract(ContractDefinition selected) => selected != null && selected.IsAvailable &&
+            Progression != null && Progression.CanSave && CampaignRules.Eligible(Progression.Profile, selected.Id);
+
+        internal void ProposeContract(string id, int proposalRevision)
         {
-            SelectContract(Contract.Id);
+            if (CanProposeContract) Room.RPC_Propose(id, Progression.Revision, proposalRevision);
         }
-        public void SelectContract(string id)
+        internal void SetPreparation(bool ready, string id, int proposalRevision)
         {
-            if (!IsRefuge || Busy) return;
+            if (!IsOnline || !IsRefuge || Busy || !ContractProposed) return;
+            if (ready && (!CanProposeContract || !CanAccessContract(Contract))) return;
+            Room.RPC_SetReady(ready, Progression.Revision, proposalRevision, id);
+        }
+
+        internal async void BeginExpedition(string id, int proposalRevision = 0)
+        {
+            if (!IsRefuge || Busy || !IsHost) return;
             var selected = FindContract(id);
-            if (selected == null) return;
-            if (IsOnline) { if (IsHost) Room.Propose(id); }
-            else { contract = selected; Preparation.Propose(selected); }
-        }
-        public void ConfirmPreparation()
-        {
-            if (!IsRefuge || Busy) return;
+            if (!CanAccessContract(selected)) return;
+            if (SceneUtility.GetBuildIndexByScenePath(selected.ArenaScenePath) < 0)
+            { Status = "La escena solicitada no está incluida en la compilación."; return; }
             if (IsOnline)
             {
-                if (!LocalProfileSynchronized)
-                {
-                    Status = "Sincronizando configuración. Vuelve a confirmar cuando termine.";
-                    return;
-                }
-                Room.RPC_Ready(Progression.Revision, Room.ProposalRevision, Contract.Id);
+                if (ContractProposed && id == Contract.Id) Room.TryStartCountdown(proposalRevision);
+                return;
             }
-            else if (Progression.CanSave && CampaignRules.Eligible(Progression.Profile, Contract.Id)) Preparation.Confirm();
-        }
-
-        public void SelectCondition(EncounterCondition condition)
-        {
-            if (condition != EncounterCondition.None) return;
-            if (!IsRefuge || Busy || !IsHost || !ContractProposed) return;
-            bool changed = IsOnline ? Room.SelectCondition(condition) : Preparation.SelectCondition(condition);
-            if (changed) Status = "Condición propuesta: " + EncounterConditionRules.Name(Condition) + ". Todos deben confirmar.";
-        }
-
-        public async void BeginExpedition()
-        {
-            if (Progression == null || !Progression.CanSave) { Status = "Perfil no disponible para guardar. Revisa el registro del cazador."; return; }
-            if (!IsRefuge || Busy || !IsHost) return;
-            if (!Contract.IsAvailable || !CampaignRules.Eligible(Progression.Profile, Contract.Id) ||
-                !EncounterConditionRules.Compatible(Contract.BossNumber, Contract.DifficultyIndex, Condition)) return;
-            if (IsOnline) { if (!PartyReady || !Room.StartTravel(false)) return; }
-            else { if (!Preparation.TryStart()) return; contract = Preparation.Selected; }
-            await Travel(Contract.ArenaScenePath);
+            Preparation.Propose(selected);
+            if (!Preparation.Confirm() || !Preparation.TryStart()) return;
+            contract = selected;
+            await Travel(selected.ArenaScenePath);
         }
         public async void ReturnToRefuge()
         {

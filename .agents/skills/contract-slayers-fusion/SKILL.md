@@ -37,6 +37,8 @@ Compare host and client logs, start results, selected mode, session name, region
 
 For Multiplayer Play Mode failures, distinguish the main editor, virtual player, and Fusion multi-peer mode. Check logs and clone synchronization before attributing errors to networking. A past missing clone `manifest.json` is a diagnostic clue, not a permanent root cause. Do not repair generated clone files or vendor code speculatively.
 
+If a joined virtual hunter stays at `Sincronizando`, check the profile paths resolved by `TrialSession`. The room rejects duplicate profile identities to protect personal receipts. Virtual editors use independent saves under `Profiles/VirtualPlayers/<clone>`, and explicitly selected disposable fixtures take priority.
+
 When direct editor work is requested and MCP is available, use the available `unity-mcp-orchestrator` skill, inspect instances and editor state, and target only the requested scene. If unavailable, report the limitation and use authorized file-based work. Do not open Play Mode merely to inspect configuration.
 
 ## Verification

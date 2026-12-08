@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -35,13 +36,14 @@ namespace ContractSlayers.Editor
             try
             {
                 CheckCatalog();
+                CheckVirtualProfiles(directory);
                 CheckMetrics();
                 CheckTransactions(Path.Combine(directory, "transactions.json"));
                 CheckRecovery(Path.Combine(directory, "recovery.json"));
                 CheckFailures(Path.Combine(directory, "failures.json"));
                 for (int version = 1; version <= 3; version++) CheckMigration(Path.Combine(directory, "legacy" + version + ".json"), version);
                 Check(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Checks must preserve the active scene.");
-                Debug.Log("Phase2A: PASS - catalog, access, metrics, outcomes, exactly-once payment, journal restart, backup, failures, v1-v3 migration. No Play Mode, runner, build or personal profile used.");
+                Debug.Log("Phase2A: PASS - catalog, access, virtual player profile isolation, metrics, outcomes, exactly-once payment, journal restart, backup, failures, v1-v3 migration. No Play Mode, runner, build or personal profile used.");
             }
             finally
             {
@@ -97,6 +99,34 @@ namespace ContractSlayers.Editor
                 HuntResultRules.Participated(default, 1, 2400, 160, 1f / 60), "Idle group hunters fail; the active solo hunter qualifies.");
             metrics.LifeLost = float.NaN;
             Check(!metrics.IsValid, "Invalid floating-point metrics must be rejected.");
+        }
+
+        private static void CheckVirtualProfiles(string directory)
+        {
+            var resolver = typeof(TrialSession).GetMethod("ResolveProfilePath", BindingFlags.Static | BindingFlags.NonPublic);
+            Check(resolver != null, "Use the same path resolver as the expedition.");
+            string Resolve(string assets = null, string fixture = null) =>
+                (string)resolver.Invoke(null, new object[] { directory, assets, fixture });
+
+            string primary = Resolve();
+            string cloneAssets = Path.Combine(directory, "Library", "VP", "mppm-player2", "Assets");
+            string guestPath = Resolve(cloneAssets);
+            string otherGuestPath = Resolve(Path.Combine(directory, "Library", "VP", "mppm-player3", "Assets"));
+            string fixturePath = Path.Combine(directory, "fixture.json");
+            Check(primary == Path.Combine(directory, "Profiles", "hunter.json") && Resolve(cloneAssets, fixturePath) == fixturePath,
+                "The regular path and an explicitly selected profile must retain their original locations.");
+            Check(guestPath != primary && guestPath != otherGuestPath && guestPath == Resolve(cloneAssets),
+                "Each virtual editor must use its own stable save.");
+
+            var host = new PlayerProgression(new ProfileStore(primary));
+            Check(host.TrySkipTutorial() && new ProfileStore(primary).Load().ProfileId == host.Profile.ProfileId,
+                "Loading the main path twice reproduces the duplicate identity reported by the room.");
+            var guest = new PlayerProgression(new ProfileStore(guestPath));
+            Check(guest.CanSave && guest.Profile.ProfileId != host.Profile.ProfileId && !guest.Profile.TutorialSkipped,
+                "A new virtual hunter must get a writable identity and independent campaign access.");
+            Check(guest.TrySkipTutorial() && PrivateRoomRules.Eligible(PrivateRoomRules.Loadout(guest.Profile), 1, 0) &&
+                new ProfileStore(guestPath).Load().ProfileId == guest.Profile.ProfileId,
+                "The virtual hunter can unlock the first contract and retain the same identity on reload.");
         }
 
         private static RewardReceipt Receipt(PlayerProfile profile, AttemptPhase result = AttemptPhase.Victory, bool eligible = true, int boss = 1) =>

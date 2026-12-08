@@ -31,7 +31,8 @@ namespace ContractSlayers
             MoveAction(1, 1240, 377, 496, icon: experienceSymbol);
             Artwork(briefing, "Separator", 23, 319, 496, 1, null, new Color(.64f, .49f, .31f, .64f));
             Inscription(briefing, "ContractHeading", "CONTRATO", 23, 345, 496, 40, 30, Gold, true);
-            Inscription(briefing, "SelectedContract", session.ContractProposed ? session.Contract.DisplayName : "Pendiente de propuesta",
+            Inscription(briefing, "SelectedContract", session.ContractProposed ? session.Contract.DisplayName :
+                session.IsOnline ? "Pendiente de propuesta" : "Tablón del gremio",
                 23, 394, 496, 72, 31);
             if (session.IsOnline)
             {
@@ -41,8 +42,8 @@ namespace ContractSlayers
             }
             else
             {
-                Inscription(briefing, "Party", session.PartyReady ? "Listo para partir" : "Confirma la preparación en el tablón", 23, 474, 496, 111, 28,
-                    session.PartyReady ? UiPalette.Verdigris : UiPalette.Muted);
+                Inscription(briefing, "Party", "Abre un contrato disponible para iniciar la expedición.", 23, 474, 496, 111, 28,
+                    UiPalette.Muted);
                 briefing.Find("Roster")?.gameObject.SetActive(false);
             }
             MoveAction(3, 1216, 921, 544, primary: true);
