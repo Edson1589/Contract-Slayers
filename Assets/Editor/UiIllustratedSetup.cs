@@ -321,9 +321,14 @@ namespace ContractSlayers.Editor
             for (int i = 0; i < 3; i++)
             {
                 var row = Rect(coop, "Ally" + i, 0, -i * 78, 340, 68);
-                Image(row, "Plate", "Parchment", 0, 0, 340, 68, new Color(.07f, .08f, .1f, .7f));
+                Hide(row, "Plate");
                 var data = rows.GetArrayElementAtIndex(i); Assign(data, "Root", row.gameObject);
-                Assign(data, "Name", Text(row, "Name", "", 12, -6, 310, 22, 16, Gold, true));
+                var name = Text(row, "Name", "", 12, -6, 310, 22, 16, Gold, true);
+                name.fontSizeMin = 13;
+                name.overflowMode = TextOverflowModes.Ellipsis;
+                name.textWrappingMode = TextWrappingModes.NoWrap;
+                name.richText = false;
+                Assign(data, "Name", name);
                 Image(row, "HealthTrack", "Parchment", 12, -33, 310, 4, Ink);
                 var health = Image(row, "Health", "Parchment", 12, -33, 310, 4, Hex("B44F59"));
                 health.type = UnityEngine.UI.Image.Type.Filled; health.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;

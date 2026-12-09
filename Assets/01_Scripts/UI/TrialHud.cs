@@ -58,6 +58,17 @@ namespace ContractSlayers
             ShowMenu(input.MenuOpen);
         }
 
+        private void OnEnable()
+        {
+            if (session.IsExpedition && presentation != null) hunterCamera.ViewUpdated += RenderHunterNames;
+        }
+
+        private void OnDisable()
+        {
+            if (hunterCamera != null) hunterCamera.ViewUpdated -= RenderHunterNames;
+            if (presentation != null) presentation.HideHunterNames();
+        }
+
         private void ShowMenu(bool open) => SetPanel(menu, open, Effect.Practice);
 
         private static void SetPanel(GameObject panel, bool open, Effect effect)
@@ -90,7 +101,12 @@ namespace ContractSlayers
             statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") + $"{session.Status} · Intento {session.AttemptNumber}";
             lockText.text = hunterCamera.IsLocked ? "OBJETIVO FIJADO" : "Botón central: fijar objetivo";
             if (ready && hunter.IsSpectating)
-                lockText.text = hunterCamera.SpectatedHunter != null ? "ESPECTADOR · Cazador " + hunterCamera.SpectatedHunter.Object.InputAuthority.PlayerId : "ESPECTADOR";
+            {
+                var viewed = hunterCamera.SpectatedHunter;
+                lockText.text = viewed != null && viewed != hunter && viewed.Object != null && viewed.Object.IsValid && session.HasRoom
+                    ? "ESPECTADOR · " + session.Room.MemberName(viewed.Object.InputAuthority)
+                    : "ESPECTADOR";
+            }
             resumeButton.interactable = ready;
             resetButton.interactable = ready && !session.Busy;
             startButton.interactable = !session.IsRunning && !session.Busy;
@@ -106,15 +122,16 @@ namespace ContractSlayers
                 (hunter.IsDowned ? $"DERRIBADO · {hunter.DownedSeconds:0.0} s" : "ESPECTADOR · Sin acciones de combate") + "\n" + AbilityStatus(hunter);
             if (cooperativeText != null && cooperativePanel != null)
             {
-                cooperativePanel.SetActive(ready && session.IsOnline && !session.IsRefuge && bossReady && boss.ParticipantCount > 1);
+                cooperativePanel.SetActive(ready && session.HasRoom && !session.IsRefuge && bossReady && boss.ParticipantCount > 1);
                 if (cooperativePanel.activeSelf)
                 {
                     string allies = "COMPAÑEROS\n";
                     foreach (var player in hunter.Runner.ActivePlayers)
-                        if (hunter.Runner.TryGetPlayerObject(player, out var obj) && obj != hunter.Object && obj.TryGetComponent<HunterController>(out var ally))
+                        if (hunter.Runner.TryGetPlayerObject(player, out var obj) && obj != null && obj.IsValid &&
+                            obj != hunter.Object && obj.TryGetComponent<HunterController>(out var ally))
                         {
                             float progress = ally.Rescuer != null && ally.Rescuer.IsValid ? ally.Rescuer.GetComponent<HunterController>().RescueProgress : 0;
-                            allies += AllyDescription(player.PlayerId, ally.Health, ally.MaxHealth, ally.Cooperation.Life, ally.DownedSeconds,
+                            allies += AllyDescription(session.Room.MemberName(player), ally.Health, ally.MaxHealth, ally.Cooperation.Life, ally.DownedSeconds,
                                 progress, ally.HealingCharges, AbilityStatus(ally)) + "\n\n";
                         }
                     cooperativeText.text = allies.TrimEnd();
@@ -142,6 +159,11 @@ namespace ContractSlayers
 
         private void LateUpdate() => presentation?.RenderCombat(session);
 
+        private void RenderHunterNames(Camera camera, LayerMask obstructionMask)
+        {
+            if (presentation != null && presentation.isActiveAndEnabled) presentation.RenderHunterNames(session, camera, obstructionMask);
+        }
+
         private static string ActionName(HunterAction action) => action switch
         {
             HunterAction.Ready => "Disponible", HunterAction.Light1 => "Ligero 1/3", HunterAction.Light2 => "Ligero 2/3",
@@ -149,8 +171,8 @@ namespace ContractSlayers
             HunterAction.Block => "Bloqueo", HunterAction.Heal => "Curación", HunterAction.Staggered => "Vulnerable",
             HunterAction.TechniqueCut => "Corte de la Cripta", HunterAction.Dead => "Sin vida · Esc para restaurar", _ => "Soltando defensa"
         };
-        public static string AllyDescription(int player, float health, float maximum, HunterLifeState life, float downedSeconds,
-            float rescueProgress, int charges, string ability) => $"Cazador {player} · VIDA {health:0}/{maximum:0}\n" +
+        public static string AllyDescription(string name, float health, float maximum, HunterLifeState life, float downedSeconds,
+            float rescueProgress, int charges, string ability) => $"{name} · VIDA {health:0}/{maximum:0}\n" +
             (life == HunterLifeState.Downed ? $"DERRIBADO {downedSeconds:0.0}s · RESCATE {rescueProgress * 100:0}%" :
             life == HunterLifeState.Spectating ? "ESPECTADOR" : "EN PIE") + $" · CURAS {charges}\n" + ability;
         public static string ReturnStepPrompt(HunterController hunter)

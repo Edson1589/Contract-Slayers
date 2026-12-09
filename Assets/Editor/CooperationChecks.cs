@@ -202,8 +202,9 @@ namespace ContractSlayers.Editor
                 !CooperationRules.CanChannel(true, true, true, true, false, 1, 3) &&
                 !CooperationRules.CanChannel(true, true, true, true, true, 3.01f, 3),
                 "Downed rescuers, non-downed targets, release, movement, walls and excessive distance must reject a channel.");
-            string text = TrialHud.AllyDescription(2, 0, 100, HunterLifeState.Downed, 12, 0.5f, 2, "IMPULSO · CD 10s");
-            Check(text.Contains("DERRIBADO") && text.Contains("50%") && text.Contains("CURAS 2"), "Ally information must not rely only on color.");
+            string text = TrialHud.AllyDescription("Ágata VII", 0, 100, HunterLifeState.Downed, 12, 0.5f, 2, "IMPULSO · CD 10s");
+            Check(text.StartsWith("Ágata VII · VIDA", StringComparison.Ordinal) && text.Contains("DERRIBADO") &&
+                text.Contains("50%") && text.Contains("CURAS 2"), "The ally description must retain the room name and rescue details.");
         }
 
         private static void CheckHunterReferences(NetworkObject hunterPrefab)

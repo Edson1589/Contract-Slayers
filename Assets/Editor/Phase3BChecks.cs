@@ -193,7 +193,7 @@ namespace ContractSlayers.Editor
             Check(ExpeditionHud.MemberResultDescription(member, AttemptPhase.Victory).Contains("GUARDADO PENDIENTE"), "Each member has a distinct pending save state.");
             member.Saved = true;
             Check(!ExpeditionHud.MemberResultDescription(member, AttemptPhase.Victory).Contains("PENDIENTE"), "Saved acknowledgement updates only that member.");
-            Check(TrialHud.AllyDescription(2, 0, 100, HunterLifeState.Downed, 12, .5f, 2, "IMPULSO").Contains("RESCATE 50%"),
+            Check(TrialHud.AllyDescription("Ágata VII", 0, 100, HunterLifeState.Downed, 12, .5f, 2, "IMPULSO").Contains("RESCATE 50%"),
                 "Retain the existing ally and rescue HUD.");
         }
 

@@ -42,7 +42,8 @@ namespace ContractSlayers
             HunterController closest = null;
             float distance = definition.RescueRange;
             foreach (var player in Runner.ActivePlayers)
-                if (Runner.TryGetPlayerObject(player, out var obj) && obj != Object && obj.TryGetComponent<HunterController>(out var hunter) &&
+                if (Runner.TryGetPlayerObject(player, out var obj) && obj != null && obj.IsValid && obj != Object &&
+                    obj.TryGetComponent<HunterController>(out var hunter) &&
                     hunter.IsDowned && (hunter.Rescuer == null || !hunter.Rescuer.IsValid || hunter.Rescuer == Object))
                 {
                     float current = Vector3.Distance(transform.position, hunter.transform.position);
@@ -115,7 +116,9 @@ namespace ContractSlayers
             if (IsDowned) return $"DERRIBADO · {DownedSeconds:0.0}s · Un aliado puede mantener F para rescatarte.";
             if (IsSpectating) return "ESPECTADOR · Observando un aliado. No puedes combatir. Esc: menú.";
             if (IsRescuing) return $"RESCATANDO · {RescueProgress * 100:0}% · Mantén F sin moverte. El daño interrumpe.";
-            return "F (mantener 3 s) junto a un aliado derribado para rescatarlo.";
+            return IsStanding && RescueCandidate() != null
+                ? $"Mantén F durante {CooperationRules.RescueSeconds:0.#} s para rescatar al aliado."
+                : null;
         }
     }
 }

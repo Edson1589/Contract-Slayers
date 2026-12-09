@@ -67,18 +67,83 @@ namespace ContractSlayers.Editor
                         data.FindProperty("walletValues").arraySize == 8), "Materials, techniques and improvement nodes require distinct bindings.");
                 for (int i = 0; i < 3; i++)
                 {
-                    var health = canvas.transform.Find("CooperativePanel/Ally" + i + "/Health").GetComponent<UnityEngine.UI.Image>();
-                    Require(health.type == UnityEngine.UI.Image.Type.Filled && health.fillMethod == UnityEngine.UI.Image.FillMethod.Horizontal,
+                    var row = canvas.transform.Find("CooperativePanel/Ally" + i);
+                    var background = row.Find("Plate");
+                    Require(background == null || !background.gameObject.activeSelf, "Ally rows must remain transparent.");
+                    var name = row.Find("Name").GetComponent<TMP_Text>();
+                    Require(!name.richText && name.textWrappingMode == TextWrappingModes.NoWrap &&
+                        name.overflowMode == TextOverflowModes.Ellipsis && !name.raycastTarget,
+                        "Room names must fit on one line without taking input.");
+                    var health = row.Find("Health").GetComponent<Image>();
+                    Require(health.type == Image.Type.Filled && health.fillMethod == Image.FillMethod.Horizontal,
                         "Ally life must render the actual fraction, including downed/spectator zero life.");
                 }
                 CheckHudPrompts(canvas.transform, view);
                 CheckBossAnnouncements(canvas.transform, view);
+                CheckDownedInput(root.GetComponentInChildren<HunterInput>(true));
+                CheckHunterNames(canvas, view, root.GetComponentInChildren<Camera>(true));
             }
             finally { ReleasePreview(root); EditorSceneManager.ClosePreviewScene(preview); }
             Require(DG.Tweening.DOTween.TotalActiveTweens() == tweens, "Fixtures must release their owned tweens.");
             Require(SceneManager.GetActiveScene() == active && active.isDirty == dirty, "Checks must preserve the user's open scene.");
             Require(!Fusion.NetworkRunner.Instances.Any(), "Checks must not create peers.");
-            Debug.Log("Unified UI checks: PASS - focus, settings, resource bindings, HUD prompts and boss announcements. No Play Mode or peers.");
+            Debug.Log("Unified UI checks: PASS - focus, settings, resource bindings, HUD prompts, boss announcements, downed controls and ally names. No Play Mode or peers.");
+        }
+
+        private static void CheckDownedInput(HunterInput input)
+        {
+            var data = new SerializedObject(input);
+            var actions = UnityEngine.Object.Instantiate(
+                (UnityEngine.InputSystem.InputActionAsset)data.FindProperty("actions").objectReferenceValue);
+            try
+            {
+                var map = actions.FindActionMap("Gameplay", true);
+                var inputType = typeof(HunterInput);
+                inputType.GetField("gameplay", Private).SetValue(input, map);
+                var pending = new Fusion.NetworkButtons();
+                pending.Set(HunterButton.LightAttack, true);
+                inputType.GetField("presses", Private).SetValue(input, pending);
+                var update = inputType.GetMethod("UpdateGameplay", Private);
+                input.CombatBlocked = true;
+                update.Invoke(input, new object[] { true });
+                Require(map.FindAction("Look", true).enabled, "A downed hunter must keep the camera look action enabled.");
+                Require(!((Fusion.NetworkButtons)inputType.GetField("presses", Private).GetValue(input)).IsSet(HunterButton.LightAttack),
+                    "Falling must discard buffered combat input.");
+                var command = input.Consume(45);
+                Require(command.Buttons.IsSet(HunterButton.ActionsSuppressed) && command.Move == Vector2.zero,
+                    "A downed hunter must send suppressed movement and combat intent.");
+                update.Invoke(input, new object[] { false });
+                Require(!map.FindAction("Look", true).enabled, "UI capture must still take priority over camera look.");
+            }
+            finally { actions.Disable(); UnityEngine.Object.DestroyImmediate(actions); }
+        }
+
+        private static void CheckHunterNames(Canvas canvas, UiUpgradeView view, Camera camera)
+        {
+            canvas.renderMode = RenderMode.WorldSpace;
+            var layout = (RectTransform)canvas.transform;
+            layout.sizeDelta = new Vector2(1920, 1080);
+            var draw = typeof(UiUpgradeView).GetMethod("TryDrawHunterName", Private);
+            bool Draw(int slot, string name, Vector3 viewport) => (bool)draw.Invoke(view,
+                new object[] { slot, name, camera.ViewportToWorldPoint(viewport), camera });
+            var names = new[] { "Ágata del Brezal", "Ruiz de la Ceniza", "Rocío del Monolito", "Guardián de la Cripta" };
+            try
+            {
+                for (int i = 0; i < names.Length; i++)
+                {
+                    Require(Draw(i, names[i], new Vector3(.3f + i * .13f, .55f, 6)), "Visible hunters need a projected name.");
+                    var label = layout.Find("HunterName" + i).GetComponent<TMP_Text>();
+                    label.ForceMeshUpdate();
+                    Require(label.text == names[i] && !label.raycastTarget && !label.isTextOverflowing && label.outlineWidth > 0,
+                        "Projected room names must remain readable and noninteractive.");
+                }
+                Require(!Draw(0, names[0], new Vector3(1.1f, .5f, 6)) && !Draw(0, names[0], new Vector3(.5f, .5f, -6)),
+                    "A hunter outside the camera view must not get a screen label.");
+            }
+            finally
+            {
+                UnityEngine.Rendering.CoreUtils.Destroy((Material)typeof(UiUpgradeView).GetField("hunterNameMaterial", Private).GetValue(view));
+            }
         }
 
         private static void CheckHudPrompts(Transform canvas, UiUpgradeView view)
@@ -220,7 +285,7 @@ namespace ContractSlayers.Editor
                 for (int i = 0; i < 3; i++)
                 {
                     var ally = coop.Find("Ally" + i); ally.gameObject.SetActive(true);
-                    ally.Find("Name").GetComponent<TMP_Text>().text = "CAZADOR " + (i + 2);
+                    ally.Find("Name").GetComponent<TMP_Text>().text = new[] { "Ágata del Brezal", "Ruiz de la Ceniza", "Rocío del Monolito" }[i];
                     ally.Find("State").GetComponent<TMP_Text>().text = i == 1 ? "DERRIBADO 18s · AUXILIO 40%" : i == 2 ? "ESPECTADOR" : "EN PIE";
                     ally.Find("Health").GetComponent<UnityEngine.UI.Image>().fillAmount = i == 0 ? .8f : 0;
                 }

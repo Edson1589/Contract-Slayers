@@ -35,6 +35,9 @@ namespace ContractSlayers
         private float hitstopUntil, hitstopPose, airPeak, landedTime = float.NegativeInfinity;
         private bool wasGrounded = true;
         private Quaternion rigRestRotation;
+        private Transform head;
+
+        internal Vector3 HeadPosition => head != null ? head.position : transform.position + Vector3.up * (IsDowned ? .3f : 1.7f);
 
         public static bool IsUpperPose(HunterPose pose) => pose >= HunterPose.GuardEnter;
 
@@ -61,6 +64,7 @@ namespace ContractSlayers
         {
             animator.applyRootMotion = false;
             rigRestRotation = animator.transform.localRotation;
+            head = animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
             fullPose.Initialize(animator);
             upperPose.Initialize(animator);
             renderedImpactSequence = ImpactSequence;

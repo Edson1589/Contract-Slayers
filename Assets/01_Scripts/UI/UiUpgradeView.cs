@@ -57,6 +57,8 @@ namespace ContractSlayers
         private bool wasCooling;
         private int previousCharges;
         private ExpeditionHud hud;
+        private readonly TMP_Text[] hunterNames = new TMP_Text[PrivateRoomRules.Capacity];
+        private Material hunterNameMaterial;
         private static readonly Color Gold = UiPalette.Gold;
         private static readonly Color Paper = UiPalette.Paper;
 
@@ -228,13 +230,16 @@ namespace ContractSlayers
             }
             allyText.gameObject.SetActive(false);
             int row = 0;
-            if (session.IsOnline && fighting)
+            if (session.HasRoom && fighting)
                 foreach (var player in hunter.Runner.ActivePlayers)
-                    if (row < allies.Length && hunter.Runner.TryGetPlayerObject(player, out var obj) && obj != hunter.Object && obj.TryGetComponent<HunterController>(out var ally))
+                    if (row < allies.Length && hunter.Runner.TryGetPlayerObject(player, out var obj) && obj != null && obj.IsValid &&
+                        obj != hunter.Object && obj.TryGetComponent<HunterController>(out var ally))
                     {
                         var view = allies[row++];
                         view.Root.SetActive(!menuOpen);
-                        view.Name.text = "CAZADOR " + player.PlayerId;
+                        OutlineHunterText(view.Name);
+                        OutlineHunterText(view.State);
+                        view.Name.text = session.Room.MemberName(player);
                         view.Health.fillAmount = ally.MaxHealth > 0 ? Mathf.Clamp01(ally.Health / ally.MaxHealth) : 0;
                         float rescue = ally.Rescuer != null && ally.Rescuer.IsValid ? ally.Rescuer.GetComponent<HunterController>().RescueProgress : 0;
                         view.State.text = ally.IsDowned ? $"DERRIBADO {ally.DownedSeconds:0}s · AUXILIO {rescue * 100:0}%" : ally.IsSpectating ? "ESPECTADOR" : "EN PIE";
@@ -247,6 +252,79 @@ namespace ContractSlayers
             for (; row < allies.Length; row++) { allies[row].Observed = null; allies[row].Root.SetActive(false); }
         }
 
+        internal void RenderHunterNames(TrialSession session, Camera camera, LayerMask obstructionMask)
+        {
+            int slot = 0;
+            var local = session.Hunter;
+            if (camera != null && session.HasRoom && !session.Busy && !session.PresentingEncounter &&
+                hud != null && hud.Screen == ExpeditionScreen.None &&
+                local != null && local.Object != null && local.Object.IsValid)
+            {
+                var runner = local.Runner;
+                var physics = runner.GetPhysicsScene();
+                Vector3 origin = camera.transform.position;
+                foreach (var player in runner.ActivePlayers)
+                {
+                    if (slot == hunterNames.Length) break;
+                    if (!runner.TryGetPlayerObject(player, out var obj) || obj == null || !obj.IsValid ||
+                        !obj.TryGetComponent<HunterController>(out var hunter)) continue;
+
+                    Vector3 head = hunter.HeadPosition;
+                    Vector3 sight = head - origin;
+                    if (physics.Raycast(origin, sight.normalized, sight.magnitude, obstructionMask, QueryTriggerInteraction.Ignore)) continue;
+                    if (TryDrawHunterName(slot, session.Room.MemberName(player), head + Vector3.up * .3f, camera)) slot++;
+                }
+            }
+            HideHunterNames(slot);
+        }
+
+        private bool TryDrawHunterName(int slot, string name, Vector3 position, Camera camera)
+        {
+            Vector3 viewport = camera.WorldToViewportPoint(position);
+            if (viewport.z <= camera.nearClipPlane || viewport.z >= camera.farClipPlane ||
+                viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1) return false;
+
+            var label = hunterNames[slot];
+            if (label == null)
+            {
+                label = hunterNames[slot] = Inscription(transform, "HunterName" + slot, "", 0, 0, 320, 28, 18, Paper,
+                    alignment: TextAlignmentOptions.Bottom);
+                label.richText = false;
+                label.textWrappingMode = TextWrappingModes.NoWrap;
+                var rect = label.rectTransform;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 0);
+                rect.SetAsFirstSibling();
+                OutlineHunterText(label);
+            }
+
+            if (label.text != name) label.text = name;
+            var size = ((RectTransform)transform).rect.size;
+            float halfWidth = Mathf.Min(label.preferredWidth + 12f, Mathf.Min(label.rectTransform.rect.width, size.x)) * .5f;
+            label.rectTransform.anchoredPosition = new Vector2(
+                Mathf.Clamp(viewport.x * size.x, halfWidth, size.x - halfWidth) - size.x * .5f,
+                Mathf.Min(viewport.y * size.y, size.y - label.rectTransform.rect.height));
+            label.gameObject.SetActive(true);
+            return true;
+        }
+
+        private void OutlineHunterText(TMP_Text label)
+        {
+            if (readingFont == null || label.font != readingFont) return;
+            if (hunterNameMaterial == null)
+            {
+                hunterNameMaterial = new Material(readingFont.material) { hideFlags = HideFlags.HideAndDontSave };
+                hunterNameMaterial.SetColor(ShaderUtilities.ID_OutlineColor, UiPalette.Ink);
+                hunterNameMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, .18f);
+            }
+            if (label.fontSharedMaterial != hunterNameMaterial) label.fontSharedMaterial = hunterNameMaterial;
+        }
+
+        internal void HideHunterNames(int first = 0)
+        {
+            for (int i = first; i < hunterNames.Length; i++)
+                if (hunterNames[i] != null) hunterNames[i].gameObject.SetActive(false);
+        }
+
         private void LateUpdate()
         {
             DrawPreviews();
@@ -254,6 +332,7 @@ namespace ContractSlayers
 
         private void OnDisable()
         {
+            HideHunterNames();
             announcementBoss = null;
             HideBossAnnouncement();
             HideEncounterCard();
@@ -263,6 +342,7 @@ namespace ContractSlayers
 
         private void OnDestroy()
         {
+            UnityEngine.Rendering.CoreUtils.Destroy(hunterNameMaterial);
             UnityEngine.Rendering.CoreUtils.Destroy(encounterColor);
             UnityEngine.Rendering.CoreUtils.Destroy(encounterVolumeProfile);
         }

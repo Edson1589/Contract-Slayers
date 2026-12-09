@@ -37,9 +37,19 @@ namespace ContractSlayers
                 waitForRelease = false;
             if (instance.FindAction("UI/Menu").WasPressedThisFrame())
                 SetMenuOpen(!MenuOpen);
-            if (GameplayEnabled && !CombatBlocked)
+            bool enabled = GameplayEnabled;
+            UpdateGameplay(enabled);
+            Cursor.lockState = enabled ? CursorLockMode.Locked : CursorLockMode.None;
+            Cursor.visible = !enabled;
+        }
+
+        private void UpdateGameplay(bool enabled)
+        {
+            // Keep look input available while a fall suppresses combat intent.
+            if (enabled) gameplay.Enable();
+            else gameplay.Disable();
+            if (enabled && !CombatBlocked)
             {
-                if (!gameplay.enabled) gameplay.Enable();
                 Capture("Dodge", HunterButton.Dodge);
                 Capture("Block", HunterButton.Block);
                 Capture("Heal", HunterButton.Heal);
@@ -48,13 +58,7 @@ namespace ContractSlayers
                 if (gameplay.FindAction("LightAttack").WasPressedThisFrame())
                     presses.Set(gameplay.FindAction("Sprint").IsPressed() ? HunterButton.HeavyAttack : HunterButton.LightAttack, true);
             }
-            else
-            {
-                gameplay.Disable();
-                presses = default;
-            }
-            Cursor.lockState = GameplayEnabled ? CursorLockMode.Locked : CursorLockMode.None;
-            Cursor.visible = !GameplayEnabled;
+            else presses = default;
         }
 
         private void Capture(string name, HunterButton button)

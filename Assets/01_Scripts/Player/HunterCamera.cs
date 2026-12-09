@@ -41,6 +41,8 @@ namespace ContractSlayers
         public float Sensitivity { get => sensitivity; set => sensitivity = Mathf.Clamp(value, 0.01f, 1f); }
         public float VerticalSensitivity { get => verticalSensitivity; set => verticalSensitivity = Mathf.Clamp(value, 0.01f, 1f); }
         public bool InvertY { get => invertY; set => invertY = value; }
+        internal event System.Action<Camera, LayerMask> ViewUpdated;
+
         public void SetLockTarget(Transform target)
         {
             lockTarget = target;
@@ -100,7 +102,8 @@ namespace ContractSlayers
                         { desired = ally; break; }
                 }
                 if (viewedHunter != desired) { viewedHunter = desired; IsLocked = false; virtualCamera.PreviousStateIsValid = false; }
-                if (!hunter.IsSpectating && input.LockPressed) IsLocked = !IsLocked && CanLock();
+                if (!hunter.IsStanding) IsLocked = false;
+                else if (input.LockPressed) IsLocked = !IsLocked && CanLock();
                 if (IsLocked && !CanLock()) IsLocked = false;
                 pivot.position = viewedHunter.transform.position + Vector3.up * 1.4f;
                 if (IsLocked)
@@ -122,6 +125,7 @@ namespace ContractSlayers
             }
             // KCC renders in Fusion's Update; evaluate Cinemachine after the rendered target and local pivot.
             brain.ManualUpdate();
+            ViewUpdated?.Invoke(brain.OutputCamera, obstructionMask);
         }
 
         private void OnDisable() => UpdateSovereignPost(false);
