@@ -173,6 +173,7 @@ namespace ContractSlayers
                 var move = moves[i];
                 if (move == null || !CooldownReady(i, tick)) continue;
                 bool fits = IsBeast ? BeastRules.FitsPressure(budget, pressure, threat, move) :
+                    IsExecutioner ? CryptCombat.FitsPressure(budget, pressure, threat, move) :
                     BossTacticsRules.FitsPressure(budget, pressure, threat, move);
                 if (!fits) continue;
 
@@ -185,7 +186,9 @@ namespace ContractSlayers
                     score *= ContinuationWeight(move.Pattern, combos, aggression);
                     if (score <= 0) continue;
                 }
-                scores[i] = score * SignatureMoveWeight(move.Pattern);
+                float signature = IsExecutioner ? CryptCombat.FeaturedWeight(move.Pattern, MoveReadyTicks[i], tick, Runner.DeltaTime) :
+                    SignatureMoveWeight(move.Pattern);
+                scores[i] = score * signature;
             }
 
             for (int retry = 0; retry < count; retry++)
@@ -345,7 +348,7 @@ namespace ContractSlayers
                     _ => true
                 };
             if (IsExecutioner)
-                return (!CryptCombat.DescendingChain(move) || HasAshSideExits(Runner.GetPhysicsScene())) && PrepareCryptMove(move);
+                return PrepareCryptMove(move);
             if (IsSovereign)
                 return CanPrepareRuinMove(move);
             return false;

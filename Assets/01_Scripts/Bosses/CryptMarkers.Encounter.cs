@@ -6,16 +6,24 @@ namespace ContractSlayers
     public sealed partial class CryptMarkers
     {
         private readonly SummonView[] summons = new SummonView[CryptCombat.SummonCapacity];
+        private readonly FocusView[] foci = new FocusView[CryptCombat.CircleCapacity];
         private readonly HunterView[] hunters = new HunterView[HunterCapacity];
         private readonly Layer[] orbit = new Layer[3];
         private Layer armorGlow, eyeGlow, axeRune, crown, outerFog, innerFog;
-        private Layer focusSeal, focusInner, focusPlume, focusDamage;
-        private GameObject fragments;
-        private int pactStamp, atmosphericBeat, pactImpactStamp, focusBreakStamp, focusBeat;
-        private Vector3 auraOrigin, lastFocusPoint;
-        private NetworkId focusId, lastFocusArrival, lastFocusExit;
-        private CryptPropVisual focusVisual;
-        private float lastFocusRadius;
+        private int pactStamp, atmosphericBeat, pactImpactStamp;
+        private Vector3 auraOrigin;
+
+        private sealed class FocusView
+        {
+            internal Layer Seal, Inner, Plume, Damage, Warning;
+            internal GameObject Fragments;
+            internal BodyLook DebrisLook;
+            internal int BreakStamp, Beat;
+            internal NetworkId Id, LastArrival, LastExit;
+            internal CryptPropVisual Visual;
+            internal Vector3 LastPoint;
+            internal float LastRadius;
+        }
 
         private sealed class SummonView
         {
@@ -28,7 +36,7 @@ namespace ContractSlayers
             internal Quaternion Rotation;
             internal int SpawnStamp, StrikeStamp, LastPose;
             internal float Remaining, GoneAt, LastPhase;
-            internal bool Violent;
+            internal bool Violent, WasLinked;
         }
 
         private sealed class HunterView
@@ -47,12 +55,17 @@ namespace ContractSlayers
             outerFog = NewLayer("Outer crypt mists");
             innerFog = NewLayer("Inner crypt mists");
             for (int i = 0; i < orbit.Length; i++) orbit[i] = NewLayer("Orbiting soul");
-            focusSeal = NewLayer("Necromantic outer circle");
-            focusInner = NewLayer("Necromantic inner circle");
-            focusPlume = NewLayer("Necromantic conduit");
-            focusDamage = NewLayer("Necromantic focus cracks");
-            fragments = Make(debris, "Ritual fragments");
-            debrisLook = new BodyLook(fragments.GetComponentsInChildren<Renderer>(true), rig.apparition);
+            for (int i = 0; i < foci.Length; i++)
+            {
+                var fragments = Make(debris, "Ritual fragments");
+                foci[i] = new FocusView
+                {
+                    Seal = NewLayer("Necromantic outer circle"), Inner = NewLayer("Necromantic inner circle"),
+                    Plume = NewLayer("Necromantic conduit"), Damage = NewLayer("Necromantic focus cracks"),
+                    Warning = NewLayer("Necromantic warning", rig.warning), Fragments = fragments,
+                    DebrisLook = new BodyLook(fragments.GetComponentsInChildren<Renderer>(true), rig.apparition)
+                };
+            }
 
             for (int i = 0; i < summons.Length; i++)
             {
@@ -70,8 +83,12 @@ namespace ContractSlayers
 
         private void ResetEncounterStamps()
         {
-            pactStamp = atmosphericBeat = pactImpactStamp = focusBreakStamp = focusBeat = 0;
-            lastFocusArrival = lastFocusExit = default;
+            pactStamp = atmosphericBeat = pactImpactStamp = 0;
+            foreach (var view in foci)
+            {
+                view.BreakStamp = view.Beat = 0;
+                view.LastArrival = view.LastExit = default;
+            }
             foreach (var view in summons)
             {
                 view.SpawnStamp = view.StrikeStamp = 0;
@@ -82,9 +99,13 @@ namespace ContractSlayers
 
         private void ClearEncounter()
         {
-            focusId = default;
-            focusVisual = null;
-            fragments.SetActive(false);
+            foreach (var view in foci)
+            {
+                view.Id = default;
+                view.Visual = null;
+                view.DebrisLook.Restore();
+                view.Fragments.SetActive(false);
+            }
             foreach (var view in summons)
             {
                 view.Link.enabled = false;
@@ -182,20 +203,40 @@ namespace ContractSlayers
 
         private void DrawEncounter(BossState state)
         {
-            if (state == BossState.PhaseTransition) return;
+            if (state == BossState.PhaseTransition)
+            {
+                ClearEncounter();
+                return;
+            }
 
-            EncounterFocus focus = boss.CryptVisualFocus;
-            DrawFocus(focus);
-            for (int i = 0; i < summons.Length; i++) DrawSummon(summons[i], boss.CryptVisualSummon(i), focus);
+            for (int i = 0; i < foci.Length; i++)
+            {
+                var ritual = boss.CryptRitualAt(i);
+                DrawFocus(foci[i], ritual, boss.CryptFocus(ritual.FocusId), i);
+            }
+            for (int i = 0; i < summons.Length; i++) DrawSummon(summons[i], boss.CryptSummonAt(i));
             DrawHunters();
         }
 
-        private void DrawFocus(EncounterFocus focus)
+        private void DrawRitualWarnings(float weight)
         {
-            int broken = boss.CryptFocusBreakTick;
-            if (AcceptCue(broken, Age(broken), .44f, ref focusBreakStamp))
+            float radius = boss.Crypt.CircleRadius;
+            for (int i = 0; i < boss.CryptRitualCount; i++)
             {
-                Vector3 impact = boss.CryptBrokenFocusPosition;
+                var center = boss.CryptRitualAt(i).Center;
+                Paint(foci[i].Seal, rig.seal, center + Vector3.up * .061f, Quaternion.Euler(0, -clock * 32, 0),
+                    new Vector3(radius, 1, radius), Surface.Seal, Lilac, .45f + .45f * weight);
+                Sector(foci[i].Warning, center, Vector3.forward, radius, 360, Sigil.Ritual, Lilac, weight, false);
+            }
+        }
+
+        private void DrawFocus(FocusView view, CryptRitual ritual, EncounterFocus focus, int slot)
+        {
+            int broken = ritual.BreakTick;
+            float breakAge = Age(broken);
+            if (AcceptCue(broken, breakAge, .44f, ref view.BreakStamp))
+            {
+                Vector3 impact = ritual.Center;
                 float radius = boss.Crypt.CircleRadius;
                 var size = new Vector3(radius, 1, radius);
                 AddBurst(rig.seal, impact + Vector3.up * .078f, Facing, size, size * .13f,
@@ -206,31 +247,26 @@ namespace ContractSlayers
                 ArmorChips(impact + Vector3.up * .71f, 20, new Color(.55f, .27f, .82f));
                 Spirits(impact + Vector3.up, 20, 1.3f, 2.85f, Soul);
             }
-            if (boss.CryptDebrisVisible && broken > 0)
+            float fade = broken > 0 && breakAge < boss.Crypt.CircleHoldout ? 1 - Mathf.InverseLerp(.05f, 1.15f, breakAge) : 0;
+            if (fade > .03f)
             {
-                float debris = 1 - Mathf.InverseLerp(.05f, 1.15f, Age(broken));
-                if (debris > .03f)
-                {
-                    var at = boss.CryptBrokenFocusPosition;
-                    SetModel(fragments, at, Quaternion.identity);
-                    Dissolve(debrisLook, at.y - .2f, 1.1f, debris, debris, Lilac);
-                }
-                else fragments.SetActive(false);
+                SetModel(view.Fragments, ritual.Center, Quaternion.identity);
+                Dissolve(view.DebrisLook, ritual.Center.y - .2f, 1.1f, fade, fade, Lilac);
             }
-            else fragments.SetActive(false);
+            else view.Fragments.SetActive(false);
 
             if (focus == null || !focus.Active)
             {
-                if (focusId != default && focusId != lastFocusExit && (broken <= 0 || Age(broken) > .65f))
+                if (view.Id != default && view.Id != view.LastExit && (broken <= 0 || breakAge > .65f))
                 {
-                    lastFocusExit = focusId;
-                    var size = new Vector3(lastFocusRadius, 1, lastFocusRadius);
-                    AddBurst(rig.seal, lastFocusPoint + Vector3.up * .08f, Facing, size, size * .43f,
+                    view.LastExit = view.Id;
+                    var size = new Vector3(view.LastRadius, 1, view.LastRadius);
+                    AddBurst(rig.seal, view.LastPoint + Vector3.up * .08f, Facing, size, size * .43f,
                         Surface.Seal, Lilac, .72f, .82f);
-                    Mist(lastFocusPoint + Vector3.up * .24f, 4, 1.5f, .8f);
+                    Mist(view.LastPoint + Vector3.up * .24f, 4, 1.5f, .8f);
                 }
-                focusId = default;
-                focusVisual = null;
+                view.Id = default;
+                view.Visual = null;
                 return;
             }
 
@@ -240,32 +276,33 @@ namespace ContractSlayers
             float weak = 1 - Mathf.Clamp01(focus.Health / Mathf.Max(1, focus.MaxHealth));
             float beat = .88f + Mathf.Sin(clock * (4 + weak * 6)) * .12f;
             var scale = new Vector3(radiusNow, 1, radiusNow);
-            if (focusId != focus.Object.Id)
+            if (view.Id != focus.Object.Id)
             {
-                focusId = focus.Object.Id;
-                focusVisual = focus.GetComponentInChildren<CryptPropVisual>();
+                view.Id = focus.Object.Id;
+                view.Visual = focus.GetComponentInChildren<CryptPropVisual>();
             }
-            focusVisual?.Loop(clock);
-            if (focusId != lastFocusArrival)
+            view.Visual?.Loop(clock);
+            if (view.Id != view.LastArrival)
             {
                 Portal(ground, radiusNow, .92f, Lilac);
-                lastFocusArrival = focusId;
+                view.LastArrival = view.Id;
+                view.Beat = tick + Ticks(.12f * (slot + 1));
             }
-            lastFocusPoint = ground;
-            lastFocusRadius = radiusNow;
-            Paint(focusSeal, rig.seal, ground + Vector3.up * .068f, Quaternion.Euler(0, clock * 19, 0),
+            view.LastPoint = ground;
+            view.LastRadius = radiusNow;
+            Paint(view.Seal, rig.seal, ground + Vector3.up * .068f, Quaternion.Euler(0, clock * 19, 0),
                 scale, Surface.Seal, Lilac, (.92f - weak * .22f) * beat, tint: Violet);
-            Paint(focusInner, rig.seal, ground + Vector3.up * .084f, Quaternion.Euler(0, 36 - clock * 29, 0),
+            Paint(view.Inner, rig.seal, ground + Vector3.up * .084f, Quaternion.Euler(0, 36 - clock * 29, 0),
                 scale * .61f, Surface.Seal, Soul, .70f * beat);
-            Paint(focusPlume, rig.veil, ground, Quaternion.Euler(0, clock * 64, 0),
+            Paint(view.Plume, rig.veil, ground, Quaternion.Euler(0, clock * 64, 0),
                 new Vector3(.94f, 2.2f, .94f), Surface.Veil, Lilac, (.69f - weak * .25f) * beat);
             if (weak > .04f)
-                Paint(focusDamage, rig.fracture, ground + Vector3.up * .38f + transform.forward * .35f,
+                Paint(view.Damage, rig.fracture, ground + Vector3.up * .38f + transform.forward * .35f,
                     Quaternion.Euler(72, clock * 18, 0), Vector3.one * (.28f + weak * .87f),
                     Surface.Fissure, Color.Lerp(Violet, Lilac, weak), weak * .95f, 1 - weak);
-            if (tick >= focusBeat)
+            if (tick >= view.Beat)
             {
-                focusBeat = tick + Ticks(.26f);
+                view.Beat = tick + Ticks(.48f);
                 float angle = clock * 2.3f;
                 var point = ground + new Vector3(Mathf.Cos(angle), .16f, Mathf.Sin(angle)) * radiusNow * .72f;
                 Spirits(point, 2, .24f, .78f, Lilac);
@@ -273,11 +310,11 @@ namespace ContractSlayers
             }
         }
 
-        private void DrawSummon(SummonView view, EncounterSummon summon, EncounterFocus focus)
+        private void DrawSummon(SummonView view, EncounterSummon summon)
         {
             if (summon == null || view.Id != summon.Object.Id)
             {
-                if (view.Id != default) EndSummon(view, focus);
+                if (view.Id != default) EndSummon(view);
                 if (summon == null) { DrawRemnant(view); return; }
                 view.Id = summon.Object.Id;
                 view.Actor = summon.GetComponentInChildren<CryptSkeletonVisual>();
@@ -321,8 +358,9 @@ namespace ContractSlayers
                 Shards(ground, 7);
             }
 
-            bool linked = focus != null && focus.Active && summon.LinkedFocus == focus.Object.Id;
+            var focus = boss.CryptFocus(summon.LinkedFocus);
             view.Link.enabled = false;
+            bool linked = view.WasLinked = focus is { Active: true };
             if (linked)
             {
                 Paint(view.Aura, rig.veil, ground, Quaternion.Euler(0, clock * 77, 0),
@@ -352,7 +390,7 @@ namespace ContractSlayers
             }
         }
 
-        private void EndSummon(SummonView view, EncounterFocus focus)
+        private void EndSummon(SummonView view)
         {
             view.Link.enabled = false;
             view.Look?.Restore();
@@ -367,7 +405,7 @@ namespace ContractSlayers
             Spirits(ground + Vector3.up * .65f, violent ? 10 : 4, .55f, 1.52f, Soul);
             if (violent) Shards(ground + Vector3.up * .41f, 11);
             Mist(ground + Vector3.up * .21f, 4, .55f, .72f);
-            if (focus == null && boss.CryptFocusBreakTick > 0 && Age(boss.CryptFocusBreakTick) < .75f)
+            if (view.WasLinked && boss.CryptFocusBreakTick > 0 && Age(boss.CryptFocusBreakTick) < .75f)
                 Portal(ground, .83f, .60f, Soul);
         }
 

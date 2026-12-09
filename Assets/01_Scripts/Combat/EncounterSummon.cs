@@ -44,7 +44,7 @@ namespace ContractSlayers
         internal LineRenderer VisualWarning => warning;
         internal int VisualStrikeTick => AttackTick;
         internal bool VisualStriking => Striking;
-        internal (int ReadyTick, int Ordinal) BiteTurnOrder => (Cooldown.TargetTick.GetValueOrDefault(), Ordinal);
+        internal (int ReadyTick, int Ordinal) StrikeTurnOrder => (Cooldown.TargetTick.GetValueOrDefault(), Ordinal);
         internal HeathPacklingVisual PacklingVisual => packlingVisual;
         internal float VisualRemaining(float clock) => Lifetime.TargetTick is int tick ? tick * Runner.DeltaTime - clock : 0;
 
@@ -99,7 +99,7 @@ namespace ContractSlayers
             if (!HasStateAuthority || Health <= 0 || !Striking ||
                 !TryGetTarget(Target, out _)) return;
             if (rangedSpacing == 0 && CombatRules.Window(attack.Timing, Runner.Tick.Raw - AttackTick, Runner.DeltaTime) == ActionWindow.Active)
-                hitbox.Resolve(attack, terrainCoverOnly: OwnerBoss is { IsBeast: true });
+                hitbox.Resolve(attack, terrainCoverOnly: OwnerBoss is { IsBeast: true } or { IsExecutioner: true });
         }
 
         public override void FixedUpdateNetwork()
@@ -145,6 +145,11 @@ namespace ContractSlayers
             if (Target == null) return;
             Vector3 offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
             float distance = offset.magnitude;
+            if (owner is { IsExecutioner: true })
+            {
+                AdvanceCryptSkeleton(owner, offset, distance);
+                return;
+            }
             bool beastPackling = owner != null && owner.IsBeast;
             if (beastPackling && distance <= .01f)
             {
@@ -154,7 +159,6 @@ namespace ContractSlayers
             if (distance < .001f) return;
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), turnSpeed * Runner.DeltaTime);
             bool sovereign = owner != null && owner.IsSovereign;
-            bool cryptLegion = owner != null && owner.IsExecutioner && LinkedFocus == default;
             bool retreat = rangedSpacing > 0 && distance < rangedSpacing;
             bool inRange = InStrikeRange(distance, beastPackling);
             bool lineClear = inRange && HasClearStrike(Target);
@@ -168,20 +172,17 @@ namespace ContractSlayers
                 if (Cooldown.ExpiredOrNotRunning(Runner) && FacesStrike(offset, beastPackling: false) &&
                     lineClear && (owner == null || (sovereign && rangedSpacing > 0 ?
                         owner.QueueRuinGuardianBolt(this, offset / distance) :
-                        owner.ReserveSummonAttack(attack.Timing, cryptLegion, sovereign ? this : null))))
+                        owner.ReserveSummonAttack(attack.Timing, sovereign ? this : null))))
                     BeginStrike();
                 else if (sovereign) CircleTarget(offset / distance);
                 return;
             }
             Vector3 forward = offset / distance * (retreat ? -1 : 1);
-            float speed = moveSpeed;
-            if (CircleBuff(owner)) speed *= owner.Crypt.LinkedSpeed;
-            else if (cryptLegion) speed *= owner.Crypt.LegionSpeed;
-            float stride = Mathf.Min(speed * Runner.DeltaTime,
+            float stride = Mathf.Min(moveSpeed * Runner.DeltaTime,
                 retreat ? rangedSpacing - distance : sovereign && !lineClear ? distance : distance - attack.Range * .8f);
             float direct = ClearTravel(forward, stride);
             bool clearApproach = direct >= stride * .5f;
-            if (sovereign || owner != null && owner.IsExecutioner)
+            if (sovereign)
             {
                 float lookAhead = sovereign && (retreat || inRange) ? .95f : Mathf.Min(distance - attack.Range * .8f, 1.45f);
                 clearApproach = ClearTravel(forward, lookAhead) >= lookAhead * .75f;
@@ -196,6 +197,45 @@ namespace ContractSlayers
                 transform.position += detour * available;
             }
         }
+
+        private void AdvanceCryptSkeleton(BossController boss, Vector3 offset, float distance)
+        {
+            float delta = Runner.DeltaTime;
+            float age = (Runner.Tick.Raw - CreatedTick) * delta;
+            if (age < CryptSkeletonVisual.FormSeconds) return;
+            Vector3 toward = distance > .001f ? offset / distance : transform.forward;
+            if (CanReachCryptTarget())
+            {
+                var facing = Quaternion.LookRotation(toward);
+                if (Cooldown.ExpiredOrNotRunning(Runner) && boss.TryReserveCryptSkeletonStrike(this))
+                {
+                    transform.rotation = facing;
+                    BeginStrike();
+                }
+                else transform.rotation = Quaternion.RotateTowards(transform.rotation, facing, turnSpeed * delta);
+                return;
+            }
+            var side = Vector3.Cross(Vector3.up, toward) * (Ordinal % 2 == 0 ? 1 : -1);
+            var heading = CryptCombat.SkeletonHeading(toward, distance, attack.Range, age, CreatedTick, Ordinal);
+            float speed = moveSpeed * (CircleBuff(boss) ? boss.Crypt.LinkedSpeed : boss.Crypt.LegionSpeed);
+            float stride = speed * delta;
+            if (ClearTravel(heading, .9f) < .62f)
+            {
+                var detour = (side + toward * .3f).normalized;
+                var alternate = (-side + toward * .3f).normalized;
+                heading = ClearTravel(detour, .9f) >= ClearTravel(alternate, .9f) ? detour : alternate;
+            }
+            var destination = transform.position + heading * ClearTravel(heading, stride);
+            if (boss.TryCryptSkeletonGround(destination, out var ground))
+                transform.position = ground;
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(heading), turnSpeed * delta);
+        }
+
+        internal bool ReadyForCryptStrike() => Health > 0 && !Striking && !Lifetime.ExpiredOrNotRunning(Runner) &&
+            Cooldown.ExpiredOrNotRunning(Runner) && TryGetTarget(Target, out _) && CanReachCryptTarget();
+
+        private bool CanReachCryptTarget() => CryptCombat.SkeletonInReach(transform.position, Target.transform.position, attack.Range) &&
+            HasClearStrike(Target);
 
         private bool InStrikeRange(float distance, bool beastPackling = false) =>
             distance >= rangedSpacing && distance <= attack.Range * (beastPackling ? .94f : .86f);

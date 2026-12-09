@@ -322,7 +322,7 @@ MonoBehaviour:
   turnSpeed: 320
   attack:
     Timing:
-      Windup: 0.82
+      Windup: 0.72
       Active: 0.16
       Recovery: 0.5
       AllowDodgeCancel: 1

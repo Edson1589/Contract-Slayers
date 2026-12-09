@@ -186,8 +186,8 @@ namespace ContractSlayers
             var action = ActionPattern(pattern, step);
             float warning = pattern switch
             {
-                BossPattern.CryptStep => .56f,
-                BossPattern.CryptSentence => 1.4f,
+                BossPattern.CryptStep => .46f,
+                BossPattern.CryptSentence => 1.2f,
                 BossPattern.CryptFeint when step == 0 => 1.2f,
                 BossPattern.RuinFinale => 1.25f,
                 BossPattern.RuinVortex => 1.5f,

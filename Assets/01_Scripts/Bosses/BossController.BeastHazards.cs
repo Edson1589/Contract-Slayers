@@ -392,13 +392,13 @@ namespace ContractSlayers
 
         private void ResolveBeastSummons()
         {
-            bool biteWindowOpen = CanReserveSummonAttack(false);
+            bool biteWindowOpen = CanReserveSummonAttack();
             EncounterSummon next = null;
             for (int i = 0; i < BeastSummons.Length; i++)
             {
                 if (BeastSummonAt(i) is not { } summon) continue;
                 summon.ResolveEncounterTick();
-                if (biteWindowOpen && (next == null || summon.BiteTurnOrder.CompareTo(next.BiteTurnOrder) < 0) &&
+                if (biteWindowOpen && (next == null || summon.StrikeTurnOrder.CompareTo(next.StrikeTurnOrder) < 0) &&
                     summon.ReadyForBeastBite()) next = summon;
             }
             if (next != null && ReserveSummonAttack(next.VisualAttack.Timing)) next.BeginStrike();

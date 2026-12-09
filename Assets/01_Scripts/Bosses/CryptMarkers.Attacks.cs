@@ -53,7 +53,7 @@ namespace ContractSlayers
             echoContact = MonolithVisuals.EventTime(rig.echoSwipe, CryptAnimations.ContactEvent, .47f);
             echoRecovery = MonolithVisuals.EventTime(rig.echoSwipe, CryptAnimations.RecoveryEvent, .70f);
             attackWarning = NewLayer("Crypt attack warning", rig.warning);
-            specialWarning = NewLayer("Crypt secondary warning", rig.warning);
+            specialWarning = NewLayer("Crypt arrival warning", rig.warning);
             for (int i = 0; i < laneWarnings.Length; i++) laneWarnings[i] = NewLayer("Crypt lane warning", rig.warning);
             float handWindow = boss.Crypt.HandWarning + boss.Crypt.Hands.Timing.Active + CryptCombat.HandTail;
             handViews = new HandView[Mathf.Min(CryptCombat.HandCapacity, Mathf.CeilToInt(handWindow / CryptCombat.CastHandInterval) + 3)];
@@ -223,15 +223,13 @@ namespace ContractSlayers
             }
             if (winding && !boss.CryptVanished)
             {
-                if (pattern is BossPattern.CryptCircle or BossPattern.CryptLegion)
+                if (pattern == BossPattern.CryptCircle) DrawRitualWarnings(windup);
+                if (pattern == BossPattern.CryptLegion)
                 {
-                    float radius = pattern == BossPattern.CryptCircle ? boss.Crypt.CircleRadius : 3.2f;
                     Vector3 destination = boss.CryptDestination;
-                    var size = new Vector3(radius, 1, radius);
+                    var size = new Vector3(3.2f, 1, 3.2f);
                     Paint(groundCharge, rig.seal, destination + Vector3.up * .061f, Quaternion.Euler(0, -clock * 32, 0),
                         size, Surface.Seal, Lilac, .45f + .45f * windup);
-                    if (pattern == BossPattern.CryptCircle)
-                        Sector(specialWarning, destination, Vector3.forward, radius, 360, Sigil.Ritual, Lilac, windup, false);
                 }
                 if (melee) DrawCharge(action, windup, sentence, feint);
                 else if (boss.CryptCasting)
@@ -283,12 +281,20 @@ namespace ContractSlayers
             DriveTrail(heel, trails && !UiFeedback.ReducedMotion, axeHeel.position, Violet * 2.1f, .13f);
         }
 
-        private void DrawLaneWarnings(float start, float halfWidth, Sigil sigil, Color color, float progress, bool active)
+        private void DrawLaneWarnings(float meleeReach, float halfWidth, Sigil sigil, Color color, float progress, bool active)
         {
             for (int i = 0; i < laneWarnings.Length; i++)
             {
-                float halfLength = (boss.CryptLaneLength(i) - start) * .5f;
-                if (halfLength <= .05f || sigil == Sigil.Wave && halfLength <= halfWidth) continue;
+                float length = boss.CryptLaneLength(i);
+                float start = 0;
+                if (sigil == Sigil.Wave)
+                {
+                    var launch = boss.Crypt.WaveStart(meleeReach, length);
+                    if (length - launch - halfWidth <= .05f) continue;
+                    start = Mathf.Max(0, launch - halfWidth);
+                }
+                float halfLength = (length - start) * .5f;
+                if (halfLength <= .025f) continue;
                 var rotation = CryptCombat.LaneRotation(Facing, i);
                 Rectangle(laneWarnings[i], Ground + rotation * Vector3.forward * (start + halfLength), rotation,
                     new Vector2(halfWidth, halfLength), sigil, color, progress, active);
@@ -332,9 +338,9 @@ namespace ContractSlayers
             {
                 Sparks(castingPalm.position, Lilac, 8, 1.65f);
                 Spirits(castingPalm.position, 5, .42f, 1.15f, Soul);
-                if (pattern is BossPattern.CryptLegion or BossPattern.CryptCircle)
+                if (pattern == BossPattern.CryptLegion)
                 {
-                    Portal(boss.CryptDestination, pattern == BossPattern.CryptCircle ? 2.75f : 3.2f, .94f, Lilac);
+                    Portal(boss.CryptDestination, 3.2f, .94f, Lilac);
                     Spirits(boss.CryptDestination + Vector3.up * .32f, 12, 1.25f, 1.5f, Soul);
                 }
                 return;
@@ -499,6 +505,7 @@ namespace ContractSlayers
 
         private void DrawSoul(HazardView view, Quaternion rotation, float age, bool release)
         {
+            if (age < -boss.CryptSoulWarning) return;
             float size = Mathf.Lerp(.38f, 1, Mathf.InverseLerp(-.80f, 0, age));
             var point = view.Position + Vector3.up * (.92f + Mathf.Sin(clock * 10 + view.Release) * .075f);
             SetModel(view.Soul, point, rotation * Quaternion.Euler(8 * Mathf.Sin(clock * 8), 0, 0));

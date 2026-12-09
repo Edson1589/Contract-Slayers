@@ -38,7 +38,6 @@ namespace ContractSlayers.Editor
             var root = PrefabUtility.LoadPrefabContents(FinalBossSetup.ExecutionerPrefab);
             try
             {
-                var boss = root.GetComponent<BossController>();
                 var source = new SerializedObject(root.GetComponent<BossVisuals>());
                 var animator = (Animator)source.FindProperty("animator").objectReferenceValue;
                 var attackLine = (LineRenderer)source.FindProperty("attackLine").objectReferenceValue;
@@ -62,19 +61,8 @@ namespace ContractSlayers.Editor
                 data.Crypt.Focus = MakeFocus(stage, palette, circle);
                 EditorUtility.SetDirty(data);
 
-                var hitboxes = new MeleeHitbox[CryptCombat.DamageSlotCount];
-                for (int i = 0; i < hitboxes.Length; i++)
-                {
-                    string name = "Crypt damage " + (i + 1);
-                    var node = root.transform.Find(name)?.gameObject;
-                    if (node == null) node = Child(root.transform, name);
-                    hitboxes[i] = node.GetComponent<MeleeHitbox>() ?? node.AddComponent<MeleeHitbox>();
-                    EnemyHitbox(hitboxes[i]);
-                }
-                var bossProperties = new SerializedObject(boss);
-                bossProperties.FindProperty("cryptBody").objectReferenceValue = root.GetComponent<CapsuleCollider>();
-                SetArray(bossProperties, "cryptHitboxes", hitboxes);
-                bossProperties.ApplyModifiedPropertiesWithoutUndo();
+                var boss = root.GetComponent<BossController>();
+                ConfigureDamageSlots(root);
 
                 var markers = root.GetComponent<CryptMarkers>() ?? root.AddComponent<CryptMarkers>();
                 var properties = new SerializedObject(markers);
@@ -100,6 +88,22 @@ namespace ContractSlayers.Editor
             Fusion.Editor.NetworkProjectConfigUtilities.RebuildPrefabTable();
             AssetDatabase.SaveAssetIfDirty(data);
             Debug.Log("Crypt combat assets configured in Edit Mode.");
+        }
+
+        internal static void ConfigureDamageSlots(GameObject root)
+        {
+            var hitboxes = new MeleeHitbox[CryptCombat.DamageSlotCount];
+            for (int i = 0; i < hitboxes.Length; i++)
+            {
+                string name = "Crypt damage " + (i + 1);
+                var node = root.transform.Find(name)?.gameObject ?? Child(root.transform, name);
+                hitboxes[i] = node.GetComponent<MeleeHitbox>() ?? node.AddComponent<MeleeHitbox>();
+                EnemyHitbox(hitboxes[i]);
+            }
+            var properties = new SerializedObject(root.GetComponent<BossController>());
+            properties.FindProperty("cryptBody").objectReferenceValue = root.GetComponent<CapsuleCollider>();
+            SetArray(properties, "cryptHitboxes", hitboxes);
+            properties.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static Dictionary<string, Material> Palette()
@@ -164,7 +168,7 @@ namespace ContractSlayers.Editor
             properties.FindProperty("warning").objectReferenceValue = marker;
             var attack = properties.FindProperty("attack");
             attack.FindPropertyRelative("Damage").floatValue = damage;
-            attack.FindPropertyRelative("Timing").FindPropertyRelative("Windup").floatValue = .82f;
+            attack.FindPropertyRelative("Timing").FindPropertyRelative("Windup").floatValue = .72f;
             properties.ApplyModifiedPropertiesWithoutUndo();
             return SaveNetwork(root);
         }

@@ -6,7 +6,7 @@ namespace ContractSlayers
     {
         private const float SentenceGroundLife = 1.05f;
         private readonly Layer[] sentenceCracks = new Layer[CryptCombat.LaneCount];
-        private readonly FissureGrowth[] growth = new FissureGrowth[64];
+        private readonly FissureGrowth[] growth = new FissureGrowth[CryptCombat.LaneCount * 10 + 2];
         private Mesh fissureBone, fissureCrystal;
         private int growthCount;
 

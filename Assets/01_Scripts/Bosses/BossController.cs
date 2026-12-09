@@ -99,9 +99,9 @@ namespace ContractSlayers
         public float AshElapsed => (Runner.Tick.Raw - AshStartedTick) * Runner.DeltaTime;
         public float AshWarningSeconds => (AshImpactTick - AshStartedTick) * Runner.DeltaTime;
         public bool AshActive => AshPresent && Runner.Tick.Raw >= AshImpactTick;
-        internal Vector2 AshStripSize(int strip) => IsExecutioner ? new Vector2(definition.AshSize.x, CryptStripLengths[strip]) : definition.AshSize;
+        internal Vector2 AshStripSize(int strip) => IsExecutioner ? new Vector2(CryptStripWidth, CryptStripLengths[strip]) : definition.AshSize;
         public Vector3 AshStripCenter(int strip) => !IsExecutioner ? AshCenter : AshCenter + AshRotation *
-            new Vector3(strip == 0 ? -CryptStripSeparation : CryptStripSeparation, 0, (CryptStripLengths[strip] - definition.AshSize.y) * .5f);
+            new Vector3(strip == 0 ? -CryptStripSeparation : CryptStripSeparation, 0, CryptStripLengths[strip] * .5f);
         public int VisualElapsedTicks => CombatRules.RenderElapsedTicks(StartedTick,
             HasStateAuthority ? Runner.LocalRenderTime : Runner.RemoteRenderTime, Runner.DeltaTime);
         public bool AshVisuallyActive => AshPresent && CombatRules.RenderElapsedTicks(AshStartedTick,
@@ -529,8 +529,7 @@ namespace ContractSlayers
         {
             AshPresent = true;
             AshStartedTick = Runner.Tick.Raw;
-            float warning = definition.AshWarning;
-            if (IsExecutioner) warning += AttackTiming.Windup - definition.Overhead.Timing.Windup;
+            float warning = IsExecutioner ? AttackTiming.Windup : definition.AshWarning;
             AshImpactTick = AshStartedTick + CombatRules.Ticks(Mathf.Max(.1f, warning), Runner.DeltaTime);
             PositionAsh();
             ashHitbox.BeginStrike();
@@ -540,29 +539,11 @@ namespace ContractSlayers
         private void PositionAsh()
         {
             AshRotation = transform.rotation;
-            AshCenter = transform.position + transform.forward * (definition.AshSize.y * 0.5f + 0.8f);
+            AshCenter = transform.position + transform.forward * (IsExecutioner ? .8f : definition.AshSize.y * .5f + .8f);
             AshCenter = new Vector3(AshCenter.x, SpawnPosition.y, AshCenter.z);
-            if (IsExecutioner) PrepareCryptStrips();
             ashHitbox.transform.SetPositionAndRotation(AshStripCenter(0), AshRotation);
         }
 
-        private bool HasAshSideExits(PhysicsScene physics)
-        {
-            ashHitbox.transform.SetPositionAndRotation(transform.position, transform.rotation);
-            float side = Mathf.Max(definition.AshSize.x * .5f,
-                Mathf.Tan(definition.Overhead.Arc * .5f * Mathf.Deg2Rad) * definition.Overhead.Range) + definition.BodyRadius;
-            if (IsExecutioner) side += CryptStripSeparation;
-            float exitLength = IsExecutioner ? Mathf.Min(definition.AshSize.y, definition.Overhead.Range * 2) : definition.AshSize.y;
-            // Test both escape lanes before commitment; living hunters never count as terrain cover.
-            for (int sample = 0; sample < 3; sample++)
-                for (int sign = -1; sign <= 1; sign += 2)
-                {
-                    var point = transform.position + transform.forward * (.8f + exitLength * sample * .5f) +
-                        transform.right * (side * sign) + Vector3.up;
-                    if (!TryArenaGround(point - Vector3.up, out var floor) || ashHitbox.AreaHasCover(physics, floor + Vector3.up)) return false;
-                }
-            return true;
-        }
         public void PrepareEncounter()
         {
             if (!HasStateAuthority) return;

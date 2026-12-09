@@ -44,7 +44,7 @@ namespace ContractSlayers
         private readonly System.Random noise = new();
         private MaterialPropertyBlock properties;
         private CryptVfxRig rig;
-        private BodyLook bossLook, debrisLook;
+        private BodyLook bossLook;
         private Layer[] burstLayers;
         private TrailRenderer blade, heel;
         private float clock, delta;
@@ -227,7 +227,6 @@ namespace ContractSlayers
             foreach (var layer in layers) layer.Renderer.enabled = false;
             System.Array.Clear(bursts, 0, bursts.Length);
             bossLook.Restore();
-            debrisLook.Restore();
             ClearTrail(blade);
             ClearTrail(heel);
             rig.accent.enabled = false;

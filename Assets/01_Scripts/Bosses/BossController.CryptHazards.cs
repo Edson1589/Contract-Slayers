@@ -13,6 +13,7 @@ namespace ContractSlayers
         [Networked] private NetworkObject CryptEchoTarget { get; set; }
         [Networked] private int CryptEchoesRemaining { get; set; }
         [Networked] private int CryptEchoNextTick { get; set; }
+        [Networked] private int CryptEchoDeadline { get; set; }
         [Networked] private int CryptEchoDirection { get; set; }
 
         private readonly PlayerRef[] cryptSoulTargets = new PlayerRef[4];
@@ -27,34 +28,39 @@ namespace ContractSlayers
         internal int CryptHandRelease(int index) => CryptCombat.HandReleaseTick(CryptFirstHandRelease, index, CryptHandIntervalTicks);
         private int CryptHandsActiveEnd(float delta) => CryptHandRelease(CryptHandCount - 1) + CombatRules.Ticks(Crypt.Hands.Timing.Active, delta);
 
-        private void AddCryptHazard(CryptHazardKind kind, Vector3 position, Vector3 direction,
+        private bool AddCryptHazard(CryptHazardKind kind, Vector3 position, Vector3 direction,
             float delay, float life, PlayerRef target = default)
         {
+            int tick = Runner.Tick.Raw;
             for (int i = 0; i < CryptHazards.Length; i++)
             {
-                if (CryptHazards[i].Kind != CryptHazardKind.None) continue;
-                int release = Runner.Tick.Raw + CombatRules.Ticks(delay, Runner.DeltaTime);
+                var previous = CryptHazards[i];
+                if (previous.Kind != CryptHazardKind.None && tick < previous.EndTick) continue;
+                int release = tick + CombatRules.Ticks(delay, Runner.DeltaTime);
                 CryptHazards.Set(i, new CryptHazard
                 {
                     Kind = kind, Position = position, Direction = direction, Target = target,
                     ReleaseTick = release, EndTick = release + CombatRules.Ticks(life, Runner.DeltaTime)
                 });
                 cryptHitboxes[i].BeginStrike();
-                return;
+                return true;
             }
+            return false;
         }
 
-        private bool TryCryptEchoPosition(Vector3 hunter, int sector, out Vector3 point) =>
-            TryCryptPlacement(hunter, 3.15f, sector, out point, transform.position, 2.35f) ||
-            TryCryptPlacement(hunter, 2.35f, sector, out point, transform.position, 1.65f);
+        private bool TryCryptEchoPosition(Vector3 hunter, int sector, out Vector3 point, Vector3? otherEcho = null) =>
+            TryCryptPlacement(hunter, 3.15f, sector, out point, transform.position, 2.35f, otherEcho) ||
+            TryCryptPlacement(hunter, 2.35f, sector, out point, transform.position, 1.65f, otherEcho) ||
+            TryCryptPlacement(hunter, 1.95f, sector, out point, transform.position, 1.65f, otherEcho);
 
         private void PrepareCryptEchoes()
         {
             CryptEchoTarget = Target;
             CryptEchoesRemaining = CryptCombat.BatchCount(TacticalRoll(423), CryptCombat.MinEchoes, CryptCombat.MaxEchoes);
             CryptEchoDirection = (int)(TacticalRoll(439) * 8);
-            CryptEchoNextTick = Runner.Tick.Raw + CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime) +
-                CombatRules.Ticks(AttackTiming.Active, Runner.DeltaTime);
+            CryptEchoNextTick = Runner.Tick.Raw + CombatRules.Ticks(AttackTiming.Windup, Runner.DeltaTime);
+            CryptEchoDeadline = CryptEchoNextTick + CombatRules.Ticks(Crypt.EchoInterval, Runner.DeltaTime) * CryptEchoesRemaining +
+                CombatRules.Ticks(1f, Runner.DeltaTime);
         }
 
         private void ResolveCryptEchoes()
@@ -62,7 +68,8 @@ namespace ContractSlayers
             int tick = Runner.Tick.Raw;
             if (CryptEchoesRemaining == 0 || tick < CryptEchoNextTick) return;
             var target = CryptEchoTarget;
-            if (target == null || !target.IsValid || !target.TryGetComponent<HunterController>(out var hunter) || !hunter.IsStanding)
+            if (tick >= CryptEchoDeadline || target == null || !target.IsValid ||
+                !target.TryGetComponent<HunterController>(out var hunter) || !hunter.IsStanding)
             {
                 CryptEchoesRemaining = 0;
                 CryptEchoTarget = null;
@@ -71,23 +78,25 @@ namespace ContractSlayers
 
             // Each arrival commits to the hunter's position on its warning tick.
             var center = hunter.transform.position;
-            if (TryCryptEchoPosition(center, CryptEchoDirection, out var point))
+            bool queued = TryCryptEchoPosition(center, CryptEchoDirection, out var point) &&
                 AddCryptHazard(CryptHazardKind.Echo, point, FlatDirection(point, center), Crypt.EchoWarning,
                     Crypt.Echo.Timing.Active + Crypt.Echo.Timing.Recovery);
             CryptEchoDirection = CryptCombat.EchoSector(CryptEchoDirection, 1);
-            CryptEchoNextTick = tick + CombatRules.Ticks(Crypt.EchoInterval, Runner.DeltaTime);
-            if (--CryptEchoesRemaining == 0) CryptEchoTarget = null;
+            CryptEchoNextTick = tick + CombatRules.Ticks(queued ? Crypt.EchoInterval : .12f, Runner.DeltaTime);
+            if (queued && --CryptEchoesRemaining == 0) CryptEchoTarget = null;
         }
 
-        private void PrepareCryptReplayEcho()
+        private void PrepareCryptReplayEchoes()
         {
             var center = Target.transform.position;
-            if (!TryCryptPlacement(center, 3.15f, 2, out var point, transform.position, 2.35f)) return;
             float warning = CryptCombat.ReplayEchoWarning;
             float delay = AttackTiming.Windup + AttackTiming.Active + warning;
             if (AshPresent) delay = Mathf.Max(delay, AshWarningSeconds + definition.AshDuration - AshElapsed + warning);
-            AddCryptHazard(CryptHazardKind.ReplayEcho, point, FlatDirection(point, center), delay,
-                Crypt.Echo.Timing.Active + Crypt.Echo.Timing.Recovery);
+            float life = Crypt.Echo.Timing.Active + Crypt.Echo.Timing.Recovery;
+            if (!TryCryptEchoPosition(center, 2, out var first)) return;
+            AddCryptHazard(CryptHazardKind.ReplayEcho, first, FlatDirection(first, center), delay, life);
+            if (TryCryptEchoPosition(center, 6, out var second, first))
+                AddCryptHazard(CryptHazardKind.ReplayEcho, second, FlatDirection(second, center), delay + CryptCombat.ReplayEchoSpacing, life);
         }
 
         private int PlanCryptHandBatch(Vector3? focus = null)
@@ -145,13 +154,15 @@ namespace ContractSlayers
                 (float)(random.NextDouble() * 2 - 1) * range);
         }
 
-        private void BeginCryptHands(bool phase)
+        private void BeginCryptHands(bool environmental)
         {
             for (int i = 0; i < plannedCryptHandCount; i++) CryptHandCenters.Set(i, plannedCryptHands[i]);
             CryptHandCount = plannedCryptHandCount;
             float delta = Runner.DeltaTime;
             CryptFirstHandRelease = Runner.Tick.Raw + CombatRules.Ticks(CryptHandWarning, delta);
-            CryptHandIntervalTicks = CombatRules.Ticks(phase ? CryptCombat.PhaseHandInterval : CryptCombat.CastHandInterval, delta);
+            CryptHandIntervalTicks = CombatRules.Ticks(CryptCombat.HandInterval(environmental, Phase), delta);
+            // Leave room for other casts after either kind of hand wave.
+            CryptPhaseHandsReady = NextArenaHazard(CryptHandsActiveEnd(delta));
             cryptHitboxes[CryptCombat.HandsDamageSlot].BeginStrike();
         }
 
@@ -163,9 +174,8 @@ namespace ContractSlayers
                 CryptHandCount = 0;
             if (CryptHandCount == 0 && ArenaHazardReady(CryptPhaseHandsReady))
             {
-                bool planned = PlanCryptHandBatch() >= CryptCombat.MinHands;
-                if (planned) BeginCryptHands(true);
-                CryptPhaseHandsReady = NextArenaHazard(planned ? CryptHandsActiveEnd(delta) : tick);
+                if (PlanCryptHandBatch() >= CryptCombat.MinHands) BeginCryptHands(true);
+                else CryptPhaseHandsReady = TickTimer.CreateFromSeconds(Runner, .65f);
             }
 
             int active = CombatRules.Ticks(Crypt.Hands.Timing.Active, delta);
@@ -185,22 +195,21 @@ namespace ContractSlayers
             if (BeastArena() is not { } arena) return 0;
             var direction = FlatDirection(transform.position, Target.transform.position);
             if (direction == Vector3.zero) direction = transform.forward;
-            int count = CryptCombat.BatchCount(TacticalRoll(457), CryptCombat.MinSouls, CryptCombat.HazardCapacity);
             int seed = (int)(TacticalRoll(557) * 16777216);
-            return plannedCryptSoulCount = PlanCryptSoulOrigins(Runner.GetPhysicsScene(), arena, transform.position, direction, count, seed);
+            return plannedCryptSoulCount = PlanCryptSoulOrigins(Runner.GetPhysicsScene(), arena, transform.position, direction, CryptCombat.SoulCount, seed);
         }
 
         private int PlanCryptSoulOrigins(PhysicsScene physics, ExpeditionScene arena, Vector3 origin, Vector3 facing, int wanted, int seed)
         {
             float floor = arena.BossSpawn.position.y;
             int placed = 0;
-            // Try another outer ring before moving spawns closer to fit beside cover.
-            for (int pass = 0; pass < 4 && placed < wanted; pass++)
+            // Sample wider and narrower rings so the full cast can fit beside cover.
+            System.ReadOnlySpan<float> scales = stackalloc float[] { 1f, 1.20f, .82f, 1.42f, .68f, 1.55f };
+            for (int pass = 0; pass < scales.Length && placed < wanted; pass++)
             {
-                float scale = Mathf.Min(1, 1.25f - pass * .25f);
                 for (int i = 0; i < wanted && placed < wanted; i++)
                 {
-                    var candidate = origin + CryptCombat.SoulSpawnOffset(facing, i, wanted, seed + pass * 613) * scale;
+                    var candidate = origin + CryptCombat.SoulSpawnOffset(facing, i, wanted, seed + pass * 613) * scales[pass];
                     if (!arena.IsInsideArena(candidate, .3f) || !TryArenaGround(physics, candidate, floor, out var point)) continue;
                     bool separated = true;
                     for (int j = 0; j < placed && separated; j++)
@@ -282,8 +291,19 @@ namespace ContractSlayers
 
         private void ResolveCryptSummons()
         {
+            for (int i = 0; i < CryptSummons.Length; i++) CryptSummonAt(i)?.ResolveEncounterTick();
+        }
+
+        internal bool TryReserveCryptSkeletonStrike(EncounterSummon requester)
+        {
+            if (!HasStateAuthority || SummonAttacksSuspended || !SummonAttackWindow.ExpiredOrNotRunning(Runner))
+                return false;
             for (int i = 0; i < CryptSummons.Length; i++)
-                if (Runner.TryFindObject(CryptSummons[i], out var obj)) obj.GetComponent<EncounterSummon>().ResolveEncounterTick();
+            {
+                if (CryptSummonAt(i) is { } other && other.StrikeTurnOrder.CompareTo(requester.StrikeTurnOrder) < 0 &&
+                    other.ReadyForCryptStrike()) return false;
+            }
+            return ReserveSummonAttack(requester.VisualAttack.Timing);
         }
     }
 }

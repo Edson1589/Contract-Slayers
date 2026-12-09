@@ -46,70 +46,98 @@ namespace ContractSlayers.Editor
                 !CryptCombat.ShouldInterrupt(37, 0, 37), "Only effective posture during the charge can interrupt it.");
             Check(!CryptCombat.HasSpace(Vector3.zero, new Vector3(1.25f, 3, 0), 1.4f) &&
                 CryptCombat.HasSpace(Vector3.zero, new Vector3(1.45f, .1f, 0), 1.4f), "Landing checks planar hunter clearance.");
-            Check(crypt.MaxSummons == 6 && crypt.LegionSpeed > 1 && crypt.SummonLifetime < crypt.CircleLifetime &&
+            Check(crypt.MaxSummons == 8 && crypt.LegionSpeed > 1.2f && crypt.SummonLifetime < crypt.CircleLifetime &&
                 crypt.CircleLifetime < moves.Single(move => move.Pattern == BossPattern.CryptCircle).Cooldown &&
                 crypt.LinkedDamage > 1 && crypt.LinkedSpeed > 1 && crypt.LinkedIncomingDamage < 1 &&
-                crypt.WeakenDamage > 1 && crypt.WeakenPosture > 1 && crypt.SoulSpeed > 3.45f && crypt.SoulLifetime <= 4 &&
+                crypt.WeakenDamage > 1 && crypt.WeakenPosture > 1 && crypt.SoulSpeed > 3.45f && crypt.SoulLifetime is > 3.1f and <= 4.5f &&
                 crypt.SlowSpeedMultiplier < 1 && crypt.SlowDuration > 0, "Bounded minions, source, homing and slow with measurable buffs.");
-            CheckBatch(CryptCombat.MinLegion, crypt.MaxSummons, 4, 6);
-            CheckBatch(CryptCombat.MinSteps, definition.Strikes(BossPattern.CryptStep), 3, 4);
-            CheckBatch(CryptCombat.MinEchoes, CryptCombat.MaxEchoes, 5, 6);
-            CheckBatch(CryptCombat.MinSouls, CryptCombat.HazardCapacity, 10, 15);
-            CheckBatch(CryptCombat.MinHands, CryptCombat.HandCapacity, 50, 65);
-            foreach (int count in new[] { 3, 4 })
+            CheckBatch(CryptCombat.MinLegion, crypt.MaxSummons, 6, 8);
+            CheckBatch(CryptCombat.MinCircleFoci, CryptCombat.CircleCapacity, 2, 4);
+            CheckBatch(CryptCombat.MinSteps, definition.Strikes(BossPattern.CryptStep), 6, 8);
+            CheckBatch(CryptCombat.MinEchoes, CryptCombat.MaxEchoes, 8, 10);
+            Check(CryptCombat.SoulCount == 25 && CryptCombat.HazardCapacity >= CryptCombat.SoulCount,
+                "The full cast reserves 25 independent soul slots.");
+            CheckBatch(CryptCombat.MinHands, CryptCombat.HandCapacity, 80, 95);
+            foreach (int count in new[] { 6, 7, 8 })
             {
                 Check(definition.VariableStrikes(BossPattern.CryptStep) && Enumerable.Range(0, count - 1).All(step =>
-                    definition.Recovery(BossPattern.CryptStep, step, count) < .3f) &&
+                    definition.Recovery(BossPattern.CryptStep, step, count) <= .12f) &&
                     definition.Recovery(BossPattern.CryptStep, count - 1, count) == crypt.StepThrust.Timing.Recovery,
                     "Each spectral step leads quickly into the next, followed by the closing punish window.");
             }
             foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
             {
-                int landing = CombatRules.Ticks(crypt.StepReappearTime, delta);
-                float reaction = (CombatRules.Ticks(crypt.StepThrust.Timing.Windup, delta) - landing) * delta;
-                Check(landing * delta is >= .38f and <= .45f && reaction is >= .29f and <= .38f,
-                    "Smoke warns each landing and the visible Executioner gives a short reaction before contact.");
-                Check(crypt.EchoWarning < .5f && crypt.EchoInterval < .5f &&
-                    CombatRules.Ticks(crypt.EchoInterval, delta) > CombatRules.Ticks(crypt.Echo.Timing.Active, delta),
+                for (int phase = 1; phase <= 2; phase++)
+                {
+                    float windup = definition.StrikeTiming(BossPattern.CryptStep, 0, phase).Windup;
+                    int landing = CombatRules.Ticks(CryptCombat.StepArrival(crypt.ArrivalWarning, windup), delta);
+                    float reaction = (CombatRules.Ticks(windup, delta) - landing) * delta;
+                    Check(windup < .49f && landing * delta is >= .25f and <= .29f && reaction is >= .19f and <= .22f,
+                        "Smoke warns each landing and the visible Executioner gives a short reaction before contact.");
+                }
+                int echoGap = CombatRules.Ticks(crypt.EchoInterval, delta) - CombatRules.Ticks(crypt.Echo.Timing.Active, delta);
+                Check(crypt.EchoWarning is >= .27f and < .32f && crypt.EchoInterval < .32f && echoGap * delta >= .09f,
                     "The dedicated echo attack is faster and its impact windows stay separate.");
-                int interval = CombatRules.Ticks(CryptCombat.PhaseHandInterval, delta);
-                Check(Mathf.Abs(interval * delta - .1f) < .0001f &&
-                    CryptCombat.HandReleaseTick(100, 64, interval) == 100 + 64 * interval,
-                    "The phase schedules all 65 hand releases at a tenth of a second apart.");
+                Check(CombatRules.Ticks(CryptCombat.ReplayEchoSpacing, delta) > CombatRules.Ticks(crypt.Echo.Timing.Active, delta),
+                    "The two flank echoes have separate contact windows.");
+                int interval = CombatRules.Ticks(CryptCombat.HandInterval(environmental: false, phase: 2), delta);
+                Check(Mathf.Abs(interval * delta - .1f) < .0001f && CryptCombat.HandInterval(environmental: true, phase: 2) == .1f &&
+                    CryptCombat.HandReleaseTick(100, 94, interval) == 100 + 94 * interval,
+                    "The phase schedules all 95 hand releases at a tenth of a second apart.");
             }
 
             var facing = Quaternion.Euler(0, 23, 0);
-            var diagonals = new[] { 0, -45, 45, -135, 135 };
             var lanes = Enumerable.Range(0, CryptCombat.LaneCount).Select(i => CryptCombat.LaneRotation(facing, i)).ToArray();
-            Check(lanes.Length == diagonals.Length && lanes.Where((lane, i) =>
-                Quaternion.Angle(lane, facing * Quaternion.Euler(0, diagonals[i], 0)) < .05f).Count() == 5,
-                "The wave and Sentence both use one forward lane and four diagonal lanes.");
+            Check(lanes.Length == 8 && lanes.Where((lane, i) => Quaternion.Angle(lane, facing * Quaternion.Euler(0, i * 45, 0)) < .05f).Count() == 8,
+                "The wave and Sentence share eight radial lanes.");
             float swingReach = definition.Attack(BossPattern.CryptWave, 0).Range;
             float sentenceRange = crypt.Sentence.Range;
-            Check(sentenceRange == 25 && Mathf.Approximately(crypt.Sentence.Timing.Windup, 1.9f) &&
-                Mathf.Approximately(crypt.Sentence.Timing.Recovery, 2.5f), "Sentence warns for 1.9 seconds and keeps its punish window.");
+            Check(sentenceRange == 25 && CryptCombat.SentenceWidth > 1.3f &&
+                definition.StrikeTiming(BossPattern.CryptSentence, 0, 1).Windup is >= 1.2f and < 1.4f &&
+                Mathf.Approximately(crypt.Sentence.Timing.Recovery, 2.5f), "Sentence has a wider, faster warning and keeps its punish window.");
             Check(crypt.WaveReach(0, swingReach) == 25 && definition.AshSize.y == 25 &&
-                Enumerable.Range(1, 4).All(i => crypt.WaveReach(i, swingReach) < 25), "Wave and strip footprints retain their authored reach.");
-            var gap = facing * Vector3.right * 3.8f;
+                Enumerable.Range(1, 7).All(i => crypt.WaveReach(i, swingReach) < 25) && crypt.WaveSpeed > 9 &&
+                crypt.WaveStart(swingReach, 4) < crypt.WaveStart(swingReach, 25), "Waves start earlier when solid cover shortens a lane.");
+            var gap = facing * Quaternion.Euler(0, 22.5f, 0) * Vector3.forward * 3.8f;
             var size = new Vector2(CryptCombat.SentenceWidth, sentenceRange);
             foreach (var lane in lanes)
             {
                 var center = lane * Vector3.forward * (sentenceRange * .5f);
                 Check(!crypt.Sentence.IsArea && BossRules.InsideAsh(lane * Vector3.forward * 24.9f, center, lane, size) &&
-                    !BossRules.InsideAsh(gap, center, lane, size), "All five Sentence lanes reach 25 m and leave a lateral dodge route.");
+                    !BossRules.InsideAsh(gap, center, lane, size), "All eight Sentence lanes reach 25 m and leave gaps between lanes.");
             }
-            var ultimate = moves.Single(move => move.Pattern == BossPattern.CryptSentence);
-            var clear = new BossAttackContext(20, 55, 0, 1, 1, true, false, true, false);
-            foreach (var phase in definition.Tactics.Phases)
-                Check(BossTacticsRules.ContextWeight(ultimate, clear, phase) > 0 &&
-                    BossTacticsRules.FitsPressure(phase.PressureBudget(1), 0, BossThreat.None, ultimate) &&
-                    !BossTacticsRules.FitsPressure(phase.PressureBudget(1), 1, BossThreat.Projectile, ultimate),
-                    "Sentence can open at range in either phase and waits for other active attacks to end.");
+            CheckFeaturedAttacks(definition);
             Check(BossTacticsRules.Pick(new[] { 10f, 1f }, .99f) == 1 && BossTacticsRules.Pick(new[] { 10f, 0f }, .99f) == 0,
                 "The weighted opener can choose Sentence and leaves an invalid candidate out.");
-            Check(Enumerable.Range(0, CryptCombat.MaxEchoes).Select(i => CryptCombat.EchoSector(0, i)).Distinct().Count() == 6,
-                "A series of echoes prefers a different side of the hunter for each arrival.");
+            Check(Enumerable.Range(0, CryptCombat.MinEchoes).Select(i => CryptCombat.EchoSector(0, i)).Distinct().Count() == 8,
+                "The echoes visit all eight sides of the hunter before repeating one.");
             CheckSoulPaths(crypt);
+        }
+
+        private static void CheckFeaturedAttacks(BossCombatDefinition definition)
+        {
+            foreach (var move in definition.Tactics.Moves.Where(move => CryptCombat.FeaturedMove(move.Pattern)))
+            foreach (var phase in definition.Tactics.Phases)
+            {
+                float distance = move.Pattern == BossPattern.CryptSentence ? 20 : 4.35f;
+                var clear = new BossAttackContext(distance, 52, 0, 1, 1, true, false, true, false);
+                int budget = phase.PressureBudget(1);
+                Check(BossTacticsRules.ContextWeight(move, clear, phase) > 0 &&
+                    CryptCombat.FitsPressure(budget, 4, BossThreat.Summon, move) &&
+                    !CryptCombat.FitsPressure(budget, 4, BossThreat.Summon | BossThreat.SummonStrike, move) &&
+                    !CryptCombat.FitsPressure(budget, 1, BossThreat.Projectile, move) &&
+                    CryptCombat.FeaturedWeight(move.Pattern, 10, 730, 1f / 60) > CryptCombat.FeaturedWeight(move.Pattern, 10, 10, 1f / 60),
+                    "Solo signature moves can return after cooldown with walking skeletons and wait during committed hazards: " + move.Pattern);
+            }
+            Check(definition.Crypt.FeintStrips.x > definition.AshSize.x && definition.Crypt.FeintStrips.y > definition.AshSize.y,
+                "The feint keeps the longer windup and has wider and longer floor strips.");
+            var forward = Vector3.forward;
+            var routes = Enumerable.Range(0, 8).Select(i => CryptCombat.SkeletonHeading(forward, 7, 1.55f, .8f, 201, i)).ToArray();
+            Check(routes.All(direction => Vector3.Dot(forward, direction) > .65f) &&
+                routes.Min(direction => direction.x) < -.2f && routes.Max(direction => direction.x) > .2f &&
+                Vector3.Angle(routes[0], CryptCombat.SkeletonHeading(forward, 7, 1.55f, 1.9f, 201, 0)) > 4 &&
+                CryptCombat.SkeletonHeading(forward, 1.5f, 1.55f, .8f, 201, 0) == forward,
+                "Skeletons vary direction by time and ordinal while converging within swing reach.");
         }
 
         private static void CheckSoulPaths(CryptCombat crypt)
@@ -161,7 +189,7 @@ namespace ContractSlayers.Editor
                 var randomStarts = new System.Collections.Generic.HashSet<Vector3>();
                 for (int i = 0; i < 64; i++)
                 {
-                    int wanted = 50 + i % 16;
+                    int wanted = CryptCombat.MinHands + i % (CryptCombat.HandCapacity - CryptCombat.MinHands + 1);
                     bool aimed = i / 16 % 2 == 0;
                     Vector3? focus = aimed ? arena.BossSpawn.position : null;
                     int seed = (i * 197371 + 83) & 0xFFFFFF;
@@ -200,8 +228,42 @@ namespace ContractSlayers.Editor
                 Check(Mathf.Approximately(longest, 25) && shortest < 8,
                     $"Crypt lanes reach 25 m in open ground and stop against cover. Observed range {shortest:F2}–{longest:F2} m.");
                 CheckArenaSoulSpawns(boss, arena, physics);
+                CheckArenaSummons(boss, arena, physics);
+                CheckArenaDescent(boss, arena, stage);
+                CheckSkeletonMelee(crypt, arena, stage);
             }
             finally { EditorSceneManager.ClosePreviewScene(stage); }
+        }
+
+        private static void CheckSkeletonMelee(CryptCombat crypt, ExpeditionScene arena, UnityEngine.SceneManagement.Scene stage)
+        {
+            var physics = stage.GetPhysicsScene();
+            var origin = arena.BossSpawn.position + Vector3.left * 8;
+            var cover = new GameObject("Temporary crypt melee cover");
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cover, stage);
+            cover.transform.position = origin + Vector3.up + Vector3.forward * .8f;
+            var barrier = cover.AddComponent<BoxCollider>();
+            barrier.size = new Vector3(.6f, 2, .2f);
+            barrier.enabled = false;
+
+            foreach (var prefab in crypt.Skeletons)
+            {
+                var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab.gameObject, stage);
+                instance.transform.position = origin;
+                float reach = new SerializedObject(instance.GetComponent<EncounterSummon>()).FindProperty("attack.Range").floatValue;
+                var hitbox = instance.GetComponent<MeleeHitbox>();
+                var hunter = origin + Vector3.forward * (reach - .02f);
+                Physics.SyncTransforms();
+                Check(CryptCombat.SkeletonInReach(origin, hunter, reach) && !hitbox.AreaHasCover(physics, hunter + Vector3.up) &&
+                    !CryptCombat.SkeletonInReach(origin, hunter + Vector3.forward * .08f, reach),
+                    "A skeleton can start its warning at the edge of its authored reach on clear ground.");
+                barrier.enabled = true;
+                Physics.SyncTransforms();
+                Check(hitbox.AreaHasCover(physics, hunter + Vector3.up),
+                    "A skeleton blocked by terrain still needs a clear path to the hunter.");
+                barrier.enabled = false;
+                UnityEngine.Object.DestroyImmediate(instance);
+            }
         }
 
         private static void CheckArenaSoulSpawns(BossController boss, ExpeditionScene arena, PhysicsScene physics)
@@ -213,15 +275,71 @@ namespace ContractSlayers.Editor
             foreach (var origin in new[] { center, center + Vector3.right * 16, center - Vector3.forward * 16 })
             for (int i = 0; i < 12; i++)
             {
-                int wanted = CryptCombat.HazardCapacity;
+                int wanted = CryptCombat.SoulCount;
                 int count = (int)plan.Invoke(boss, new object[] { physics, arena, origin, Vector3.forward, wanted, i * 971 + 17 });
-                Check(count >= CryptCombat.MinSouls && count <= wanted &&
-                    (origin != center || count == wanted && origins.Take(count).Count(point => Vector3.Distance(point, origin) > 2.7f) >= 12),
+                Check(count == wanted &&
+                    (origin != center || origins.Take(count).Count(point => Vector3.Distance(point, origin) > 2.7f) >= 20),
                     $"Soul batch fits a dispersed group near {origin}. Placed {count} of {wanted}.");
                 Check(arena.AreHuntersInsideArena(origins.Take(count).ToArray()), "Soul spawns stay inside the Crypt when space is tight.");
                 for (int j = 0; j < count; j++)
                     for (int k = 0; k < j; k++)
                         Check(CryptCombat.HasSpace(origins[j], origins[k], .85f), "Soul spawns have separate footprints.");
+            }
+        }
+
+        private static void CheckArenaSummons(BossController boss, ExpeditionScene arena, PhysicsScene physics)
+        {
+            const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var plan = typeof(BossController).GetMethod("PlanCryptRituals", flags);
+            var placements = (CryptRitual[])typeof(BossController).GetField("plannedCryptRituals", flags).GetValue(boss);
+            var starts = new System.Collections.Generic.HashSet<Vector3>();
+            var formation = typeof(BossController).GetMethod("FindCryptFormation", flags);
+            for (int i = 0; i < 48; i++)
+            {
+                int seed = i * 197371 + 83;
+                int wanted = 2 + i % 3;
+                int count = (int)plan.Invoke(boss, new object[] { physics, arena, wanted, seed });
+                Check(count == wanted && arena.AreHuntersInsideArena(placements.Take(count)
+                    .SelectMany(ritual => new[] { ritual.Center, ritual.Skeleton }).ToArray()), "The arena fits every focus and its linked skeleton.");
+                starts.Add(placements[0].Center);
+                for (int j = 0; j < count; j++)
+                    for (int k = 0; k < j; k++)
+                        Check(CryptCombat.HasSpace(placements[j].Center, placements[k].Center, boss.Crypt.CircleRadius * 2),
+                            "The announced ritual circles do not overlap one another.");
+                int legion = 6 + i % 3;
+                Check((int)formation.Invoke(boss, new object[] { physics, arena, arena.BossSpawn.position, legion, seed }) == legion,
+                    "The legion formation accepts all eight distinct slots when requested.");
+            }
+            Check(starts.Count > 36, "Ritual centers vary across casts.");
+        }
+
+        private static void CheckArenaDescent(BossController boss, ExpeditionScene arena, UnityEngine.SceneManagement.Scene stage)
+        {
+            var plan = typeof(BossController).GetMethod("PlanCryptStrips", BindingFlags.Instance | BindingFlags.NonPublic);
+            Vector3 origin = arena.BossSpawn.position;
+            var physics = stage.GetPhysicsScene();
+            PlaceWall(new Vector3(-3.2f, 1, 1.8f), new Vector3(.45f, 2, 6));
+            PlaceWall(new Vector3(0, 1, 3.1f), new Vector3(1, 2, .45f));
+            Physics.SyncTransforms();
+            foreach (var pattern in new[] { BossPattern.Execution, BossPattern.CryptReplay, BossPattern.CryptFeint })
+            {
+                object[] args = { physics, arena, origin, Quaternion.identity, pattern, origin.y, null, null };
+                Check((bool)plan.Invoke(boss, args), "One clear lateral route keeps the descending attack selectable: " + pattern);
+                var footprint = (Vector2)args[6];
+                Check(footprint == (pattern == BossPattern.CryptFeint ? boss.Crypt.FeintStrips : boss.Definition.AshSize),
+                    "Each descending pattern commits the footprint it will actually show and resolve.");
+            }
+            PlaceWall(new Vector3(3.2f, 1, 1.8f), new Vector3(.45f, 2, 6));
+            Physics.SyncTransforms();
+            Check(!(bool)plan.Invoke(boss, new object[] { physics, arena, origin, Quaternion.identity, BossPattern.Execution, origin.y, null, null }),
+                "The descending attack still rejects a blocked corridor with no lateral escape.");
+
+            void PlaceWall(Vector3 offset, Vector3 size)
+            {
+                var wall = new GameObject("Temporary crypt exit test");
+                UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(wall, stage);
+                wall.transform.position = origin + offset;
+                wall.AddComponent<BoxCollider>().size = size;
             }
         }
 
@@ -232,6 +350,8 @@ namespace ContractSlayers.Editor
             var network = prefab.GetComponent<NetworkObject>();
             var damageSlots = new SerializedObject(boss).FindProperty("cryptHitboxes");
             Check(damageSlots.arraySize == CryptCombat.DamageSlotCount &&
+                Enumerable.Range(0, damageSlots.arraySize).Select(i => damageSlots.GetArrayElementAtIndex(i).objectReferenceValue)
+                    .Distinct().Count() == CryptCombat.DamageSlotCount &&
                 new SerializedObject(boss).FindProperty("cryptBody").objectReferenceValue is CapsuleCollider, "Boss damage slots and body.");
             for (int i = 0; i < damageSlots.arraySize; i++)
                 Check(damageSlots.GetArrayElementAtIndex(i).objectReferenceValue is MeleeHitbox box && box.Team == CombatTeam.Enemies &&
@@ -250,10 +370,12 @@ namespace ContractSlayers.Editor
             foreach (var summon in crypt.Skeletons)
             {
                 CheckRegistered<EncounterSummon>(summon);
+                var properties = new SerializedObject(summon.GetComponent<EncounterSummon>());
                 Check(summon.GetComponent<CapsuleCollider>() != null && summon.GetComponent<MeleeHitbox>().Team == CombatTeam.Enemies &&
                     summon.GetComponentsInChildren<SkinnedMeshRenderer>().Length == 1 &&
                     summon.GetComponentInChildren<CryptSkeletonVisual>().IsConfigured &&
-                    new SerializedObject(summon.GetComponent<EncounterSummon>()).FindProperty("warning").objectReferenceValue is LineRenderer,
+                    properties.FindProperty("attack.Timing.Windup").floatValue < .82f &&
+                    properties.FindProperty("warning").objectReferenceValue is LineRenderer,
                     "Armed skeletons have one rigged mesh and their original melee warning.");
             }
             CheckRegistered<EncounterFocus>(crypt.Focus);
@@ -403,23 +525,25 @@ namespace ContractSlayers.Editor
             {
                 string name = CryptAnimations.AttackClip(move.Pattern, step);
                 var clip = clips[name];
-                var timing = definition.Attack(move.Pattern, step).Timing;
-                float recovery = definition.Recovery(move.Pattern, step);
                 float contact = MonolithVisuals.EventTime(clip, CryptAnimations.ContactEvent, -1);
                 float exit = MonolithVisuals.EventTime(clip, CryptAnimations.RecoveryEvent, -1);
                 var expected = CryptAnimations.Markers(name);
                 Check(Mathf.Abs(contact - expected.Contact) < .015f && Mathf.Abs(exit - expected.Recovery) < .015f &&
                     contact > 0 && exit > contact && exit < 1, "Authored contact and recovery markers exist on " + name);
+                for (int phase = 1; phase <= 2; phase++)
                 foreach (int rate in new[] { 30, 60, 120 })
                 {
                     float delta = 1f / rate;
+                    var timing = definition.StrikeTiming(move.Pattern, step, phase);
+                    float recovery = definition.StrikeRecovery(move.Pattern, step, definition.Strikes(move.Pattern), phase);
+                    float landing = CryptCombat.StepArrival(definition.Crypt.ArrivalWarning, timing.Windup);
                     int release = CombatRules.Ticks(timing.Windup, delta);
                     int activeEnd = release + CombatRules.Ticks(timing.Active, delta);
-                    float At(int tick) => CryptAnimations.AttackTime(name, timing, recovery, tick, delta, contact, exit, definition.Crypt.StepReappearTime);
+                    float At(int tick) => CryptAnimations.AttackTime(name, timing, recovery, tick, delta, contact, exit, landing);
                     Check(Mathf.Approximately(At(release), contact) && Mathf.Approximately(At(activeEnd), exit) &&
                         At(release - 1) < contact && At(activeEnd - 1) < exit, "Pose matches authoritative windows: " + name);
                     if (move.Pattern == BossPattern.CryptStep)
-                        Check(Mathf.Approximately(At(CombatRules.Ticks(definition.Crypt.StepReappearTime, delta)), .27f),
+                        Check(Mathf.Approximately(At(CombatRules.Ticks(landing, delta)), .27f),
                             "Paso espectral lands in its braced arrival pose.");
                 }
             }
@@ -663,8 +787,8 @@ namespace ContractSlayers.Editor
                     fissure.Invoke(marker, new object[] { direction * Vector3.forward * halfSize.y, direction, halfSize, .42f, 1.05f, 197 + lane });
                 }
                 var growth = rig.GetComponentsInChildren<MeshRenderer>(true).Where(renderer => renderer.name is "Rising crypt bone" or "Rising crypt crystal").ToArray();
-                Check(growth.Length == 102 && growth.All(renderer => renderer.enabled),
-                    "The pool fits the growth on five 25 m lanes alongside existing ground effects.");
+                Check(growth.Length == 162 && growth.All(renderer => renderer.enabled),
+                    "The pool fits the growth on eight 25 m lanes alongside existing ground effects.");
                 type.GetField("wasActive", flags).SetValue(marker, true);
                 type.GetMethod("Clear", flags).Invoke(marker, null);
                 Check(!light.enabled && !blade.emitting && !heel.emitting && !warning.enabled && growth.All(renderer => !renderer.enabled) &&

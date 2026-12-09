@@ -20,7 +20,7 @@ MonoBehaviour:
     - Pattern: 0
       Category: 0
       MinimumDistance: 0
-      MaximumDistance: 3.8
+      MaximumDistance: 4.2
       Weight: 6
       Cooldown: 4
       MinimumCooldown: 0
@@ -34,7 +34,7 @@ MonoBehaviour:
     - Pattern: 1
       Category: 0
       MinimumDistance: 0
-      MaximumDistance: 4.35
+      MaximumDistance: 4.8
       Weight: 5
       Cooldown: 5
       MinimumCooldown: 0
@@ -43,21 +43,21 @@ MonoBehaviour:
       Threats: 0
       Pressure: 1
       CanCastThroughCover: 0
-      FacingLimit: 20
+      FacingLimit: 27
       LinkRecoveryFraction: 0.76
     - Pattern: 11
       Category: 6
       MinimumDistance: 0
-      MaximumDistance: 4.1
-      Weight: 4
-      Cooldown: 7
-      MinimumCooldown: 0
-      Group: 2
-      SharedCooldown: 2.8
+      MaximumDistance: 4.65
+      Weight: 6.5
+      Cooldown: 10
+      MinimumCooldown: 3.4
+      Group: 0
+      SharedCooldown: 0
       Threats: 2
       Pressure: 2
       CanCastThroughCover: 0
-      FacingLimit: 22
+      FacingLimit: 62
       LinkRecoveryFraction: 1
     - Pattern: 44
       Category: 1
@@ -76,16 +76,16 @@ MonoBehaviour:
     - Pattern: 45
       Category: 6
       MinimumDistance: 0
-      MaximumDistance: 4.1
-      Weight: 3
-      Cooldown: 9
-      MinimumCooldown: 0
-      Group: 2
-      SharedCooldown: 3.35
+      MaximumDistance: 4.55
+      Weight: 6
+      Cooldown: 11
+      MinimumCooldown: 3.8
+      Group: 0
+      SharedCooldown: 0
       Threats: 2
       Pressure: 2
       CanCastThroughCover: 0
-      FacingLimit: 22
+      FacingLimit: 62
       LinkRecoveryFraction: 1
     - Pattern: 38
       Category: 8
@@ -93,7 +93,7 @@ MonoBehaviour:
       MaximumDistance: 12
       Weight: 4.9
       Cooldown: 16
-      MinimumCooldown: 0
+      MinimumCooldown: 5
       Group: 4
       SharedCooldown: 5
       Threats: 0
@@ -103,9 +103,9 @@ MonoBehaviour:
       LinkRecoveryFraction: 1
     - Pattern: 40
       Category: 1
-      MinimumDistance: 4.6
-      MaximumDistance: 13
-      Weight: 2.5
+      MinimumDistance: 3.4
+      MaximumDistance: 15
+      Weight: 3.8
       Cooldown: 10
       MinimumCooldown: 0
       Group: 1
@@ -113,7 +113,7 @@ MonoBehaviour:
       Threats: 1
       Pressure: 3
       CanCastThroughCover: 0
-      FacingLimit: 27
+      FacingLimit: 48
       LinkRecoveryFraction: 1
     - Pattern: 41
       Category: 5
@@ -161,15 +161,15 @@ MonoBehaviour:
       Category: 7
       MinimumDistance: 0
       MaximumDistance: 25
-      Weight: 3.8
-      Cooldown: 14
-      MinimumCooldown: 6
+      Weight: 7.2
+      Cooldown: 12
+      MinimumCooldown: 5.4
       Group: 5
-      SharedCooldown: 11
+      SharedCooldown: 8
       Threats: 32
       Pressure: 1
       CanCastThroughCover: 0
-      FacingLimit: 75
+      FacingLimit: 98
       LinkRecoveryFraction: 1
     - Pattern: 43
       Category: 4
@@ -188,16 +188,16 @@ MonoBehaviour:
     - Pattern: 46
       Category: 6
       MinimumDistance: 0
-      MaximumDistance: 4.1
-      Weight: 4
-      Cooldown: 14
-      MinimumCooldown: 0
-      Group: 2
-      SharedCooldown: 4.2
+      MaximumDistance: 4.65
+      Weight: 6
+      Cooldown: 12
+      MinimumCooldown: 4.1
+      Group: 0
+      SharedCooldown: 0
       Threats: 2
       Pressure: 3
       CanCastThroughCover: 0
-      FacingLimit: 22
+      FacingLimit: 62
       LinkRecoveryFraction: 1
     - Pattern: 47
       Category: 0
@@ -229,6 +229,18 @@ MonoBehaviour:
     - From: 1
       To: 11
       Chance: 0.78
+      Weight: 1
+    - From: 1
+      To: 45
+      Chance: 0.68
+      Weight: 1
+    - From: 0
+      To: 46
+      Chance: 0.68
+      Weight: 1
+    - From: 1
+      To: 42
+      Chance: 0.56
       Weight: 1
     - From: 1
       To: 44
@@ -299,29 +311,29 @@ MonoBehaviour:
       Chance: 0.83
       Weight: 1.15
     Phases:
-    - AttackSpeed: 1.29
-      MoveMultiplier: 1.34
-      SpacingMultiplier: 0.92
-      CooldownMultiplier: 0.5
-      RecoveryMultiplier: 0.65
-      SpecialWeight: 1.34
-      ComboChance: 0.81
-      LinkTimeMultiplier: 0.81
-      DecisionInterval: 0.065
-      ArenaHazardDelay: 11
-      SoloPressure: 5
-      ExtraHunterPressure: 1
-    - AttackSpeed: 1.48
-      MoveMultiplier: 1.73
-      SpacingMultiplier: 0.79
-      CooldownMultiplier: 0.3
-      RecoveryMultiplier: 0.46
-      SpecialWeight: 1.6
-      ComboChance: 0.97
-      LinkTimeMultiplier: 0.66
-      DecisionInterval: 0.032
-      ArenaHazardDelay: 6
+    - AttackSpeed: 1.39
+      MoveMultiplier: 1.5
+      SpacingMultiplier: 0.88
+      CooldownMultiplier: 0.44
+      RecoveryMultiplier: 0.59
+      SpecialWeight: 1.42
+      ComboChance: 0.88
+      LinkTimeMultiplier: 0.77
+      DecisionInterval: 0.05
+      ArenaHazardDelay: 9.5
       SoloPressure: 6
+      ExtraHunterPressure: 1
+    - AttackSpeed: 1.58
+      MoveMultiplier: 1.89
+      SpacingMultiplier: 0.73
+      CooldownMultiplier: 0.27
+      RecoveryMultiplier: 0.41
+      SpecialWeight: 1.68
+      ComboChance: 0.99
+      LinkTimeMultiplier: 0.60
+      DecisionInterval: 0.025
+      ArenaHazardDelay: 5.3
+      SoloPressure: 7
       ExtraHunterPressure: 1
     StrafeSpeed: 0.78
   FuryExhaustion: 4
@@ -357,7 +369,7 @@ MonoBehaviour:
   VulnerableDamageMultiplier: 1
   Combo:
   - Timing:
-      Windup: 0.56
+      Windup: 0.54
       Active: 0.2
       Recovery: 0.85
       AllowDodgeCancel: 0
@@ -366,8 +378,8 @@ MonoBehaviour:
     Damage: 22
     BlockCost: 30
     PostureContribution: 0
-    Range: 4
-    Arc: 140
+    Range: 4.45
+    Arc: 152
     Parryable: 0
     Unblockable: 0
     IsArea: 0
@@ -403,7 +415,7 @@ MonoBehaviour:
     IsArea: 0
   Thrust:
     Timing:
-      Windup: 0.72
+      Windup: 0.68
       Active: 0.18
       Recovery: 1.05
       AllowDodgeCancel: 0
@@ -412,8 +424,8 @@ MonoBehaviour:
     Damage: 26
     BlockCost: 30
     PostureContribution: 0
-    Range: 4.8
-    Arc: 32
+    Range: 5.15
+    Arc: 38
     Parryable: 1
     Unblockable: 0
     IsArea: 0
@@ -435,7 +447,7 @@ MonoBehaviour:
     IsArea: 0
   Overhead:
     Timing:
-      Windup: 1.35
+      Windup: 1.22
       Active: 0.24
       Recovery: 1.45
       AllowDodgeCancel: 0
@@ -449,7 +461,7 @@ MonoBehaviour:
     Parryable: 0
     Unblockable: 1
     IsArea: 0
-  AshWarning: 1.35
+  AshWarning: 1.22
   AshDuration: 2.2
   AshSize: {x: 2.2, y: 25}
   AshDamage:
@@ -796,9 +808,9 @@ MonoBehaviour:
     IsArea: 0
   Sweep:
     Timing:
-      Windup: 0.7
+      Windup: 0.65
       Active: 0.25
-      Recovery: 1.75
+      Recovery: 1.6
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
@@ -1011,14 +1023,14 @@ MonoBehaviour:
     Pillars: []
   Crypt:
     LandingDistance: 2.75
-    ArrivalWarning: 0.4
-    EchoWarning: 0.43
-    EchoSpacing: 0.45
-    SoulSpacing: 0.2
+    ArrivalWarning: 0.28
+    EchoWarning: 0.28
+    EchoSpacing: 0.28
+    SoulSpacing: 0.16
     SoulSpeed: 4
     SoulTurnSpeed: 82
-    SoulLifetime: 3.1
-    WaveSpeed: 9
+    SoulLifetime: 4.1
+    WaveSpeed: 10.6
     WaveLifetime: 1.25
     HandRadius: 1.45
     SlowSpeedMultiplier: 0.64
@@ -1027,19 +1039,20 @@ MonoBehaviour:
     - {fileID: 474722568539081179, guid: dbbfcfbd02f1d1249a6579a2821aa4c9, type: 3}
     - {fileID: 7981682099862775466, guid: 9c86026c221416144bed5f3506552ebb, type: 3}
     Focus: {fileID: 1130638788560642575, guid: 022a5ff98d2c8014ba4b115263fa189c, type: 3}
-    MaxSummons: 6
-    LegionSpeed: 1.2
+    MaxSummons: 8
+    LegionSpeed: 1.38
     SummonLifetime: 15
     CircleLifetime: 19
     CircleHoldout: 2.5
     CircleRadius: 4.2
     LinkedDamage: 1.2
     LinkedIncomingDamage: 0.8
-    LinkedSpeed: 1.16
+    LinkedSpeed: 1.32
     WeakenDuration: 5
     WeakenDamage: 1.18
     WeakenPosture: 1.35
     SentencePosture: 37
+    FeintStrips: {x: 2.65, y: 27}
     Cast:
       Timing:
         Windup: 1.05
@@ -1058,7 +1071,7 @@ MonoBehaviour:
       IsArea: 0
     StepThrust:
       Timing:
-        Windup: 0.74
+        Windup: 0.63
         Active: 0.18
         Recovery: 1.35
         AllowDodgeCancel: 1
@@ -1074,7 +1087,7 @@ MonoBehaviour:
       IsArea: 0
     Feint:
       Timing:
-        Windup: 2.25
+        Windup: 2.12
         Active: 0.22
         Recovery: 2.05
         AllowDodgeCancel: 1
@@ -1083,16 +1096,16 @@ MonoBehaviour:
       Damage: 37
       BlockCost: 22
       PostureContribution: 0
-      Range: 4.25
-      Arc: 46
+      Range: 4.8
+      Arc: 55
       Parryable: 0
       Unblockable: 1
       IsArea: 0
     Echo:
       Timing:
-        Windup: 0.43
-        Active: 0.19
-        Recovery: 0.35
+        Windup: 0.28
+        Active: 0.17
+        Recovery: 0.33
         AllowDodgeCancel: 1
         DodgeCancelFrom: 0.5
       StaminaCost: 0
@@ -1154,7 +1167,7 @@ MonoBehaviour:
       IsArea: 1
     Sentence:
       Timing:
-        Windup: 1.9
+        Windup: 1.72
         Active: 0.21
         Recovery: 2.5
         AllowDodgeCancel: 1

@@ -58,7 +58,7 @@ namespace ContractSlayers.Editor
             Check(m.Tactics.Moves.Length == 12, "The Monolith arsenal contains all twelve patterns.");
             Check(m.VariableStrikes(BossPattern.Stomp) && m.Strikes(BossPattern.Stomp) == 2 &&
                 GuardianRules.CoreOpen(BossState.Recovery, BossPattern.DoubleSlam, 1, 2), "Paired pulse and final core window.");
-            Strike(c.Combo[0], 22, .56f, .85f); Strike(c.Thrust, 26, .72f, 1.05f); Strike(c.Overhead, 37, 1.35f, 1.45f); Strike(c.Sweep, 25, .70f, 1.75f);
+            Strike(c.Combo[0], 22, .54f, .85f); Strike(c.Thrust, 26, .68f, 1.05f); Strike(c.Overhead, 37, 1.22f, 1.45f); Strike(c.Sweep, 25, .65f, 1.6f);
             Check(c.Thrust.Parryable && c.Overhead.Unblockable && !c.Sweep.Unblockable && c.Strikes(BossPattern.Execution) == 2 &&
                 c.Strikes(BossPattern.Combo) == 1, "Distinct Crypt sequence, thrust and delayed sweep.");
             Near(c.AshWarning, c.Overhead.Timing.Windup); Near(c.AshDuration, 2.2f); Near(c.AshDamage.Damage, 14);

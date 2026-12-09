@@ -111,7 +111,7 @@ namespace ContractSlayers
                 int summonPressure = 0;
                 AddActors(CryptSummons, BossThreat.Summon, ref threats, ref summonPressure);
                 pressure += Math.Min(summonPressure, 3);
-                if (CryptFocusId != default) { threats |= BossThreat.Summon; pressure++; }
+                if (HasCryptFocus()) { threats |= BossThreat.Summon; pressure++; }
             }
             if (IsSovereign)
             {
@@ -178,7 +178,7 @@ namespace ContractSlayers
             }
         }
 
-        internal bool ReserveSummonAttack(ActionTiming timing, bool cryptLegion = false, EncounterSummon guardian = null)
+        internal bool ReserveSummonAttack(ActionTiming timing, EncounterSummon guardian = null)
         {
             if (SummonAttacksSuspended || !SummonAttackWindow.ExpiredOrNotRunning(Runner)) return false;
             if (guardian != null)
@@ -186,26 +186,23 @@ namespace ContractSlayers
                 if (!HasRuinGuardianTurn(guardian) || (ReadThreats(out _) & (BossThreat.Area | BossThreat.Control | BossThreat.Ultimate)) != 0)
                     return false;
             }
-            else if (!CanReserveSummonAttack(cryptLegion)) return false;
+            else if (!CanReserveSummonAttack()) return false;
 
             // Leave one readable warning before another summon can commit damage.
             SummonAttackWindow = TickTimer.CreateFromSeconds(Runner, timing.Windup + timing.Active + .3f);
             return true;
         }
 
-        private bool CanReserveSummonAttack(bool cryptLegion)
+        private bool CanReserveSummonAttack()
         {
-            if (IsBeast)
+            if (IsBeast || IsExecutioner)
             {
-                // Pack bites take turns during a boss sequence and leave a decision tick between warnings.
+                // Melee summons can warn during a boss sequence and leave the boss a decision between turns.
                 int bossDecisionTicks = State == BossState.BeastExhausted ? 0 :
                     CombatRules.Ticks(Aggression.DecisionInterval, Runner.DeltaTime);
                 return BeastRules.PackBiteWindowOpen(Runner.Tick.Raw, SummonAttackWindow.TargetTick, bossDecisionTicks);
             }
             if (InSequence && !InFinalRecovery) return false;
-            // Give the Executioner a decision between turns in a full legion.
-            if (cryptLegion && SummonAttackWindow.TargetTick is int end &&
-                Runner.Tick.Raw < end + CombatRules.Ticks(Aggression.DecisionInterval, Runner.DeltaTime)) return false;
 
             var threats = ReadThreats(out int pressure);
             if ((threats & ~(BossThreat.Summon | BossThreat.Obstacle)) != 0) return false;
