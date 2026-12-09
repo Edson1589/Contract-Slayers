@@ -280,8 +280,11 @@ namespace ContractSlayers
                     return roll < chance * Heath.BiteFinisherChance ? 3 : 2;
                 case BossPattern.Stomp:
                     return roll < chance ? 2 : 1;
+                case BossPattern.Punch:
+                case BossPattern.Sweep:
+                case BossPattern.SectorStomp:
                 case BossPattern.MonolithThrow:
-                    return MonolithCombat.BatchCount(roll, MonolithCombat.MinThrowVolleys, maximum);
+                    return MonolithCombat.BatchCount(roll, MonolithCombat.MinimumStrikes(move), maximum);
                 case BossPattern.CryptStep:
                     return CryptCombat.BatchCount(roll, CryptCombat.MinSteps, maximum);
                 default:
@@ -335,8 +338,9 @@ namespace ContractSlayers
                     BossPattern.MonolithColumns => MonolithColumnCount == 0 &&
                         PlanMonolithColumnBatch(BeastArena(), false) >= MonolithCombat.MinColumns,
                     BossPattern.EarthFracture => PlanMonolithFractures(Runner.GetPhysicsScene(), BeastArena(), transform.position, transform.rotation),
+                    BossPattern.GraniteLine => PlanMonolithGranite(Runner.GetPhysicsScene(), BeastArena(), transform.position, transform.rotation),
                     BossPattern.LivingFragments => Posture >= MaxPosture * Monolith.FragmentCastThreshold &&
-                        Monolith.FragmentPrefab != null && FreeFragmentSlots() > 0,
+                        CanCallMonolithFragments(),
                     BossPattern.StoneArmor => !StoneArmored && Posture < MaxPosture * .72f,
                     _ => true
                 };

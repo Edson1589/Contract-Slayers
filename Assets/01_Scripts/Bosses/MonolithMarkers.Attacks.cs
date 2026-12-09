@@ -13,25 +13,26 @@ namespace ContractSlayers
         private static readonly int Telegraph = Shader.PropertyToID("_Telegraph");
         private static readonly int Glyph = Shader.PropertyToID("_Glyph");
         private static readonly int Motion = Shader.PropertyToID("_Motion");
-        private const int HazardViewCount = MonolithCombat.HazardCapacity + MonolithCombat.PillarCapacity;
+        private const int HazardViewCount = MonolithCombat.GraniteCapacity + MonolithCombat.PillarCapacity;
         private const int FractureStonesPerLane = 6;
+        private const int RadialStoneRings = 3, RadialStonesPerRing = 10;
         private const float FractureVisualSeconds = .78f;
         private readonly MeshRenderer[] hazardTelegraphs = new MeshRenderer[HazardViewCount];
         private readonly MeshRenderer[] hazardVeins = new MeshRenderer[HazardViewCount];
         private readonly int[] hazardStamps = new int[HazardViewCount];
-        private readonly GameObject[] rocks = new GameObject[4];
+        private readonly GameObject[] rocks = new GameObject[MonolithCombat.GraniteCapacity];
         private readonly Transform[] fractureLanes = new Transform[MonolithCombat.FractureDirections];
         private readonly Transform[] furrows = new Transform[MonolithCombat.FractureDirections];
         private readonly Transform[,] fractureStones = new Transform[MonolithCombat.FractureDirections, FractureStonesPerLane];
         private readonly GameObject[] projectiles = new GameObject[MonolithCombat.RocksPerVolley];
         private readonly TrailRenderer[] projectileTrails = new TrailRenderer[MonolithCombat.RocksPerVolley];
-        private readonly LineRenderer[] beamArcs = new LineRenderer[2];
-        private MeshRenderer front, waveWake, beamBody, beamHeart, beamRefraction, beamEmitter, castSigil;
+        private readonly GameObject[] radialStones = new GameObject[RadialStoneRings * RadialStonesPerRing];
+        private readonly Vector3[] radialStoneCenters = new Vector3[RadialStoneRings * RadialStonesPerRing];
+        private readonly bool[] radialStoneGrounded = new bool[RadialStoneRings * RadialStonesPerRing];
+        private readonly BeamView[] beams = new BeamView[MonolithCombat.BeamDirections];
+        private MeshRenderer front, waveWake, castSigil;
         private MeshRenderer attackTelegraph;
-        private int impactStamp, extractionStamp, swipeStamp;
-        private float nextBeamContact;
-        private bool beamHitsSurface;
-        private Vector3 beamContact;
+        private int impactStamp, extractionStamp, swipeStamp, radialStoneStamp = -1;
 
         internal bool HasGroundTelegraphs => attackTelegraph != null && isActiveAndEnabled;
 
@@ -44,6 +45,12 @@ namespace ContractSlayers
             }
             for (int i = 0; i < rocks.Length; i++)
                 rocks[i] = MakeProp(granitePrefab);
+            for (int i = 0; i < radialStones.Length; i++)
+            {
+                radialStones[i] = MakeProp(granitePrefab);
+                foreach (var renderer in radialStones[i].GetComponentsInChildren<MeshRenderer>(true))
+                    renderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
             PrepareFractures();
             for (int i = 0; i < projectiles.Length; i++)
             {
@@ -53,15 +60,19 @@ namespace ContractSlayers
             front = MakeMesh("Stomp front", rig.shockFront, rig.waveMaterial);
             waveWake = MakeMesh("Stomp wake", rig.shockFront, rig.waveMaterial);
             castSigil = MakeMesh("Gathering energy", rig.shockFront, rig.waveMaterial);
-            beamBody = MakeMesh("Beam mineral mantle", rig.beamSleeve, rig.beamMaterial);
-            beamHeart = MakeMesh("Beam luminous core", rig.beamSleeve, rig.beamMaterial);
-            beamEmitter = MakeMesh("Beam crystal connection", rig.beamSleeve, rig.beamMaterial);
-            beamRefraction = MakeMesh("Beam refraction", rig.beamSleeve, rig.refractionMaterial);
             attackTelegraph = MakeMesh("Attack telegraph", rig.telegraphQuad, rig.telegraphMaterial);
-            for (int i = 0; i < beamArcs.Length; i++)
+            for (int side = 0; side < beams.Length; side++)
             {
-                var arc = beamArcs[i] = MakeLine("Beam electrical helix", .037f, 16, false);
-                arc.sharedMaterial = rig.sparks.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+                var beam = beams[side] = new BeamView(
+                    MakeMesh("Beam mineral mantle", rig.beamSleeve, rig.beamMaterial),
+                    MakeMesh("Beam luminous core", rig.beamSleeve, rig.beamMaterial),
+                    MakeMesh("Beam crystal connection", rig.beamSleeve, rig.beamMaterial),
+                    MakeMesh("Beam refraction", rig.beamSleeve, rig.refractionMaterial));
+                for (int i = 0; i < beam.Arcs.Length; i++)
+                {
+                    var arc = beam.Arcs[i] = MakeLine("Beam electrical helix", .037f, 16, false);
+                    arc.sharedMaterial = rig.sparks.GetComponent<ParticleSystemRenderer>().sharedMaterial;
+                }
             }
         }
 
@@ -71,10 +82,10 @@ namespace ContractSlayers
         {
             bool active = state == BossState.Attacking, warning = state == BossState.Preparation;
             float charge = state == BossState.Preparation ? Mathf.Clamp01(elapsed / WindupSeconds) : 1;
-            int count = boss.MonolithHazardCount;
+            int count = boss.MonolithCastHazardCount;
             for (int i = 0; i < hazardTelegraphs.Length; i++)
             {
-                int column = i - MonolithCombat.HazardCapacity;
+                int column = i - MonolithCombat.GraniteCapacity;
                 bool isColumn = column >= 0;
                 if (isColumn ? column >= boss.MonolithColumnCount : i >= count)
                 {
@@ -85,12 +96,12 @@ namespace ContractSlayers
                     continue;
                 }
 
-                var hazard = isColumn ? boss.MonolithColumn(column, delta) : boss.MonolithHazards[i];
+                var hazard = isColumn ? boss.MonolithColumn(column, delta) : boss.MonolithCastHazard(i, delta);
                 var volume = hazard.Volume;
                 float age = Age(volume.StartTick);
                 float windup = CombatRules.Ticks(boss.MonolithHazardWarning(hazard.Kind), delta) * delta;
                 bool armed = tick >= volume.StartTick && tick < volume.EndTick;
-                bool visible = !isColumn || age >= -windup;
+                bool visible = hazard.Kind is not (MonolithHazardKind.Pillar or MonolithHazardKind.Granite) || age >= -windup;
                 float progress = Mathf.Clamp01(1 + age / windup);
                 DrawHazardTelegraph(hazardTelegraphs[i], hazard, progress, armed, visible && (tick < volume.StartTick || armed));
                 if (visible) DrawHazardVeins(i, hazard, age, progress);
@@ -143,7 +154,9 @@ namespace ContractSlayers
             if (active && AcceptEvent(stamp, impactAge, .19f, ref impactStamp))
                 PlayBodyImpact(action);
 
-            DrawBeam(action == BossPattern.CoreBeam && active);
+            bool beam = action == BossPattern.CoreBeam;
+            DrawBeams(beam && active, beam && warning, charge);
+            DrawRadialStones(boss.Pattern == BossPattern.Stomp && (active || state == BossState.Recovery), elapsed);
             bool cast = warning && action is (BossPattern.LivingFragments or BossPattern.StoneArmor);
             if (cast)
             {
@@ -368,6 +381,47 @@ namespace ContractSlayers
                 inner + .12f, arc, Deep, .35f, 1.3f * intensity);
         }
 
+        private void DrawRadialStones(bool active, float elapsed)
+        {
+            if (active && radialStoneStamp != boss.StartedTick)
+            {
+                radialStoneStamp = boss.StartedTick;
+                for (int i = 0; i < radialStones.Length; i++)
+                {
+                    int ring = i / RadialStonesPerRing;
+                    var facing = boss.MotionRotation * Quaternion.Euler(0, RadialStoneAngle(i), 0);
+                    float radius = Mathf.Lerp(boss.Definition.WaveStartRadius, boss.Definition.Stomp.Range, RadialStoneFraction(ring));
+                    Vector3 point = boss.MotionOrigin + facing * (Vector3.forward * radius);
+                    radialStoneGrounded[i] = boss.TryMonolithStoneGround(point, out radialStoneCenters[i]);
+                }
+            }
+            DrawRadialStoneRise(active, active ? elapsed - WindupSeconds : 0,
+                active ? CombatRules.Ticks(boss.AttackTiming.Active, delta) * delta : 0);
+        }
+
+        private static float RadialStoneFraction(int ring) => (ring + 1f) / (RadialStoneRings + 1);
+        private static float RadialStoneAngle(int index) =>
+            (index % RadialStonesPerRing) * (360f / RadialStonesPerRing) + (index / RadialStonesPerRing) * 13;
+
+        private void DrawRadialStoneRise(bool active, float elapsed, float travelTime)
+        {
+            for (int i = 0; i < radialStones.Length; i++)
+            {
+                float age = elapsed - travelTime * RadialStoneFraction(i / RadialStonesPerRing);
+                bool visible = active && radialStoneGrounded[i] && age is >= 0 and < .48f;
+                var stone = radialStones[i];
+                if (stone.activeSelf != visible) stone.SetActive(visible);
+                if (!visible) continue;
+
+                float rise = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, .11f, age));
+                float sink = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.18f, .48f, age));
+                var rotation = Quaternion.Euler((i & 1) == 0 ? -24 : 19, RadialStoneAngle(i) + 17, (i % 3 - 1) * 16);
+                float height = (reduced ? .58f : .95f) * Mathf.Lerp(.17f, 1, rise) * (1 - .8f * sink);
+                stone.transform.SetPositionAndRotation(radialStoneCenters[i] + Vector3.up * (-.31f * (1 - rise) - .41f * sink), rotation);
+                stone.transform.localScale = new Vector3(.72f, height, .63f);
+            }
+        }
+
         private void PlayBodyImpact(BossPattern action)
         {
             var origin = boss.MotionOrigin;
@@ -387,7 +441,8 @@ namespace ContractSlayers
                     }
                     break;
                 case BossPattern.Stomp:
-                    GroundDebris(GroundPoint(boss.Step == 0 ? rightFoot.position : leftFoot.position),
+                    bool secondRadial = boss.Pattern == BossPattern.Stomp && boss.Step == 1;
+                    GroundDebris(GroundPoint(secondRadial ? leftFoot.position : rightFoot.position),
                         1.47f, 4.2f, boss.Step == 0 ? 12 : 18);
                     break;
                 case BossPattern.DoubleSlam:
@@ -407,61 +462,75 @@ namespace ContractSlayers
             return point;
         }
 
-        private void DrawBeam(bool active)
+        private void DrawBeams(bool active, bool warning, float charge)
         {
-            beamHitsSurface = false;
-            float length = boss.MonolithBeamLength;
+            var lengths = boss.MonolithBeamLengths;
             if (!boss.HasStateAuthority && active)
             {
                 var snapshots = new NetworkBehaviourBufferInterpolator(boss);
-                if (snapshots.Valid) length = snapshots.Float(nameof(BossController.MonolithBeamLength));
+                if (snapshots.Valid) lengths = snapshots.Vector4(nameof(BossController.MonolithBeamLengths));
             }
+
+            var rotation = active ? boss.transform.rotation : boss.MotionRotation;
+            var camera = active && !reduced ? Camera.main : null;
+            bool allowRefraction = active && !reduced && (camera != null && camera.TryGetComponent<UniversalAdditionalCameraData>(out var cameraData)
+                ? cameraData.requiresColorTexture
+                : GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp && urp.supportsCameraOpaqueTexture);
+            for (int direction = 0; direction < beams.Length; direction++)
+                DrawBeam(beams[direction], MonolithCombat.BeamFacing(rotation, direction), lengths[direction],
+                    direction == 0, active, warning, charge, allowRefraction);
+        }
+
+        private void DrawBeam(BeamView beam, Quaternion rotation, float length, bool front, bool active, bool warning, float charge, bool allowRefraction)
+        {
+            beam.HitsSurface = false;
             if (!active || boss.State != BossState.Attacking || length < .1f)
             {
-                beamBody.enabled = beamHeart.enabled = beamRefraction.enabled = beamEmitter.enabled = false;
-                foreach (var arc in beamArcs) arc.enabled = false;
-                nextBeamContact = 0;
+                beam.Body.enabled = beam.Heart.enabled = beam.Refraction.enabled = beam.Emitter.enabled = false;
+                foreach (var arc in beam.Arcs) arc.enabled = false;
+                beam.NextContact = 0;
+                if (warning)
+                {
+                    Vector3 mount = MonolithCombat.BeamOrigin(boss.MotionOrigin, rotation);
+                    Connect(beam.Emitter, mount, mount + MonolithCombat.BeamDirection(rotation) * Mathf.Lerp(.38f, 2.3f, charge),
+                        .13f, Ice, Mathf.Lerp(.2f, .76f, charge), 1.35f);
+                }
                 return;
             }
-            var rotation = boss.transform.rotation;
             Vector3 from = MonolithCombat.BeamOrigin(boss.MotionOrigin, rotation);
             Vector3 to = from + MonolithCombat.BeamDirection(rotation) * length;
             Vector3 segment = to - from;
             float radius = Data.BeamHalfWidth;
             float pulse = reduced ? .88f : .88f + .12f * Mathf.Sin(clock * 29);
-            Connect(beamBody, from, to, radius, Mineral, .73f, 1.55f * pulse);
-            Connect(beamHeart, from, to, radius * .29f, Ice, .96f, 2.35f * pulse);
+            Connect(beam.Body, from, to, radius, Mineral, .73f, 1.55f * pulse);
+            Connect(beam.Heart, from, to, radius * .29f, Ice, .96f, 2.35f * pulse);
             // Join the animated crystal to the fixed, cover-tested beam path.
-            Connect(beamEmitter, CorePoint, from + segment.normalized * Mathf.Min(.24f, segment.magnitude),
+            Vector3 socket = front ? CorePoint : from - rotation * Vector3.forward * .38f;
+            Connect(beam.Emitter, socket, from + segment.normalized * Mathf.Min(.24f, segment.magnitude),
                 radius * .24f, Ice, .90f, 2.27f * pulse);
-            var camera = Camera.main;
-            bool opaqueTexture = camera != null && camera.TryGetComponent<UniversalAdditionalCameraData>(out var cameraData)
-                ? cameraData.requiresColorTexture
-                : GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp && urp.supportsCameraOpaqueTexture;
-            if (!reduced && opaqueTexture)
-                Connect(beamRefraction, from, to, radius * 1.12f, Mineral, .6f, pulse);
-            else beamRefraction.enabled = false;
-            if (!reduced) DrawBeamArcs(from, segment, radius);
-            else foreach (var arc in beamArcs) arc.enabled = false;
+            if (allowRefraction) Connect(beam.Refraction, from, to, radius * 1.12f, Mineral, .6f, pulse);
+            else beam.Refraction.enabled = false;
+            if (!reduced) DrawBeamArcs(beam, from, segment, radius);
+            else foreach (var arc in beam.Arcs) arc.enabled = false;
 
-            beamHitsSurface = segment.sqrMagnitude < Mathf.Pow(Data.Beam.Range - .05f, 2);
-            if (!beamHitsSurface) return;
-            beamContact = to;
-            if (clock < nextBeamContact) return;
-            nextBeamContact = clock + .068f;
+            beam.HitsSurface = length < Data.Beam.Range - .05f;
+            if (!beam.HitsSurface) return;
+            beam.Contact = to;
+            if (clock < beam.NextContact) return;
+            beam.NextContact = clock + .068f;
             Vector3 rebound = -segment.normalized;
             Emit(rig.sparks, to + rebound * .045f, rebound * 2.9f, 3.2f, .09f, .31f, .16f, 6, Ice);
             Emit(rig.chips, to + rebound * .065f, rebound * 1.3f, 2.6f, .13f, .46f, .12f, 3, Slate);
             Emit(rig.dust, to + rebound * .07f, rebound * .6f, 1.0f, .09f, .58f, .30f, 2, Clay);
         }
 
-        private void DrawBeamArcs(Vector3 from, Vector3 segment, float radius)
+        private void DrawBeamArcs(BeamView beam, Vector3 from, Vector3 segment, float radius)
         {
             Vector3 right = Vector3.Cross(Vector3.up, segment.normalized).normalized;
             Vector3 up = Vector3.Cross(segment.normalized, right);
-            for (int strand = 0; strand < beamArcs.Length; strand++)
+            for (int strand = 0; strand < beam.Arcs.Length; strand++)
             {
-                var line = beamArcs[strand];
+                var line = beam.Arcs[strand];
                 line.enabled = true;
                 line.startColor = new Color(.26f, 1, .89f, .82f);
                 line.endColor = Ice;
@@ -472,6 +541,23 @@ namespace ContractSlayers
                     float thickness = radius * Mathf.Sin(Mathf.PI * t) * (.62f + .25f * Mathf.Sin(clock * 35 + i * 7.4f));
                     line.SetPosition(i, from + segment * t + (right * Mathf.Cos(phase) + up * Mathf.Sin(phase)) * thickness);
                 }
+            }
+        }
+
+        private sealed class BeamView
+        {
+            internal readonly MeshRenderer Body, Heart, Emitter, Refraction;
+            internal readonly LineRenderer[] Arcs = new LineRenderer[2];
+            internal Vector3 Contact;
+            internal float NextContact;
+            internal bool HitsSurface;
+
+            internal BeamView(MeshRenderer body, MeshRenderer heart, MeshRenderer emitter, MeshRenderer refraction)
+            {
+                Body = body;
+                Heart = heart;
+                Emitter = emitter;
+                Refraction = refraction;
             }
         }
     }

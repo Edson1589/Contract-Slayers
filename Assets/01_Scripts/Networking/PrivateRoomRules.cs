@@ -47,8 +47,8 @@ namespace ContractSlayers
         public const float DepartureSeconds = 3f;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         // Fusion requires matching scene build indices and networked state layouts.
-        public const string Protocol = "CS04C:35";
-        public const string SessionPrefix = "CS04C35-";
+        public const string Protocol = "CS04C:38";
+        public const string SessionPrefix = "CS04C38-";
         public static string NormalizeHunterName(string name)
         {
             var valid = new StringBuilder(HunterNameLimit);

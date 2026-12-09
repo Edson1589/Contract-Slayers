@@ -19,6 +19,8 @@ namespace ContractSlayers
         private static readonly int Tint = Shader.PropertyToID("_Tint");
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private static readonly int Control = Shader.PropertyToID("_Control");
+        private static readonly int MineralMode = Shader.PropertyToID("_Mode");
+        private const float ArmorBandMode = 6;
         private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
         private static readonly Color Mineral = new(.12f, .90f, 1f);
         private static readonly Color Deep = new(.07f, .42f, .61f);
@@ -217,11 +219,13 @@ namespace ContractSlayers
             return instance;
         }
 
-        private void Paint(Renderer renderer, Color tint, float alpha, float gain, float parameter = 1, float arc = 360)
+        private void Paint(Renderer renderer, Color tint, float alpha, float gain, float parameter = 1, float arc = 360,
+            bool armorBand = false)
         {
             paint.Clear();
             paint.SetColor(Tint, tint);
             paint.SetVector(Control, new Vector4(alpha, gain, parameter, arc));
+            if (armorBand) paint.SetFloat(MineralMode, ArmorBandMode);
             renderer.SetPropertyBlock(paint);
         }
 
@@ -242,13 +246,13 @@ namespace ContractSlayers
         }
 
         private void Ring(MeshRenderer renderer, Vector3 center, Quaternion rotation, float inner, float outer,
-            float arc, Color tint, float opacity, float glow)
+            float arc, Color tint, float opacity, float glow, bool armorBand = false)
         {
             renderer.enabled = outer > .025f && opacity > .01f;
             if (!renderer.enabled) return;
             renderer.transform.SetPositionAndRotation(center, rotation);
             renderer.transform.localScale = new Vector3(outer, 1, outer);
-            Paint(renderer, tint, opacity, glow, Mathf.Clamp(inner / outer, 0, .999f), arc);
+            Paint(renderer, tint, opacity, glow, Mathf.Clamp(inner / outer, 0, .999f), arc, armorBand);
         }
 
         private bool Connect(MeshRenderer renderer, Vector3 from, Vector3 to, float width,

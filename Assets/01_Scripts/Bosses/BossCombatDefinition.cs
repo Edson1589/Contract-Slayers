@@ -166,6 +166,7 @@ namespace ContractSlayers
             if (IsMonolith) return pattern switch
             {
                 BossPattern.MonolithThrow => MonolithCombat.MaxThrowVolleys,
+                BossPattern.Punch or BossPattern.Sweep or BossPattern.SectorStomp => MonolithCombat.MaxMeleeStrikes,
                 BossPattern.Stomp or BossPattern.DoubleSlam => 2,
                 _ => 1
             };
@@ -174,7 +175,7 @@ namespace ContractSlayers
 
         public bool VariableStrikes(BossPattern pattern) => Variant == BossVariant.Executioner ? pattern == BossPattern.CryptStep :
             IsAshGuardian ? pattern is BossPattern.Combo or BossPattern.BurningRush :
-            IsMonolith ? pattern is BossPattern.Stomp or BossPattern.MonolithThrow : Family == BossFamily.Quadruped &&
+            IsMonolith ? pattern == BossPattern.Stomp || MonolithCombat.MinimumStrikes(pattern) > 1 : Family == BossFamily.Quadruped &&
             pattern is BossPattern.Bite or BossPattern.Charge or BossPattern.Leap or BossPattern.PredatorStalk;
 
         public ActionTiming StrikeTiming(BossPattern pattern, int step, int phase)
@@ -245,6 +246,8 @@ namespace ContractSlayers
             if (IsMonolith)
             {
                 if (pattern == BossPattern.MonolithThrow && step + 1 < count) return MonolithCombat.ThrowLinkRecovery;
+                if (step + 1 < count && pattern is (BossPattern.Punch or BossPattern.Sweep or BossPattern.SectorStomp))
+                    return MonolithCombat.MeleeLinkRecovery;
                 if (pattern == BossPattern.GraniteLine) return Mathf.Max(Punch.Timing.Recovery,
                     Monolith.GraniteRock.Timing.Windup + (Monolith.GraniteCount - 1) * Monolith.GraniteInterval + Monolith.GraniteRock.Timing.Active);
                 if (pattern == BossPattern.Stomp) return step == 1 ? 1.45f : count == 2 ? 0 : 1.25f;

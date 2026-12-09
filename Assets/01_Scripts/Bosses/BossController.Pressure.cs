@@ -68,11 +68,12 @@ namespace ContractSlayers
             }
             if (IsMonolith)
             {
-                for (int i = 0; i < MonolithHazardCount; i++)
+                for (int i = 0; i < MonolithCastHazardCount; i++)
                 {
-                    if (tick >= MonolithHazards[i].Volume.EndTick) continue;
+                    if (tick >= MonolithCastHazard(i, Runner.DeltaTime).Volume.EndTick) continue;
                     threats |= BossThreat.Area;
                     pressure++;
+                    break;
                 }
                 if (MonolithColumnCount > 0 && tick < MonolithColumnsEndTick(Runner.DeltaTime))
                 {
@@ -87,7 +88,7 @@ namespace ContractSlayers
                     pressure++;
                     break;
                 }
-                AddActors(MonolithSummons, BossThreat.Summon, ref threats, ref pressure);
+                // Returning fragments heal the boss and leave the attack window available.
             }
             if (IsExecutioner)
             {

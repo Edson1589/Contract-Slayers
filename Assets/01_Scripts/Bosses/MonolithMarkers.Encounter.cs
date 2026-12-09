@@ -7,6 +7,9 @@ namespace ContractSlayers
         private readonly PillarView[] pillars = new PillarView[MonolithCombat.PillarCapacity];
         private readonly FragmentView[] fragments = new FragmentView[MonolithCombat.SummonCapacity];
         private readonly MeshRenderer[] orbit = new MeshRenderer[6];
+        private readonly GameObject[] armorPlates = new GameObject[4];
+        private readonly MeshRenderer[] armorPlateSeams = new MeshRenderer[4];
+        private readonly MeshRenderer[] armorBands = new MeshRenderer[2];
         private GameObject armor, armorDebris;
         private MeshRenderer armorSeams;
         private MaterialPropertyBlock coreEmission;
@@ -26,6 +29,15 @@ namespace ContractSlayers
             armorDebrisScale = armorDebris.transform.localScale;
             var armorMesh = armor.GetComponentInChildren<MeshFilter>(true);
             if (armorMesh != null) armorSeams = MakeSeams("Armor fissures", armorMesh);
+            for (int i = 0; i < armorPlates.Length; i++)
+            {
+                var plate = armorPlates[i] = MakeProp(granitePrefab);
+                plate.name = i < 2 ? "Stone shoulder plate" : "Stone forearm plate";
+                var mesh = plate.GetComponentInChildren<MeshFilter>(true);
+                if (mesh != null) armorPlateSeams[i] = MakeSeams("Plate fissures", mesh);
+            }
+            for (int i = 0; i < armorBands.Length; i++)
+                armorBands[i] = MakeMesh("Armor energy band", rig.shockFront, rig.waveMaterial);
 
             for (int i = 0; i < orbit.Length; i++)
                 orbit[i] = MakeMesh("Suspended mineral", rig.slate, rig.stoneMaterial);
@@ -56,8 +68,12 @@ namespace ContractSlayers
             impactStamp = extractionStamp = swipeStamp = 0;
             transitionStamp = stunStamp = fatigueStamp = summonStamp = armorStamp = breakStamp = deathStamp = collapseStamp = 0;
             nextBurst = 0;
-            nextBeamContact = 0;
-            beamHitsSurface = false;
+            radialStoneStamp = -1;
+            foreach (var beam in beams)
+            {
+                beam.NextContact = 0;
+                beam.HitsSurface = false;
+            }
             woreArmor = exposed = false;
             exposedChanged = -10;
             coreHitUntil = 0;
@@ -88,8 +104,7 @@ namespace ContractSlayers
                 float age = (standing ? Data.PillarLifetime : Data.DebrisLifetime) - remaining;
                 if (view.Actor != pillar || view.Id != pillar.Object.Id) view.Attach(pillar);
                 Vector3 point = pillar.transform.position;
-                bool beamContacting = standing && beamHitsSurface &&
-                    (pillar.CoverCollider.ClosestPoint(beamContact) - beamContact).sqrMagnitude < .045f;
+                bool beamContacting = standing && TouchingBeam(pillar.CoverCollider);
                 view.Stress = Mathf.MoveTowards(view.Stress, beamContacting ? 1 : 0, Time.deltaTime * (beamContacting ? 4 : .45f));
                 if (standing)
                 {
@@ -124,6 +139,13 @@ namespace ContractSlayers
                     }
                 }
             }
+        }
+
+        private bool TouchingBeam(Collider cover)
+        {
+            foreach (var beam in beams)
+                if (beam.HitsSurface && (cover.ClosestPoint(beam.Contact) - beam.Contact).sqrMagnitude < .045f) return true;
+            return false;
         }
 
         private void DrawPillarCracks(PillarView view, float opacity, Color tint, float glow)
@@ -241,20 +263,24 @@ namespace ContractSlayers
             bool armored = boss.StoneArmorIntegrity > 0 && tick < boss.StoneArmorEndTick;
             armor.SetActive(armored);
             if (armorSeams != null) armorSeams.enabled = armored;
+            foreach (var plate in armorPlates)
+                if (plate.activeSelf != armored) plate.SetActive(armored);
             if (armored)
             {
                 float age = Data.ArmorDuration + Age(boss.StoneArmorEndTick);
                 float integrity = Mathf.Clamp01(boss.StoneArmorIntegrity / Data.ArmorResistance);
-                float rise = Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / .29f));
-                armor.transform.localScale = armorScale * Mathf.Lerp(.75f, 1, rise);
-                if (armorSeams != null)
-                    Paint(armorSeams, Color.Lerp(Ice, Deep, integrity), Mathf.Lerp(.82f, .30f, integrity),
-                        Mathf.Lerp(2.0f, .64f, integrity), integrity);
+                DrawArmorPlates(age, integrity);
+                DrawArmorBands(age, integrity);
                 if (!woreArmor && age < .29f)
                 {
                     Burst(boss.transform.position, 2.2f, 1.2f, .57f, Mineral, boss.transform.rotation);
                     GroundDebris(boss.transform.position, 1.55f, 3.8f, 11);
+                    Emit(rig.chips, chestMount.position, Vector3.up * 1.3f, 2.4f, .66f, .48f, .19f, 10, Slate);
                 }
+            }
+            else
+            {
+                foreach (var band in armorBands) band.enabled = false;
             }
 
             int broken = boss.StoneArmorBrokenTick;
@@ -285,6 +311,59 @@ namespace ContractSlayers
             {
                 GroundDebris(boss.MotionOrigin, 1.35f, 3.4f, 8);
                 Burst(boss.MotionOrigin, 2.8f, .7f, .68f, Deep, boss.MotionRotation);
+            }
+        }
+
+        private void DrawArmorBands(float age, float integrity)
+        {
+            float presence = Mathf.SmoothStep(0, 1, Mathf.Clamp01(Mathf.Min(age, Data.ArmorDuration - age) / .28f));
+            float spin = reduced ? 0 : age;
+            float opacity = presence * Mathf.Lerp(.48f, .86f, integrity);
+            float glow = Mathf.Lerp(.84f, 1.55f, integrity);
+            var rotation = chestMount.rotation;
+            Vector3 center = chestMount.position;
+            Quaternion lower = rotation * Quaternion.Euler(10, 0, 13) * Quaternion.AngleAxis(spin * 43, Vector3.up);
+            Quaternion upper = rotation * Quaternion.Euler(4, 0, -13) * Quaternion.AngleAxis(17 - spin * 57, Vector3.up);
+            Ring(armorBands[0], center - chestMount.up * .57f, lower, 1.47f, 1.68f, 360,
+                Mineral, opacity, glow, armorBand: true);
+            Ring(armorBands[1], center + chestMount.up * .27f, upper, 1.58f, 1.76f, 360,
+                Color.Lerp(Mineral, Ice, .45f), opacity * .88f, glow, armorBand: true);
+        }
+
+        private void DrawArmorPlates(float age, float integrity)
+        {
+            float form = Mathf.Lerp(.62f, 1, Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / .29f)));
+            armor.transform.localScale = armorScale * form;
+            var seam = Color.Lerp(Ice, Mineral, integrity);
+            float glow = Mathf.Lerp(2.1f, 1.3f, integrity) * intensity;
+            if (armorSeams != null) Paint(armorSeams, seam, .72f, glow, 1);
+
+            for (int i = 0; i < 2; i++)
+            {
+                float side = i == 0 ? -1 : 1;
+                Vector3 shoulder = chestMount.position + chestMount.rotation * new Vector3(side * 1.02f, .13f, -.31f);
+                Quaternion cap = chestMount.rotation * Quaternion.Euler(7, side * 25, side * -28);
+                Place(i, shoulder, cap, new Vector3(.76f, .34f, .81f));
+
+                var fist = i == 0 ? leftFist : rightFist;
+                var wrist = fist.parent;
+                Vector3 elbow = wrist.parent.position;
+                Vector3 along = wrist.position - elbow;
+                Vector3 outward = chestMount.right * side;
+                Quaternion guard = Quaternion.FromToRotation(Vector3.up, along.sqrMagnitude < .001f ? chestMount.up : along);
+                Place(i + 2, elbow + along * .15f + outward * .19f, guard, new Vector3(.46f, .43f, .42f));
+            }
+
+            void Place(int index, Vector3 position, Quaternion rotation, Vector3 scale)
+            {
+                var plate = armorPlates[index].transform;
+                plate.SetPositionAndRotation(position, rotation);
+                plate.localScale = scale * form;
+                if (armorPlateSeams[index] != null)
+                {
+                    armorPlateSeams[index].enabled = true;
+                    Paint(armorPlateSeams[index], seam, .80f, glow, 1);
+                }
             }
         }
 

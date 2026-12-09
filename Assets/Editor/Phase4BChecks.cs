@@ -53,8 +53,8 @@ namespace ContractSlayers.Editor
                 Check(BossRules.ShouldTransition(data.Boss.MaxHealth * .5f, data.Boss.MaxHealth, 1) &&
                     !BossRules.ShouldTransition(0, data.Boss.MaxHealth, 1) && !BossRules.ShouldTransition(1, data.Boss.MaxHealth, 2), "One nonlethal 50% transition.");
             }
-            Strike(m.Punch, 28, .88f, 1); Strike(m.Sweep, 25, .72f, .95f); Strike(m.Stomp, 23, .95f, 1.25f);
-            Strike(m.DoubleSlam, 38, 1.15f, 2.05f); Check(m.DoubleSlam.Unblockable && !m.Stomp.Unblockable && !m.Stomp.Parryable && m.Stomp.BlockCost == 50, "Hammer and special wave defense.");
+            Strike(m.Punch, 28, .78f, 1); Strike(m.Sweep, 25, .72f, .95f); Strike(m.Stomp, 23, .95f, 1.25f);
+            Strike(m.DoubleSlam, 38, .99f, 2.05f); Check(m.DoubleSlam.Unblockable && !m.Stomp.Unblockable && !m.Stomp.Parryable && m.Stomp.BlockCost == 50, "Hammer and special wave defense.");
             Check(m.Tactics.Moves.Length == 12, "The Monolith arsenal contains all twelve patterns.");
             Check(m.VariableStrikes(BossPattern.Stomp) && m.Strikes(BossPattern.Stomp) == 2 &&
                 GuardianRules.CoreOpen(BossState.Recovery, BossPattern.DoubleSlam, 1, 2), "Paired pulse and final core window.");

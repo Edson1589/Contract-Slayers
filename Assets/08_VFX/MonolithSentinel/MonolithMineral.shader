@@ -2,7 +2,7 @@ Shader "ContractSlayers/Monolith Mineral"
 {
     Properties
     {
-        [Enum(Wave,0,Vein,1,Beam,2,Crystal,3,Fissure,4,Slate,5)] _Mode ("Geometry", Float) = 0
+        [Enum(Wave,0,Vein,1,Beam,2,Crystal,3,Fissure,4,Slate,5,ArmorBand,6)] _Mode ("Geometry", Float) = 0
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 0
         [HDR] _Tint ("Mineral color", Color) = (.14,.95,.76,1)
         _Control ("Opacity, glow, reveal or inner radius, arc", Vector) = (1,1,.62,360)
@@ -45,12 +45,12 @@ Shader "ContractSlayers/Monolith Mineral"
             Varyings Vert(Attributes input)
             {
                 Varyings output;
-                if (_Mode < .5)
+                if (_Mode < .5 || _Mode > 5.5)
                 {
                     float angle = radians((input.uv.x - .5) * _Control.w);
                     float radius = lerp(_Control.z, 1.0, input.uv.y);
                     input.positionOS.xz = float2(sin(angle), cos(angle)) * radius;
-                    input.positionOS.y = sin(input.uv.y * PI) * .032;
+                    input.positionOS.y = sin(input.uv.y * PI) * (_Mode < .5 ? .032 : .009);
                 }
                 output.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 output.positionWS = TransformObjectToWorld(input.positionOS);
@@ -165,13 +165,24 @@ Shader "ContractSlayers/Monolith Mineral"
                     opacity = edge * edge * pulse * lerp(.43,1.0,smoothstep(-.34,.24,warp));
                     tint = lerp(tint * .6, tint + half3(.14,.23,.18), hot);
                 }
-                else
+                else if (_Mode < 5.5)
                 {
                     half facing = dot(normalize(input.normalWS), half3(-.28,.85,.43));
                     half light = .38 + smoothstep(.14,.25,facing) * .32 + smoothstep(.59,.71,facing) * .28;
                     half facet = Noise(uv * 7.0) * .13 + .87;
                     opacity = 1.0;
                     tint *= light * facet;
+                }
+                else
+                {
+                    float segment = abs(frac(uv.x * 12.0) - .5);
+                    float bevel = abs(uv.y - .5);
+                    float plate = 1.0 - smoothstep(.32, .46, segment + max(0.0, bevel - .28) * .83);
+                    float edge = 1.0 - smoothstep(.018, .10, abs(bevel - .29));
+                    float inlay = 1.0 - smoothstep(.018, .09, abs(uv.y - .5));
+                    float rim = 1.0 - smoothstep(.40, .49, bevel);
+                    opacity = rim * plate * (.33 + .52 * edge + .45 * inlay);
+                    tint = lerp(tint * .52, tint + half3(.13,.17,.12), max(edge, inlay));
                 }
 
                 opacity *= _Control.x * _Tint.a;

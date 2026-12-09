@@ -13,6 +13,12 @@ namespace ContractSlayers
 
         private void PrepareGuardianStrike()
         {
+            if (IsMonolith && Step > 0 && Pattern is (BossPattern.Punch or BossPattern.Sweep or BossPattern.MonolithThrow))
+            {
+                var direction = FlatDirection(transform.position, Target.transform.position);
+                if (direction != Vector3.zero)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(direction), 22);
+            }
             MotionOrigin = transform.position;
             MotionRotation = transform.rotation;
             if (IsSovereign && ActionPattern == BossPattern.DoubleSlam && LivingTarget())
