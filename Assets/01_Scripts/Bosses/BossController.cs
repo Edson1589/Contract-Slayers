@@ -76,8 +76,9 @@ namespace ContractSlayers
         public bool IsBeast => definition.Family == BossFamily.Quadruped;
         public bool IsPhase4B => definition.IsPhase4B;
         public bool IsAdapted => IsAshGuardian || IsBeast || IsPhase4B || IsSovereign;
-        internal bool AttacksSuspended => !EncounterEnabled || AttemptFinished || Health <= 0 || TransitionPending ||
-            State is BossState.PhaseTransition or BossState.Staggered or BossState.BeastExhausted or BossState.Overloaded ||
+        internal bool AttacksSuspended => SummonAttacksSuspended || State == BossState.BeastExhausted;
+        internal bool SummonAttacksSuspended => !EncounterEnabled || AttemptFinished || Health <= 0 || TransitionPending ||
+            BossRules.SuspendsSummonActions(State) ||
             IsSovereign && !RuinVulnerability.ExpiredOrNotRunning(Runner);
         private bool NeedsPhaseTransition(float health) => IsSovereign ? LaterBossRules.ShouldTransition(health, MaxHealth, Phase) : BossRules.ShouldTransition(health, MaxHealth, Phase);
         public bool InFinalRecovery => AshOverload || State == BossState.BeastExhausted || State == BossState.Recovery && Step == StrikeCount - 1;
@@ -284,6 +285,7 @@ namespace ContractSlayers
             if (!HasStateAuthority || !EncounterEnabled || Result != AttemptPhase.Combat) return;
             if (!AnyLivingHunter()) { Finish(Health <= 0 ? AttemptPhase.Victory : AttemptPhase.Defeat); return; }
             if (!AttacksSuspended) ResolveEncounterAttacks();
+            else if (IsBeast && !SummonAttacksSuspended) ResolveBeastSummons();
             foreach (var player in Runner.ActivePlayers)
                 if (Runner.TryGetPlayerObject(player, out var obj) && obj.TryGetComponent<HunterController>(out var hunter)) hunter.ExpireDowned();
             // Damage and downed expiry win over a rescue completing on the same tick.

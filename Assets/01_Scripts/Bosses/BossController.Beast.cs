@@ -11,12 +11,15 @@ namespace ContractSlayers
         [Networked] private NetworkObject RearHunter { get; set; }
         [Networked] private int RearStartedTick { get; set; }
         [Networked] private NetworkBool BeastLandingEvaded { get; set; }
+        [Networked] private TickTimer BeastExhaustionCooldown { get; set; }
         [Networked] private int BeastOrbitSign { get; set; }
         [Networked] private TickTimer BeastCollisionCooldown { get; set; }
         [Networked] public NetworkBool BeastCollisionStunned { get; private set; }
         [Networked] public int BeastFuryStartedTick { get; private set; }
         [Networked] private NetworkBool BeastChargeWillCrash { get; set; }
         private readonly RaycastHit[] motionHits = new RaycastHit[32];
+        private Vector3 plannedBeastDestination;
+        private bool plannedChargeHitsStone;
         private HeathFangCombat Heath => definition.Heath;
         internal float BeastLeapFlight => Mathf.Min(Aggression.Accelerate(definition.LeapFlightSeconds, .42f),
             Mathf.Max(.01f, AttackTiming.Windup - .12f));
@@ -24,6 +27,7 @@ namespace ContractSlayers
         private void RestoreBeast()
         {
             BeastLandingEvaded = false;
+            BeastExhaustionCooldown = TickTimer.None;
             BeastOrbitSign = 1;
             BeastCollisionCooldown = TickTimer.None;
             BeastCollisionStunned = false;
@@ -49,52 +53,85 @@ namespace ContractSlayers
             MotionOrigin = MotionDestination = transform.position;
             BeastChargeWillCrash = false;
             BeastLandingEvaded = false;
-            if (ActionPattern == BossPattern.Charge || ActionPattern == BossPattern.Leap || ActionPattern == BossPattern.SavageRend)
+            if (ActionPattern is BossPattern.Charge or BossPattern.Leap)
+            {
+                MotionDestination = plannedBeastDestination;
+                transform.rotation = Quaternion.LookRotation(FlatDirection(MotionOrigin, MotionDestination));
+                BeastChargeWillCrash = ActionPattern == BossPattern.Charge && plannedChargeHitsStone &&
+                    BeastRules.CanCrash(Vector3.Distance(MotionOrigin, MotionDestination), Heath.MinimumCollisionTravel,
+                        BeastCollisionCooldown.ExpiredOrNotRunning(Runner));
+            }
+            else if (ActionPattern == BossPattern.SavageRend)
             {
                 Vector3 offset = LivingTarget() ? Vector3.ProjectOnPlane(Target.transform.position - MotionOrigin, Vector3.up) : transform.forward;
                 Vector3 direction = offset.sqrMagnitude > 0.001f ? offset.normalized : transform.forward;
                 transform.rotation = Quaternion.LookRotation(direction);
-                if (ActionPattern == BossPattern.Charge)
-                {
-                    MotionDestination = ClipBossDestination(MotionOrigin + direction * definition.ChargeDistance, out var blocker);
-                    BeastChargeWillCrash = blocker != null && blocker.GetComponent<HeathChargeObstacle>() != null &&
-                        BeastRules.CanCrash(Vector3.Distance(MotionOrigin, MotionDestination), Heath.MinimumCollisionTravel,
-                            BeastCollisionCooldown.ExpiredOrNotRunning(Runner));
-                }
-                else if (ActionPattern == BossPattern.Leap)
-                    MotionDestination = ClipBossDestination(BeastRules.Destination(MotionOrigin, MotionOrigin + offset, definition.LeapDistance));
-                else
-                    MotionDestination = ClipBossDestination(MotionOrigin + direction * Mathf.Min(Heath.RendAdvance, Mathf.Max(0, offset.magnitude - 1.3f)));
+                MotionDestination = ClipBossDestination(MotionOrigin + direction * Mathf.Min(Heath.RendAdvance, Mathf.Max(0, offset.magnitude - 1.3f)));
             }
             MotionRotation = transform.rotation;
             if (Pattern == BossPattern.Tail) RearHunter = null;
             PrepareBeastHazards();
         }
 
-        private bool BeastMotionHasExit(BossPattern move, Vector3 offset)
+        private bool PlanBeastMotion(BossPattern move, Vector3 offset, bool linked)
         {
-            float length = offset.magnitude;
-            if (length < 2.25f) return false;
-            var forward = offset / length;
-            if (move == BossPattern.Charge)
-            {
-                if (length > definition.ChargeDistance + 3) return false;
-                var from = transform.position;
-                var end = ClipBossDestination(from + forward * definition.ChargeDistance);
-                if (Vector3.Distance(from, end) < Mathf.Min(Heath.MinimumCollisionTravel, length - .5f) ||
-                    !TryArenaGround(end, out _)) return false;
-                return HasAshLaneExit(Runner.GetPhysicsScene(), from, end,
-                    Vector3.Cross(Vector3.up, forward) * (definition.ChargeWidth * .5f + .8f));
-            }
-            if (length > definition.LeapDistance + definition.Leap.Range) return false;
-            var landing = ClipBossDestination(BeastRules.Destination(transform.position, transform.position + offset, definition.LeapDistance));
-            return BeastFloor(landing, out _) && OpenAshRadialLanes(landing, definition.Leap.Range + .85f) >= 2;
+            if (BeastArena() is not { } arena) return false;
+            var physics = Runner.GetPhysicsScene();
+            return move == BossPattern.Charge ? PlanBeastCharge(physics, arena, offset, linked) :
+                TryPlanBeastLeap(physics, arena, offset, out plannedBeastDestination);
         }
 
-        private Vector3 ClipBossDestination(Vector3 destination) => ClipBossDestination(destination, out _);
+        private bool PlanBeastCharge(PhysicsScene physics, ExpeditionScene arena, Vector3 offset, bool linked)
+        {
+            var origin = transform.position;
+            var forward = offset.sqrMagnitude > .001f ? offset.normalized : transform.forward;
+            for (int lane = 0; lane < (linked ? 5 : 1); lane++)
+            {
+                float angle = (lane + 1) / 2 * (lane % 2 == 0 ? -28 : 28);
+                var direction = Quaternion.Euler(0, angle, 0) * forward;
+                var end = ClipBossDestination(physics, origin + direction * definition.ChargeDistance, direction, out var blocker);
+                if (Vector3.Distance(origin, end) < Heath.MinimumCollisionTravel || !arena.IsInsideArena(end, definition.BodyRadius) ||
+                    !TryArenaGround(physics, end, arena.BossSpawn.position.y, out _) ||
+                    !HasAshLaneExit(physics, origin, end, Vector3.Cross(Vector3.up, direction) * (definition.ChargeWidth * .5f + .8f))) continue;
+                plannedBeastDestination = end;
+                plannedChargeHitsStone = blocker != null && blocker.GetComponent<HeathChargeObstacle>() != null;
+                return true;
+            }
+            return false;
+        }
 
-        private Vector3 ClipBossDestination(Vector3 destination, out Collider blocker) =>
-            ClipBossDestination(Runner.GetPhysicsScene(), destination, transform.forward, out blocker);
+        private bool TryPlanBeastLeap(PhysicsScene physics, ExpeditionScene arena, Vector3 offset, out Vector3 landing)
+        {
+            const float minimumTravel = 2.05f;
+            var origin = transform.position;
+            var forward = offset.sqrMagnitude > .001f ? offset.normalized : transform.forward;
+            var aim = origin + Vector3.ClampMagnitude(offset, definition.LeapDistance);
+            // Jump past a nearby hunter or to the side of cover while keeping the marked landing within reach.
+            var direct = origin + forward * Mathf.Clamp(offset.magnitude, minimumTravel + .25f, definition.LeapDistance);
+            if (TryLanding(direct, out landing)) return true;
+            for (int lane = 0; lane < 8; lane++)
+            {
+                var direction = Quaternion.Euler(0, 45 * lane, 0) * forward;
+                var candidate = BeastRules.Destination(origin, aim + direction * (minimumTravel + .25f), definition.LeapDistance);
+                if (TryLanding(candidate, out landing)) return true;
+            }
+            return false;
+
+            bool TryLanding(Vector3 candidate, out Vector3 ground)
+            {
+                ground = default;
+                var facing = FlatDirection(origin, candidate);
+                var end = ClipBossDestination(physics, candidate, facing, out _);
+                float reach = definition.Leap.Range - .25f;
+                return (end - origin).sqrMagnitude >= minimumTravel * minimumTravel &&
+                    (end - aim).sqrMagnitude <= reach * reach && arena.IsInsideArena(end, definition.BodyRadius) &&
+                    BeastFloor(physics, end, arena.BossSpawn.position.y, out ground) &&
+                    OpenAshRadialLanes(physics, ground, definition.Leap.Range + .85f, arena.BossSpawn.position.y) >= 2;
+            }
+        }
+
+        private Vector3 ClipBossDestination(Vector3 destination) =>
+            ClipBossDestination(Runner.GetPhysicsScene(), destination, transform.forward, out _);
 
         private Vector3 ClipBossDestination(PhysicsScene physics, Vector3 destination, Vector3 facing, out Collider blocker)
         {
@@ -188,8 +225,9 @@ namespace ContractSlayers
                 BeastLandingEvaded = true;
         }
 
-        private bool BeastNeedsExhaustion => Pattern == BossPattern.PredatorStalk && ActionPattern == BossPattern.Leap &&
-            (BeastLandingEvaded || !hitbox.HasContact);
+        private bool BeastNeedsExhaustion => Pattern == BossPattern.PredatorStalk &&
+            BeastRules.ShouldExhaustAfterLanding(Step, BeastLandingEvaded || !hitbox.HasContact,
+                BeastExhaustionCooldown.ExpiredOrNotRunning(Runner));
 
         private bool TryBeginBeastExhaustion()
         {
@@ -197,6 +235,7 @@ namespace ContractSlayers
             EndCombo();
             CancelHazard();
             Target = null;
+            BeastExhaustionCooldown = TickTimer.CreateFromSeconds(Runner, Heath.ExhaustionCooldown);
             Enter(BossState.BeastExhausted);
             ScheduleArenaHazards();
             return true;
@@ -206,10 +245,9 @@ namespace ContractSlayers
         {
             if (ActionPattern != BossPattern.Leap) return 0;
             float delta = Runner.DeltaTime;
-            int lastRing = BeastRules.LandingRingCount(Pattern) - 1;
-            int end = CombatRules.Ticks(BeastRules.LandingRingDelay(Heath, lastRing), delta) +
-                CombatRules.Ticks(Heath.Thorns.Timing.Active, delta);
-            return Mathf.Max(0, end - CombatRules.Ticks(AttackTiming.Active, delta)) * delta;
+            int impactEnd = StartedTick + CombatRules.Ticks(AttackTiming.Windup, delta) + CombatRules.Ticks(AttackTiming.Active, delta);
+            float remainingHazards = Mathf.Max(0, BeastHazardEndTick - impactEnd) * delta;
+            return remainingHazards + (Step + 1 == StrikeCount ? .18f : 0);
         }
 
         private void ClearBeastMotion(bool resetThreat = true)

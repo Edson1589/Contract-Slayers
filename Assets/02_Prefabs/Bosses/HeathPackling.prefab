@@ -276,12 +276,12 @@ MonoBehaviour:
   _Health: 0
   _LastOutcome: 0
   maxHealth: 43
-  moveSpeed: 4.1
-  cooldown: 1.9
+  moveSpeed: 4.65
+  cooldown: 1.75
   turnSpeed: 320
   attack:
     Timing:
-      Windup: 0.62
+      Windup: 0.56
       Active: 0.16
       Recovery: 0.5
       AllowDodgeCancel: 1
@@ -290,8 +290,8 @@ MonoBehaviour:
     Damage: 11
     BlockCost: 17
     PostureContribution: 5
-    Range: 1.55
-    Arc: 105
+    Range: 1.8
+    Arc: 115
     Parryable: 0
     Unblockable: 0
     IsArea: 0

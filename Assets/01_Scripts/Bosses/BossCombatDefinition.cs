@@ -158,7 +158,9 @@ namespace ContractSlayers
                 return pattern switch
                 {
                     BossPattern.Bite or BossPattern.SavageRend => 3,
-                    BossPattern.Charge or BossPattern.Leap or BossPattern.PredatorStalk => 2,
+                    BossPattern.Charge => BeastRules.MaximumCharges,
+                    BossPattern.Leap => BeastRules.MaximumLeaps,
+                    BossPattern.PredatorStalk => BeastRules.MaximumLeaps + 1,
                     _ => 1
                 };
             if (IsMonolith) return pattern switch
@@ -173,7 +175,7 @@ namespace ContractSlayers
         public bool VariableStrikes(BossPattern pattern) => Variant == BossVariant.Executioner ? pattern == BossPattern.CryptStep :
             IsAshGuardian ? pattern is BossPattern.Combo or BossPattern.BurningRush :
             IsMonolith ? pattern is BossPattern.Stomp or BossPattern.MonolithThrow : Family == BossFamily.Quadruped &&
-            pattern is BossPattern.Bite or BossPattern.Charge or BossPattern.Leap;
+            pattern is BossPattern.Bite or BossPattern.Charge or BossPattern.Leap or BossPattern.PredatorStalk;
 
         public ActionTiming StrikeTiming(BossPattern pattern, int step, int phase)
         {
@@ -190,6 +192,7 @@ namespace ContractSlayers
                 BossPattern.RuinVortex => 1.5f,
                 _ => action switch
                 {
+                    BossPattern.Charge or BossPattern.Leap when Family == BossFamily.Quadruped => .58f,
                     BossPattern.Charge or BossPattern.Leap or BossPattern.BurningTrail => .64f,
                     BossPattern.BurningRush => .55f,
                     BossPattern.MonolithThrow => Monolith.ThrowFlight + .28f,
@@ -280,6 +283,9 @@ namespace ContractSlayers
         // Allow one centimeter at arrival instead of requesting movements smaller than float position precision.
         public static bool NeedsApproach(float distance, float stoppingDistance) => distance > stoppingDistance + 0.01f;
         // Lethal damage wins over phase change; phase change wins over a simultaneous posture break.
+        public static bool SuspendsSummonActions(BossState state) =>
+            state is BossState.PhaseTransition or BossState.Staggered or BossState.Overloaded;
+
         public static bool ShouldTransition(float health, float maximum, int phase) => health > 0 && health <= maximum * 0.5f && phase == 1;
         public static float AddPosture(float current, float contribution, float maximum) =>
             HunterResourceRules.IsFinite(contribution) && contribution > 0 ? Mathf.Min(maximum, current + contribution) : current;

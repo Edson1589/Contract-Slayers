@@ -30,9 +30,9 @@ namespace ContractSlayers
             LastPostureContribution = 0;
         }
 
-        public void Resolve(AttackDefinition attack, float extraReach = 0)
+        public void Resolve(AttackDefinition attack, float extraReach = 0, bool terrainCoverOnly = false)
         {
-            ResolveTargets(attack, false, Vector2.zero, extraReach: extraReach);
+            ResolveTargets(attack, false, Vector2.zero, extraReach: extraReach, coverOrigin: terrainCoverOnly ? Origin : null);
         }
 
         internal void ResolveSword(AttackDefinition attack, Vector3 from, Vector3 to, Vector3 forward, float extraReach)
@@ -91,7 +91,7 @@ namespace ContractSlayers
             var sight = destination - origin;
             int count = physics.Raycast(origin, sight.normalized, areaSightHits, sight.magnitude, collisionMask, QueryTriggerInteraction.Ignore);
             if (count == areaSightHits.Length) return true;
-            // Hunters and the boss cannot shield other hunters from a ground area.
+            // Only solid encounter geometry provides cover for ground areas and pack bites.
             for (int i = 0; i < count; i++)
                 if (EncounterObstacle.BlocksPath(areaSightHits[i].collider)) return true;
             return false;

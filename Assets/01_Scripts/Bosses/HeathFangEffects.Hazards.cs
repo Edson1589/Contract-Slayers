@@ -5,7 +5,7 @@ namespace ContractSlayers
     public sealed partial class HeathFangEffects
     {
         private static readonly Color WarningYellow = new Color(1, .85f, .33f);
-        private readonly HazardSlot[] hazards = new HazardSlot[HeathFangCombat.HazardCapacity + HeathFangCombat.PhaseRootCount];
+        private readonly HazardSlot[] hazards = new HazardSlot[HeathFangCombat.HazardCapacity * 2];
         private readonly int[] summonExitTicks = new int[HeathFangCombat.SummonCapacity];
         private readonly PacklingExit[] packlingExits = new PacklingExit[HeathFangCombat.SummonCapacity];
 
@@ -210,7 +210,7 @@ namespace ContractSlayers
             {
                 var exit = exits[i];
                 var slot = packlingExits[i];
-                var actor = boss.BeastVisualSummon(i);
+                var actor = boss.BeastSummonAt(i);
                 if (actor != null && actor.PacklingVisual != null && actor.VisualStartTick > exit.Tick)
                 {
                     slot ??= packlingExits[i] = new PacklingExit();

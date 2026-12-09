@@ -171,7 +171,10 @@ namespace ContractSlayers
             {
                 scores[i] = 0;
                 var move = moves[i];
-                if (move == null || !CooldownReady(i, tick) || !BossTacticsRules.FitsPressure(budget, pressure, threat, move)) continue;
+                if (move == null || !CooldownReady(i, tick)) continue;
+                bool fits = IsBeast ? BeastRules.FitsPressure(budget, pressure, threat, move) :
+                    BossTacticsRules.FitsPressure(budget, pressure, threat, move);
+                if (!fits) continue;
 
                 var situation = move.Pattern == BossPattern.Tail ? rearContext : context;
                 float score = BossTacticsRules.ContextWeight(move, situation, aggression) *
@@ -268,10 +271,11 @@ namespace ContractSlayers
                 case BossPattern.BurningRush:
                     return AshGuardianCombat.BatchCount(roll, AshGuardianCombat.MinRushCount, maximum);
                 case BossPattern.Charge:
-                    return (ActiveCondition == EncounterCondition.ContinuousStalking || roll < chance * Heath.DoubleChargeChance) &&
-                        context.Distance <= definition.ChargeDistance ? 2 : 1;
+                    return BeastRules.BatchCount(roll, BeastRules.MinimumCharges, maximum);
                 case BossPattern.Leap:
-                    return roll < chance * Heath.DoubleLeapChance ? 2 : 1;
+                    return BeastRules.BatchCount(roll, BeastRules.MinimumLeaps, maximum);
+                case BossPattern.PredatorStalk:
+                    return BeastRules.BatchCount(roll, BeastRules.MinimumLeaps + 1, maximum);
                 case BossPattern.Bite:
                     return roll < chance * Heath.BiteFinisherChance ? 3 : 2;
                 case BossPattern.Stomp:
@@ -299,10 +303,10 @@ namespace ContractSlayers
                 var next = definition.ActionPattern(Pattern, Step + 1);
                 if (next is BossPattern.Charge or BossPattern.Leap)
                     return !HasLiveBeastHazards() && !HasLiveBeastPhaseRoots() &&
-                        (ReadThreats(out _) & (BossThreat.Area | BossThreat.Projectile | BossThreat.Control | BossThreat.SummonStrike)) == 0 &&
-                        BeastMotionHasExit(next, direction);
+                        (ReadThreats(out _) & (BossThreat.Area | BossThreat.Projectile)) == 0 &&
+                        PlanBeastMotion(next, direction, linked: true);
                 if (Pattern == BossPattern.Bite && (direction.magnitude > Attack.Range + .65f ||
-                    Vector3.Angle(transform.forward, direction) > 65)) return false;
+                    Vector3.Angle(transform.forward, direction) > definition.Attack(Pattern, Step + 1).Arc * .5f + 10)) return false;
             }
             return true;
         }
@@ -320,9 +324,10 @@ namespace ContractSlayers
         {
             var offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
             if (IsAshGuardian) return Ash.Move(move) is AshGuardianMove ash && AshMoveHasEscape(ash);
-            if (IsBeast) return (!CreatesBeastHazards(move) || !HasLiveBeastHazards()) &&
+            if (IsBeast) return (!(CreatesBeastHazards(move) || move == BossPattern.PredatorStalk) || !HasLiveBeastHazards()) &&
                 (move != BossPattern.PackCall || CanCallPack()) &&
-                (move is not (BossPattern.Charge or BossPattern.Leap) || BeastMotionHasExit(move, offset));
+                (move is not (BossPattern.Charge or BossPattern.Leap or BossPattern.PredatorStalk) ||
+                    PlanBeastMotion(move, offset, linked: false));
             if (IsMonolith)
                 return move switch
                 {

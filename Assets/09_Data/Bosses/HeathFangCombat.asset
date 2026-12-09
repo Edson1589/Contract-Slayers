@@ -20,7 +20,7 @@ MonoBehaviour:
     - Pattern: 4
       Category: 0
       MinimumDistance: 0
-      MaximumDistance: 3.6
+      MaximumDistance: 4.05
       Weight: 3
       Cooldown: 1.7
       MinimumCooldown: 0
@@ -29,7 +29,7 @@ MonoBehaviour:
       Threats: 0
       Pressure: 1
       CanCastThroughCover: 0
-      FacingLimit: 45
+      FacingLimit: 55
       LinkRecoveryFraction: 0.7
     - Pattern: 3
       Category: 3
@@ -41,23 +41,23 @@ MonoBehaviour:
       Group: 4
       SharedCooldown: 2.3
       Threats: 2
-      Pressure: 6
+      Pressure: 4
       CanCastThroughCover: 0
-      FacingLimit: 21
+      FacingLimit: 32
       LinkRecoveryFraction: 0.84
     - Pattern: 6
       Category: 3
-      MinimumDistance: 3.6
+      MinimumDistance: 0
       MaximumDistance: 11.5
-      Weight: 2.75
+      Weight: 4.6
       Cooldown: 5
       MinimumCooldown: 0
       Group: 4
       SharedCooldown: 2.3
       Threats: 2
-      Pressure: 6
+      Pressure: 4
       CanCastThroughCover: 0
-      FacingLimit: 24
+      FacingLimit: 72
       LinkRecoveryFraction: 1
     - Pattern: 21
       Category: 5
@@ -125,14 +125,14 @@ MonoBehaviour:
       Group: 4
       SharedCooldown: 2.1
       Threats: 2
-      Pressure: 6
+      Pressure: 4
       CanCastThroughCover: 0
       FacingLimit: 70
       LinkRecoveryFraction: 1
     - Pattern: 26
       Category: 0
       MinimumDistance: 0
-      MaximumDistance: 5
+      MaximumDistance: 5.3
       Weight: 2.6
       Cooldown: 5
       MinimumCooldown: 0
@@ -141,12 +141,12 @@ MonoBehaviour:
       Threats: 0
       Pressure: 1
       CanCastThroughCover: 0
-      FacingLimit: 28
+      FacingLimit: 45
       LinkRecoveryFraction: 1
     - Pattern: 5
       Category: 2
       MinimumDistance: 0
-      MaximumDistance: 4.35
+      MaximumDistance: 5.15
       Weight: 1.9
       Cooldown: 3.5
       MinimumCooldown: 0
@@ -158,6 +158,14 @@ MonoBehaviour:
       FacingLimit: 180
       LinkRecoveryFraction: 0.83
     Links:
+    - From: 4
+      To: 6
+      Chance: 0.84
+      Weight: 1.2
+    - From: 26
+      To: 6
+      Chance: 0.8
+      Weight: 1.15
     - From: 4
       To: 26
       Chance: 0.78
@@ -243,29 +251,29 @@ MonoBehaviour:
       Chance: 0.85
       Weight: 1
     Phases:
-    - AttackSpeed: 1.34
-      MoveMultiplier: 1.38
-      SpacingMultiplier: 0.94
-      CooldownMultiplier: 0.5
-      RecoveryMultiplier: 0.61
-      SpecialWeight: 1.25
-      ComboChance: 0.82
-      LinkTimeMultiplier: 0.81
-      DecisionInterval: 0.06
-      ArenaHazardDelay: 9
-      SoloPressure: 7
+    - AttackSpeed: 1.48
+      MoveMultiplier: 1.52
+      SpacingMultiplier: 0.90
+      CooldownMultiplier: 0.44
+      RecoveryMultiplier: 0.57
+      SpecialWeight: 1.37
+      ComboChance: 0.9
+      LinkTimeMultiplier: 0.78
+      DecisionInterval: 0.045
+      ArenaHazardDelay: 8
+      SoloPressure: 9
       ExtraHunterPressure: 1
-    - AttackSpeed: 1.54
-      MoveMultiplier: 1.82
-      SpacingMultiplier: 0.8
-      CooldownMultiplier: 0.3
-      RecoveryMultiplier: 0.44
-      SpecialWeight: 1.46
-      ComboChance: 0.98
-      LinkTimeMultiplier: 0.66
-      DecisionInterval: 0.028
-      ArenaHazardDelay: 4.5
-      SoloPressure: 8
+    - AttackSpeed: 1.80
+      MoveMultiplier: 1.98
+      SpacingMultiplier: 0.76
+      CooldownMultiplier: 0.26
+      RecoveryMultiplier: 0.40
+      SpecialWeight: 1.64
+      ComboChance: 1
+      LinkTimeMultiplier: 0.60
+      DecisionInterval: 0.018
+      ArenaHazardDelay: 3.75
+      SoloPressure: 10
       ExtraHunterPressure: 1
     StrafeSpeed: 0.79
   FuryExhaustion: 4
@@ -431,7 +439,7 @@ MonoBehaviour:
       IsArea: 0
     Stalk:
       Timing:
-        Windup: 1.45
+        Windup: 1.05
         Active: 0.04
         Recovery: 0.15
         AllowDodgeCancel: 0
@@ -447,63 +455,63 @@ MonoBehaviour:
       IsArea: 0
     Rend:
     - Timing:
-        Windup: 0.62
+        Windup: 0.54
         Active: 0.16
-        Recovery: 0.15
+        Recovery: 0.13
         AllowDodgeCancel: 0
         DodgeCancelFrom: 0.5
       StaminaCost: 0
       Damage: 14
       BlockCost: 22
       PostureContribution: 0
-      Range: 3.5
-      Arc: 100
+      Range: 4.15
+      Arc: 120
       Parryable: 1
       Unblockable: 0
       IsArea: 0
     - Timing:
-        Windup: 0.46
+        Windup: 0.44
         Active: 0.16
-        Recovery: 0.22
+        Recovery: 0.17
         AllowDodgeCancel: 0
         DodgeCancelFrom: 0.5
       StaminaCost: 0
       Damage: 17
       BlockCost: 22
       PostureContribution: 0
-      Range: 3.55
-      Arc: 115
+      Range: 4.2
+      Arc: 135
       Parryable: 1
       Unblockable: 0
       IsArea: 0
     - Timing:
-        Windup: 0.86
+        Windup: 0.71
         Active: 0.18
-        Recovery: 1.65
+        Recovery: 1.5
         AllowDodgeCancel: 0
         DodgeCancelFrom: 0.5
       StaminaCost: 0
       Damage: 29
       BlockCost: 22
       PostureContribution: 0
-      Range: 3.15
-      Arc: 125
+      Range: 4.1
+      Arc: 150
       Parryable: 0
       Unblockable: 1
       IsArea: 0
     BiteFinisher:
       Timing:
-        Windup: 0.7
+        Windup: 0.61
         Active: 0.18
-        Recovery: 1.4
+        Recovery: 1.25
         AllowDodgeCancel: 0
         DodgeCancelFrom: 0.5
       StaminaCost: 0
       Damage: 23
       BlockCost: 22
       PostureContribution: 0
-      Range: 3.7
-      Arc: 115
+      Range: 4.35
+      Arc: 135
       Parryable: 1
       Unblockable: 0
       IsArea: 0
@@ -555,21 +563,20 @@ MonoBehaviour:
       Parryable: 0
       Unblockable: 1
       IsArea: 1
-    DoubleChargeChance: 0.75
     BiteFinisherChance: 0.45
-    DoubleLeapChance: 0.55
-    BiteLinkRecovery: 0.18
-    LeapLinkRecovery: 0.75
-    ExhaustionDuration: 2.65
+    BiteLinkRecovery: 0.14
+    LeapLinkRecovery: 0.58
+    ExhaustionDuration: 1.35
+    ExhaustionCooldown: 18
     ExhaustionDamageMultiplier: 1.15
     StalkRetreatDistance: 4.6
-    StalkSpeed: 5.1
+    StalkSpeed: 5.55
     RendAdvance: 1.55
     ThornCount: 6
     ThornSpacing: 1.9
     ThornInterval: 0.12
     LandingThornRadius: 4.65
-    LandingThornDelay: 0.52
+    LandingThornDelay: 0.40
     QuillFlight: 0.65
     QuillHeight: 4.5
     RootDuration: 2.1
@@ -578,17 +585,17 @@ MonoBehaviour:
     CollisionCooldown: 15
     CollisionPosture: 48
     MinimumCollisionTravel: 2
-    MaxSummons: 3
+    MaxSummons: 5
     SummonLifetime: 18
-    SummonFirstAttackDelay: 1.2
+    SummonFirstAttackDelay: 1.05
     SummonPrefab: {fileID: 6697489718765536711, guid: 1eec8b00b7fafc44583e5dc0dec06345, type: 3}
     ThornModel: {fileID: 919132149155446097, guid: aaa3d9e6a81286847a543cf1edd5068e, type: 3}
     RootModel: {fileID: 919132149155446097, guid: c7669adffed7fe344a02fa97274a075b, type: 3}
     QuillModel: {fileID: 919132149155446097, guid: c0580ed2ee3e803418310c1524db4ab5, type: 3}
   Charge:
     Timing:
-      Windup: 0.78
-      Active: 0.75
+      Windup: 0.72
+      Active: 0.67
       Recovery: 1.3
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
@@ -603,8 +610,8 @@ MonoBehaviour:
     IsArea: 0
   Bites:
   - Timing:
-      Windup: 0.48
-      Active: 0.16
+      Windup: 0.42
+      Active: 0.14
       Recovery: 0
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
@@ -612,23 +619,23 @@ MonoBehaviour:
     Damage: 15
     BlockCost: 28
     PostureContribution: 0
-    Range: 3.5
-    Arc: 90
+    Range: 4.10
+    Arc: 110
     Parryable: 0
     Unblockable: 0
     IsArea: 0
   - Timing:
-      Windup: 0.24000001
+      Windup: 0.18
       Active: 0.16
-      Recovery: 0.95
+      Recovery: 0.82
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
     Damage: 19
     BlockCost: 28
     PostureContribution: 0
-    Range: 3.6
-    Arc: 100
+    Range: 4.25
+    Arc: 120
     Parryable: 0
     Unblockable: 0
     IsArea: 0
@@ -649,24 +656,24 @@ MonoBehaviour:
     IsArea: 0
   Tail:
     Timing:
-      Windup: 0.66
-      Active: 0.22
-      Recovery: 1.1
+      Windup: 0.55
+      Active: 0.20
+      Recovery: 0.92
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
     StaminaCost: 0
     Damage: 23
     BlockCost: 28
     PostureContribution: 0
-    Range: 4.2
-    Arc: 160
+    Range: 5.15
+    Arc: 175
     Parryable: 0
     Unblockable: 0
     IsArea: 0
   Leap:
     Timing:
-      Windup: 0.9
-      Active: 0.22
+      Windup: 0.84
+      Active: 0.20
       Recovery: 1.45
       AllowDodgeCancel: 0
       DodgeCancelFrom: 0.5
@@ -681,9 +688,9 @@ MonoBehaviour:
     IsArea: 1
   ChargeDistance: 11
   ChargeWidth: 2.4
-  ChargeLinkRecovery: 0.65
+  ChargeLinkRecovery: 0.52
   LeapDistance: 9
-  LeapFlightSeconds: 0.6
+  LeapFlightSeconds: 0.54
   LeapHeight: 3
   RearThreatSeconds: 2.2
   BodyRadius: 0.8

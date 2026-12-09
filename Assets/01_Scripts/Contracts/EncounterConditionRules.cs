@@ -67,7 +67,7 @@ namespace ContractSlayers
             EncounterCondition.NoAid => "Sin restauración de vida ni rescates. Cero vida: espectador. Sin cazadores en pie: derrota.",
             EncounterCondition.ProlongedFury => "Al entrar en fase II: furia de 25 s, daño recibido −80%. Después: agotamiento para contraatacar.",
             EncounterCondition.UnstableTerrain => "Sectores alternos: marcas y aviso antes del daño. La cruz central permanece segura.",
-            EncounterCondition.ContinuousStalking => "Solo Colmillo Legendario: menor pausa entre cargas; recuperación tras cada pareja.",
+            EncounterCondition.ContinuousStalking => "Solo Colmillo Legendario: menor pausa entre cargas y recuperación al final de la cadena.",
             _ => "Reglas habituales. Sin bonificación adicional."
         };
         public static float ChargeRecovery(EncounterCondition condition, BossPattern pattern, int step, int strikes, float recovery) =>

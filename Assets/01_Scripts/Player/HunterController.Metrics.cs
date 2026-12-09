@@ -34,7 +34,7 @@ namespace ContractSlayers
             if (outcome == DamageOutcome.Evaded)
             {
                 metrics.Evasions++; metrics.LastEvasionSequence = boss.SequenceId;
-                if (boss.IsBeast && boss.Pattern == BossPattern.Charge && attack == boss.Attack) ReactiveCharge = boss.SequenceId * 2 + boss.Step;
+                if (boss.IsBeast && boss.Pattern == BossPattern.Charge && attack == boss.Attack) ReactiveCharge = boss.StartedTick;
                 if (boss.Definition.IsMonolith && boss.Pattern == BossPattern.Stomp && boss.Phase == 2)
                     metrics.EvadeWave(boss.SequenceId, boss.Step, ActionStartedTick);
                 if (boss.IsExecutioner && CryptCombat.DescendingChain(boss.Pattern) && boss.Step == 0 && boss.Phase == 2 && attack == boss.Attack)

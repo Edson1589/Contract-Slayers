@@ -40,18 +40,30 @@ namespace ContractSlayers.Editor
             var heath = data.Heath;
             Check(data.Tactics.Moves.Length == 10 && data.Tactics.Moves.Any(move => move.Pattern == BossPattern.PackCall),
                 "The pack is in the shared arsenal.");
-            Check(data.Strikes(BossPattern.Charge) == 2 && data.Strikes(BossPattern.Bite) == 3 &&
-                data.Strikes(BossPattern.Leap) == 2 && data.Strikes(BossPattern.SavageRend) == 3 &&
-                data.ActionPattern(BossPattern.PredatorStalk, 1) == BossPattern.Leap,
-                "Each leap, charge and claw sequence has its authored strikes.");
+            Check(data.Strikes(BossPattern.Charge) == 5 && data.Strikes(BossPattern.Bite) == 3 &&
+                data.Strikes(BossPattern.Leap) == 4 && data.Strikes(BossPattern.PredatorStalk) == 5 &&
+                data.Strikes(BossPattern.SavageRend) == 3 &&
+                data.ActionPattern(BossPattern.PredatorStalk, 0) == BossPattern.PredatorStalk &&
+                Enumerable.Range(1, 4).All(step => data.ActionPattern(BossPattern.PredatorStalk, step) == BossPattern.Leap),
+                "Charge has up to five passes. Predator Stalk has one circling step before its two to four leaps.");
+            foreach (var batch in new[] { (BeastRules.MinimumCharges, BeastRules.MaximumCharges, 3, 5),
+                (BeastRules.MinimumLeaps, BeastRules.MaximumLeaps, 2, 4),
+                (HeathFangCombat.MinimumPackSize, HeathFangCombat.SummonCapacity, 3, 5) })
+            {
+                Check(new[] { 0, .5f, .9999f }.Select(roll => BeastRules.BatchCount(roll, batch.Item1, batch.Item2))
+                    .SequenceEqual(Enumerable.Range(batch.Item3, batch.Item4 - batch.Item3 + 1)),
+                    "Each mobility or pack roll can produce its full inclusive range.");
+            }
             Check(data.Boss.MaxHealth == 2650 && data.Boss.MaxPosture == 165 && Mathf.Approximately(data.TransitionDuration, 1.2f), "v0.2 Heath base stats and transition.");
-            Check(Mathf.Approximately(data.Charge.Timing.Windup, .78f) && Mathf.Approximately(data.ChargeLinkRecovery, .65f) && Mathf.Approximately(data.Leap.Timing.Windup, .90f) &&
+            Check(data.Charge.Timing.Windup < .78f && data.ChargeLinkRecovery < .65f && data.Charge.Timing.Active < .75f && data.Leap.Timing.Windup < .90f &&
                 data.LeapFlightSeconds < data.Leap.Timing.Windup && data.ChargeWidth >= data.BodyRadius * 2, "Readable and physically consistent telegraphs.");
             Check(data.Charge.Damage == 30 && data.Bites[0].Damage == 15 && data.Bites[1].Damage == 19 && data.Tail.Damage == 23 && data.Leap.Damage == 33,
                 "v0.2 charge/bite/tail/leap damage.");
-            Check(Mathf.Approximately(data.Bites[0].Timing.Windup, .48f) && Mathf.Approximately(data.Bites[0].Timing.Active + data.Recovery(BossPattern.Bite, 0) + data.Bites[1].Timing.Windup, .40f) &&
-                Mathf.Approximately(data.Bites[1].Timing.Recovery, .95f) && Mathf.Approximately(data.Tail.Timing.Windup, .66f) && Mathf.Approximately(data.Tail.Timing.Recovery, 1.10f) &&
-                Mathf.Approximately(data.Leap.Timing.Recovery, 1.45f), "Bite follow-up and closing recoveries match v0.2.");
+            Check(data.Bites[0].Timing.Windup < .48f && data.Bites[0].Timing.Active + data.Recovery(BossPattern.Bite, 0) + data.Bites[1].Timing.Windup < .40f &&
+                data.Bites[0].Range > 3.5f && data.Bites[0].Arc > 90 && data.Bites[1].Range > 3.6f && data.Bites[1].Arc > 100 &&
+                heath.BiteFinisher.Range > 3.7f && data.Tail.Timing.Windup < .66f && data.Tail.Range > 4.2f && data.Tail.Arc > 160 &&
+                heath.Rend.All(attack => attack.Range >= 4 && attack.Arc >= 120) && heath.Rend[2].Timing.Windup < .86f,
+                "Bites, tail and claws have faster timing and larger sectors.");
             Check(data.Charge.Unblockable && !data.Charge.Parryable && data.Leap.IsArea && data.Leap.Unblockable &&
                 !data.Leap.Parryable && !data.Tail.IsArea && data.Tail.Arc <= 180, "Dodge and rear-sweep defense rules.");
             Check(heath.Rend[0].Parryable && heath.Rend[1].Parryable && heath.Rend[2].Unblockable &&
@@ -61,23 +73,70 @@ namespace ContractSlayers.Editor
                 heath.Quill.Timing.Windup > heath.QuillFlight &&
                 heath.ThornSpacing >= heath.Thorns.Range * 1.6f &&
                 heath.LandingThornRadius - heath.Thorns.Range > data.Leap.Range &&
-                heath.LandingThornDelay > data.Leap.Timing.Active &&
-                data.Leap.Timing.Active + heath.LeapLinkRecovery >= heath.LandingThornDelay + heath.Thorns.Timing.Active + heath.Thorns.Timing.Recovery,
-                "Hazard tells and gaps leave an escape lane and room for a fresh linked leap.");
-            Check(BeastRules.LandingRingCount(BossPattern.PredatorStalk) == 4 && BeastRules.LandingRingCount(BossPattern.Leap) == 1 &&
-                BeastRules.LandingRingRadius(heath, 1) - heath.LandingThornRadius > 2 * heath.Thorns.Range &&
-                BeastRules.LandingRingDelay(heath, 3) + heath.Thorns.Timing.Active < data.Leap.Timing.Active + heath.LeapLinkRecovery,
-                "Predator Stalk layers four rings with open gaps while the regular leap keeps its original ring.");
-            Check(HeathFangCombat.PackSize == 3 && heath.MaxSummons == 3, "Pack Call can reserve three distinct packlings.");
-            Check(BeastRules.ArenaHazardCount(0) == 50 && BeastRules.ArenaHazardCount(.9999f) == 65,
-                "Arena casts must roll an inclusive range of 50 to 65 points.");
-            Check(HeathFangCombat.PhaseRootCount == 55, "Recurring roots have a fixed 55-slot batch.");
+                heath.LandingThornDelay > data.Leap.Timing.Active,
+                "Hazard impacts leave a gap around the landing disc and begin after direct damage ends.");
+            Check(BeastRules.LandingRingCount(BossPattern.PredatorStalk) == 4 && BeastRules.LandingSpokeCount(BossPattern.PredatorStalk) == 8 &&
+                Enumerable.Range(0, 4).All(ring => BeastRules.LandingRingKind(BossPattern.PredatorStalk, ring) == HeathHazardKind.Thorns) &&
+                BeastRules.LandingRingCount(BossPattern.Leap) == 3 && BeastRules.LandingSpokeCount(BossPattern.Leap) == 6 &&
+                BeastRules.LandingRingKind(BossPattern.Leap, 0) == HeathHazardKind.Thorns &&
+                Enumerable.Range(1, 2).All(ring => BeastRules.LandingRingKind(BossPattern.Leap, ring) == HeathHazardKind.Roots) &&
+                BeastRules.LandingRingRadius(heath, BossPattern.Leap, 2) - BeastRules.LandingRingRadius(heath, BossPattern.Leap, 1) > 2 * heath.Roots.Range,
+                "Regular leaps layer two root rings beyond the original thorns. Predator Stalk keeps four eight-spoke thorn rings.");
+            Check(BeastRules.ThornLanes == 9 && BeastRules.ThornLanes * heath.ThornCount <= HeathFangCombat.HazardCapacity,
+                "Replicated hazards can hold all nine full-length thorn lanes.");
+            var heading = new Vector3(.6f, 0, .8f);
+            for (int lane = -4; lane <= 4; lane++)
+            {
+                var first = BeastRules.ThornLanePoint(heath, Vector3.zero, heading, lane, 0);
+                var last = BeastRules.ThornLanePoint(heath, Vector3.zero, heading, lane, heath.ThornCount - 1);
+                var neighbor = BeastRules.ThornLanePoint(heath, Vector3.zero, heading, lane + 1, 0);
+                Check(Mathf.Abs(Vector3.Dot(heading, first) - 1.8f) < .001f &&
+                    Vector3.Distance(last - first, heading * (heath.ThornSpacing * (heath.ThornCount - 1))) < .001f &&
+                    Vector3.Distance(first, neighbor) > 2 * heath.Thorns.Range,
+                    "Every thorn lane starts at the same depth, travels straight forward and leaves a flank gap.");
+            }
+            Check(heath.MaxSummons == HeathFangCombat.SummonCapacity, "Pack Call can reserve five distinct packlings.");
+            Check(BeastRules.ArenaHazardCount(0) == 65 && BeastRules.ArenaHazardCount(.9999f) == 80 &&
+                BeastRules.RecurringRootCount(1, .99f) == 55 && BeastRules.RecurringRootCount(2, 0) == 65 &&
+                BeastRules.RecurringRootCount(2, .9999f) == 80, "Manual casts and phase two roots roll 65–80 points.");
+            var opening = data.Tactics.Aggression(1);
+            var fury = data.Tactics.Aggression(2);
+            Check(opening.AttackSpeed > 1.34f && opening.MoveMultiplier > 1.38f &&
+                fury.AttackSpeed > opening.AttackSpeed && fury.MoveMultiplier > opening.MoveMultiplier &&
+                fury.RecoveryMultiplier < opening.RecoveryMultiplier && fury.ArenaHazardDelay < opening.ArenaHazardDelay,
+                "Heath opens aggressively and accelerates again in Furia.");
+            var leapMove = data.Tactics.Moves.Single(move => move.Pattern == BossPattern.Leap);
+            foreach (var pace in new[] { opening, fury })
+            {
+                var close = new BossAttackContext(data.PreferredDistance * pace.SpacingMultiplier, 20, 0, 1, 1, true, false, true, false);
+                Check(BossTacticsRules.ContextWeight(leapMove, close, pace) > 0 &&
+                    BeastRules.FitsPressure(pace.SoloPressure, 5, BossThreat.Summon, leapMove) &&
+                    !BeastRules.FitsPressure(pace.SoloPressure, 6, BossThreat.Summon | BossThreat.SummonStrike, leapMove) &&
+                    !BeastRules.FitsPressure(pace.SoloPressure, 1, BossThreat.Area, leapMove),
+                    "Regular leaps are eligible at pursuit distance and through passive summons, with one active warning reserved.");
+            }
             Check(!BeastRules.CanCrash(heath.MinimumCollisionTravel, heath.MinimumCollisionTravel, false) &&
                 !BeastRules.CanCrash(heath.MinimumCollisionTravel * .5f, heath.MinimumCollisionTravel, true) &&
                 BeastRules.CanCrash(heath.MinimumCollisionTravel, heath.MinimumCollisionTravel, true) &&
-                heath.CollisionCooldown > heath.CollisionStun && heath.CollisionPosture > 0 &&
-                heath.ExhaustionDuration > 0 && heath.ExhaustionDamageMultiplier > 1,
-                "Short dashes cannot farm stone stuns. Exhaustion provides a separate punish window.");
+                heath.CollisionCooldown > heath.CollisionStun && heath.CollisionPosture > 0,
+                "Short dashes cannot farm stone stuns.");
+            Check(heath.ExhaustionDuration > 0 && heath.ExhaustionDuration < 2.65f &&
+                heath.ExhaustionCooldown > heath.ExhaustionDuration && heath.ExhaustionDamageMultiplier > 1 &&
+                !BeastRules.ShouldExhaustAfterLanding(1, true, true) &&
+                !BeastRules.ShouldExhaustAfterLanding(2, false, true) &&
+                !BeastRules.ShouldExhaustAfterLanding(4, true, false) &&
+                BeastRules.ShouldExhaustAfterLanding(2, true, true),
+                "The shorter exhaustion needs a missed finishing landing after at least two leaps and an expired cooldown.");
+            Check(!BossRules.SuspendsSummonActions(BossState.BeastExhausted) &&
+                BossRules.SuspendsSummonActions(BossState.Staggered) &&
+                BossRules.SuspendsSummonActions(BossState.PhaseTransition) &&
+                BossRules.SuspendsSummonActions(BossState.Overloaded),
+                "Exhaustion leaves the pack active. Encounter interruptions still suspend summons.");
+            Check(BeastRules.PackBiteWindowOpen(180, null, 3) &&
+                !BeastRules.PackBiteWindowOpen(180, 181, 0) &&
+                !BeastRules.PackBiteWindowOpen(182, 181, 3) &&
+                BeastRules.PackBiteWindowOpen(184, 181, 3),
+                "Pack bite availability depends on its shared warning and the boss decision gap.");
             Check(BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.back * 3, data.Tail.Range) &&
                 !BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.forward * 3, data.Tail.Range) &&
                 !BeastRules.InRear(Vector3.zero, Vector3.forward, Vector3.back * 20, data.Tail.Range), "Rear threat uses the rear sector and range.");
@@ -101,16 +160,17 @@ namespace ContractSlayers.Editor
                 Check(BeastRules.MotionProgress(BossPattern.Leap, data.Leap.Timing, landing, delta, data.LeapFlightSeconds) == 1 &&
                     CombatRules.Window(data.Leap.Timing, landing - 1, delta) == ActionWindow.Windup &&
                     CombatRules.Window(data.Leap.Timing, landing, delta) == ActionWindow.Active, "Landing damage begins only after the marked warning/flight.");
-                float finalRecovery = data.Recovery(BossPattern.Charge, 1, 2);
+                float finalRecovery = data.Recovery(BossPattern.Charge, 4, 5);
                 Check(BeastRules.ArenaHazardDelay(HeathFangCombat.HazardCapacity - 1, delta) <= CombatRules.Ticks(heath.Cast.Timing.Recovery, delta) &&
-                    BeastRules.ArenaHazardDelay(12, delta) == 0 && BeastRules.ArenaHazardDelay(13, delta) == CombatRules.Ticks(.24f, delta),
+                    BeastRules.ArenaHazardDelay(15, delta) == 0 && BeastRules.ArenaHazardDelay(16, delta) == CombatRules.Ticks(.24f, delta),
                     "Quill and root waves resolve within recovery.");
-                Check(Enumerable.Range(0, HeathFangCombat.PhaseRootCount).All(index =>
+                Check(Enumerable.Range(0, HeathFangCombat.HazardCapacity).All(index =>
                     BeastRules.ArenaHazardDelay(index, delta, phaseRoots: true) == index * CombatRules.Ticks(.1f, delta)),
-                    "All 55 phase roots impact at 0.1-second intervals.");
-                Check(data.Recovery(BossPattern.Charge, 0, 2) == data.ChargeLinkRecovery &&
+                    "Every recurring root in an 80-point batch impacts at 0.1-second intervals.");
+                Check(Enumerable.Range(0, 4).All(step => data.Recovery(BossPattern.Charge, step, 5) == data.ChargeLinkRecovery) &&
                     finalRecovery == data.Charge.Timing.Recovery &&
-                    data.Recovery(BossPattern.Charge, 0, 1) == finalRecovery,
+                    data.Recovery(BossPattern.Leap, 0, 2) == heath.LeapLinkRecovery &&
+                    data.Recovery(BossPattern.PredatorStalk, 1, 3) == heath.LeapLinkRecovery,
                     "A linked pass gets a fresh windup and the final pass gets a full punish window.");
             }
             var apex = BeastRules.MotionPosition(BossPattern.Leap, origin, destination, .5f, data.LeapHeight);
@@ -154,6 +214,12 @@ namespace ContractSlayers.Editor
                 summon.GetComponentInChildren<HeathPacklingVisual>() is { IsConfigured: true } &&
                 summon.GetComponentsInChildren<Collider>(true).Length == 1 && summon.GetComponent<CapsuleCollider>() != null,
                 "Packlings are spawnable Fusion combatants with the original damage collider, a cosmetic rig and the shared hitbox.");
+            var packling = new SerializedObject(summon.GetComponent<EncounterSummon>());
+            var packlingAttack = (AttackDefinition)packling.FindProperty("attack").boxedValue;
+            Check(packling.FindProperty("moveSpeed").floatValue > 4.1f && packlingAttack.Range > 1.55f &&
+                packlingAttack.Arc > 105 && packlingAttack.Timing.Windup < .62f && !packlingAttack.Unblockable,
+                "Packlings pursue faster and show a wider bite while retaining block as a defense.");
+            CheckPacklingBite(summon.gameObject, packlingAttack);
             foreach (var model in new[] { data.Heath.ThornModel, data.Heath.QuillModel, data.Heath.RootModel })
                 Check(model != null && model.GetComponentInChildren<MeshFilter>().sharedMesh.vertexCount > 0 &&
                     model.GetComponentInChildren<Animator>() == null, "Blender placeholders are linked and have static mesh geometry.");
@@ -168,6 +234,50 @@ namespace ContractSlayers.Editor
                 Check(contract.IsAvailable && contract.EncounterPrefab == network && contract.Boss == data.Boss && contract.ArenaScenePath == BeastSetup.ArenaPath &&
                     contract.ExpectedIron == 0 && contract.ExpectedCores == 0 && contract.ExpectedFangs == difficulty + 2, "II contract must resolve the actual encounter and family material.");
             }
+        }
+
+        private static void CheckPacklingBite(GameObject prefab, AttackDefinition attack)
+        {
+            var scene = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                var packling = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+                packling.transform.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+                var hunterPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(TrialSetup.PrefabPath);
+                var hunter = ((GameObject)PrefabUtility.InstantiatePrefab(hunterPrefab, scene)).GetComponent<HunterController>();
+                Vector3 offset = Quaternion.Euler(0, 40, 0) * Vector3.forward * (attack.Range * .92f);
+                hunter.transform.position = offset;
+                var summon = packling.GetComponent<EncounterSummon>();
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var inRange = typeof(EncounterSummon).GetMethod("InStrikeRange", flags);
+                var facesStrike = typeof(EncounterSummon).GetMethod("FacesStrike", flags);
+                Check((bool)inRange.Invoke(summon, new object[] { offset.magnitude, true }) &&
+                    (bool)facesStrike.Invoke(summon, new object[] { offset, true }) &&
+                    !(bool)inRange.Invoke(summon, new object[] { attack.Range + .1f, true }) &&
+                    !(bool)facesStrike.Invoke(summon, new object[] { -offset, true }),
+                    "A nearby hunter inside the authored bite sector is eligible, with range and rear limits.");
+                var ally = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
+                ally.transform.position = offset * .5f;
+                var allyCollider = ally.AddComponent<BoxCollider>();
+                allyCollider.center = Vector3.up;
+                allyCollider.size = new Vector3(.25f, 1, .25f);
+                Physics.SyncTransforms();
+                var hitbox = packling.GetComponent<MeleeHitbox>();
+                var physics = scene.GetPhysicsScene();
+                Check(physics.Raycast(hitbox.Origin, offset.normalized, out var firstHit, offset.magnitude, 5, QueryTriggerInteraction.Ignore) &&
+                    firstHit.collider == allyCollider && !hitbox.AreaHasCover(physics, hunter.AimPoint),
+                    "Another packling physically intersects the bite ray without blocking the warning or contact.");
+                var wall = new GameObject("Packling sight fixture");
+                SceneManager.MoveGameObjectToScene(wall, scene);
+                wall.transform.position = offset * .5f + Vector3.up;
+                wall.AddComponent<BoxCollider>().size = new Vector3(.25f, 1, .25f);
+                Physics.SyncTransforms();
+                Check(hitbox.AreaHasCover(physics, hunter.AimPoint), "A packling cannot commit a bite through solid cover.");
+                wall.transform.position += Vector3.right * 2;
+                Physics.SyncTransforms();
+                Check(!hitbox.AreaHasCover(physics, hunter.AimPoint), "A clear lane reopens the bite at the original distance and angle.");
+            }
+            finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
 
         private static void CheckArena(BossCombatDefinition data)
@@ -211,6 +321,7 @@ namespace ContractSlayers.Editor
                         "A charge toward each rock reaches its matching collider after enough travel to stun.");
                 }
                 CheckArenaHazardPlacement(context, physics, data.Heath);
+                CheckArenaMobility(context, physics, data);
                 Check(!roots.SelectMany(r => r.GetComponentsInChildren<NetworkRunner>()).Any(), "Arena assets must not contain a runner.");
             }
             finally { if (!existing) EditorSceneManager.CloseScene(scene, true); SceneManager.SetActiveScene(previous); }
@@ -223,10 +334,10 @@ namespace ContractSlayers.Editor
             var plan = typeof(BossController).GetMethod("PlanBeastArenaHazards", flags);
             var points = (Vector3[])typeof(BossController).GetField("plannedBeastCenters", flags).GetValue(boss);
             foreach (var cast in new[] { (data.Quill.Range, HeathFangCombat.HazardCapacity),
-                (data.Roots.Range, HeathFangCombat.HazardCapacity), (data.Roots.Range, HeathFangCombat.PhaseRootCount) })
+                (data.Roots.Range, HeathFangCombat.HazardCapacity) })
             {
                 Vector3 previous = default;
-                foreach (int seed in Enumerable.Range(0, 32).Append(5457498))
+                foreach (int seed in Enumerable.Range(0, 128).Append(5457498))
                 {
                     int count = (int)plan.Invoke(boss, new object[] { physics, context, cast.Item1, cast.Item2, seed });
                     Check(count == cast.Item2 && context.AreHuntersInsideArena(points.Take(count).ToArray()) && points[0] != previous,
@@ -238,6 +349,54 @@ namespace ContractSlayers.Editor
                                 "Heath arena hazards need gaps between neighboring circles.");
                 }
             }
+        }
+
+        private delegate bool PackPlan(PhysicsScene physics, ExpeditionScene arena, Span<Vector3> points);
+
+        private static void CheckArenaMobility(ExpeditionScene context, PhysicsScene physics, BossCombatDefinition data)
+        {
+            var preview = EditorSceneManager.NewPreviewScene();
+            try
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BeastSetup.PrefabPath);
+                var boss = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, preview)).GetComponent<BossController>();
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                var charge = typeof(BossController).GetMethod("PlanBeastCharge", flags);
+                var destination = typeof(BossController).GetField("plannedBeastDestination", flags);
+                var crash = typeof(BossController).GetField("plannedChargeHitsStone", flags);
+                var leap = typeof(BossController).GetMethod("TryPlanBeastLeap", flags);
+                var pack = (PackPlan)typeof(BossController).GetMethod("PlanBeastPack", flags).CreateDelegate(typeof(PackPlan), boss);
+                var hunter = new Vector3(0, context.BossSpawn.position.y, 0);
+                boss.transform.position = hunter - Vector3.forward * (data.ChargeDistance * .5f);
+                for (int step = 0; step < BeastRules.MaximumCharges; step++)
+                {
+                    var origin = boss.transform.position;
+                    Check((bool)charge.Invoke(boss, new object[] { physics, context, hunter - origin, step > 0 }) && !(bool)crash.GetValue(boss),
+                        $"The clear center corridor supports five consecutive charges. Pass {step + 1} had no lane.");
+                    boss.transform.position = (Vector3)destination.GetValue(boss);
+                    Check(Vector3.Distance(origin, boss.transform.position) >= data.Heath.MinimumCollisionTravel,
+                        "A linked charge commits a fresh lane with real movement.");
+                }
+                hunter += new Vector3(1, 0, 1);
+                boss.transform.SetPositionAndRotation(hunter, Quaternion.identity);
+                for (int step = 0; step < BeastRules.MaximumLeaps; step++)
+                {
+                    var args = new object[] { physics, context, hunter - boss.transform.position, Vector3.zero };
+                    Check((bool)leap.Invoke(boss, args), $"Leaps can continue against a stationary nearby hunter. Step {step + 1} had no landing.");
+                    var landing = (Vector3)args[3];
+                    Check(Vector3.Distance(hunter, landing) < data.Leap.Range &&
+                        Vector3.Distance(boss.transform.position, landing) >= 2,
+                        "A new landing travels a visible distance and still threatens a stationary hunter.");
+                    boss.transform.position = landing;
+                }
+                boss.transform.position = hunter;
+                Span<Vector3> points = stackalloc Vector3[HeathFangCombat.SummonCapacity];
+                Check(pack(physics, context, points), "The actual arena can fit a pack of five.");
+                for (int i = 0; i < points.Length; i++)
+                    for (int j = 0; j < i; j++)
+                        Check(Vector3.Distance(points[i], points[j]) > 2, "Each packling has a distinct spawn and clearance.");
+            }
+            finally { EditorSceneManager.ClosePreviewScene(preview); }
         }
 
         private static void CheckProgression(string path)
@@ -253,7 +412,7 @@ namespace ContractSlayers.Editor
             var metrics = new HuntMetrics { Evasions = 2 }; metrics.CounterCharge(2); metrics.CounterCharge(2);
             Check(metrics.ChargeCounterattacks == 1, "One charge cannot grant two counterattacks.");
             metrics.CounterCharge(3); metrics.CounterCharge(2);
-            Check(metrics.ChargeCounterattacks == 2 && metrics.IsValid, "Different passes of one pair qualify; older/repeated identities do not.");
+            Check(metrics.ChargeCounterattacks == 2 && metrics.IsValid, "Different passes of one chain qualify; older/repeated identities do not.");
             var first = Reward(progression.Profile, 2); first.Metrics = metrics;
             Check(progression.TryReward(first, out var awarded), "Heath first win.");
             Check(progression.Profile.Coins == 270 && progression.Profile.Fangs == 2 && progression.Profile.Iron == 2 && progression.Profile.GuildFragments == 2 &&

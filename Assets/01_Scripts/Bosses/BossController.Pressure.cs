@@ -50,11 +50,14 @@ namespace ContractSlayers
             {
                 if (HasLiveBeastHazards())
                 {
-                    var attack = Heath.HazardAttack(BeastCastKind);
-                    int active = CombatRules.Ticks(attack.Timing.Active, Runner.DeltaTime);
-                    threats |= BeastCastKind == HeathHazardKind.Quill ? BossThreat.Projectile : BossThreat.Area;
                     for (int i = 0; i < BeastHazardCount; i++)
-                        if (tick < BeastHazardPoints[i].ImpactTick + active) pressure++;
+                    {
+                        var point = BeastHazardPoints[i];
+                        int active = CombatRules.Ticks(Heath.HazardAttack(point.Kind).Timing.Active, Runner.DeltaTime);
+                        if (tick >= point.ImpactTick + active) continue;
+                        threats |= point.Kind == HeathHazardKind.Quill ? BossThreat.Projectile : BossThreat.Area;
+                        pressure++;
+                    }
                 }
                 if (HasLiveBeastPhaseRoots())
                 {
@@ -176,7 +179,7 @@ namespace ContractSlayers
 
         internal bool ReserveSummonAttack(ActionTiming timing, bool cryptLegion = false, EncounterSummon guardian = null)
         {
-            if (AttacksSuspended || !SummonAttackWindow.ExpiredOrNotRunning(Runner)) return false;
+            if (SummonAttacksSuspended || !SummonAttackWindow.ExpiredOrNotRunning(Runner)) return false;
             if (guardian != null)
             {
                 if (!HasRuinGuardianTurn(guardian) || (ReadThreats(out _) & (BossThreat.Area | BossThreat.Control | BossThreat.Ultimate)) != 0)
@@ -191,6 +194,13 @@ namespace ContractSlayers
 
         private bool CanReserveSummonAttack(bool cryptLegion)
         {
+            if (IsBeast)
+            {
+                // Pack bites take turns during a boss sequence and leave a decision tick between warnings.
+                int bossDecisionTicks = State == BossState.BeastExhausted ? 0 :
+                    CombatRules.Ticks(Aggression.DecisionInterval, Runner.DeltaTime);
+                return BeastRules.PackBiteWindowOpen(Runner.Tick.Raw, SummonAttackWindow.TargetTick, bossDecisionTicks);
+            }
             if (InSequence && !InFinalRecovery) return false;
             // Give the Executioner a decision between turns in a full legion.
             if (cryptLegion && SummonAttackWindow.TargetTick is int end &&

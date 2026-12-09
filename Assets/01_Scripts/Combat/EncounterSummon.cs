@@ -44,6 +44,7 @@ namespace ContractSlayers
         internal LineRenderer VisualWarning => warning;
         internal int VisualStrikeTick => AttackTick;
         internal bool VisualStriking => Striking;
+        internal (int ReadyTick, int Ordinal) BiteTurnOrder => (Cooldown.TargetTick.GetValueOrDefault(), Ordinal);
         internal HeathPacklingVisual PacklingVisual => packlingVisual;
         internal float VisualRemaining(float clock) => Lifetime.TargetTick is int tick ? tick * Runner.DeltaTime - clock : 0;
 
@@ -98,7 +99,7 @@ namespace ContractSlayers
             if (!HasStateAuthority || Health <= 0 || !Striking ||
                 !TryGetTarget(Target, out _)) return;
             if (rangedSpacing == 0 && CombatRules.Window(attack.Timing, Runner.Tick.Raw - AttackTick, Runner.DeltaTime) == ActionWindow.Active)
-                hitbox.Resolve(attack);
+                hitbox.Resolve(attack, terrainCoverOnly: OwnerBoss is { IsBeast: true });
         }
 
         public override void FixedUpdateNetwork()
@@ -120,7 +121,7 @@ namespace ContractSlayers
                 ReturnToOwner();
                 return;
             }
-            if (owner != null && owner.AttacksSuspended)
+            if (owner != null && owner.SummonAttacksSuspended)
             {
                 if (Striking)
                 {
@@ -144,25 +145,32 @@ namespace ContractSlayers
             if (Target == null) return;
             Vector3 offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
             float distance = offset.magnitude;
+            bool beastPackling = owner != null && owner.IsBeast;
+            if (beastPackling && distance <= .01f)
+            {
+                CircleTarget(transform.forward);
+                return;
+            }
             if (distance < .001f) return;
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(offset), turnSpeed * Runner.DeltaTime);
             bool sovereign = owner != null && owner.IsSovereign;
             bool cryptLegion = owner != null && owner.IsExecutioner && LinkedFocus == default;
             bool retreat = rangedSpacing > 0 && distance < rangedSpacing;
-            bool inRange = InStrikeRange(distance);
-            bool lineClear = inRange && HasClearStrike();
+            bool inRange = InStrikeRange(distance, beastPackling);
+            bool lineClear = inRange && HasClearStrike(Target);
             if (inRange && (lineClear || !sovereign))
             {
-                if (Cooldown.ExpiredOrNotRunning(Runner) && CombatRules.InArc(transform.forward, offset, 40) &&
+                if (beastPackling)
+                {
+                    if (!lineClear) CircleTarget(offset / distance);
+                    return;
+                }
+                if (Cooldown.ExpiredOrNotRunning(Runner) && FacesStrike(offset, beastPackling: false) &&
                     lineClear && (owner == null || (sovereign && rangedSpacing > 0 ?
                         owner.QueueRuinGuardianBolt(this, offset / distance) :
                         owner.ReserveSummonAttack(attack.Timing, cryptLegion, sovereign ? this : null))))
-                {
-                    Striking = true;
-                    AttackTick = Runner.Tick.Raw;
-                    hitbox.BeginStrike();
-                }
-                else if (sovereign) CircleRuinTarget(offset / distance);
+                    BeginStrike();
+                else if (sovereign) CircleTarget(offset / distance);
                 return;
             }
             Vector3 forward = offset / distance * (retreat ? -1 : 1);
@@ -189,9 +197,30 @@ namespace ContractSlayers
             }
         }
 
-        private bool InStrikeRange(float distance) => distance >= rangedSpacing && distance <= attack.Range * .86f;
+        private bool InStrikeRange(float distance, bool beastPackling = false) =>
+            distance >= rangedSpacing && distance <= attack.Range * (beastPackling ? .94f : .86f);
 
-        private bool HasClearStrike() => !hitbox.AreaHasCover(Runner.GetPhysicsScene(), Target.transform.position + Vector3.up);
+        private bool FacesStrike(Vector3 offset, bool beastPackling) =>
+            CombatRules.InArc(transform.forward, offset, beastPackling ? attack.Arc : 40);
+
+        private bool HasClearStrike(NetworkObject target) =>
+            !hitbox.AreaHasCover(Runner.GetPhysicsScene(), target.transform.position + Vector3.up);
+
+        internal bool ReadyForBeastBite()
+        {
+            if (Health <= 0 || Striking || Lifetime.ExpiredOrNotRunning(Runner) ||
+                !Cooldown.ExpiredOrNotRunning(Runner) || !TryGetTarget(Target, out _)) return false;
+            var offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
+            return InStrikeRange(offset.magnitude, beastPackling: true) && FacesStrike(offset, beastPackling: true) &&
+                HasClearStrike(Target);
+        }
+
+        internal void BeginStrike()
+        {
+            Striking = true;
+            AttackTick = Runner.Tick.Raw;
+            hitbox.BeginStrike();
+        }
 
         internal bool HasEarlierRuinGuardianTurn(EncounterSummon requester)
         {
@@ -201,10 +230,10 @@ namespace ContractSlayers
 
             var offset = Vector3.ProjectOnPlane(Target.transform.position - transform.position, Vector3.up);
             return offset.sqrMagnitude > .000001f && InStrikeRange(offset.magnitude) &&
-                CombatRules.InArc(transform.forward, offset, 40) && HasClearStrike();
+                FacesStrike(offset, beastPackling: false) && HasClearStrike(Target);
         }
 
-        private void CircleRuinTarget(Vector3 toward)
+        private void CircleTarget(Vector3 toward)
         {
             var side = Vector3.Cross(Vector3.up, toward) * (Ordinal % 2 == 0 ? 1 : -1);
             float stride = moveSpeed * .55f * Runner.DeltaTime;
