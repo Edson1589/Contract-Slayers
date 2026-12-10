@@ -48,6 +48,8 @@ Panel, press, notification and reward tweens are owned by their presentation com
 
 Use UiSurfaceEffect through the existing panel, view and HUD owners. Keep ambient geometry at the menu edges and use short, non-raycasting accents at the changed element during combat. Respect the locally saved Reducir movimiento option through UiFeedback.ReducedMotion. In edit mode, verify the CanvasRenderer receives the generated mesh as well as checking its geometry.
 
+The refuge arrival shares the encounter card, glyphs, and fade curves. Start its local timer when the player's view is clear of menus and practice. Use the existing world-space nameplates and TextMeshPro labels for refuge services, with room between the heraldry and the inscription.
+
 ## Existing art inventory
 
 | Folder / assets | Reuse for |

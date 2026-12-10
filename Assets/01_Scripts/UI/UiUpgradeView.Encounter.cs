@@ -20,13 +20,24 @@ namespace ContractSlayers
         private float encounterWidth;
         private int encounterBossIndex;
         private EncounterStage drawnEncounterStage;
+        private ExpeditionScene observedRefuge;
+        private float refugeArrivalStartedAt = -1;
 
-        private void RenderEncounterPresentation(TrialSession session, bool ready)
+        private void RenderEncounterPresentation(TrialSession session, bool ready, bool menuOpen)
         {
             var settings = session.PresentationSettings;
             var stage = session.ArenaStage;
+            var refuge = session.IsRefuge ? session.SceneContext : null;
+            bool showArrival = ready && !menuOpen && !session.CountingDown && !session.PracticeActive && !session.TechniquePractice.HasValue;
+            float arrivalAge = RefugeArrivalAge(refuge, showArrival, Time.unscaledTime);
             if (ready && settings != null)
             {
+                if (settings.Refuge is { } arrival && arrivalAge < arrival.Seconds)
+                {
+                    DrawEncounterCard(settings, EncounterStage.None, 0, arrivalAge, arrivalAge / arrival.Seconds);
+                    return;
+                }
+
                 if (EncounterPresentationSettings.IsSequence(stage))
                 {
                     DrawEncounterCard(settings, stage, session.Contract.BossNumber, session.Boss.PresentationAge, session.Boss.PresentationProgress);
@@ -48,13 +59,27 @@ namespace ContractSlayers
             HideEncounterCard();
         }
 
+        private float RefugeArrivalAge(ExpeditionScene refuge, bool visible, float now)
+        {
+            if (observedRefuge != refuge)
+            {
+                observedRefuge = refuge;
+                refugeArrivalStartedAt = -1;
+            }
+            if (refuge == null || !visible) return float.PositiveInfinity;
+            if (refugeArrivalStartedAt < 0) refugeArrivalStartedAt = now;
+            return now - refugeArrivalStartedAt;
+        }
+
         private void DrawEncounterCard(EncounterPresentationSettings settings, EncounterStage stage, int bossNumber, float age, float progress)
         {
             bool intro = stage == EncounterStage.Introduction;
+            bool refuge = stage == EncounterStage.None;
             bool compact = stage == EncounterStage.Combat;
-            var boss = settings.Bosses[bossNumber - 1];
+            var boss = refuge ? null : settings.Bosses[bossNumber - 1];
             var card = stage switch
             {
+                EncounterStage.None => settings.Refuge,
                 EncounterStage.Introduction => settings.Intro,
                 EncounterStage.Victory => settings.Victory,
                 EncounterStage.Defeat => settings.Defeat,
@@ -71,9 +96,9 @@ namespace ContractSlayers
             float width = Mathf.Min(encounterOverlay.rect.width * .90f, compact ? 900 : 1380);
             if (drawnEncounterStage != stage || encounterBossIndex != bossNumber || !Mathf.Approximately(width, encounterWidth))
             {
-                LayoutEncounterCard(width, intro, compact, accent);
+                LayoutEncounterCard(width, intro || refuge, compact, accent);
                 encounterEmblem.sprite = (intro ? boss.Emblem : card.Emblem) ?? guildCrest;
-                encounterKicker.text = intro ? card.Title : "";
+                encounterKicker.text = refuge ? "ZONA SEGURA" : intro ? card.Title : "";
                 encounterTitle.text = intro ? boss.Boss : card.Title;
                 encounterSubtitle.text = intro ? boss.Subtitle : stage == EncounterStage.Victory && string.IsNullOrEmpty(card.Subtitle)
                     ? boss.Boss : card.Subtitle;

@@ -25,6 +25,16 @@ MonoBehaviour:
     Darkness: 0.3
     Saturation: 0
     Reveal: 0
+  Refuge:
+    Seconds: 3.6
+    Title: REFUGIO DEL GREMIO
+    Subtitle: "Prepara tu equipo y elige tu pr\xF3ximo contrato."
+    Emblem: {fileID: 21300000, guid: 66407275c4a82304c9dc8cd72eb91080, type: 3}
+    Particles: 1
+    Accent: {r: 0.76862746, g: 0.6509804, b: 0.41568628, a: 1}
+    Darkness: 0.18
+    Saturation: 0
+    Reveal: 0
   Victory:
     Seconds: 4
     Title: CONTRATO CUMPLIDO

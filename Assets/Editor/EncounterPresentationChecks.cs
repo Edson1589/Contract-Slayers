@@ -27,6 +27,8 @@ namespace ContractSlayers.Editor
             Require(settings != null && settings.Bosses.Length == 5 && settings.Bosses.All(boss => boss.Emblem != null &&
                 !string.IsNullOrEmpty(boss.Boss) && !string.IsNullOrEmpty(boss.Subtitle)) &&
                 settings.Bosses.Select(boss => boss.Particles).Distinct().Count() == 5, "Missing boss introduction content.");
+            Require(settings.Refuge is { Seconds: > 0, Emblem: not null } && !string.IsNullOrWhiteSpace(settings.Refuge.Title) &&
+                !string.IsNullOrWhiteSpace(settings.Refuge.Subtitle), "Missing refuge arrival content.");
             CheckClock();
             var contracts = new SerializedObject(session).FindProperty("contracts");
             var available = Enumerable.Range(0, contracts.arraySize)
@@ -37,7 +39,7 @@ namespace ContractSlayers.Editor
             foreach (var contract in available) CheckArena(contract);
             CheckHud(prefab, settings);
             CheckHunterFall();
-            Debug.Log("Encounter presentation: PASS — tick timing, movement-only entry, five arena gates and death clips, HUD bounds and URP saturation. Edit Mode only.");
+            Debug.Log("Encounter presentation: PASS — tick timing, movement-only entry, five arena gates and death clips, refuge arrival, HUD bounds and URP saturation. Edit Mode only.");
         }
 
         private static void CheckClock()
@@ -100,9 +102,11 @@ namespace ContractSlayers.Editor
                 var rect = (RectTransform)canvas.transform;
                 var view = canvas.GetComponent<UiUpgradeView>();
                 var draw = typeof(UiUpgradeView).GetMethod("DrawEncounterCard", Instance);
+                CheckRefugeArrival(view, root.transform);
                 foreach (var size in new[] { new Vector2(1920, 1080), new Vector2(2520, 1080), new Vector2(1920, 1440) })
                 {
                     rect.sizeDelta = size;
+                    CheckCard(EncounterStage.None, 0);
                     foreach (int boss in Enumerable.Range(1, 5)) CheckCard(EncounterStage.Introduction, boss);
                     CheckCard(EncounterStage.Combat, 1);
                     CheckCard(EncounterStage.Victory, 5);
@@ -119,7 +123,11 @@ namespace ContractSlayers.Editor
                     draw.Invoke(view, new object[] { settings, stage, boss, 1.6f, .58f });
                     Canvas.ForceUpdateCanvases();
                     var overlay = canvas.transform.Find("EncounterPresentation");
-                    Require(!overlay.GetComponent<CanvasGroup>().blocksRaycasts, "Encounter UI must allow underlying input.");
+                    var group = overlay.GetComponent<CanvasGroup>();
+                    Require(!group.blocksRaycasts && !group.interactable, "Presentation UI must allow underlying input.");
+                    if (stage == EncounterStage.None)
+                        Require(overlay.GetComponentsInChildren<TMP_Text>().Any(text => text.text == settings.Refuge.Title),
+                            "The arrival uses the refuge inscription.");
                     foreach (var label in overlay.GetComponentsInChildren<TMP_Text>())
                     {
                         label.ForceMeshUpdate();
@@ -128,6 +136,22 @@ namespace ContractSlayers.Editor
                 }
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
+        }
+
+        private static void CheckRefugeArrival(UiUpgradeView view, Transform root)
+        {
+            var entry = new GameObject("Refuge fixture");
+            entry.transform.SetParent(root, false);
+            var refuge = entry.AddComponent<ExpeditionScene>();
+            var method = typeof(UiUpgradeView).GetMethod("RefugeArrivalAge", Instance);
+            float Age(ExpeditionScene location, bool visible, float now) =>
+                (float)method.Invoke(view, new object[] { location, visible, now });
+            Require(float.IsPositiveInfinity(Age(refuge, false, 12)) && Age(refuge, true, 20) == 0,
+                "The card waits for the first unobstructed view.");
+            Require(Age(refuge, true, 21) == 1 && float.IsPositiveInfinity(Age(refuge, false, 22)) && Age(refuge, true, 31) == 11,
+                "The arrival timer runs once, even when a menu interrupts it.");
+            Require(float.IsPositiveInfinity(Age(null, true, 34)) && Age(refuge, true, 40) == 0,
+                "Leaving the refuge allows a new arrival presentation on return.");
         }
 
         private static void CheckHunterFall()

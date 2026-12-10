@@ -37,6 +37,11 @@ namespace ContractSlayers
         public string PartyEntryHint = "Cruza el umbral con tu grupo.";
         public string ReadyLabel = "preparados";
         public Card Intro = new() { Seconds = DefaultIntroSeconds, Title = "CONTRATO INICIADO", Darkness = .30f };
+        public Card Refuge = new()
+        {
+            Seconds = 3.6f, Title = "REFUGIO DEL GREMIO", Subtitle = "Prepara tu equipo y elige tu próximo contrato.",
+            Particles = UiSurfaceEffect.Style.Embers, Accent = UiPalette.Gold, Darkness = .18f
+        };
         public Card Victory = new()
         {
             Seconds = DefaultVictorySeconds, Title = "CONTRATO CUMPLIDO", Particles = UiSurfaceEffect.Style.Triumph,

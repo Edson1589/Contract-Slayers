@@ -163,7 +163,7 @@ namespace ContractSlayers
             bool ready = hunter != null && hunter.Object != null && hunter.Object.IsValid;
             bool menuOpen = hud != null && hud.Screen != ExpeditionScreen.None;
             bool encounterSequence = session.PresentingEncounter;
-            RenderEncounterPresentation(session, ready && !session.Busy);
+            RenderEncounterPresentation(session, ready && !session.Busy, menuOpen);
             hunterCard.SetActive(ready && !menuOpen && !encounterSequence);
             combatExtras.SetActive(ready && !menuOpen && !encounterSequence);
             RenderRefugeControls(ready && session.IsRefuge && !menuOpen);
