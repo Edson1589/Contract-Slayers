@@ -57,6 +57,7 @@ namespace ContractSlayers
             if (boss.IsExecutioner)
             {
                 TryGetComponent(out cryptEffects);
+                TryGetComponent(out cryptAudio);
                 CacheCryptClips();
             }
         }
@@ -104,7 +105,8 @@ namespace ContractSlayers
             if (lastAttempt != boss.Attempt) { audioSource.Stop(); lastTick = -1; lastCueStage = 0; lastAttempt = boss.Attempt; }
             bool dedicatedAudio = ashAudio != null && ashAudio.Ready;
             if (dedicatedAudio) ashAudio.Draw(boss, state, elapsed);
-            else if (AcceptCue(state, boss.StartedTick, ref lastTick, ref lastCueStage))
+            else if (!(cryptTelegraph && cryptAudio != null && cryptAudio.Ready) &&
+                AcceptCue(state, boss.StartedTick, ref lastTick, ref lastCueStage))
             {
                 AudioClip sound = state == BossState.Preparation ? (boss.Attack.Parryable ? thrustCue :
                     boss.ActionPattern == BossPattern.Overhead ? heavyCue : normalCue) : state == BossState.Attacking ? impactCue :

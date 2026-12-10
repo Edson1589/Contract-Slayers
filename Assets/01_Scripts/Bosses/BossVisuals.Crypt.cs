@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -9,6 +10,7 @@ namespace ContractSlayers
         {
             internal readonly int Hash;
             internal readonly float Length, Contact, Recovery;
+            internal readonly AnimationEvent[] Feet;
 
             internal CryptClip(AnimationClip clip)
             {
@@ -16,10 +18,13 @@ namespace ContractSlayers
                 Length = clip.length;
                 Contact = MonolithVisuals.EventTime(clip, CryptAnimations.ContactEvent, 0);
                 Recovery = MonolithVisuals.EventTime(clip, CryptAnimations.RecoveryEvent, 0);
+                Feet = Array.FindAll(clip.events, marker => marker.functionName == CryptAnimations.FootEvent);
             }
         }
 
         private Dictionary<string, CryptClip> cryptClips;
+        private CryptAudio cryptAudio;
+        private Transform cryptLeftFoot, cryptRightFoot;
         private Vector3 cryptPosition;
         private float cryptStride, lostFocusAt = float.NegativeInfinity;
         private int observedFocusBreak;
@@ -31,6 +36,11 @@ namespace ContractSlayers
             cryptClips = new Dictionary<string, CryptClip>();
             foreach (var clip in animator.runtimeAnimatorController.animationClips)
                 cryptClips.TryAdd(clip.name, new CryptClip(clip));
+            foreach (var joint in animator.GetComponentsInChildren<Transform>(true))
+            {
+                if (joint.name == "Left_Foot") cryptLeftFoot = joint;
+                else if (joint.name == "Right_Foot") cryptRightFoot = joint;
+            }
         }
 
         private void AnimateCrypt(BossState state)
@@ -65,6 +75,8 @@ namespace ContractSlayers
 
             string name;
             float age;
+            float previousStride = cryptStride;
+            bool advanced = false;
             int tick = boss.StartedTick;
             if (boss.InSequence)
             {
@@ -110,7 +122,10 @@ namespace ContractSlayers
                     float meters = walk ? Vector3.Dot(travel, transform.forward) : Mathf.Abs(Vector3.Dot(travel, transform.right));
                     float stride = (walk ? CryptAnimations.WalkStride : CryptAnimations.StrafeStride) * animator.transform.lossyScale.x;
                     if (travel.sqrMagnitude < 1)
+                    {
                         cryptStride = Mathf.Repeat(cryptStride + meters / stride, 1);
+                        advanced = meters > .0001f;
+                    }
                     age = cryptStride * cryptClips[name].Length;
                 }
                 else if (Mathf.Abs(turn) > .45f)
@@ -126,7 +141,20 @@ namespace ContractSlayers
             }
 
             var clip = cryptClips[name];
-            SampleAnimation(clip.Hash, tick, clock, Mathf.Clamp01(age / clip.Length), .12f);
+            float phase = Mathf.Clamp01(age / clip.Length);
+            bool pivot = animationState == clip.Hash && name is ("TurnLeft" or "TurnRight");
+            float previousPhase = animationTime;
+            SampleAnimation(clip.Hash, tick, clock, phase, .12f);
+            if (cryptAudio == null || !advanced && !pivot) return;
+            foreach (var marker in clip.Feet)
+            {
+                float contact = marker.time / clip.Length;
+                bool crossed = pivot ? previousPhase < contact && phase >= contact :
+                    MonolithVisuals.CrossedFootContact(previousStride, cryptStride, contact);
+                if (!crossed) continue;
+                var foot = marker.intParameter == 0 ? cryptLeftFoot : cryptRightFoot;
+                if (foot != null) cryptAudio.Footfall(foot.position, pivot);
+            }
         }
     }
 }

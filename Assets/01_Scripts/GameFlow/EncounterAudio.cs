@@ -133,6 +133,13 @@ namespace ContractSlayers
                 monolith != null ? boss.Definition.TransitionDuration * monolith.PhaseSurge : 0;
             bool waitingForPhaseCue = boss.State == BossState.PhaseTransition &&
                 boss.VisualElapsedTicks * boss.Runner.DeltaTime < phaseCue;
+            if (boss.IsExecutioner && boss.CryptPactTick > 0)
+            {
+                float delta = boss.Runner.DeltaTime;
+                float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
+                waitingForPhaseCue = Mathf.FloorToInt(clock / delta) <
+                    CryptAnimations.PactImpactTick(boss.CryptPactTick, boss.Definition.TransitionDuration, delta);
+            }
             var next = SelectTrack(boss.Result, boss.Phase, waitingForPhaseCue);
             if (next > track && (track < Track.Victory || next == Track.Stopped)) ChangeTrack(next);
             duck = Mathf.MoveTowards(duck, Time.unscaledTime < duckUntil && gain > 0 ? .61f : 1,

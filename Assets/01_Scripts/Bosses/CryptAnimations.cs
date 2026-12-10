@@ -16,6 +16,9 @@ namespace ContractSlayers
         public const float WalkStride = .85f;
         public const float StrafeStride = .56f;
 
+        internal static int PactImpactTick(int start, float duration, float delta) =>
+            start + CombatRules.Ticks(duration * PactPeak, delta);
+
         public static string AttackClip(BossPattern pattern, int step) => pattern switch
         {
             BossPattern.Combo => "Slash",

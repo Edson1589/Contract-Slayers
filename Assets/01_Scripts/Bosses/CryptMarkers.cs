@@ -44,6 +44,7 @@ namespace ContractSlayers
         private readonly System.Random noise = new();
         private MaterialPropertyBlock properties;
         private CryptVfxRig rig;
+        private CryptAudio sound;
         private BodyLook bossLook;
         private Layer[] burstLayers;
         private TrailRenderer blade, heel;
@@ -156,6 +157,7 @@ namespace ContractSlayers
         private void Awake()
         {
             if (!IsConfigured) return;
+            TryGetComponent(out sound);
             properties = new MaterialPropertyBlock();
             rig = Instantiate(vfxPrefab, transform, false);
             rig.name = "Crypt combat VFX";
@@ -174,6 +176,7 @@ namespace ContractSlayers
             if (rig == null) return;
             if (boss.Object == null || !boss.Object.IsValid)
             {
+                sound?.Suspend();
                 Clear();
                 return;
             }
@@ -190,6 +193,8 @@ namespace ContractSlayers
                 attempt = boss.Attempt;
                 ResetStamps();
             }
+            var state = boss.VisualState;
+            sound?.BeginFrame(state, tick, delta, chest.position);
             if (boss.Result == AttemptPhase.Victory)
             {
                 if (wasActive) Clear();
@@ -200,12 +205,12 @@ namespace ContractSlayers
             {
                 if (won) Clear();
                 wasActive = true;
-                var state = boss.VisualState;
                 DrawPact(state);
                 DrawAttacks(state);
                 DrawEncounter(state);
             }
             else if (wasActive || won) Clear();
+            sound?.EndFrame();
 
             if (!illuminate && rig.accent.enabled) rig.accent.enabled = false;
             DrawBursts();
@@ -216,6 +221,7 @@ namespace ContractSlayers
 
         private void OnDisable()
         {
+            sound?.Suspend();
             if (rig != null) Clear();
         }
 

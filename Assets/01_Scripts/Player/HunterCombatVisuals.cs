@@ -249,6 +249,7 @@ namespace ContractSlayers
             var point = outcome != DamageOutcome.Hit && shieldFace != null ? shieldFace.position : hunter.AimPoint;
             if (boss.TryGetComponent<AshGuardianAudio>(out var guardian)) return guardian.PlayHunterContact(outcome, point);
             if (boss.TryGetComponent<MonolithAudio>(out var monolith)) return monolith.PlayHunterContact(outcome, point);
+            if (boss.TryGetComponent<CryptAudio>(out var crypt)) return crypt.PlayHunterContact(outcome, point);
             return boss.TryGetComponent<HeathFangAudio>(out var heath) && heath.PlayHunterContact(outcome, point);
         }
 

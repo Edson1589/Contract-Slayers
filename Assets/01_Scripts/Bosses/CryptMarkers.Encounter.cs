@@ -1,5 +1,6 @@
 using Fusion;
 using UnityEngine;
+using CryptCue = ContractSlayers.CryptAudio.Cue;
 
 namespace ContractSlayers
 {
@@ -34,7 +35,7 @@ namespace ContractSlayers
             internal LineRenderer Link;
             internal Vector3 Position;
             internal Quaternion Rotation;
-            internal int SpawnStamp, StrikeStamp, LastPose;
+            internal int SpawnStamp, TellStamp, StrikeStamp, LastPose;
             internal float Remaining, GoneAt, LastPhase;
             internal bool Violent, WasLinked;
         }
@@ -91,7 +92,7 @@ namespace ContractSlayers
             }
             foreach (var view in summons)
             {
-                view.SpawnStamp = view.StrikeStamp = 0;
+                view.SpawnStamp = view.TellStamp = view.StrikeStamp = 0;
                 view.LastExit = default;
             }
             foreach (var view in hunters) view.Object = null;
@@ -131,15 +132,17 @@ namespace ContractSlayers
                 ClearEncounter();
                 if (age < .45f)
                 {
+                    if (age <= .23f) sound?.Play(CryptCue.RitualTell, chest.position, .83f, EncounterAudio.WarningPriority, .76f);
                     Portal(Ground, 2.7f, Mathf.Max(.38f, transition), Violet);
                     Mist(Ground + Vector3.up * .27f, 12, 1.8f, 1.12f);
                     Spirits(Ground + Vector3.up * .4f, 20, 1.34f, 2.2f, Soul);
                 }
             }
             phasePower = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(0, transition, age));
-            int peak = started + Ticks(transition * CryptAnimations.PactPeak);
+            int peak = CryptAnimations.PactImpactTick(started, transition, delta);
             if (AcceptCue(peak, Age(peak), .43f, ref pactImpactStamp))
             {
+                if (Age(peak) <= .26f) sound?.Play(CryptCue.PactSurge, chest.position, .97f, 28);
                 Portal(Ground, 5.8f, 1.42f, Lilac);
                 AddBurst(rig.seal, Ground + Vector3.up * .144f, Facing,
                     new Vector3(.8f, 1, .8f), new Vector3(7.1f, 1, 7.1f), Surface.Seal, Soul, .87f, .94f);
@@ -237,6 +240,7 @@ namespace ContractSlayers
             if (AcceptCue(broken, breakAge, .44f, ref view.BreakStamp))
             {
                 Vector3 impact = ritual.Center;
+                if (breakAge <= .24f) sound?.Queue(CryptCue.RitualBreak, impact + Vector3.up, .88f, 35);
                 float radius = boss.Crypt.CircleRadius;
                 var size = new Vector3(radius, 1, radius);
                 AddBurst(rig.seal, impact + Vector3.up * .078f, Facing, size, size * .13f,
@@ -260,6 +264,7 @@ namespace ContractSlayers
                 if (view.Id != default && view.Id != view.LastExit && (broken <= 0 || breakAge > .65f))
                 {
                     view.LastExit = view.Id;
+                    sound?.Queue(CryptCue.StepVanish, view.LastPoint, .32f, 86, .81f);
                     var size = new Vector3(view.LastRadius, 1, view.LastRadius);
                     AddBurst(rig.seal, view.LastPoint + Vector3.up * .08f, Facing, size, size * .43f,
                         Surface.Seal, Lilac, .72f, .82f);
@@ -285,6 +290,8 @@ namespace ContractSlayers
             if (view.Id != view.LastArrival)
             {
                 Portal(ground, radiusNow, .92f, Lilac);
+                if (boss.Pattern == BossPattern.CryptCircle && boss.InSequence)
+                    sound?.Queue(CryptCue.RitualTell, center, .64f, 46, 1.12f);
                 view.LastArrival = view.Id;
                 view.Beat = tick + Ticks(.12f * (slot + 1));
             }
@@ -327,7 +334,7 @@ namespace ContractSlayers
                     view.Exit = exit.GetComponent<CryptSkeletonVisual>();
                     view.ExitLook = new BodyLook(exit.GetComponentsInChildren<SkinnedMeshRenderer>(true), rig.apparition);
                 }
-                view.StrikeStamp = view.LastPose = 0;
+                view.TellStamp = view.StrikeStamp = view.LastPose = 0;
                 view.GoneAt = float.NegativeInfinity;
             }
 
@@ -352,6 +359,7 @@ namespace ContractSlayers
             else view.Look.Restore();
             if (AcceptCue(summon.VisualStartTick, age, .65f, ref view.SpawnStamp))
             {
+                if (age <= .24f) sound?.Queue(CryptCue.BoneForm, ground, .69f, 59);
                 Portal(ground, .95f, .74f, Lilac);
                 Mist(ground + Vector3.up * .2f, 5, .49f, .73f);
                 Spirits(ground + Vector3.up * .6f, 7, .48f, 1.41f, Soul);
@@ -369,14 +377,20 @@ namespace ContractSlayers
                     view.Actor != null ? view.Actor.SpiritPoint : ground + Vector3.up * 1.01f);
             }
 
-            if (step != null && !UiFeedback.ReducedMotion)
-                Spirits(step.position + Vector3.up * .04f, linked ? 3 : 1, .28f, .75f, linked ? Lilac : Soul);
+            if (step != null)
+            {
+                sound?.Queue(CryptCue.BoneStep, step.position, .45f, 114, linked ? .88f : 1.08f, 11);
+                if (!UiFeedback.ReducedMotion)
+                    Spirits(step.position + Vector3.up * .04f, linked ? 3 : 1, .28f, .75f, linked ? Lilac : Soul);
+            }
 
             var strike = summon.VisualAttack;
             int release = summon.VisualStrikeTick + Ticks(strike.Timing.Windup);
             if (summon.VisualStriking && CombatRules.Window(strike.Timing,
                 CombatRules.RenderElapsedTicks(summon.VisualStrikeTick, clock, delta), delta) == ActionWindow.Windup)
             {
+                if (AcceptCue(summon.VisualStrikeTick, Age(summon.VisualStrikeTick), .20f, ref view.TellStamp))
+                    sound?.Queue(CryptCue.ArmorDrag, ground + Vector3.up, .52f, 38, 1.28f, 12);
                 Sector(view.Warning, ground, summon.transform.forward, strike.Range, strike.Arc, Sigil.Crescent,
                     Danger, Mathf.InverseLerp(-strike.Timing.Windup, 0, Age(release)), false);
                 if (summon.VisualWarning != null) summon.VisualWarning.enabled = false;
@@ -384,6 +398,7 @@ namespace ContractSlayers
             if (summon.VisualStriking && AcceptCue(release, Age(release), .22f, ref view.StrikeStamp))
             {
                 var impact = view.Actor != null ? view.Actor.WeaponPoint : ground + Vector3.up * .91f + summon.transform.forward * .52f;
+                sound?.Queue(CryptCue.SkeletonCut, impact, linked ? .74f : .63f, 48, linked ? .91f : 1.05f, 16);
                 float height = Mathf.Clamp(impact.y - ground.y, .44f, 1.18f);
                 Slash(ground, view.Rotation, summon.VisualAttack.Range, height, linked ? Lilac : Soul, .46f);
                 Sparks(impact, linked ? Lilac : Ivory, 7, 2.1f);
@@ -402,6 +417,7 @@ namespace ContractSlayers
             view.GoneAt = clock;
             var ground = view.Position;
             bool violent = view.Violent = view.Remaining > .24f;
+            sound?.Queue(CryptCue.BoneBreak, ground, violent ? .65f : .34f, 76, violent ? 1 : .83f, 18);
             Spirits(ground + Vector3.up * .65f, violent ? 10 : 4, .55f, 1.52f, Soul);
             if (violent) Shards(ground + Vector3.up * .41f, 11);
             Mist(ground + Vector3.up * .21f, 4, .55f, .72f);
@@ -510,6 +526,7 @@ namespace ContractSlayers
             float age = Age(boss.AttemptEndedTick);
             if (AcceptCue(boss.AttemptEndedTick, age, .54f, ref deathStamp))
             {
+                if (age <= .26f) sound?.Play(CryptCue.SoulWail, chest.position, .84f, 38, .74f);
                 Portal(Ground, 4.5f, 1.5f, Lilac);
                 Mist(Ground + Vector3.up * .6f, 12, 1.1f, 1.6f);
                 Spirits(chest.position, 28, 1.02f, 3.1f, Soul);
@@ -519,7 +536,9 @@ namespace ContractSlayers
             int collapse = boss.AttemptEndedTick + Ticks(fall);
             if (AcceptCue(collapse, Age(collapse), .35f, ref collapseStamp))
             {
-                GroundImpact(Ground + Facing * Vector3.forward * .78f, 1.35f, 12, true);
+                var impact = Ground + Facing * Vector3.forward * .78f;
+                if (Age(collapse) <= .24f) sound?.Play(CryptCue.Collapse, impact, .94f, 34);
+                GroundImpact(impact, 1.35f, 12, true);
                 Spirits(axe.position, 12, .68f, 1.8f, Lilac);
             }
             if (age < fall - .15f) return;

@@ -1933,8 +1933,17 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2406439926658656466, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: phaseOne
+      value:
+      objectReference: {fileID: 8300000, guid: 240c3f028e15d064fbcde4f3881d4fa4, type: 3}
+    - target: {fileID: 2406439926658656466, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      propertyPath: phaseTwo
+      value:
+      objectReference: {fileID: 8300000, guid: 100928a89f1cdf14ebc07056e647c0ee, type: 3}
     m_RemovedComponents:
     - {fileID: 6978558544990823913, guid: ea1350338002c2e42b07973972184c40, type: 3}
+    - {fileID: 827026934626034396, guid: ea1350338002c2e42b07973972184c40, type: 3}
     m_RemovedGameObjects:
     - {fileID: 2282876574869744637, guid: ea1350338002c2e42b07973972184c40, type: 3}
     m_AddedGameObjects:
@@ -2032,6 +2041,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7314599325036935399, guid: ea1350338002c2e42b07973972184c40, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7255759230365008690}
+    - targetCorrespondingSourceObject: {fileID: 7314599325036935399, guid: ea1350338002c2e42b07973972184c40, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 7938874057452989606}
   m_SourcePrefab: {fileID: 100100000, guid: ea1350338002c2e42b07973972184c40, type: 3}
 --- !u!4 &362309196255654544 stripped
 Transform:
@@ -2238,3 +2250,50 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: feb8f6eb0c0c37d4d98ebec116614e8b, type: 3}
   m_PrefabInstance: {fileID: 8691587668360289950}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &7938874057452989606
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2145889820239731477}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 68d29bb78b0f7f346b07bab9d4257470, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.CryptAudio
+  cues:
+  - {fileID: 8300000, guid: 59a487a3470b5a54eb410e8386b1cfc5, type: 3}
+  - {fileID: 8300000, guid: ec0d5423235b3d741a94985690a391fd, type: 3}
+  - {fileID: 8300000, guid: 9aa4c4eb831839940821329897a2be26, type: 3}
+  - {fileID: 8300000, guid: 71e0908ae56a5094da8df0849bd5bbd7, type: 3}
+  - {fileID: 8300000, guid: 5924bd85f34e2044d8dc0861884ba6e5, type: 3}
+  - {fileID: 8300000, guid: 55b17b9e8c049a341928612c78462f27, type: 3}
+  - {fileID: 8300000, guid: 008465806e6690c42a481ee7ec8febe6, type: 3}
+  - {fileID: 8300000, guid: f1f1b4d3fd3001b42903c60b52eff2c1, type: 3}
+  - {fileID: 8300000, guid: b0154200be4d7f948a122955bec9d7a5, type: 3}
+  - {fileID: 8300000, guid: cb1e32e5ebe5e73478373dce38bfc15b, type: 3}
+  - {fileID: 8300000, guid: ee40ce50e762bf84bbaf8e9ffe64bc08, type: 3}
+  - {fileID: 8300000, guid: 0cf0660fabd04834ba409c3f69f43874, type: 3}
+  - {fileID: 8300000, guid: 2441946b484614a429eb46c6f99939f0, type: 3}
+  - {fileID: 8300000, guid: f8c287aeffaa5974eaf622e414549bb1, type: 3}
+  - {fileID: 8300000, guid: e443d269e76cebb4d95c77f74e961c11, type: 3}
+  - {fileID: 8300000, guid: 5e48983c29ec1ce4cbff38896b5ae28d, type: 3}
+  - {fileID: 8300000, guid: 9c0ea8ea23de122419607c04eda673c6, type: 3}
+  - {fileID: 8300000, guid: 9628ff9a7440ec04a8ac06d9256b8899, type: 3}
+  - {fileID: 8300000, guid: b9dea5b15fab3534b9ad28810a09a626, type: 3}
+  - {fileID: 8300000, guid: 50e4ee6c2ad36204cb10a9caf0e2c987, type: 3}
+  - {fileID: 8300000, guid: d1cfcc95f834efa42806a851f42d107b, type: 3}
+  - {fileID: 8300000, guid: d839de70d8437b042bd2193c92af014d, type: 3}
+  - {fileID: 8300000, guid: 3b27973a5ff506641a5a2de3d15f3416, type: 3}
+  - {fileID: 8300000, guid: ffa48dc697a8cb44b8538103593784ab, type: 3}
+  - {fileID: 8300000, guid: 65d23fa00d8efd744934776b34a8fe63, type: 3}
+  - {fileID: 8300000, guid: 55d512d33559198469d90cf370e5dafd, type: 3}
+  - {fileID: 8300000, guid: b9b0d75b19cee19489713d2dc4906c3c, type: 3}
+  - {fileID: 8300000, guid: cc4dda7be81b6ba4295af6c0768bbf74, type: 3}
+  armorHit: {fileID: 8300000, guid: a58b0aabe3a250d4583a27b471e4eae8, type: 3}
+  postureBreak: {fileID: 8300000, guid: 03fcb62070d312e40a3e5feb5eca1fc2, type: 3}
+  parryTell: {fileID: 8300000, guid: d03d7601c25627a448beb9180b737340, type: 3}
+  parryImpact: {fileID: 8300000, guid: 47971c18ded21e74cb850c7ff9cc041c, type: 3}
+  shieldImpact: {fileID: 8300000, guid: be0af797bc286d043ab3869015ea1122, type: 3}
+  soulFlight: {fileID: 8300000, guid: 4934b6b4d662f3b4fa0dc0ae073f41f1, type: 3}
