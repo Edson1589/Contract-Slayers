@@ -515,8 +515,12 @@ namespace ContractSlayers
                     ConfigureMotionToggle();
                     break;
                 case ExpeditionScreen.Result:
-                    bool victory = session.DisplayedResult == AttemptPhase.Victory;
-                    title.text = victory ? "VICTORIA · CONTRATO COMPLETADO" : session.DisplayedResult == AttemptPhase.Defeat ? "DERROTA · CONTRATO FALLIDO" : "ABANDONO · CONTRATO CERRADO";
+                    title.text = presentation != null ? contract.Boss.DisplayName : session.DisplayedResult switch
+                    {
+                        AttemptPhase.Victory => "VICTORIA · CONTRATO COMPLETADO",
+                        AttemptPhase.Defeat => "DERROTA · CONTRATO FALLIDO",
+                        _ => "ABANDONO · CONTRATO CERRADO"
+                    };
                     body.text = contract.DisplayName + "\n" + contract.ArenaDisplayName + "\n\n" +
                         session.ResultDescription +
                         "\n\n" + Wallet(session.Progression.Profile) + "\n\nReintentar restaura ambos combatientes.\nEl nuevo intento comienza al cruzar el umbral.";
@@ -705,6 +709,15 @@ namespace ContractSlayers
             if (receipt == null) return "GUARDADO PENDIENTE\n" + message + "\nReintenta guardar antes de salir.";
             string text = saved ? "RESULTADO GUARDADO" : "RESULTADO CONFIRMADO · GUARDADO PENDIENTE";
             if (showTotals) text += $" · {receipt.Seconds:0.0} s";
+            if (receipt.Result != AttemptPhase.Victory) text += receipt.Result == AttemptPhase.Defeat ?
+                "\nDERROTA · Sin pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones." :
+                "\nABANDONO · Sin pago, victoria ni derrota.";
+            return text + RewardDetails(receipt, message, saved, showTotals);
+        }
+
+        internal static string RewardDetails(RewardReceipt receipt, string message, bool saved, bool showTotals)
+        {
+            string text = "";
             if (receipt.Result == AttemptPhase.Victory)
             {
                 if (!receipt.Eligible) text += "\nVICTORIA SIN PARTICIPACIÓN · Sin pago ni desbloqueos.\n" + EligibilityDescription(receipt.EligibilityFailures, false);
@@ -719,9 +732,6 @@ namespace ContractSlayers
                     if (!saved) text += "\nPM y logros pendientes de acreditar.";
                 }
             }
-            else text += receipt.Result == AttemptPhase.Defeat ?
-                "\nDERROTA · Sin pago ni pérdida de recursos.\nObserva las preparaciones y castiga las recuperaciones." :
-                "\nABANDONO · Sin pago, victoria ni derrota.";
             if (!string.IsNullOrEmpty(receipt.GrantedSeal))
                 text += "\nPrimera victoria: " + CampaignRules.SealNames[Array.IndexOf(CampaignRules.BossIds, receipt.GrantedSeal)] + "\nReceta y técnica desbloqueadas.";
             if (!string.IsNullOrEmpty(receipt.GrantedAchievements)) text += "\nLogros: " + AchievementNames(receipt.GrantedAchievements);

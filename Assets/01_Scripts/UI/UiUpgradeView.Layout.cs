@@ -48,7 +48,7 @@ namespace ContractSlayers
             menu.sizeDelta = sheetSize;
             if (menu.TryGetComponent<UiPanelMotion>(out var motion))
                 motion.FitWithinParent(visible is ExpeditionScreen.Contracts or ExpeditionScreen.ContractDetails or
-                    ExpeditionScreen.Join or ExpeditionScreen.Room ? sheetSize : Vector2.zero);
+                    ExpeditionScreen.Join or ExpeditionScreen.Room or ExpeditionScreen.Result ? sheetSize : Vector2.zero);
             Fill(screenContent);
 
             var background = menu.Find("InnerSurface").GetComponent<Image>();

@@ -150,19 +150,32 @@ namespace ContractSlayers
         {
             int boss = contract.BossNumber;
             var stage = Plaque(page, "BossStage", 48, 128, 802, 859);
-            var window = Region(stage, "Backdrop", 15, 15, 772, 675);
+            var aura = DrawBossBackdrop(stage, boss, 675, accent);
+            if (!aura.enabled || !lastStageAccent.Equals(accent))
+                aura.Play(theme?.Particles ?? Effect.Embers, new Color(accent.r, accent.g, accent.b, .44f), continuous: true);
+            lastStageAccent = accent;
+            PreviewModel(stage, "Boss", 21, 20, 760, 663, PortraitModel(boss), portraits[boss], rotation: false, lightAccent: accent);
+            Artwork(stage, "Rim", 28, 705, 746, 1, null, new Color(accent.r, accent.g, accent.b, .65f));
+            Inscription(stage, "Arena", contract.ArenaDisplayName, 30, 727, 742, 61, 36, Paper, true, TextAlignmentOptions.Center);
+            Inscription(stage, "Rotation", "Arrastra para girar", 30, 796, 742, 35, 23, UiPalette.Muted, alignment: TextAlignmentOptions.Center);
+        }
+
+        private UiSurfaceEffect DrawBossBackdrop(RectTransform stage, int boss, float height, Color accent)
+        {
+            const float width = 772;
+            var window = Region(stage, "Backdrop", 15, 15, width, height);
             if (!window.TryGetComponent<RectMask2D>(out _)) window.gameObject.AddComponent<RectMask2D>();
-            Artwork(window, "Stone", 0, 0, 772, 675, forgedSteel, Color.Lerp(new Color(.15f, .13f, .15f), accent, .22f));
+            Artwork(window, "Stone", 0, 0, width, height, forgedSteel, Color.Lerp(new Color(.15f, .13f, .15f), accent, .22f));
             var portrait = ContractPortrait(boss);
             if (portrait != null)
             {
-                float cover = Mathf.Max(772 / portrait.rect.width, 675 / portrait.rect.height);
+                float cover = Mathf.Max(width / portrait.rect.width, height / portrait.rect.height);
                 var size = portrait.rect.size * cover;
-                Artwork(window, "Illustration", (772 - size.x) / 2, (675 - size.y) / 2, size.x, size.y, portrait,
+                Artwork(window, "Illustration", (width - size.x) / 2, (height - size.y) / 2, size.x, size.y, portrait,
                     new Color(accent.r * .41f, accent.g * .41f, accent.b * .41f, .38f));
             }
             var aura = UiSurfaceEffect.Attach(window, "Atmosphere");
-            var glowRect = Region(window, "Glow", -36, -18, 844, 712);
+            var glowRect = Region(window, "Glow", -36, -18, width + 72, height + 37);
             if (!glowRect.TryGetComponent<RawImage>(out var glow))
             {
                 glow = glowRect.gameObject.AddComponent<RawImage>();
@@ -171,13 +184,7 @@ namespace ContractSlayers
             }
             glow.color = new Color(accent.r, accent.g, accent.b, .24f);
             aura.transform.SetAsLastSibling();
-            if (!aura.enabled || !lastStageAccent.Equals(accent))
-                aura.Play(theme?.Particles ?? Effect.Embers, new Color(accent.r, accent.g, accent.b, .44f), continuous: true);
-            lastStageAccent = accent;
-            PreviewModel(stage, "Boss", 21, 20, 760, 663, PortraitModel(boss), portraits[boss], rotation: false, lightAccent: accent);
-            Artwork(stage, "Rim", 28, 705, 746, 1, null, new Color(accent.r, accent.g, accent.b, .65f));
-            Inscription(stage, "Arena", contract.ArenaDisplayName, 30, 727, 742, 61, 36, Paper, true, TextAlignmentOptions.Center);
-            Inscription(stage, "Rotation", "Arrastra para girar", 30, 796, 742, 35, 23, UiPalette.Muted, alignment: TextAlignmentOptions.Center);
+            return aura;
         }
 
         private void ContractReward(RectTransform parent, int slot, Sprite icon, int quantity, string label)

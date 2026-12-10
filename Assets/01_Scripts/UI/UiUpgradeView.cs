@@ -48,7 +48,7 @@ namespace ContractSlayers
         [SerializeField] private AllyRow[] allies;
         private ExpeditionScreen lastScreen = (ExpeditionScreen)(-1);
         private int viewedNode = -1;
-        private UiSurfaceEffect treeEffect, resultEffect;
+        private UiSurfaceEffect treeEffect;
         private UiSurfaceEffect abilityEffect, flaskEffect, lifeEffect;
         private HunterController observedHunter;
         private HunterLifeState previousLife;
@@ -125,13 +125,19 @@ namespace ContractSlayers
         }
 
 
-        public static string BossDescription(int boss) => boss switch
+        public static string BossDescription(int boss)
         {
-            2 => "Una bestia del brezal. Lee sus embestidas y conserva espacio para esquivar.",
-            3 => "Un centinela de piedra. Estudia sus ondas y golpea cuando descubra el núcleo.",
-            4 => "El verdugo de la cripta encadena su acero. Espera el final de su secuencia.",
-            5 => "El soberano custodia el trono en ruinas. Mantén la calma ante su furia.",
-            _ => "Acero entre cenizas. Observa la preparación y castiga la recuperación."
+            var (description, hint) = BossBriefing(boss);
+            return description + " " + hint;
+        }
+
+        private static (string Description, string Hint) BossBriefing(int boss) => boss switch
+        {
+            2 => ("Una bestia del brezal.", "Lee sus embestidas y conserva espacio para esquivar."),
+            3 => ("Un centinela de piedra.", "Estudia sus ondas y golpea cuando descubra el núcleo."),
+            4 => ("El verdugo de la cripta encadena su acero.", "Espera el final de su secuencia."),
+            5 => ("El soberano custodia el trono en ruinas.", "Mantén la calma ante su furia."),
+            _ => ("Acero entre cenizas.", "Observa la preparación y castiga la recuperación.")
         };
 
         private static Color TechniqueColor(ActiveAbility ability) => ability switch

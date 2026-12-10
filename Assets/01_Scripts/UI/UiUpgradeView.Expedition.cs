@@ -8,7 +8,7 @@ namespace ContractSlayers
     public sealed partial class UiUpgradeView
     {
         private RewardReceipt revealedReceipt;
-        private AttemptPhase lastOutcome;
+        private (int Boss, AttemptPhase Outcome) lastResult;
 
         private void DrawPreparation(TrialSession session)
         {
@@ -82,22 +82,50 @@ namespace ContractSlayers
 
         private void DrawResult(TrialSession session, bool entering)
         {
+            const float reportWidth = 886, panelHeight = 768;
             var page = Page(ExpeditionScreen.Result);
-            bool victory = session.DisplayedResult == AttemptPhase.Victory;
-            Color accent = victory ? Gold : UiPalette.Warning;
-            int boss = Mathf.Clamp(session.Contract.BossNumber, 1, portraits.Length - 1);
-            var effigy = Plaque(page, "Effigy", 48, 131, 680, 741);
-            Artwork(effigy, "Boss", 20, 25, 640, 567, portraits[boss], victory ? Color.white : new Color(.62f, .61f, .63f), true);
-            Artwork(effigy, "Seal", 45, 612, 68, 70, victory ? guildCrest : furySymbol, victory ? Color.white : UiPalette.Blood, true);
-            Inscription(effigy, "BossName", session.Contract.Boss.DisplayName, 137, 612, 496, 86, 37, accent, true);
-            var report = Plaque(page, "Receipt", 752, 131, 1008, 741);
+            var outcome = session.DisplayedResult;
+            bool victory = outcome == AttemptPhase.Victory;
+            bool defeat = outcome == AttemptPhase.Defeat;
+            bool hasEncounterResult = victory || defeat;
+            Color accent = victory ? Gold : defeat ? UiPalette.Warning : UiPalette.Muted;
+            int boss = session.Contract.BossNumber;
+            var result = (boss, outcome);
+            bool resultChanged = entering || lastResult != result;
+            var theme = ContractTheme(session, boss);
+            Color bossAccent = theme?.Accent ?? accent;
+            Color stageAccent = Color.Lerp(bossAccent, defeat ? UiPalette.Blood : accent, defeat ? .62f : .22f);
+            var effigy = Plaque(page, "Effigy", 48, 128, 802, panelHeight);
+            var atmosphere = DrawBossBackdrop(effigy, boss, 630, stageAccent);
+            if (resultChanged)
+            {
+                var motes = new Color(bossAccent.r, bossAccent.g, bossAccent.b, victory ? .58f : .46f);
+                atmosphere.Play(hasEncounterResult ? theme?.Particles ?? Effect.Embers : Effect.Steel,
+                    hasEncounterResult ? motes : accent, continuous: hasEncounterResult);
+            }
+            PreviewModel(effigy, "Boss", 21, 20, 760, 620, hasEncounterResult ? PortraitModel(boss) : null, portraits[boss],
+                rotation: false, interactive: false, lightAccent: stageAccent);
+            Artwork(effigy, "Rim", 28, 661, 746, 1, null, new Color(stageAccent.r, stageAccent.g, stageAccent.b, .72f));
+            Inscription(effigy, "Arena", session.Contract.ArenaDisplayName, 30, 677, 742, 66, 37, Paper, true, TextAlignmentOptions.Center);
+
             var confirmed = session.ConfirmedResult;
             var receipt = session.AppliedReward;
-            bool paid = victory && receipt != null && receipt.Eligible;
-            string time = confirmed == null ? "Esperando comprobante" : confirmed.Seconds.ToString("0.0") + " s";
-            Inscription(report, "Time", time, 32, 24, 944, 61, 44, accent, true);
-            Inscription(report, "Arena", session.Contract.ArenaDisplayName, 35, 87, 936, 41, 27, UiPalette.Muted);
-            var payment = Region(report, "Payment", 28, 147, 952, 148);
+            bool saved = receipt != null;
+            bool paid = victory && saved && receipt.Eligible;
+            var report = Region(page, "Receipt", 874, 128, reportWidth, panelHeight);
+            DrawVerdict(report, reportWidth, outcome, session.PresentationSettings, confirmed, saved, accent);
+
+            var hint = Plaque(report, "RetryHint", 0, 278, reportWidth, 112);
+            hint.gameObject.SetActive(defeat);
+            if (defeat)
+            {
+                Artwork(hint, "EmblemRim", 24, 20, 72, 72, nodeMedallion, stageAccent, true);
+                Artwork(hint, "Emblem", 36, 32, 48, 48, theme?.Emblem ?? equipmentIcons[0], Color.Lerp(stageAccent, Paper, .48f), true);
+                Inscription(hint, "Advice", BossBriefing(boss).Hint, 118, 22, 738, 68, 30, Paper,
+                    alignment: TextAlignmentOptions.MidlineLeft);
+            }
+
+            var payment = Region(report, "Payment", 0, 278, reportWidth, 130);
             payment.gameObject.SetActive(paid);
             if (paid)
             {
@@ -107,29 +135,72 @@ namespace ContractSlayers
                 string[] names = { "Monedas", HuntResultRules.Materials[boss - 1], "Fragmentos del gremio", "Puntos de Mejora" };
                 for (int i = 0; i < names.Length; i++)
                 {
-                    var card = Plaque(payment, "Reward" + i, i * 242, 0, 226, 143);
-                    Artwork(card, "Mark", 13, 15, 55, 54, icons[i], Gold, true);
-                    Inscription(card, "Amount", "+" + quantities[i], 83, 15, 124, 54, 35, Gold, true);
-                    Inscription(card, "Label", names[i], 10, 78, 206, 57, 22, alignment: TextAlignmentOptions.Center);
+                    var card = Plaque(payment, "Reward" + i, i * 224, 0, 214, 130);
+                    Artwork(card, "Mark", 20, 18, 49, 49, icons[i], Gold, true);
+                    Inscription(card, "Amount", "+" + quantities[i], 82, 16, 114, 53, 36, Gold, true);
+                    Inscription(card, "Label", names[i], 12, 74, 190, 42, 23, alignment: TextAlignmentOptions.Center);
                 }
             }
-            string text = confirmed != null && (!victory || paid)
-                ? ExpeditionHud.RewardDescription(receipt ?? confirmed, session.Status, receipt != null, showTotals: false)
-                : session.ResultDescription;
-            if (session.IsOnline) text += "\n\n" + session.RoomDescription(false);
+
+            string text = confirmed == null ? "" : ExpeditionHud.RewardDetails(receipt ?? confirmed, session.Status, saved,
+                showTotals: victory && !saved).TrimStart('\n');
+            if (session.IsOnline) text = string.IsNullOrEmpty(text) ? session.RoomDescription(false) : text + "\n\n" + session.RoomDescription(false);
             if (session.UsingTestProfile) text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + text;
-            float y = paid ? 323 : 147;
-            var log = ScrollCopy(report, "Details", text, 35, y, 934, 697 - y, 27);
-            if (entering) log.content.anchoredPosition = Vector2.zero;
-            if (entering || lastOutcome != session.DisplayedResult || paid && receipt != revealedReceipt)
+            if (text.Length > 0)
             {
-                var style = victory ? Effect.Triumph : Effect.Ash;
-                Flash(ref resultEffect, report, style, accent);
-                if (paid) UiSurfaceEffect.Attach(payment, "RewardReveal").Play(Effect.Shine, Gold);
-                lastOutcome = session.DisplayedResult;
-                revealedReceipt = receipt;
+                float y = paid ? 429 : defeat ? 410 : 278;
+                var log = ScrollCopy(report, "Details", text, 22, y, reportWidth - 34, panelHeight - y - 14, 28);
+                if (resultChanged) log.content.anchoredPosition = Vector2.zero;
             }
-            for (int i = 0; i < 4; i++) MoveAction(i, 48 + i * 434, 921, 407, primary: i == 0);
+            else report.Find("Details")?.gameObject.SetActive(false);
+
+            if (paid && (resultChanged || receipt != revealedReceipt))
+                UiSurfaceEffect.Attach(payment, "RewardReveal").Play(Effect.Shine, Gold);
+            lastResult = result;
+            revealedReceipt = receipt;
+
+            Artwork(page, "FooterRule", 48, 913, 1712, 1, null, new Color(accent.r, accent.g, accent.b, .37f));
+            float actionRight = 1760;
+            for (int i = 3; i >= 0; i--)
+            {
+                if (!actionIcons[i].transform.parent.gameObject.activeSelf) continue;
+                MoveAction(i, actionRight - 407, 931, 407, primary: i == (session.PendingVictory ? 2 : 0));
+                actionRight -= 434;
+            }
+        }
+
+        private void DrawVerdict(RectTransform report, float width, AttemptPhase outcome, EncounterPresentationSettings settings,
+            RewardReceipt confirmed, bool saved, Color accent)
+        {
+            const float height = 256;
+            var plaque = Plaque(report, "Verdict", 0, 0, width, height);
+            bool victory = outcome == AttemptPhase.Victory;
+            bool defeat = outcome == AttemptPhase.Defeat;
+            Color metal = Color.Lerp(UiPalette.Steel, victory ? Gold : defeat ? UiPalette.Blood : UiPalette.SteelBlue, .34f);
+            Color trim = new Color(accent.r, accent.g, accent.b, .58f);
+            Artwork(plaque, "Surface", 0, 0, width, height, forgedSteel, metal);
+            SetTrim(plaque, "Trim", width, height, trim);
+            Artwork(plaque, "SealRim", width - 194, 18, 154, 154, nodeMedallion, trim, true);
+            var seal = victory ? guildCrest : defeat ? settings?.Defeat?.Emblem ?? equipmentIcons[0] : journalPending;
+            Artwork(plaque, "Seal", width - 168, 40, 102, 104, seal, victory ? Color.white : accent, true);
+            string title = outcome switch
+            {
+                AttemptPhase.Victory => "VICTORIA",
+                AttemptPhase.Defeat => "DERROTA",
+                AttemptPhase.Abandoned => "ABANDONO",
+                _ => "RESULTADO"
+            };
+            string consequence = defeat ? "Sin pago ni pérdida de recursos." : outcome == AttemptPhase.Abandoned ? "Sin pago, victoria ni derrota." : "";
+            Inscription(plaque, "Outcome", title, 29, consequence.Length == 0 ? 43 : 24, 620, 104, 80, accent, true, TextAlignmentOptions.MidlineLeft);
+            Inscription(plaque, "Consequence", consequence, 34, 125, 596, 41, 30);
+            Artwork(plaque, "Rim", 32, 182, width - 64, 1, null, trim);
+            string state = confirmed == null ? "Esperando comprobante" : saved ? "Resultado guardado" : "Guardado pendiente";
+            Inscription(plaque, "SaveState", state, 34, 196, 435, 44, 28, saved ? Paper : UiPalette.Warning,
+                alignment: TextAlignmentOptions.MidlineLeft);
+            Inscription(plaque, "TimeLabel", confirmed == null ? "" : "Tiempo de cacería", 495, 196, 175, 44, 25, UiPalette.Muted,
+                alignment: TextAlignmentOptions.MidlineRight);
+            Inscription(plaque, "Time", confirmed == null ? "" : $"{confirmed.Seconds:0.0} s", 690, 192, 164, 51, 39, Paper, true,
+                TextAlignmentOptions.MidlineRight);
         }
 
         private ScrollRect ScrollCopy(Transform parent, string name, string text, float x, float y, float width, float height, float size)

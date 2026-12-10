@@ -64,6 +64,18 @@ namespace ContractSlayers.Editor
                 Require(progression.TryReward(saved, out var applied), "Disposable result must save.");
                 Set(session, "ConfirmedResult", saved);
                 Set(session, "AppliedReward", applied);
+                var defeat = HuntResultRules.Create(progression.Profile.ProfileId, Guid.NewGuid().ToString("N"), 2,
+                    AttemptPhase.Defeat, default, 1, 18.5f, true);
+                var ineligible = HuntResultRules.Create(progression.Profile.ProfileId, Guid.NewGuid().ToString("N"), 3,
+                    AttemptPhase.Victory, default, 4, 133.2f, false);
+                ineligible.EligibilityFailures = HuntEligibilityFailure.BaseMinimum;
+                var abandoned = HuntResultRules.Create(progression.Profile.ProfileId, Guid.NewGuid().ToString("N"), 4,
+                    AttemptPhase.Abandoned, default, 1, 27f, true);
+                var results = new (string Name, RewardReceipt Confirmed, RewardReceipt Applied)[]
+                {
+                    ("Victory", saved, applied), ("Defeat", defeat, defeat), ("Pending", saved, null),
+                    ("Ineligible", ineligible, ineligible), ("Abandoned", abandoned, abandoned), ("Unconfirmed", null, null)
+                };
                 var canvas = root.GetComponentInChildren<Canvas>(true);
                 view = canvas.GetComponent<UiUpgradeView>();
                 var hud = canvas.GetComponent<ExpeditionHud>();
@@ -116,6 +128,7 @@ namespace ContractSlayers.Editor
                             ExpeditionScreen.Smith => 3,
                             ExpeditionScreen.Join => 2,
                             ExpeditionScreen.ContractDetails => expectedContracts.Length,
+                            ExpeditionScreen.Result => results.Length,
                             _ => 1
                         };
                         for (int tab = 0; tab < tabs; tab++)
@@ -130,12 +143,21 @@ namespace ContractSlayers.Editor
                             Field(view, "smithCategory", screen == ExpeditionScreen.Smith ? tab : 0);
                             Field(view, "smithSelection", screen == ExpeditionScreen.Smith ? 1 : 0);
                             Field(hud, "recordBoss", screen == ExpeditionScreen.Record && tab == 1 ? 2 : 1);
+                            if (screen == ExpeditionScreen.Result)
+                            {
+                                var fixture = results[tab];
+                                Field(session, "contract", fixture.Confirmed == null ? expectedContracts[0] :
+                                    expectedContracts.Single(contract => contract.Id == fixture.Confirmed.ContractId));
+                                Set(session, "ConfirmedResult", fixture.Confirmed);
+                                Set(session, "AppliedReward", fixture.Applied);
+                                Set(session, "Status", fixture.Confirmed != null && fixture.Applied == null ? "El perfil está ocupado." : "");
+                            }
                             Call(hud, "RenderScreen");
                             menu.GetComponent<UiPanelMotion>().Advance(1);
                             Canvas.ForceUpdateCanvases();
                             var sheet = menu.Find("ScreenContent/" + screen);
                             if (sheet == null || !sheet.gameObject.activeInHierarchy) problems.Add(screen + " has no visible page.");
-                            string label = screen + (tabs > 1 ? "-" + tab : "");
+                            string label = screen == ExpeditionScreen.Result ? "Result-" + results[tab].Name : screen + (tabs > 1 ? "-" + tab : "");
                             Inspect(menu, rect, label, problems);
                             if (screen == ExpeditionScreen.Contracts)
                             {
@@ -164,12 +186,7 @@ namespace ContractSlayers.Editor
                                 if (tab == tabs - 1) CheckReadyRoster(sheet, view, hud, session, expectedContracts[tab], rect, problems);
                             }
                             if (screen == ExpeditionScreen.Result)
-                            {
-                                var resultPortrait = sheet.Find("Effigy/Boss")?.GetComponent<Image>();
-                                var expected = (Sprite)strings.FindProperty("portraits").GetArrayElementAtIndex(session.Contract.BossNumber).objectReferenceValue;
-                                Require(expected != null && resultPortrait != null && resultPortrait.sprite == expected,
-                                    "Result must display the full portrait of its contract boss.");
-                            }
+                                CheckResult(sheet, strings, session);
                             if (screen == ExpeditionScreen.Attributes)
                                 Require(sheet.Find("Map").GetComponentsInChildren<Button>().Length == UpgradeTreeRules.Ids.Length, "The skill tree must show all current choices.");
                             if (captures != null)
@@ -210,16 +227,57 @@ namespace ContractSlayers.Editor
                 (captures != null ? "Captures: " + captures : "Three aspect ratios."));
         }
 
+        private static void CheckResult(Transform sheet, SerializedObject view, TrialSession session)
+        {
+            int boss = session.Contract.BossNumber;
+            var expected = (Sprite)view.FindProperty("portraits").GetArrayElementAtIndex(boss).objectReferenceValue;
+            var portrait = sheet.Find("Effigy/BossPortrait").GetComponent<Image>();
+            Require(expected != null && portrait.sprite == expected && !portrait.raycastTarget,
+                "Result must retain the full portrait as the contract boss preview fallback.");
+
+            var preview = sheet.Find("Effigy/Boss").GetComponent<UiPreviewImage>();
+            bool animated = session.DisplayedResult is AttemptPhase.Victory or AttemptPhase.Defeat;
+            Require(preview.gameObject.activeSelf == animated && !preview.raycastTarget,
+                "Victory and defeat show the model without intercepting result input.");
+            if (animated)
+            {
+                CheckBossIdle(preview, view, boss);
+                var atmosphere = sheet.Find("Effigy/Backdrop/Atmosphere").GetComponent<UiSurfaceEffect>();
+                atmosphere.Advance(1.5f);
+                var style = typeof(UiSurfaceEffect).GetField("style", Fields).GetValue(atmosphere);
+                Require(atmosphere.enabled && !atmosphere.raycastTarget && style.Equals(session.PresentationSettings.Bosses[boss - 1].Particles),
+                    "Result particles must match the contract dossier and continue after the entrance.");
+            }
+
+            var report = sheet.Find("Receipt");
+            var verdict = report.Find("Verdict");
+            bool saved = session.AppliedReward != null;
+            bool confirmed = session.ConfirmedResult != null;
+            bool paid = session.DisplayedResult == AttemptPhase.Victory && saved && session.AppliedReward.Eligible;
+            bool defeat = session.DisplayedResult == AttemptPhase.Defeat;
+            string expectedState = saved ? "Resultado guardado" : confirmed ? "Guardado pendiente" : "Esperando comprobante";
+            Require(verdict.Find("SaveState").GetComponent<TMP_Text>().text == expectedState &&
+                string.IsNullOrEmpty(verdict.Find("Time").GetComponent<TMP_Text>().text) == !confirmed,
+                "The verdict must distinguish saved, pending and unconfirmed receipts.");
+            Require(report.Find("Payment").gameObject.activeSelf == paid && report.Find("RetryHint").gameObject.activeSelf == defeat,
+                "Only paid victories show rewards and only defeats show the retry hint.");
+            if (paid)
+                Require(report.Find("Payment/Reward0/Amount").GetComponent<TMP_Text>().text == "+" + session.AppliedReward.Coins,
+                    "The payment must show the personal credited amount.");
+            if (defeat)
+            {
+                string hint = report.Find("RetryHint/Advice").GetComponent<TMP_Text>().text;
+                Require(!string.IsNullOrEmpty(hint) && UiUpgradeView.BossDescription(boss).EndsWith(hint, StringComparison.Ordinal) &&
+                    verdict.Find("Consequence").GetComponent<TMP_Text>().text.Contains("ni pérdida de recursos"),
+                    "Defeat must show the contract hint and clarify resource preservation.");
+            }
+        }
+
         private static void CheckContractDetails(Transform sheet, ExpeditionHud hud, SerializedObject view, ContractDefinition contract)
         {
             var preview = sheet.Find("BossStage/Boss").GetComponent<UiPreviewImage>();
-            var models = view.FindProperty("previewModels");
-            var model = (GameObject)models.GetArrayElementAtIndex(contract.BossNumber).objectReferenceValue;
-            var binding = new SerializedObject(model.GetComponent<UiPreviewModel>());
-            var idle = binding.FindProperty("idle").objectReferenceValue as AnimationClip;
-            Require(binding.FindProperty("animator").objectReferenceValue != null && idle != null &&
-                idle.name.Contains("Idle", StringComparison.OrdinalIgnoreCase) && idle.length > 0 && preview.raycastTarget,
-                contract.Boss.DisplayName + " must use its existing idle and retain drag interaction.");
+            CheckBossIdle(preview, view, contract.BossNumber);
+            Require(preview.raycastTarget, "Contract details must retain drag interaction.");
             var rewards = sheet.Find("Rewards").GetComponentsInChildren<Image>()
                 .Where(image => image.name == "Icon").Select(image => image.sprite).ToArray();
             Require(rewards.Length == 3 && rewards.All(sprite => sprite != null) && rewards.Distinct().Count() == rewards.Length,
@@ -228,6 +286,18 @@ namespace ContractSlayers.Editor
                 .Where(button => button.gameObject.activeInHierarchy).ToArray();
             Require(activeActions.Length == 1 && activeActions[0].GetComponentInChildren<TMP_Text>().text == "Iniciar expedición",
                 "Solo contracts expose a single departure action.");
+        }
+
+        private static void CheckBossIdle(UiPreviewImage preview, SerializedObject view, int boss)
+        {
+            var model = (GameObject)view.FindProperty("previewModels").GetArrayElementAtIndex(boss).objectReferenceValue;
+            Require(model != null && (GameObject)typeof(UiPreviewImage).GetField("Source", Fields).GetValue(preview) == model,
+                "The preview must use the contract boss model: " + boss);
+            var binding = new SerializedObject(model.GetComponent<UiPreviewModel>());
+            var idle = binding.FindProperty("idle").objectReferenceValue as AnimationClip;
+            Require(binding.FindProperty("animator").objectReferenceValue != null && idle != null &&
+                idle.name.Contains("Idle", StringComparison.OrdinalIgnoreCase) && idle.length > 0,
+                "The preview must use the existing idle clip: " + boss);
         }
 
         private static void CheckContractActivity(UiUpgradeView view, TrialSession session, RectTransform canvas, Camera camera,
