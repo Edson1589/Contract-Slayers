@@ -6,13 +6,20 @@ namespace ContractSlayers
     public sealed class SessionAudioVolume : MonoBehaviour
     {
         public bool IsMusic;
+        public bool EncounterAmbience;
         private AudioSource source;
         private float baseVolume;
         private float refugeGain = 1;
+        private float ambienceGain;
         private void Awake() { source = GetComponent<AudioSource>(); baseVolume = source.volume; }
         private void Update()
         {
             var session = TrialSession.Active;
+            if (EncounterAmbience)
+            {
+                UpdateEncounterAmbience(session);
+                return;
+            }
             if (session == null || !session.IsExpedition)
             {
                 if (refugeGain < 1) { refugeGain = 1; source.volume = baseVolume; }
@@ -28,6 +35,18 @@ namespace ContractSlayers
                 boss.TryGetComponent<EncounterAudio>(out var score) && score.HasScore;
             refugeGain = Mathf.MoveTowards(refugeGain, arenaScore ? 0 : 1, Time.unscaledDeltaTime * 2);
             source.volume = baseVolume * session.Options.MusicVolume * refugeGain;
+        }
+
+        private void UpdateEncounterAmbience(TrialSession session)
+        {
+            bool inArena = session != null && session.IsExpedition && session.SceneContext != null &&
+                session.SceneContext.gameObject.scene == gameObject.scene;
+            var boss = inArena ? session.Boss : null;
+            bool playing = inArena && (boss == null || boss.Object != null && boss.Object.IsValid && !boss.AttemptFinished);
+            ambienceGain = Mathf.MoveTowards(ambienceGain, playing ? 1 : 0, Time.unscaledDeltaTime * (playing ? 1.5f : 3.5f));
+            source.volume = baseVolume * ambienceGain * (session != null ? session.Options.EffectsVolume : 1);
+            if (playing && !source.isPlaying) source.Play();
+            else if (ambienceGain <= 0 && source.isPlaying) source.Stop();
         }
     }
 }

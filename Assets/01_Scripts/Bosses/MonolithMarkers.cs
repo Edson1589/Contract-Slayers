@@ -36,6 +36,7 @@ namespace ContractSlayers
         private MaterialPropertyBlock paint;
         private MeshRenderer coreHalo;
         private MonolithVfxRig rig;
+        private MonolithAudio sound;
         private LineRenderer coreMark;
         private BossState lastState;
         private int attempt, tick, nextBurst;
@@ -50,14 +51,24 @@ namespace ContractSlayers
             leftFist != null && rightFist != null && leftFoot != null && rightFoot != null &&
             projectilePrefab != null && granitePrefab != null && fracturePrefab != null && armorPrefab != null && debrisPrefab != null;
 
+        private void Awake() => sound = GetComponent<MonolithAudio>();
+
         private void LateUpdate()
         {
             if (boss == null || boss.Object == null || !boss.Object.IsValid || !boss.IsMonolith)
             {
+                sound?.Deactivate();
                 if (showing) Suspend();
                 return;
             }
             if (rig == null && !EnsurePool()) return;
+            delta = boss.Runner.DeltaTime;
+            clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
+            tick = Mathf.FloorToInt(clock / delta + .00001f);
+            var state = boss.VisualState;
+            float age = Age(boss.StartedTick);
+            sound?.Observe(boss, state, tick, age, CorePoint);
+
             if (!boss.EncounterEnabled || boss.Result is not (AttemptPhase.Combat or AttemptPhase.Victory))
             {
                 if (showing) Suspend();
@@ -70,13 +81,9 @@ namespace ContractSlayers
                 attempt = boss.Attempt;
             }
 
-            delta = boss.Runner.DeltaTime;
-            clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
-            tick = Mathf.FloorToInt(clock / delta + .00001f);
             reduced = UiFeedback.ReducedMotion;
             intensity = boss.Phase == 2 ? 1.18f : 1;
-            var state = boss.VisualState;
-            float elapsed = Mathf.Max(0, Age(boss.StartedTick));
+            float elapsed = Mathf.Max(0, age);
 
             if (state != lastState && state is (BossState.PhaseTransition or BossState.Dead))
             {
@@ -98,6 +105,7 @@ namespace ContractSlayers
                 DrawCore(state, elapsed);
             }
             DrawBursts();
+            sound?.Flush();
             lastState = state;
         }
 
@@ -139,7 +147,11 @@ namespace ContractSlayers
             showing = false;
         }
 
-        private void OnDisable() => Suspend();
+        private void OnDisable()
+        {
+            sound?.Deactivate();
+            Suspend();
+        }
         private float Age(int stamp) => clock - stamp * delta;
 
         public static bool AcceptEvent(int stamp, float age, float window, ref int last)

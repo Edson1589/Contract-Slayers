@@ -31,6 +31,7 @@ namespace ContractSlayers
         private readonly float[] levels = new float[2];
         private readonly System.Random variation = new();
         private BossController boss;
+        private MonolithVisuals monolith;
         private int attempt = -1;
         private int activeScore = -1;
         private Track track;
@@ -42,6 +43,7 @@ namespace ContractSlayers
         private void Awake()
         {
             boss = GetComponent<BossController>();
+            TryGetComponent(out monolith);
             if (effects == null || warnings == null || music == null) return;
             for (int i = 0; i < VoiceCount; i++) voices[i].Source = CreateSource("Encounter voice", effects, 1);
             for (int i = 0; i < score.Length; i++)
@@ -63,6 +65,16 @@ namespace ContractSlayers
             source.minDistance = 4.5f;
             source.maxDistance = 42;
             source.rolloffMode = AudioRolloffMode.Logarithmic;
+            return source;
+        }
+
+        internal AudioSource CreateEffectLoop(AudioClip clip)
+        {
+            var source = CreateSource("Encounter sustained effect", effects, 1);
+            source.clip = clip;
+            source.loop = true;
+            source.priority = 68;
+            source.volume = 0;
             return source;
         }
 
@@ -117,7 +129,8 @@ namespace ContractSlayers
             }
 
             float phaseCue = boss.IsAshGuardian ? boss.AshPhaseIgnitionSeconds :
-                boss.IsBeast ? boss.Definition.TransitionDuration * HeathFangEffects.PhaseBurstFraction : 0;
+                boss.IsBeast ? boss.Definition.TransitionDuration * HeathFangEffects.PhaseBurstFraction :
+                monolith != null ? boss.Definition.TransitionDuration * monolith.PhaseSurge : 0;
             bool waitingForPhaseCue = boss.State == BossState.PhaseTransition &&
                 boss.VisualElapsedTicks * boss.Runner.DeltaTime < phaseCue;
             var next = SelectTrack(boss.Result, boss.Phase, waitingForPhaseCue);
@@ -183,13 +196,19 @@ namespace ContractSlayers
 
         private void OnDisable() => ResetPlayback();
 
-        private void ResetPlayback()
+        internal void StopEffects()
         {
             for (int i = 0; i < voices.Length; i++)
             {
                 if (voices[i].Source != null) voices[i].Source.Stop();
                 voices[i].End = 0;
             }
+            duckUntil = 0;
+        }
+
+        private void ResetPlayback()
+        {
+            StopEffects();
             foreach (var source in score)
             {
                 if (source == null) continue;
@@ -199,11 +218,10 @@ namespace ContractSlayers
             Array.Clear(levels, 0, levels.Length);
             attempt = activeScore = -1;
             track = Track.Silent;
-            duckUntil = 0;
             duck = 1;
         }
 
-        private static float SessionGain(bool isMusic)
+        internal static float SessionGain(bool isMusic)
         {
             var session = TrialSession.Active;
             if (session == null || !session.IsExpedition) return 1;

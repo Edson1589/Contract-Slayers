@@ -1,4 +1,6 @@
 using UnityEngine;
+using Cluster = ContractSlayers.MonolithAudio.Cluster;
+using Cue = ContractSlayers.MonolithAudio.Cue;
 
 namespace ContractSlayers
 {
@@ -65,7 +67,8 @@ namespace ContractSlayers
         private void ResetEventStamps()
         {
             System.Array.Clear(hazardStamps, 0, hazardStamps.Length);
-            impactStamp = extractionStamp = swipeStamp = 0;
+            System.Array.Clear(columnWarningStamps, 0, columnWarningStamps.Length);
+            impactStamp = extractionStamp = throwStamp = swipeStamp = 0;
             transitionStamp = stunStamp = fatigueStamp = summonStamp = armorStamp = breakStamp = deathStamp = collapseStamp = 0;
             nextBurst = 0;
             radialStoneStamp = -1;
@@ -120,6 +123,7 @@ namespace ContractSlayers
                     if (remaining <= .14f && !view.Expired)
                     {
                         view.Expired = true;
+                        sound?.Queue(Cluster.Debris, Cue.StoneShatter, point, .35f, 1.04f);
                         Burst(point, 1.65f, .77f, .49f, Deep, pillar.transform.rotation, cracks: false);
                         GroundDebris(point, 1.02f, 2.8f, 8);
                     }
@@ -133,6 +137,7 @@ namespace ContractSlayers
                     if (!view.Broken && age is >= -.07f and < .31f)
                     {
                         view.Broken = true;
+                        sound?.Queue(Cluster.Debris, Cue.StoneShatter, point, .72f, .85f);
                         Burst(point, 2.05f, 1.55f, .65f, Mineral, pillar.transform.rotation);
                         GroundDebris(point, 1.12f, 6.2f, 16);
                         Emit(rig.chips, point + Vector3.up * 2.03f, Vector3.up * .9f, 5.15f, .72f, .93f, .36f, 12, Slate);
@@ -161,6 +166,7 @@ namespace ContractSlayers
             bool gathering = state == BossState.Preparation && boss.ActionPattern == BossPattern.LivingFragments;
             if (gathering && AcceptEvent(boss.StartedTick, elapsed - .24f, .26f, ref summonStamp))
             {
+                sound?.Play(Cue.CorePulse, CorePoint, .42f, 62, 1.28f);
                 Emit(rig.chips, CorePoint, -body.forward, 2.6f, .58f, .58f, .18f, 12, Slate);
                 Emit(rig.sparks, CorePoint, Vector3.up * 1.17f, 3.0f, .39f, .43f, .16f, 11, Mineral);
             }
@@ -193,11 +199,13 @@ namespace ContractSlayers
                 {
                     if (gone.Killed)
                     {
+                        sound?.Queue(Cluster.Debris, Cue.StoneShatter, gone.Position, .62f, 1.25f);
                         GroundDebris(gone.Position, .61f, 3.4f, 8);
                         Burst(gone.Position, .95f, .8f, .45f, Deep, Quaternion.identity, cracks: false);
                     }
                     else
                     {
+                        sound?.Queue(Cluster.FragmentReturn, Cue.CorePulse, CorePoint, .61f, 1.18f);
                         Emit(rig.sparks, point, (CorePoint - point).normalized * 4.4f, 1.5f, .12f, .43f, .18f, 12, Mineral);
                         Emit(rig.sparks, CorePoint, Vector3.up * .72f, 2.0f, .13f, .39f, .17f, 8, Ice);
                     }
@@ -227,12 +235,17 @@ namespace ContractSlayers
                 view.Gait += Mathf.Min(.20f, traveled) / MonolithFragmentVisual.Stride;
                 view.LastMove = clock;
             }
-            if (fragment.Health < view.Health) view.Hit = clock;
+            if (fragment.Health < view.Health)
+            {
+                view.Hit = clock;
+                sound?.Queue(Cluster.Debris, Cue.BossHit, point, .39f, 1.24f);
+            }
             view.Health = fragment.Health;
             view.Body.Draw(age, clock, view.Gait, clock - view.LastMove < .10f, clock - view.Hit, reduced);
             if (age < .28f && !view.Arrived)
             {
                 view.Arrived = true;
+                sound?.Queue(Cluster.FragmentForm, Cue.StoneBind, point, .61f, 1.19f);
                 GroundDebris(point, .69f, 3.3f, 7);
             }
             Ring(view.Ring, point + Vector3.up * .044f, fragment.transform.rotation,
@@ -252,8 +265,10 @@ namespace ContractSlayers
             }
 
             bool left = MonolithVisuals.CrossedFootContact(previous, view.Gait, 0);
-            if (reduced || !left && !MonolithVisuals.CrossedFootContact(previous, view.Gait, .5f)) return;
+            if (!left && !MonolithVisuals.CrossedFootContact(previous, view.Gait, .5f)) return;
             Vector3 sole = view.Body.SolePoint(left);
+            sound?.Queue(Cluster.FragmentStep, Cue.FragmentStep, sole, .42f);
+            if (reduced) return;
             Emit(rig.dust, sole + Vector3.up * .04f, -fragment.transform.forward * .32f + Vector3.up * .23f,
                 .7f, .14f, .36f, .21f, 2, Clay);
         }
@@ -273,6 +288,7 @@ namespace ContractSlayers
                 DrawArmorBands(age, integrity);
                 if (!woreArmor && age < .29f)
                 {
+                    sound?.Play(Cue.StoneBind, chestMount.position, .86f, 43, .85f);
                     Burst(boss.transform.position, 2.2f, 1.2f, .57f, Mineral, boss.transform.rotation);
                     GroundDebris(boss.transform.position, 1.55f, 3.8f, 11);
                     Emit(rig.chips, chestMount.position, Vector3.up * 1.3f, 2.4f, .66f, .48f, .19f, 10, Slate);
@@ -295,6 +311,7 @@ namespace ContractSlayers
                 armorDebris.transform.localScale = armorDebrisScale * Mathf.Lerp(1.26f, .25f, fade);
                 if (AcceptEvent(broken, breakAge, .28f, ref breakStamp))
                 {
+                    sound?.Play(Cue.StoneShatter, point, .94f, 33, .90f);
                     Burst(point, 2.62f, 2.2f, .62f, Ice, boss.transform.rotation);
                     GroundDebris(point, 1.65f, 5.9f, 15);
                     Emit(rig.chips, CorePoint, Vector3.up * 1.2f, 5.3f, 1.02f, .82f, .24f, 18, Slate);
@@ -302,6 +319,7 @@ namespace ContractSlayers
             }
             else if (woreArmor && !armored && state is not (BossState.PhaseTransition or BossState.Dead))
             {
+                sound?.Play(Cue.StoneShatter, CorePoint, .46f, 77, 1.15f);
                 Emit(rig.chips, CorePoint, Vector3.down * 1.1f, 1.8f, 1.02f, .61f, .14f, 13, Slate);
             }
             woreArmor = armored;
@@ -377,6 +395,7 @@ namespace ContractSlayers
                 forging || calling ? Mathf.Clamp01(elapsed / WindupSeconds) : 1;
             if (transition && AcceptEvent(boss.StartedTick, elapsed - boss.Definition.TransitionDuration * visual.PhaseSurge, .28f, ref transitionStamp))
             {
+                sound?.Play(Cue.PhaseFracture, CorePoint, 1, EncounterAudio.WarningPriority);
                 Burst(boss.transform.position, 5.5f, 2.45f, .8f, Mineral, boss.transform.rotation);
                 Burst(boss.transform.position, 3.2f, 1.62f, .56f, Ice, boss.transform.rotation * Quaternion.Euler(0, 74, 0));
                 GroundDebris(boss.transform.position, 2.9f, 6.5f, 23);
@@ -388,6 +407,7 @@ namespace ContractSlayers
             var root = boss.transform.position;
             if (staggered && AcceptEvent(boss.StartedTick, elapsed, .28f, ref stunStamp))
             {
+                sound?.Play(Cue.StoneShatter, root, .91f, 31, .78f);
                 Burst(root, 2.6f, 1.72f, .63f, Mineral, boss.transform.rotation);
                 GroundDebris(root, 1.4f, 4.1f, 11);
                 Emit(rig.sparks, CorePoint, Vector3.down * .6f, 3.1f, .42f, .54f, .19f, 16, Ice);
@@ -400,6 +420,7 @@ namespace ContractSlayers
                 CombatRules.Ticks(boss.AttackTiming.Active, delta)) * delta;
             if (tired && AcceptEvent(boss.StartedTick, recoveryAge, .22f, ref fatigueStamp))
             {
+                sound?.Play(Cue.CorePulse, CorePoint, .65f, 36, .93f);
                 Emit(rig.dust, CorePoint, -body.forward * .2f + Vector3.up * .75f, .7f, .25f, .59f, .58f, 5, Clay);
                 Emit(rig.sparks, CorePoint, Vector3.down * 1.0f, 1.7f, .31f, .44f, .13f, 11, Ice);
             }
@@ -429,6 +450,7 @@ namespace ContractSlayers
             var foot = visual.LeftFootfall ? leftFoot : rightFoot;
             var point = foot.position;
             point.y = boss.transform.position.y;
+            sound?.Play(Cue.StoneStep, point, .66f, 105, visual.LeftFootfall ? .95f : 1.03f);
             Emit(rig.dust, point + Vector3.up * .12f, -body.forward * .53f + Vector3.up * .30f,
                 1.07f, .36f, .55f, .53f, 6, Clay);
             Burst(point, .89f, .57f, .37f, Deep, boss.transform.rotation, cracks: false);
@@ -447,7 +469,10 @@ namespace ContractSlayers
             bool hit = coreHitUntil > Time.time;
             bool transfer = false;
             for (int i = 0; i < fragments.Length; i++) transfer |= fragments[i].Transfer.enabled;
-            float pulse = reduced ? .56f : .53f + .47f * Mathf.Sin(clock * (casting ? 23 : 7.2f));
+            float wave = Mathf.Sin(clock * (casting ? 23 : 7.2f));
+            float pulse = reduced ? .56f : .53f + .47f * wave;
+            if (boss.Phase == 2 && wave > .91f && state is (BossState.Idle or BossState.Approach))
+                sound?.Pulse(CorePoint);
             float charge = instability ? Mathf.Clamp01(elapsed / boss.Definition.TransitionDuration) :
                 casting ? Mathf.Clamp01(elapsed / WindupSeconds) : 0;
             float envelope = Mathf.SmoothStep(0, 1, Mathf.Clamp01((clock - exposedChanged) / .25f));
@@ -497,12 +522,14 @@ namespace ContractSlayers
             var center = CorePoint;
             if (AcceptEvent(boss.StartedTick, elapsed - .22f, .30f, ref deathStamp))
             {
+                sound?.Play(Cue.CorePulse, center, .80f, 33, .63f);
                 Emit(rig.sparks, center, Vector3.up * 1.7f, 5.1f, .42f, .71f, .23f, 26, Ice);
             }
             if (AcceptEvent(boss.StartedTick, elapsed - visual.CollapseSeconds, .27f, ref collapseStamp))
             {
                 var point = (leftFist.position + rightFist.position) * .5f;
                 point.y = boss.transform.position.y;
+                sound?.Play(Cue.StoneCollapse, point, 1, 30);
                 Burst(point, 3.2f, 2.43f, .84f, Mineral, boss.transform.rotation);
                 GroundDebris(point, 2.4f, 6.4f, 22);
             }

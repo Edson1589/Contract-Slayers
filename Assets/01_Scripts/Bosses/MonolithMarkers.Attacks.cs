@@ -2,6 +2,8 @@ using Fusion;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Cluster = ContractSlayers.MonolithAudio.Cluster;
+using Cue = ContractSlayers.MonolithAudio.Cue;
 
 namespace ContractSlayers
 {
@@ -20,6 +22,7 @@ namespace ContractSlayers
         private readonly MeshRenderer[] hazardTelegraphs = new MeshRenderer[HazardViewCount];
         private readonly MeshRenderer[] hazardVeins = new MeshRenderer[HazardViewCount];
         private readonly int[] hazardStamps = new int[HazardViewCount];
+        private readonly int[] columnWarningStamps = new int[MonolithCombat.PillarCapacity];
         private readonly GameObject[] rocks = new GameObject[MonolithCombat.GraniteCapacity];
         private readonly Transform[] fractureLanes = new Transform[MonolithCombat.FractureDirections];
         private readonly Transform[] furrows = new Transform[MonolithCombat.FractureDirections];
@@ -32,7 +35,7 @@ namespace ContractSlayers
         private readonly BeamView[] beams = new BeamView[MonolithCombat.BeamDirections];
         private MeshRenderer front, waveWake, castSigil;
         private MeshRenderer attackTelegraph;
-        private int impactStamp, extractionStamp, swipeStamp, radialStoneStamp = -1;
+        private int impactStamp, extractionStamp, throwStamp, swipeStamp, radialStoneStamp = -1;
 
         internal bool HasGroundTelegraphs => attackTelegraph != null && isActiveAndEnabled;
 
@@ -99,11 +102,15 @@ namespace ContractSlayers
                 var hazard = isColumn ? boss.MonolithColumn(column, delta) : boss.MonolithCastHazard(i, delta);
                 var volume = hazard.Volume;
                 float age = Age(volume.StartTick);
-                float windup = CombatRules.Ticks(boss.MonolithHazardWarning(hazard.Kind), delta) * delta;
+                int warningTicks = CombatRules.Ticks(boss.MonolithHazardWarning(hazard.Kind), delta);
+                float windup = warningTicks * delta;
                 bool armed = tick >= volume.StartTick && tick < volume.EndTick;
                 bool visible = hazard.Kind is not (MonolithHazardKind.Pillar or MonolithHazardKind.Granite) || age >= -windup;
                 float progress = Mathf.Clamp01(1 + age / windup);
                 DrawHazardTelegraph(hazardTelegraphs[i], hazard, progress, armed, visible && (tick < volume.StartTick || armed));
+                if (sound != null && isColumn && AcceptEvent(volume.StartTick - warningTicks, age + windup,
+                    MonolithAudio.CueTolerance, ref columnWarningStamps[column]))
+                    sound.Queue(Cluster.ColumnWarning, Cue.HeavyTell, volume.Origin, .64f, 1.08f);
                 if (visible) DrawHazardVeins(i, hazard, age, progress);
                 else hazardVeins[i].enabled = false;
 
@@ -319,13 +326,22 @@ namespace ContractSlayers
             projectile.SetActive(true);
             Vector3 side = boss.MotionRotation * Vector3.right * ((index - 1) * 1.34f);
             Vector3 start = boss.MotionOrigin + boss.MotionRotation * projectileReleaseOffset + side;
-            float flightSeconds = CombatRules.Ticks(Data.ThrowFlight, delta) * delta;
+            int flightTicks = CombatRules.Ticks(Data.ThrowFlight, delta);
+            float flightSeconds = flightTicks * delta;
             float flight = 1 + age / flightSeconds;
             var ground = GroundPoint(boss.MotionOrigin + boss.MotionRotation * new Vector3(.67f, 0, 1.51f) + side);
             if (index == 1 && AcceptEvent(boss.StartedTick, Age(boss.StartedTick) - .16f, .24f, ref extractionStamp))
             {
+                sound?.Play(Cue.RockExtract, ground, .69f, 48);
                 Burst(ground, 1.6f, 1.2f, .62f, Deep, boss.MotionRotation);
                 GroundDebris(ground, 1.4f, 3.6f, 13);
+            }
+            if (index == 1 && AcceptEvent(volume.StartTick - flightTicks, age + flightSeconds, .19f, ref throwStamp))
+            {
+                sound?.Play(Cue.RockRelease, start, .84f, 39);
+                Vector3 direction = (volume.Origin - start).normalized;
+                Emit(rig.sparks, start, direction * 2.7f, 1.9f, .09f, .33f, .14f, 9, Mineral);
+                Emit(rig.chips, start, direction * 1.4f, 1.7f, .23f, .44f, .12f, 5, Slate);
             }
 
             float lift = Mathf.SmoothStep(0, 1, Mathf.Clamp01(1 + (age + flightSeconds) / Mathf.Max(delta, WindupSeconds - flightSeconds)));
@@ -351,6 +367,7 @@ namespace ContractSlayers
             float radius = volume.Size.x * .5f;
             if (hazard.Kind == MonolithHazardKind.Fracture)
             {
+                sound?.Queue(Cluster.Fracture, Cue.EarthFracture, volume.Origin, .92f);
                 Vector3 path = volume.Rotation * Vector3.forward;
                 for (int i = -1; i <= 1; i++)
                     GroundDebris(volume.Origin + path * (i * volume.Size.y * .31f), .72f, 4.8f, 5);
@@ -358,6 +375,18 @@ namespace ContractSlayers
             else
             {
                 bool heavy = hazard.Kind == MonolithHazardKind.Impact;
+                switch (hazard.Kind)
+                {
+                    case MonolithHazardKind.Impact:
+                        sound?.Queue(Cluster.BoulderLanding, Cue.BoulderLanding, volume.Origin, .93f);
+                        break;
+                    case MonolithHazardKind.Pillar:
+                        sound?.Queue(Cluster.ColumnRise, Cue.PillarRise, volume.Origin, .66f, .90f);
+                        break;
+                    default:
+                        sound?.Queue(Cluster.Granite, Cue.PillarRise, volume.Origin, .54f, 1.23f);
+                        break;
+                }
                 Burst(volume.Origin, radius * (heavy ? 1.25f : 1.17f), heavy ? 2.55f : 1.45f,
                     heavy ? .69f : .50f, heavy ? Ice : Mineral, volume.Rotation, cracks: heavy);
                 GroundDebris(volume.Origin, radius, heavy ? 6.3f : 4.2f, heavy ? 24 : 9);
@@ -430,10 +459,12 @@ namespace ContractSlayers
             {
                 case BossPattern.Punch:
                     var fist = GroundPoint(rightFist.position);
+                    sound?.Play(Cue.GraniteStrike, fist, .91f, 40, boss.Step % 2 == 0 ? .94f : 1.05f);
                     Burst(fist, 1.8f, 1.8f, .61f, Mineral, rotation);
                     GroundDebris(fist, 1.49f, 5.5f, 15);
                     break;
                 case BossPattern.Sweep:
+                    sound?.Play(Cue.StoneSweep, rightFist.position, .85f, 42, boss.Step % 2 == 0 ? 1 : .89f);
                     for (int i = -1; i <= 1; i++)
                     {
                         var direction = rotation * Quaternion.Euler(0, i * boss.Attack.Arc * .29f, 0) * Vector3.forward;
@@ -442,16 +473,22 @@ namespace ContractSlayers
                     break;
                 case BossPattern.Stomp:
                     bool secondRadial = boss.Pattern == BossPattern.Stomp && boss.Step == 1;
-                    GroundDebris(GroundPoint(secondRadial ? leftFoot.position : rightFoot.position),
-                        1.47f, 4.2f, boss.Step == 0 ? 12 : 18);
+                    var foot = GroundPoint(secondRadial ? leftFoot.position : rightFoot.position);
+                    sound?.Play(Cue.GroundShock, foot, .91f, 36, boss.Pattern == BossPattern.SectorStomp ? 1.11f : .91f);
+                    GroundDebris(foot, 1.47f, 4.2f, boss.Step == 0 ? 12 : 18);
                     break;
                 case BossPattern.DoubleSlam:
                     bool final = boss.Step == boss.StrikeCount - 1;
                     var impact = boss.MotionDestination;
+                    sound?.Play(Cue.GroundShock, impact, final ? 1 : .86f, 32, final ? .76f : .91f);
                     GroundDebris(GroundPoint((leftFist.position + rightFist.position) * .5f), .9f, 4.9f, 9);
                     Burst(impact, boss.Attack.Range * (final ? 1.22f : 1.04f), final ? 2.8f : 1.85f,
                         final ? .81f : .59f, final ? Ice : Mineral, rotation);
                     GroundDebris(impact, boss.Attack.Range, final ? 7.2f : 5.2f, final ? 26 : 16);
+                    break;
+                case BossPattern.CoreBeam:
+                    sound?.Play(Cue.CorePulse, CorePoint, .96f, 31, .92f);
+                    Emit(rig.sparks, CorePoint, body.forward * 2.6f, 3.3f, .22f, .45f, .18f, 18, Ice);
                     break;
             }
         }
@@ -518,6 +555,7 @@ namespace ContractSlayers
             beam.Contact = to;
             if (clock < beam.NextContact) return;
             beam.NextContact = clock + .068f;
+            sound?.Queue(Cluster.BeamContact, Cue.BossHit, to, .33f, 1.29f);
             Vector3 rebound = -segment.normalized;
             Emit(rig.sparks, to + rebound * .045f, rebound * 2.9f, 3.2f, .09f, .31f, .16f, 6, Ice);
             Emit(rig.chips, to + rebound * .065f, rebound * 1.3f, 2.6f, .13f, .46f, .12f, 3, Slate);

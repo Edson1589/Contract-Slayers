@@ -1047,11 +1047,11 @@ GameObject:
   - component: {fileID: 1788035551103836621}
   - component: {fileID: 591526437364944903}
   - component: {fileID: 4444633469515911910}
-  - component: {fileID: 6252830481388844525}
-  - component: {fileID: 8363260031867126687}
   - component: {fileID: 542945079547545403}
   - component: {fileID: 3978638963392047329}
   - component: {fileID: 6262213573815373194}
+  - component: {fileID: 4191602285188154738}
+  - component: {fileID: 6206692883970898606}
   m_Layer: 2
   m_Name: MonolithSentinel
   m_TagString: Untagged
@@ -1297,116 +1297,6 @@ MonoBehaviour:
   _AshRotation: {x: 0, y: 0, z: 0, w: 0}
   _ParticipantCount: 0
   _Difficulty: 0
---- !u!82 &6252830481388844525
-AudioSource:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5541871660495688894}
-  m_Enabled: 1
-  serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
-  m_PlayOnAwake: 0
-  m_Volume: 0.35
-  m_Pitch: 1
-  Loop: 0
-  Mute: 0
-  Spatialize: 0
-  SpatializePostEffects: 0
-  Priority: 128
-  DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 50
-  Pan2D: 0
-  rolloffMode: 0
-  BypassEffects: 0
-  BypassListenerEffects: 0
-  BypassReverbZones: 0
-  rolloffCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    - serializedVersion: 3
-      time: 1
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  panLevelCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0.4
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  spreadCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  reverbZoneMixCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
---- !u!114 &8363260031867126687
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5541871660495688894}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0030c9de20d2ab54191c11b28f65522e, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.SessionAudioVolume
-  IsMusic: 0
 --- !u!114 &542945079547545403
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1474,11 +1364,61 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MonolithVisuals
   boss: {fileID: 4444633469515911910}
   animator: {fileID: 6356240557537535537}
-  audioSource: {fileID: 6252830481388844525}
-  windupCue: {fileID: 8300000, guid: 2fcfb572e238c1c40bde6e8ed58dcb5b, type: 3}
-  waveCue: {fileID: 8300000, guid: a367b33c6d492fe44a4e389eb94458de, type: 3}
-  impactCue: {fileID: 8300000, guid: 7bf631dc03b93ce4882263d853ced0b4, type: 3}
-  breakCue: {fileID: 8300000, guid: b6a1afc3ab236024287b7c3b5d0af207, type: 3}
+--- !u!114 &4191602285188154738
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5541871660495688894}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b948dfcdd3f45e54a870b77479375156, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.EncounterAudio
+  effects: {fileID: 3146248679434329292, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  warnings: {fileID: 8940228427401987840, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  music: {fileID: 7268846645029645225, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  phaseOne: {fileID: 8300000, guid: ffd7653feab72dc42a10b27accfac9d6, type: 3}
+  phaseTwo: {fileID: 8300000, guid: 9fd9d5bed1f78794ab88b14ec35ac63f, type: 3}
+  victory: {fileID: 8300000, guid: dbc73c7dd9509e94f9290725b66e4697, type: 3}
+  defeat: {fileID: 8300000, guid: 266dfceaa2c21ba429c9d04fc08e8c9c, type: 3}
+--- !u!114 &6206692883970898606
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5541871660495688894}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 09250dc393b0cbf498a4e160124e5e05, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.MonolithAudio
+  stoneStep: {fileID: 8300000, guid: c0ade88a65bc4814babf33f6bcfbaf24, type: 3}
+  stoneMotion: {fileID: 8300000, guid: 017001e03b65e5443b45c49e920152d1, type: 3}
+  parryTell: {fileID: 8300000, guid: 1055ea346a1f7f1458aca5d35ca48dcc, type: 3}
+  heavyTell: {fileID: 8300000, guid: c90d508a1cb4bb84388e2e60afc20591, type: 3}
+  stoneSweep: {fileID: 8300000, guid: 42705b60ddbb4df40bbf2a5d9d8431c3, type: 3}
+  graniteStrike: {fileID: 8300000, guid: 36f2cd4c153af8b4790af23caf616e8e, type: 3}
+  groundShock: {fileID: 8300000, guid: b249568833291aa4792daca8c5b612d8, type: 3}
+  rockExtract: {fileID: 8300000, guid: 72d5980c4c1bce04eb30d8d99119647d, type: 3}
+  rockRelease: {fileID: 8300000, guid: 4a974fcff2f9cef4fbe67970ade48ec4, type: 3}
+  boulderLanding: {fileID: 8300000, guid: 8313e739499a894478ff519ead13617b, type: 3}
+  stoneShatter: {fileID: 8300000, guid: f4892c549f87de04ea95cc7f1602dc53, type: 3}
+  pillarRise: {fileID: 8300000, guid: 65756a6c006d81046812ba34bace7a01, type: 3}
+  earthFracture: {fileID: 8300000, guid: 788e0fca282649443bb62fa580baa1ba, type: 3}
+  coreCharge: {fileID: 8300000, guid: 3b5cfa8333635624c93748c1d5623d68, type: 3}
+  coreBeam: {fileID: 8300000, guid: 73c2cc7a49efb9248ae64462054fe008, type: 3}
+  corePulse: {fileID: 8300000, guid: 0b3ac3c132b73c7468928d3fd1decfa8, type: 3}
+  stoneBind: {fileID: 8300000, guid: feaca503107756b4781bce0ac14fa3a7, type: 3}
+  phaseFracture: {fileID: 8300000, guid: a45f34bd27e3d924d9f33be4eb0c0f96, type: 3}
+  stoneCollapse: {fileID: 8300000, guid: 3b87fa08ec6a36144b3ed5bdcf4a447c, type: 3}
+  awakening: {fileID: 8300000, guid: 44bbcd38b8da30d4eb6a4bfa5a2fdd0a, type: 3}
+  fragmentStep: {fileID: 8300000, guid: 2c30916642db50c40baa26c397717bd1, type: 3}
+  bossHit: {fileID: 8300000, guid: e0e0dd5b8d4cbf34db26f6c9505a744a, type: 3}
+  parryImpact: {fileID: 8300000, guid: 47971c18ded21e74cb850c7ff9cc041c, type: 3}
+  shieldImpact: {fileID: 8300000, guid: be0af797bc286d043ab3869015ea1122, type: 3}
 --- !u!1 &5643252706097687570
 GameObject:
   m_ObjectHideFlags: 0

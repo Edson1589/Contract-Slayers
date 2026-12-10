@@ -148,13 +148,7 @@ namespace ContractSlayers.Editor
             var visual = root.GetComponent<MonolithVisuals>();
             if (visual == null) visual = root.AddComponent<MonolithVisuals>();
             var old = root.GetComponent<GuardianVisuals>();
-            if (old != null)
-            {
-                var original = new SerializedObject(old);
-                foreach (string field in new[] { "audioSource", "windupCue", "waveCue", "impactCue", "breakCue" })
-                    TrialSetup.Set(visual, field, original.FindProperty(field).objectReferenceValue);
-                UnityEngine.Object.DestroyImmediate(old);
-            }
+            if (old != null) UnityEngine.Object.DestroyImmediate(old);
             MonolithCombatSetup.SetReferences(visual, ("boss", boss), ("animator", animator));
 
             var clips = animator.runtimeAnimatorController.animationClips.ToDictionary(clip => clip.name);
