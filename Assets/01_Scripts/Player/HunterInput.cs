@@ -14,7 +14,6 @@ namespace ContractSlayers
         private bool uiCapture;
         private bool waitForRelease;
         private bool resetRequested;
-        private TrainingAttack testAttack;
         private int sequence;
         public bool MenuOpen { get; private set; }
         public bool CombatBlocked { get; set; }
@@ -83,8 +82,7 @@ namespace ContractSlayers
         }
 
         public void RequestReset() => resetRequested = true;
-        public void ClearPending() { presses = default; resetRequested = false; testAttack = TrainingAttack.None; }
-        public void RequestTestAttack(TrainingAttack attack) { SetMenuOpen(false); testAttack = attack; }
+        public void ClearPending() { presses = default; resetRequested = false; }
 
         public HunterNetworkInput Consume(float cameraYaw)
         {
@@ -102,8 +100,6 @@ namespace ContractSlayers
             }
             else input.Buttons.Set(HunterButton.ActionsSuppressed, true);
             input.Presses.Set(HunterButton.Reset, resetRequested);
-            input.TestAttack = testAttack;
-            testAttack = TrainingAttack.None;
             resetRequested = false;
             presses = default;
             return input;

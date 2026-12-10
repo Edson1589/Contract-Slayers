@@ -112,14 +112,14 @@ namespace ContractSlayers
             if (!HasStateAuthority && !HasInputAuthority) return;
             swordTick = int.MinValue;
             if (!GetInput(out HunterNetworkInput input)) input = default;
-            if (!PrivateRoomRules.FreshInput(input.Sequence, LastInputSequence)) { input.Presses = default; input.TestAttack = TrainingAttack.None; }
+            if (!PrivateRoomRules.FreshInput(input.Sequence, LastInputSequence)) input.Presses = default;
             else LastInputSequence = input.Sequence;
             if (input.Presses.IsSet(HunterButton.Reset))
             {
                 if (Runner.GameMode != GameMode.Single && (trial == null || !trial.IsRefuge)) { kcc.Move(Vector3.zero); return; }
                 if (trial != null && !trial.CanResetAttempt && !(Runner.GameMode != GameMode.Single && trial.IsRefuge)) { kcc.Move(Vector3.zero); return; }
                 ResetHunter();
-                if (Runner.GameMode == GameMode.Single && trial != null) trial.RestoreTraining();
+                if (Runner.GameMode == GameMode.Single && trial != null) trial.RestoreAttempt();
                 kcc.Move(Vector3.zero);
                 return;
             }
@@ -130,8 +130,6 @@ namespace ContractSlayers
             }
             if (!IsStanding) { kcc.Move(Vector3.zero); return; }
             if (WaitingForArenaCombat) input = input.MovementOnly();
-            if (input.TestAttack != TrainingAttack.None && Runner.GameMode == GameMode.Single && trial != null)
-                trial.EmitTestAttack(input.TestAttack);
             if (!HunterResourceRules.IsFinite(input.CameraYaw) ||
                 !HunterResourceRules.IsFinite(input.Move.x) || !HunterResourceRules.IsFinite(input.Move.y)) input = default;
             var move = Vector2.ClampMagnitude(input.Move, 1f);
@@ -181,8 +179,6 @@ namespace ContractSlayers
             }
             kcc.Move(velocity + (Action != HunterAction.Dodge ? EncounterPullVelocity : Vector3.zero));
             if (trial == null || trial.Boss == null) ResolveSwordTick();
-            // Resolve test hits after this tick's defensive intent and KCC displacement.
-            if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveTrainingTick();
             if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveExpeditionTick(input);
         }
 
@@ -419,7 +415,6 @@ namespace ContractSlayers
                 BossController boss when boss.IsBeast => HunterVfxSurface.Flesh,
                 BossController boss when boss.IsMonolith || boss.IsSovereign => weakPoint ? HunterVfxSurface.Spectral : HunterVfxSurface.Stone,
                 EncounterSummon summon => summon.ImpactSurface,
-                TrainingDummy => HunterVfxSurface.Wood,
                 _ => HunterVfxSurface.Metal
             };
             // Keep the existing replicated impact field and reserve its lower three bits for kind and weak point.
@@ -522,26 +517,6 @@ namespace ContractSlayers
             EquippedTechnique = member.Technique;
             Health = initializeResources ? MaxHealth : Mathf.Min(Health, MaxHealth);
             Stamina = initializeResources ? MaxStamina : Mathf.Min(Stamina, MaxStamina);
-        }
-
-        public void PlaceForPractice(Transform point)
-        {
-            if (point != null) PlaceForPractice(point.position, point.eulerAngles.y);
-        }
-
-        internal void PlaceForPractice(Vector3 position, float yaw)
-        {
-            if (!HasStateAuthority || trial == null || !trial.IsRefuge) return;
-            kcc.SetPosition(position);
-            kcc.SetLookRotation(0, yaw);
-            kcc.ResetVelocity();
-            LocomotionVelocity = Vector3.zero;
-        }
-
-        public void PreparePracticeHealing()
-        {
-            if (HasStateAuthority && trial != null && trial.IsRefuge && trial.PracticeActive)
-                Health = Mathf.Min(Health, MaxHealth * 0.6f);
         }
 
     }

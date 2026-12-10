@@ -19,7 +19,6 @@ namespace ContractSlayers.Editor
         {
             public int Version, Coins = 67, Iron = 4, Fangs = 3, Cores = 2, Experience = 100, Level = 2;
             public int SwordRank = 2, ShieldRank = 1;
-            public bool TutorialCompleted = true;
             public string EquippedAbility = "impulso";
             public string[] Victories = { "ash-guardian-normal", "ash-guardian-difficult", "ash-guardian-legendary", "heath-fang-normal" };
             public string[] LegendarySeals = { "ash-guardian" };
@@ -65,8 +64,10 @@ namespace ContractSlayers.Editor
             var guardian = contracts.Single(c => c.BossNumber == 1);
             Check(guardian.ExpectedIron == 2 && guardian.Id == PlayerProfile.InitialContractId, "Guardian retains its stable ID and pays two Hierros de ceniza.");
             var profile = new PlayerProfile();
-            Check(profile.IsValid() && !CampaignRules.Eligible(profile, guardian.Id), "A fresh profile must complete or skip introduction.");
-            profile.TutorialSkipped = true; profile.Seals.Add(CampaignRules.BossIds[0]); CampaignRules.Synchronize(profile);
+            Check(profile.IsValid() && profile.UnlockedContracts.SequenceEqual(new[] { guardian.Id }) &&
+                contracts.Where(c => CampaignRules.Eligible(profile, c.Id)).SequenceEqual(new[] { guardian }) &&
+                guardian.Requirements == CampaignRules.Requirements(1, 0), "A fresh profile can accept only the Guardian, with matching contract text.");
+            profile.Seals.Add(CampaignRules.BossIds[0]); CampaignRules.Synchronize(profile);
             Check(Enumerable.Range(1, 4).All(b => CampaignRules.Eligible(profile, CampaignRules.ContractId(b, 0))) &&
                 !CampaignRules.Eligible(profile, CampaignRules.ContractId(5, 0)), "Guardian opens II/III/IV in parallel and remains repeatable.");
             for (int i = 1; i < 4; i++) profile.Seals.Add(CampaignRules.BossIds[i]); CampaignRules.Synchronize(profile);
@@ -76,8 +77,6 @@ namespace ContractSlayers.Editor
             Check(Marshal.SizeOf(typeof(RoomMember)) + 32 <= RpcAttribute.MaxPayloadSize, "Profile sync must also fit the RPC budget.");
             var member = PrivateRoomRules.Loadout(profile);
             Check(PrivateRoomRules.ValidLoadout(member) && PrivateRoomRules.Eligible(member, 5, 0), "Network loadouts must use the same campaign seal access.");
-            member.Introduction = false;
-            Check(!PrivateRoomRules.Eligible(member, 1, 0), "Another hunter's seals must not bypass personal introduction access.");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath);
             var serialized = new SerializedObject(prefab.GetComponentInChildren<TrialSession>(true));
             Check(serialized.FindProperty("contracts").arraySize == 5, "The existing session prefab must reference five contracts.");
@@ -119,14 +118,14 @@ namespace ContractSlayers.Editor
                 "Each virtual editor must use its own stable save.");
 
             var host = new PlayerProgression(new ProfileStore(primary));
-            Check(host.TrySkipTutorial() && new ProfileStore(primary).Load().ProfileId == host.Profile.ProfileId,
+            Check(host.CanSave && new ProfileStore(primary).Load().ProfileId == host.Profile.ProfileId,
                 "Loading the main path twice reproduces the duplicate identity reported by the room.");
             var guest = new PlayerProgression(new ProfileStore(guestPath));
-            Check(guest.CanSave && guest.Profile.ProfileId != host.Profile.ProfileId && !guest.Profile.TutorialSkipped,
+            Check(guest.CanSave && guest.Profile.ProfileId != host.Profile.ProfileId,
                 "A new virtual hunter must get a writable identity and independent campaign access.");
-            Check(guest.TrySkipTutorial() && PrivateRoomRules.Eligible(PrivateRoomRules.Loadout(guest.Profile), 1, 0) &&
+            Check(PrivateRoomRules.Eligible(PrivateRoomRules.Loadout(guest.Profile), 1, 0) &&
                 new ProfileStore(guestPath).Load().ProfileId == guest.Profile.ProfileId,
-                "The virtual hunter can unlock the first contract and retain the same identity on reload.");
+                "The virtual hunter has immediate access to the first contract and retains the same identity on reload.");
         }
 
         private static RewardReceipt Receipt(PlayerProfile profile, AttemptPhase result = AttemptPhase.Victory, bool eligible = true, int boss = 1) =>
@@ -136,7 +135,8 @@ namespace ContractSlayers.Editor
         private static void CheckTransactions(string path)
         {
             var progression = new PlayerProgression(new ProfileStore(path));
-            Check(progression.TrySkipTutorial() && progression.Profile.TutorialSkipped, "Skipping introduction must persist.");
+            Check(progression.CanSave && CampaignRules.Eligible(progression.Profile, PlayerProfile.InitialContractId),
+                "The first contract is available as soon as the profile loads.");
             var reward = Receipt(progression.Profile);
             Check(progression.TryReward(reward, out var saved) && saved.GrantedPm == 2 && saved.GrantedSeal == "ash-guardian", "First victory grants its seal and two PM together.");
             Check(progression.TryReward(reward, out _) && progression.TryReward(saved, out _), "Duplicate raw and saved receipts return the original result.");
@@ -242,7 +242,7 @@ namespace ContractSlayers.Editor
                 "A second load must not repeat migration grants.");
             File.WriteAllText(path, "truncated");
             var recovered = new PlayerProgression(new ProfileStore(path));
-            Check(recovered.CanSave && recovered.Profile.ProfileId == profile.ProfileId && recovered.Profile.CreditedPm == 4, "Migration must seed a valid v4 backup.");
+            Check(recovered.CanSave && recovered.Profile.ProfileId == profile.ProfileId && recovered.Profile.CreditedPm == 4, "Migration must seed a valid backup.");
         }
 
         private static void WriteEnvelope(string path, int version, string payload)

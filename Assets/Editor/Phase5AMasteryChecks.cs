@@ -20,8 +20,9 @@ namespace ContractSlayers.Editor
             {
                 var store = new ProfileStore(Path.Combine(directory, "hunter.json"));
                 var progression = new PlayerProgression(store);
-                Require(HuntMasteryRules.Rank(progression.Profile, 1) == HuntRank.Locked && progression.TrySkipTutorial(),
-                    "A fresh profile opens the Guardian after the introduction.");
+                Require(HuntMasteryRules.Rank(progression.Profile, 1) == HuntRank.Apprentice &&
+                    HuntMasteryRules.Rank(progression.Profile, 2) == HuntRank.Locked,
+                    "A fresh profile can hunt the Guardian and needs its seal for the next contracts.");
                 CheckHunts(progression);
                 var reopened = new PlayerProgression(store);
                 Require(JsonUtility.ToJson(reopened.Profile) == JsonUtility.ToJson(progression.Profile),
@@ -129,16 +130,12 @@ namespace ContractSlayers.Editor
                 var slots = data.FindProperty("slots");
                 Require(slots.arraySize == CampaignRules.BossIds.Length && !display.GetComponentsInChildren<Collider>(true).Any(),
                     "The cabinet holds five nonblocking displays.");
-                var context = ExpeditionScene.RequireContext(scene);
                 var services = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<RefugeInteraction>());
                 Require(services.Select(service => service.Service).OrderBy(service => service)
                     .SequenceEqual(new[] { RefugeService.Contracts, RefugeService.Smith, RefugeService.Record, RefugeService.Preparation }),
-                    "The four refuge services remain available after removing the permanent training station.");
-                Require(context.PracticeSpawn != null && context.TrainingFocus != null && context.DummySpawn != null && context.EmitterSpawn != null &&
-                    Vector3.Distance(context.PracticeSpawn.position, context.DummySpawn.position) > 3f,
-                    "Solo practice retains valid anchors outside the removed station.");
-                var fresh = new PlayerProfile { TutorialSkipped = true };
-                var savedSeal = new PlayerProfile { TutorialSkipped = true };
+                    "The four refuge services must be available.");
+                var fresh = new PlayerProfile();
+                var savedSeal = new PlayerProfile();
                 savedSeal.Seals.Add(CampaignRules.BossIds[0]);
                 var progress = complete.Copy();
                 progress.Hunts[0].Victories = 1;

@@ -234,25 +234,6 @@ namespace ContractSlayers
             return Commit(candidate, technique == HunterTechnique.None ? "Técnica desequipada." : TechniqueRules.Name(technique) + " equipada.");
         }
 
-        public bool TryCompleteTutorial()
-        {
-            if (!CanSave) return false;
-            if (Profile.TutorialCompleted) return true;
-            var candidate = Profile.Copy();
-            candidate.TutorialCompleted = true;
-            CampaignRules.Synchronize(candidate);
-            return Commit(candidate, "Práctica completada y guardada.");
-        }
-
-        public bool TrySkipTutorial()
-        {
-            if (!CanSave) return false;
-            if (Profile.TutorialCompleted || Profile.TutorialSkipped) return true;
-            var candidate = Profile.Copy(); candidate.TutorialSkipped = true;
-            CampaignRules.Synchronize(candidate);
-            return Commit(candidate, "Introducción omitida y guardada.");
-        }
-
         private bool Commit(PlayerProfile candidate, string success)
         {
             if (!store.TrySave(candidate, out string error)) { Message = error; Revision++; return false; }

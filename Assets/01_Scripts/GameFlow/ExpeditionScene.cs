@@ -6,18 +6,13 @@ using UnityEngine.SceneManagement;
 
 namespace ContractSlayers
 {
-    public enum RefugeService { Contracts, Smith, Record, Training, Preparation }
-    public enum PracticeStep { Movement, TargetLock, LightHit, Dodge, Heal, Complete }
+    public enum RefugeService { Contracts, Smith, Record, Preparation = 4 }
 
     public sealed class ExpeditionScene : MonoBehaviour
     {
         public bool IsRefuge;
         public Transform HunterSpawn;
         public Transform BossSpawn;
-        public Transform DummySpawn;
-        public Transform EmitterSpawn;
-        public Transform TrainingFocus;
-        public Transform PracticeSpawn;
         public BoxCollider Threshold;
         public BoxCollider ArenaGate;
 

@@ -7,7 +7,7 @@ using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
-    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Training, Options, Result, Join, Room, Attributes, Conditions, Preparation, Help, Inventory, ContractDetails }
+    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Options, Result, Join, Room, Attributes, Conditions, Preparation, Help, Inventory, ContractDetails }
 
     public sealed class ExpeditionHud : MonoBehaviour
     {
@@ -29,7 +29,7 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Slider ambienceVolume;
         [SerializeField] private UnityEngine.UI.Toggle invert;
         [SerializeField] private TMP_Text interactionHint;
-        [SerializeField] private TMP_Text practiceHint;
+        [SerializeField] private TMP_Text fieldHint;
         [SerializeField] private GameObject[] gameplayHud;
         [SerializeField] private TMP_InputField roomCodeInput;
         private const string HunterNameKey = "ContractSlayers.Ui.HunterName";
@@ -156,7 +156,6 @@ namespace ContractSlayers
                 RefugeService.Contracts => ExpeditionScreen.Contracts,
                 RefugeService.Smith => ExpeditionScreen.Smith,
                 RefugeService.Record => ExpeditionScreen.Record,
-                RefugeService.Training => ExpeditionScreen.Training,
                 RefugeService.Preparation => ExpeditionScreen.Preparation,
                 _ => ExpeditionScreen.None
             });
@@ -360,7 +359,6 @@ namespace ContractSlayers
                 ExpeditionScreen.Attributes => Effect.Runes,
                 ExpeditionScreen.Join or ExpeditionScreen.Room => Effect.Frost,
                 ExpeditionScreen.Pause => Effect.Smoke,
-                ExpeditionScreen.Training => Effect.Practice,
                 ExpeditionScreen.Result => session.DisplayedResult == AttemptPhase.Victory ? Effect.Triumph : Effect.Ash,
                 _ => Effect.Steel
             };
@@ -434,12 +432,7 @@ namespace ContractSlayers
                     body.text = "La simulación continúa con el menú abierto.";
                     Action(0, "Continuar", () => Show(ExpeditionScreen.None));
                     Action(1, "Opciones", OpenOptions);
-                    if (session.IsRefuge)
-                    {
-                        Action(2, "Práctica inicial", () => OpenPage(ExpeditionScreen.Training));
-                        Action(3, "Restaurar cazador y entrenamiento", input.RequestReset);
-                    }
-                    else
+                    if (!session.IsRefuge)
                     {
                         if (session.ArenaStage == EncounterStage.Waiting)
                             Action(2, "Volver al refugio", session.ReturnToRefuge, session.IsHost && session.PaymentsSaved);
@@ -524,17 +517,6 @@ namespace ContractSlayers
                 case ExpeditionScreen.Inventory:
                     title.text = "INVENTARIO DE RECURSOS";
                     break;
-                case ExpeditionScreen.Training:
-                    title.text = "PRÁCTICA DEL CAZADOR";
-                    body.text = "Práctica breve y opcional:\n1. Muévete con WASD y gira la cámara.\n2. Fija y libera el muñeco con el botón central.\n3. Acércate y golpea con LMB.\n4. Esquiva con Espacio.\n5. Cura una herida de práctica con Q.\n\nPuedes repetirla o salir cuando quieras.\nLos recursos y el muñeco se restauran al comenzar.\n\nGolpes de defensa: practica desde el círculo ante el emisor.";
-                    if (session.IsOnline) body.text = "La práctica guiada y el emisor se realizan en Jugar solo.\nPuedes probar movimiento y ataques contra el muñeco en esta sala.\n\n" + session.RoomDescription();
-                    Action(0, "Iniciar / repetir práctica", () => { Show(ExpeditionScreen.None); session.RequestPractice(); }, !session.IsOnline);
-                    Action(1, "Practicar golpe normal", () => Emit(TrainingAttack.Normal), !session.IsOnline);
-                    Action(2, "Practicar estocada desviable", () => Emit(TrainingAttack.Parryable), !session.IsOnline);
-                    Action(3, "Practicar imbloqueable", () => Emit(TrainingAttack.Unblockable), !session.IsOnline);
-                    Action(4, session.PracticeActive ? "Terminar práctica" : "Omitir introducción / continuar", () =>
-                    { session.StopPractice(); session.SkipIntroduction(); if (session.PracticeCompleted || session.Progression.Profile.TutorialSkipped) Show(ExpeditionScreen.None); });
-                    break;
                 case ExpeditionScreen.Options:
                     title.text = "OPCIONES";
                     horizontal.SetValueWithoutNotify(session.Options.HorizontalSensitivity);
@@ -600,7 +582,6 @@ namespace ContractSlayers
             motionToggle.SetIsOnWithoutNotify(UiFeedback.ReducedMotion);
         }
 
-        private void Emit(TrainingAttack attack) { Show(ExpeditionScreen.None); session.StopPractice(); input.RequestTestAttack(attack); }
         private void Update()
         {
             if (Time.unscaledTime >= saveAudioAt) SaveAudioOptions();
@@ -632,8 +613,6 @@ namespace ContractSlayers
             else if (ready && (screen == ExpeditionScreen.Main || screen == ExpeditionScreen.Join)) Show(session.IsOnline ? ExpeditionScreen.Room : ExpeditionScreen.None);
             if (ready && IsFinished() && screen != ExpeditionScreen.Result) Show(ExpeditionScreen.Result);
             else if (!IsFinished() && screen == ExpeditionScreen.Result) Show(ExpeditionScreen.None);
-            if (ready && session.IsRefuge && !session.IsOnline && !session.PracticeOffered)
-            { session.PracticeOffered = true; Show(ExpeditionScreen.Training); }
             if (ready != wasReady) { wasReady = ready; if (screen != ExpeditionScreen.None) RenderScreen(); }
             presentation?.RenderContractActivity(session);
             if (presentation != null && presentation.ProposalNoticeVisible && Keyboard.current?.f6Key.wasPressedThisFrame == true)
@@ -659,16 +638,6 @@ namespace ContractSlayers
                 state = hunter.IsDowned ? "Downed" : hunter.IsRescuing ? "Rescuing" : hunter.IsSpectating ? "Spectating" : "Cooperation";
                 accent = hunter.IsDowned ? UiPalette.Warning : UiPalette.SteelBlue;
             }
-            else if (visible && session.TutorialSavePending)
-            {
-                state = "SavePending";
-                hint = "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador.";
-                accent = UiPalette.Warning;
-            }
-            else if (visible && session.PracticeActive)
-            {
-                hint = state = PracticeInstruction(session.PracticeStep);
-            }
             else if (visible && session.ArenaStage == EncounterStage.Waiting && session.PresentationSettings is { } presentation)
             {
                 state = "SafeZone";
@@ -679,7 +648,7 @@ namespace ContractSlayers
                     hint = $"{presentation.PartyEntryHint} · {Mathf.Min(session.Room.ArenaReadyCount, participants)}/{participants} {presentation.ReadyLabel}";
                 }
             }
-            presentation?.RenderFieldPrompt(practiceHint, hint, state, accent);
+            presentation?.RenderFieldPrompt(fieldHint, hint, state, accent);
         }
 
         public static string Wallet(PlayerProfile profile) => $"Monedas: {profile.Coins} · Fragmentos de gremio: {profile.GuildFragments} · PM: {profile.AvailablePoints}/{profile.CreditedPm}" +
@@ -801,15 +770,6 @@ namespace ContractSlayers
             HuntRank.Veteran => "Veterano",
             HuntRank.Master => "Maestro",
             _ => "Bloqueado"
-        };
-        public static string PracticeInstruction(PracticeStep step) => step switch
-        {
-            PracticeStep.Movement => "1/5 · WASD: muévete al menos 1,5 m. Ratón: gira la cámara.",
-            PracticeStep.TargetLock => "2/5 · Botón central: fija el muñeco y vuelve a pulsar para liberarlo.",
-            PracticeStep.LightHit => "3/5 · Acércate al muñeco y confirma un impacto ligero con LMB.",
-            PracticeStep.Dodge => "4/5 · Espacio: esquiva. Su breve invulnerabilidad evita ataques.",
-            PracticeStep.Heal => "5/5 · Herida de práctica: Q consume una carga y recupera vida.",
-            _ => "Práctica completada. Puedes aceptar el contrato o seguir entrenando."
         };
         private void OnDestroy()
         {

@@ -85,7 +85,7 @@ namespace ContractSlayers
                 File.Copy(source, archive);
                 if (File.Exists(BackupPath)) File.Copy(BackupPath, archive + ".bak");
                 profile.MigrationVersion = PlayerProfile.CurrentVersion;
-                // Seed a v4 backup before this new identity can receive a result journal.
+                // Seed a current backup before the migrated profile can receive a result journal.
                 if (!TrySave(profile, out string error) || !TrySave(profile, out error)) { CanWrite = false; Notice = error; }
                 else Notice = "Perfil migrado a v0.2. Original conservado; sin pagos retroactivos.";
             }

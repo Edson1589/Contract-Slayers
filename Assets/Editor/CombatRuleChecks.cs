@@ -87,6 +87,7 @@ namespace ContractSlayers.Editor
                 !CombatRules.CanReceive(false, true, CombatTeam.Enemies, CombatTeam.Hunters, 100), "Friendly or unauthoritative damage was accepted.");
             var parry = new AttackDefinition { Damage = 20, BlockCost = 35, Parryable = true };
             var normal = new AttackDefinition { Damage = 20, BlockCost = 35, Parryable = false };
+            var unblockable = new AttackDefinition { Damage = 20, BlockCost = 30, Unblockable = true };
             Check(Resolve(data, parry, true, true, true, true, 100).Outcome == DamageOutcome.Evaded, "Dodge must avoid the hit.");
             var parried = Resolve(data, parry, false, true, true, true, 100);
             Check(parried.Outcome == DamageOutcome.Parried && parried.Damage == 0 && parried.PostureContribution == 35,
@@ -96,7 +97,7 @@ namespace ContractSlayers.Editor
             Check(Resolve(data, parry, false, true, false, true, 100).Damage == parry.Damage, "Rear attacks bypass defense.");
             var blocked = Resolve(data, normal, false, true, true, true, 100);
             Check(blocked.Outcome == DamageOutcome.Blocked && Mathf.Approximately(blocked.Damage, normal.Damage * data.BlockDamageMultiplier) && blocked.StaminaCost == normal.BlockCost, "A normal non-parryable hit must block, not parry.");
-            Check(Resolve(data, data.TestUnblockable, false, true, true, true, 100).Outcome == DamageOutcome.Hit, "Unblockable attack was defended.");
+            Check(Resolve(data, unblockable, false, true, true, true, 100).Outcome == DamageOutcome.Hit, "Unblockable attack was defended.");
             var area = new AttackDefinition { IsArea = true, Parryable = true };
             Check(Resolve(data, area, false, true, true, true, 100).Outcome != DamageOutcome.Parried, "Area attacks must never be parried.");
             var broken = Resolve(data, normal, false, true, true, false, 30);

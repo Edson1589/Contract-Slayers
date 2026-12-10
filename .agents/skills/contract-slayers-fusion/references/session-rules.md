@@ -5,7 +5,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 ## Room and attempt flow
 
 - One to four hunters; solo or a private room joined by code. Join only in the refuge; reject a fifth player and joins during an arena attempt.
-- The current ready check lets any synchronized room member propose one of the five contracts. The proposer starts ready if their personal access requirements are met. Other hunters explicitly set or cancel their readiness. Keep individual introduction and seal checks authoritative.
+- The current ready check lets any synchronized room member propose one of the five contracts. The proposer starts ready if their personal access requirements are met. Other hunters explicitly set or cancel their readiness. Keep individual seal checks authoritative. Guardian requires zero seals.
 - Changing the contract, membership, or any player's equipment/tree/technique configuration resets group readiness. A new proposal then evaluates its proposer. Reject requests from outdated room revisions and keep new members unready.
 - Only the host starts the three-second departure countdown. Cancel it if readiness, eligibility, or the roster changes. Revalidate the group at expiration and commit travel once before loading the shared scene. Solo starts directly from the contract details.
 - Prepare configuration in the refuge. Travel together to a safe vestibule. Once every connected participant crosses the threshold, authority closes the gate and starts the encounter introduction. Freeze scaling at gate closure. Allow movement and suppress combat intent during the introduction. Start the attempt ID and combat clock and restore resources at the end of the introduction.

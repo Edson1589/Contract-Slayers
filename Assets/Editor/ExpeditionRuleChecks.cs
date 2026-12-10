@@ -19,7 +19,7 @@ namespace ContractSlayers.Editor
             var contract = AssetDatabase.LoadAssetAtPath<ContractDefinition>(ExpeditionSetup.ContractPath);
             Check(contract != null && contract.IsAvailable && contract.Id == "ash-guardian-normal" && contract.PhaseCount == 2,
                 "The initial normal contract must have a stable identity and two phases.");
-            Check(contract.ExpectedCoins == 100 && contract.ExpectedIron == 2 && contract.ExpectedExperience == 100,
+            Check(contract.ExpectedCoins == HuntResultRules.Coins[0] && contract.ExpectedIron == 2 && contract.ExpectedExperience == 0,
                 "The expected payment does not match the checklist.");
             var preparation = new SoloPreparation();
             Check(!preparation.Confirm() && !preparation.TryStart(), "An empty proposal cannot start an expedition.");
@@ -44,9 +44,7 @@ namespace ContractSlayers.Editor
             var inputComponent = systems.GetComponentInChildren<HunterInput>(true);
             var actions = (InputActionAsset)new SerializedObject(inputComponent).FindProperty("actions").objectReferenceValue;
             Check(actions.FindAction("Gameplay/Interact", true).bindings.Any(b => b.path == "<Keyboard>/f") &&
-                actions.FindAction("Gameplay/Heal", true).bindings.Any(b => b.path == "<Keyboard>/q"), "Practice and interaction must use the real controls.");
-            Check(Enum.GetValues(typeof(PracticeStep)).Cast<PracticeStep>().All(s => !string.IsNullOrWhiteSpace(ExpeditionHud.PracticeInstruction(s))),
-                "Every practice step needs instructions.");
+                actions.FindAction("Gameplay/Heal", true).bindings.Any(b => b.path == "<Keyboard>/q"), "Interaction and healing must use the documented controls.");
             Check(EditorBuildSettings.scenes.First(s => s.enabled).path == ExpeditionSetup.MenuPath, "The main menu must be the build entry point.");
             foreach (string path in new[] { ExpeditionSetup.MenuPath, ExpeditionSetup.RefugePath, ExpeditionSetup.ArenaPath })
             {
@@ -93,8 +91,6 @@ namespace ContractSlayers.Editor
                 Check(context.HunterSpawn != null, "A safe Hunter spawn is required.");
                 if (context.IsRefuge)
                 {
-                    Check(context.DummySpawn != null && context.EmitterSpawn != null && context.TrainingFocus != null && context.PracticeSpawn != null,
-                        "Refuge training anchors are missing.");
                     foreach (RefugeService service in Enum.GetValues(typeof(RefugeService)))
                         Check(components.OfType<RefugeInteraction>().Count(s => s.Service == service && s.Range > 0) == 1, "Missing/duplicate refuge service: " + service);
                 }

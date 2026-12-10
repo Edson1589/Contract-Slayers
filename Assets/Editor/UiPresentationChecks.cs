@@ -20,7 +20,7 @@ namespace ContractSlayers.Editor
         private static readonly ExpeditionScreen[] Screens =
         {
             ExpeditionScreen.Main, ExpeditionScreen.Join, ExpeditionScreen.Room, ExpeditionScreen.Pause, ExpeditionScreen.Help,
-            ExpeditionScreen.Options, ExpeditionScreen.Contracts, ExpeditionScreen.ContractDetails, ExpeditionScreen.Training,
+            ExpeditionScreen.Options, ExpeditionScreen.Contracts, ExpeditionScreen.ContractDetails,
             ExpeditionScreen.Smith, ExpeditionScreen.Inventory, ExpeditionScreen.Record, ExpeditionScreen.Attributes,
             ExpeditionScreen.Preparation, ExpeditionScreen.Result
         };
@@ -57,7 +57,6 @@ namespace ContractSlayers.Editor
                 var session = root.GetComponentInChildren<TrialSession>(true);
                 var progression = new PlayerProgression(new ProfileStore(save));
                 Set(session, "Progression", progression);
-                progression.Profile.TutorialSkipped = true;
                 progression.Profile.Coins = 650;
                 progression.Profile.GuildFragments = 8;
                 progression.Profile.CreditedPm = 10;

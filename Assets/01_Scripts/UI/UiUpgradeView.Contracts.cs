@@ -105,8 +105,7 @@ namespace ContractSlayers
             var profile = session.Progression.Profile;
             bool eligible = session.CanAccessContract(contract);
             string personal = eligible ? "Cumples los requisitos" : session.Progression.CanSave ?
-                "Te falta · " + CampaignRules.MissingRequirements(boss, contract.DifficultyIndex, CampaignRules.VictoryMask(profile, 0), 0,
-                    CampaignRules.SealMask(profile), profile.TutorialCompleted || profile.TutorialSkipped) :
+                "Te falta · " + CampaignRules.MissingRequirements(boss, contract.DifficultyIndex, CampaignRules.SealMask(profile)) :
                 "Tu perfil no está disponible para guardar";
             Inscription(dossier, "PersonalAccess", personal, 27, 189, 832, 46, 23, eligible ? UiPalette.Verdigris : UiPalette.Warning);
 

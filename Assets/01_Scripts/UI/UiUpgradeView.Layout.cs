@@ -38,7 +38,6 @@ namespace ContractSlayers
                 ExpeditionScreen.Join => new Vector2(794, 650),
                 ExpeditionScreen.Options => new Vector2(1344, 864),
                 ExpeditionScreen.Help => new Vector2(1192, 800),
-                ExpeditionScreen.Training => new Vector2(1440, 884),
                 ExpeditionScreen.None => new Vector2(900, 380),
                 _ => new Vector2(1808, 1016)
             };

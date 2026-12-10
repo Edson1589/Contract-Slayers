@@ -94,7 +94,7 @@ namespace ContractSlayers.Editor
             Require(PrivateRoomRules.ValidCode(PrivateRoomRules.NormalizeCode(" ab2xyz ")) &&
                 !PrivateRoomRules.ValidCode("AB0I12") && !PrivateRoomRules.ValidCode("ABCDE") && !PrivateRoomRules.ValidCode(null), "Invalid room codes must fail locally.");
             Require(PrivateRoomRules.ValidCode(PrivateRoomRules.CreateCode()), "Generated code must be joinable.");
-            var member = PrivateRoomRules.Loadout(new PlayerProfile { SwordRank = 1, TutorialSkipped = true });
+            var member = PrivateRoomRules.Loadout(new PlayerProfile { SwordRank = 1 });
             member.ProfileReceived = true; member.CanSave = true; member.Ready = true;
             Require(PrivateRoomRules.CanDepart(new[] { member }, true) && PrivateRoomRules.CanDepart(Enumerable.Repeat(member, 4), true), "One through four ready players must depart.");
             Require(!PrivateRoomRules.CanDepart(Array.Empty<RoomMember>(), true) && !PrivateRoomRules.CanDepart(Enumerable.Repeat(member, 5), true) &&

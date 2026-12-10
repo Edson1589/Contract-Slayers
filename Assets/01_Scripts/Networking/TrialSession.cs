@@ -16,14 +16,10 @@ namespace ContractSlayers
         [SerializeField] private ContractDefinition[] contracts = Array.Empty<ContractDefinition>();
         [SerializeField] private HunterInput input;
         [SerializeField] private HunterCamera hunterCamera;
-        [SerializeField] private NetworkObject dummyPrefab;
-        [SerializeField] private NetworkObject emitterPrefab;
         private NetworkRunner runner;
         private bool busy;
         private bool destroying;
         public HunterController Hunter { get; private set; }
-        public TrainingDummy Dummy { get; private set; }
-        public TrainingEmitter Emitter { get; private set; }
         public BossController Boss { get; private set; }
         public bool IsBossTrial => Boss != null;
         public bool Busy => busy || sceneLoading || (Room != null && Room.Object.IsValid && Room.Travelling);
@@ -75,14 +71,10 @@ namespace ContractSlayers
             sentProfileRevision = -1; sentSceneGeneration = -1;
             attemptReward = null; settlementObserved = null;
             if (input != null) input.ClearPending();
-            PracticeActive = false;
-            practiceRequested = false;
             CurrentInteraction = null;
             SceneContext = null;
             interactions = Array.Empty<RefugeInteraction>();
             Hunter = null;
-            Dummy = null;
-            Emitter = null;
             Boss = null;
             if (hunterCamera != null) hunterCamera.Bind(null);
             var oldRunner = runner;
@@ -107,32 +99,9 @@ namespace ContractSlayers
             if (IsOnline) localInteractPending |= intent.Presses.IsSet(HunterButton.Interact);
             networkInput.Set(intent);
         }
-        public void EmitTestAttack(TrainingAttack attack)
+        public void RestoreAttempt()
         {
             if (runner == null || runner.GameMode != GameMode.Single) return;
-            if (IsExpedition && IsRefuge)
-            {
-                EnsurePracticeActors();
-                if (Emitter.Mode == TrainingAttack.None && !PracticeActive)
-                {
-                    PlaceForPracticeAttack();
-                    hunterCamera.Bind(Hunter);
-                }
-            }
-            if (Emitter != null) Emitter.TryEmit(attack);
-        }
-
-        public void ResolveTrainingTick()
-        {
-            if (runner == null || runner.GameMode != GameMode.Single) return;
-            if (Emitter != null) Emitter.ResolveTick();
-            if (IsExpedition && IsRefuge) ReleaseIdlePracticeActors();
-        }
-        public void RestoreTraining()
-        {
-            if (runner == null || runner.GameMode != GameMode.Single) return;
-            if (Dummy != null) Dummy.Restore();
-            if (Emitter != null) Emitter.ResetEmitter();
             if (Boss != null)
             {
                 // The hunter was already reset by this tick; do not finish its replacement attempt.
@@ -146,7 +115,6 @@ namespace ContractSlayers
                 hunterCamera.Bind(Hunter);
                 hunterCamera.SetLockTarget(Boss.LockPoint);
             }
-            if (IsExpedition && IsRefuge) RestorePractice();
         }
         private void CloseAttempt()
         {
@@ -165,14 +133,10 @@ namespace ContractSlayers
             CaptureLocalAbandonment();
             SettleVictory();
             roomDisconnected = true;
-            PracticeActive = false;
-            practiceRequested = false;
             CurrentInteraction = null;
             SceneContext = null;
             interactions = Array.Empty<RefugeInteraction>();
             Hunter = null;
-            Dummy = null;
-            Emitter = null;
             Boss = null;
             hunterCamera.Bind(null);
             Status = "Sesión cerrada: " + reason;
@@ -235,7 +199,7 @@ namespace ContractSlayers
         public void OnSceneLoadStart(NetworkRunner source)
         {
             if (source != runner || !IsOnline) return;
-            sceneLoading = true; SceneContext = null; Hunter = null; Boss = null; Dummy = null; Emitter = null;
+            sceneLoading = true; SceneContext = null; Hunter = null; Boss = null;
             onlineLockTarget = null; CurrentInteraction = null;
             attemptReward = null; settlementObserved = null;
             hunterCamera.Bind(null); input.ClearPending(); input.SetUiCapture(true);

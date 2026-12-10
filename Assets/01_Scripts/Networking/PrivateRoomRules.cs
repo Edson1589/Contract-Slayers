@@ -8,7 +8,6 @@ namespace ContractSlayers
     public struct RoomMember : INetworkStruct
     {
         public NetworkString<_64> ProfileId;
-        public NetworkBool Introduction;
         public NetworkBool ProfileReceived;
         public NetworkBool CanSave;
         public NetworkBool Ready;
@@ -47,8 +46,8 @@ namespace ContractSlayers
         public const float DepartureSeconds = 3f;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         // Peers must share scene indices, Fusion state layouts and authored combat timings.
-        public const string Protocol = "CS04C:42";
-        public const string SessionPrefix = "CS04C42-";
+        public const string Protocol = "CS04C:43";
+        public const string SessionPrefix = "CS04C43-";
         public static string NormalizeHunterName(string name)
         {
             var valid = new StringBuilder(HunterNameLimit);
@@ -87,18 +86,17 @@ namespace ContractSlayers
             CampaignRules.ValidProgress(member.NormalVictories, member.DifficultVictories, member.Seals) &&
             TechniqueRules.Valid(member.Technique);
         public static bool Eligible(RoomMember member, int boss, int difficulty) => ValidLoadout(member) &&
-            CampaignRules.Eligible(boss, difficulty, member.NormalVictories, member.DifficultVictories, member.Seals, member.Introduction);
+            CampaignRules.Eligible(boss, difficulty, member.Seals);
         public static string AccessBlocker(RoomMember member, ContractDefinition contract, int sceneGeneration)
         {
             if (!member.ProfileReceived || member.SceneGeneration != sceneGeneration) return "Sincronizando cazador…";
             if (!member.CanSave) return "Perfil no disponible para guardar";
             return Eligible(member, contract.BossNumber, contract.DifficultyIndex) ? null :
-                CampaignRules.MissingRequirements(contract.BossNumber, contract.DifficultyIndex,
-                    member.NormalVictories, member.DifficultVictories, member.Seals, member.Introduction);
+                CampaignRules.MissingRequirements(contract.BossNumber, contract.DifficultyIndex, member.Seals);
         }
         public static RoomMember Loadout(PlayerProfile profile) => new RoomMember
         {
-            ProfileId = profile.ProfileId, Introduction = profile.TutorialCompleted || profile.TutorialSkipped,
+            ProfileId = profile.ProfileId,
             SwordRank = profile.SwordRank, ShieldRank = profile.ShieldRank,
             Tree = profile.Tree, CreditedPm = profile.CreditedPm, AshSword = profile.AshSwordEquipped,
             HeathAmulet = profile.HeathAmuletEquipped,

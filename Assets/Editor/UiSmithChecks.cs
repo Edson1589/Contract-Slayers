@@ -51,7 +51,7 @@ namespace ContractSlayers.Editor
                 var profile = progression.Profile;
                 if (fixture != Fixture.Locked && fixture != Fixture.Blocked)
                 {
-                    profile.TutorialSkipped = true; profile.Seals.Add(CampaignRules.BossIds[0]);
+                    profile.Seals.Add(CampaignRules.BossIds[0]);
                     if (variant > 0) profile.Seals.Add(CampaignRules.BossIds[variant]);
                     CampaignRules.Synchronize(profile);
                     profile.RuinShards = 4; profile.Coins = 1000; profile.GuildFragments = 10; profile.Iron = profile.Fangs = profile.Cores = profile.CryptSteel = 4; profile.CreditedPm = 2;

@@ -242,12 +242,5 @@ namespace ContractSlayers
             }
         }
 
-        private void DrawTraining(TrialSession session)
-        {
-            var page = Page(ExpeditionScreen.Training);
-            var report = Plaque(page, "PracticeGuide", 48, 138, 883, 650);
-            Inscription(report, "Guide", description.text, 36, 29, 809, 591, 30);
-            for (int i = 0; i < 5; i++) MoveAction(i, 958, 167 + i * 93, 434, primary: i == 0);
-        }
     }
 }

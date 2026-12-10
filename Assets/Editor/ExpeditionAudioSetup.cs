@@ -139,7 +139,7 @@ namespace ContractSlayers.Editor
                 Add("Hammer at the anvil", anvil + Vector3.up * .82f, "Anvil", 2, 13.5f, .51f, 1, 5, 14);
                 Add("Tools at the workbench", bench + Vector3.up, "MetalHandling", 1.4f, 9, .49f, 1, 8, 21);
                 Add("Blade sharpening", bench + new Vector3(.65f, .9f, .25f), "Whetstone", 1.35f, 8.5f, .32f, 1, 12, 28);
-                Add("Timber above the training floor", context.TrainingFocus.position + new Vector3(1.7f, 3.2f, 0),
+                Add("Hall timber", context.transform.TransformPoint(new Vector3(5.78f, 4.8f, -2)),
                     "WoodCreak", 2.2f, 11.9f, .43f, 1, 13, 32);
                 var banners = objects.Where(t => t.name == "GuildBanner").ToArray();
                 for (int i = 0; i < banners.Length; i++)

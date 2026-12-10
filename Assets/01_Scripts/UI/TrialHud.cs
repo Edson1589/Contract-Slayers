@@ -23,12 +23,8 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Toggle invertToggle;
         [SerializeField] private UnityEngine.UI.Slider sensitivitySlider;
         [SerializeField] private TMP_Text combatText;
-        [SerializeField] private TMP_Text trainingText;
-        [SerializeField] private UnityEngine.UI.Slider dummyHealthBar;
-        [SerializeField] private UnityEngine.UI.Button normalAttackButton;
-        [SerializeField] private UnityEngine.UI.Button parryableAttackButton;
-        [SerializeField] private UnityEngine.UI.Button unblockableAttackButton;
-        [SerializeField] private UnityEngine.UI.Button areaAttackButton;
+        [SerializeField] private TMP_Text bossStatusText;
+        [SerializeField] private UnityEngine.UI.Slider bossHealthBar;
         [SerializeField] private UnityEngine.UI.Slider bossPostureBar;
         [SerializeField] private GameObject resultPanel;
         [SerializeField] private TMP_Text resultText;
@@ -48,10 +44,6 @@ namespace ContractSlayers
             retryButton.onClick.AddListener(input.RequestReset);
             startButton.onClick.AddListener(session.StartSession);
             stopButton.onClick.AddListener(session.StopSession);
-            normalAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Normal));
-            parryableAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Parryable));
-            unblockableAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Unblockable));
-            areaAttackButton.onClick.AddListener(() => input.RequestTestAttack(TrainingAttack.Area));
             invertToggle.SetIsOnWithoutNotify(hunterCamera.InvertY);
             invertToggle.onValueChanged.AddListener(value => hunterCamera.InvertY = value);
             sensitivitySlider.SetValueWithoutNotify(hunterCamera.Sensitivity);
@@ -70,7 +62,7 @@ namespace ContractSlayers
             if (presentation != null) presentation.HideHunterNames();
         }
 
-        private void ShowMenu(bool open) => SetPanel(menu, open, Effect.Practice);
+        private void ShowMenu(bool open) => SetPanel(menu, open, Effect.Steel);
 
         private static void SetPanel(GameObject panel, bool open, Effect effect)
         {
@@ -116,8 +108,6 @@ namespace ContractSlayers
             resetButton.interactable = ready && !session.Busy;
             startButton.interactable = !session.IsRunning && !session.Busy;
             stopButton.interactable = session.IsRunning && !session.Busy;
-            normalAttackButton.interactable = parryableAttackButton.interactable = unblockableAttackButton.interactable =
-                areaAttackButton.interactable = ready && session.Emitter != null && session.Emitter.Mode == TrainingAttack.None;
             combatText.text = ready ? $"CURAS  {hunter.HealingCharges}/{hunter.Combat.HealingCharges}\n{ActionName(hunter.Action)} · {WindowName(hunter.Window)}" +
                 (hunter.ComboWindowOpen ? hunter.Action == HunterAction.Light3 ? " · SHIFT + CLIC" : " · CLIC O SHIFT + CLIC" : "") +
                 (hunter.IsInvulnerable ? " · INVULNERABLE" : hunter.IsParrying ? " · PARRY" : "") +
@@ -142,24 +132,12 @@ namespace ContractSlayers
                     cooperativeText.text = allies.TrimEnd();
                 }
             }
-            var dummy = session.Dummy;
-            bool targetReady = dummy != null && dummy.Object != null && dummy.Object.IsValid;
-            dummyHealthBar.value = targetReady ? dummy.Health / dummy.MaxHealth : 0;
-            var emitter = session.Emitter;
-            trainingText.text = (targetReady ? $"MUÑECO  {dummy.Health:0}/{dummy.MaxHealth:0}" : "MUÑECO  —") +
-                (emitter != null && emitter.Object.IsValid && emitter.Mode != TrainingAttack.None ?
-                $"\nEMISOR: {TrainingName(emitter.Mode)}\n{WindowName(emitter.Window)} · {emitter.SecondsUntilImpact:0.00} s al impacto" : "\nEsc: solicitar golpe de prueba");
-            if (session.PracticeActive && targetReady && (emitter == null || emitter.Mode == TrainingAttack.None))
-                trainingText.text = $"MUÑECO  {dummy.Health:0}/{dummy.MaxHealth:0}\n{dummy.LastDamage:0} daño · {dummy.LastPosture:0} postura";
             bossPostureBar.gameObject.SetActive(session.IsBossTrial);
-            if (session.IsBossTrial)
-            {
-                dummyHealthBar.value = bossReady ? boss.Health / boss.MaxHealth : 0;
-                bossPostureBar.value = bossReady ? boss.Posture / boss.MaxPosture : 0;
-                trainingText.text = bossReady ? $"{boss.Definition.Boss.DisplayName}\nVIDA {boss.Health:0}/{boss.MaxHealth:0} · FASE {boss.Phase}\nPOSTURA {boss.Posture:0}/{boss.MaxPosture:0} · GRUPO {boss.ParticipantCount}" : "GUARDIÁN DE CENIZA";
-                if (bossReady) statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") +
-                    (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · Intento {session.AttemptNumber}\nEncuentro único";
-            }
+            bossHealthBar.value = bossReady ? boss.Health / boss.MaxHealth : 0;
+            bossPostureBar.value = bossReady ? boss.Posture / boss.MaxPosture : 0;
+            bossStatusText.text = bossReady ? $"{boss.Definition.Boss.DisplayName}\nVIDA {boss.Health:0}/{boss.MaxHealth:0} · FASE {boss.Phase}\nPOSTURA {boss.Posture:0}/{boss.MaxPosture:0} · GRUPO {boss.ParticipantCount}" : "";
+            if (bossReady) statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") +
+                (session.IsOnline ? "Sala " + session.RoomCode : "Individual") + $" · Intento {session.AttemptNumber}\nEncuentro único";
         }
 
         private void LateUpdate() => presentation?.RenderCombat(session);
@@ -187,9 +165,6 @@ namespace ContractSlayers
             DamageOutcome.Hit => "Impacto confirmado", DamageOutcome.Blocked => "Bloqueado", DamageOutcome.Parried => "¡PARRY!",
             DamageOutcome.Evaded => "Evitado", DamageOutcome.GuardBroken => "Guardia rota", _ => ""
         };
-        private static string TrainingName(TrainingAttack attack) => attack switch
-        { TrainingAttack.Normal => "Normal", TrainingAttack.Parryable => "Parryable", TrainingAttack.Unblockable => "IMBLOQUEABLE", _ => "ÁREA" };
-
         private void OnDestroy()
         {
             if (input != null && !session.IsExpedition) input.SetUiCapture(false);

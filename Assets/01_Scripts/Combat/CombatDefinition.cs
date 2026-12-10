@@ -8,7 +8,6 @@ namespace ContractSlayers
     public enum ActionWindow { None, Windup, Active, Recovery }
     public enum DamageOutcome { Rejected, Hit, Blocked, Parried, Evaded, GuardBroken }
     public enum HunterImpact { Light, Finisher, Heavy, PostureBreak, WeakPoint = 4 }
-    public enum TrainingAttack { None, Normal, Parryable, Unblockable, Area }
     public enum CombatTeam { Hunters, Enemies }
 
     [Serializable]
@@ -81,26 +80,9 @@ namespace ContractSlayers
         [Min(0)] public int HealingCharges = 3;
         [Range(0, 1)] public float HealingFraction = 0.4f;
         [Min(0.01f)] public float HealInterruptRecovery = 0.4f;
-        [Min(1)] public float DummyHealth = 300f;
-        public AttackDefinition TestNormal = TestAttack(false, false, false);
-        public AttackDefinition TestParryable = TestAttack(true, false, false);
-        public AttackDefinition TestUnblockable = TestAttack(false, true, false);
-        public AttackDefinition TestArea = TestAttack(false, true, true);
-
-        private static AttackDefinition TestAttack(bool parryable, bool unblockable, bool area) => new AttackDefinition
-        {
-            StaminaCost = 0, Damage = 20, BlockCost = 30, Range = 4.5f, Arc = area ? 360 : 100,
-            Parryable = parryable, Unblockable = unblockable, IsArea = area,
-            Timing = new ActionTiming { Windup = 1.2f, Active = 0.12f, Recovery = 0.5f, AllowDodgeCancel = false }
-        };
 
         public AttackDefinition GetAttack(HunterAction action) => action == HunterAction.Heavy ? HeavyAttack :
             CombatRules.IsLight(action) ? LightAttacks[(int)action - (int)HunterAction.Light1] : null;
 
-        public AttackDefinition GetTrainingAttack(TrainingAttack attack) => attack switch
-        {
-            TrainingAttack.Normal => TestNormal, TrainingAttack.Parryable => TestParryable,
-            TrainingAttack.Unblockable => TestUnblockable, TrainingAttack.Area => TestArea, _ => null
-        };
     }
 }

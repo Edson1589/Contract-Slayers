@@ -6,7 +6,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 
 | Setup and action | Observable expectation |
 | --- | --- |
-| Fresh profile completes or skips introduction | Guardian opens; training remains repeatable without changing profile resources/records |
+| Fresh profile enters the refuge solo or joins a private room | Guardian is immediately available. Later contracts show their personal seal requirements |
 | Defeat Guardian, then choose different intermediate orders | II/III/IV open in parallel; V requires all four prior seals; five seals give Gremio Supremo |
 | Join an advanced host with an ineligible profile | Departure is blocked with the personal missing requirement; host progress does not grant access |
 | Repeat an unlocked boss | Same unique encounter remains available; resources repeat, unique seals/PM do not |

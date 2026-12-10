@@ -5,7 +5,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 ## World, arena, and family direction
 
 - Stylized dark fantasy with slightly caricatured proportions, readable silhouettes, stone, iron, ash, and subdued vegetation. Keep hunters distinct from the boss and floor.
-- Warm, walkable compact refuge with a board, smithy, preparation table, hunt record, and trophy hall. The solo practice menu and technique previews summon temporary training actors in the open hall. Practice preserves profile resources and hunt records.
+- Warm, walkable compact refuge with a board, smithy, preparation table, hunt record, and trophy hall. Hunters can accept the Guardian contract on arrival.
 - Two arena art bases: modular ruins for I/III/IV/V and open heath for II. Vary layout for axes, charge routes, sectors, and safe corridors. Keep vestibule/spawn safe; start the attempt only at group entry/confirmation.
 - Three animation families: armed humanoid (I/IV), quadruped (II), and heavy guardian (III/V). Reuse rig, locomotion, and AI states while preserving distinct anticipation, trajectories, sequences, and responses.
 - Each family needs locomotion, windup, impact, recovery, break reaction, transition, and death. Validate the silhouette gesture before particles. Boss V has three phases at 55%/20%; other bosses have two at 50%.
@@ -17,7 +17,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 
 Use [contract-slayers-ui](../../contract-slayers-ui/SKILL.md) for the illustrated board, preparation, tree/equipment, smithy, hunt record, results, HUD, and UI feedback. Its visual reference records the current palette, typography, existing sprites/portraits, and reuse workflow. Do not introduce a second UI framework through an arena task.
 
-Introduction, boss dossiers, and trophies explain the guild and five seals; title acquisition closes the story. Introduction can be completed or skipped. After the first defeat against a boss, offer a brief relevant hint in results. No branching dialogue or elaborate cinematics are required.
+Boss dossiers and trophies explain the guild and five seals. Title acquisition closes the story. After the first defeat against a boss, offer a brief relevant hint in results. No branching dialogue or elaborate cinematics are required.
 
 Each trophy alcove displays the boss name, seal, and mastery rank from the viewing peer's own profile. The first earned seal reveals the physical trophy. Read [hunt record rules](../../contract-slayers-progression/references/hunt-record.md) for later decorations.
 

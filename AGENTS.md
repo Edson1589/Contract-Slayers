@@ -8,7 +8,7 @@ The design baseline is [Contract Slayers GDD v0.2](Docs/Design/Contract_Slayers_
 
 [Contract Slayers development checklist v0.2](Docs/Design/Contract_Slayers_Checklist_Desarrollo_v0.2.docx), November 9, 2026, defines T001 through T072 in 12 work packages (0A through 5B), grouped under GDD phases 0 through 5. Use the GDD for game rules and the checklist's `Previas` and `Verificación` fields for dependencies and completion criteria. Both documents are reference material, not authorization to execute their tasks.
 
-All five bosses must be beatable solo with starting equipment, zero PM invested, and no techniques earned from bosses. Campaign access depends on introduction completion or skipping and personal seals. Achievements, mastery, purchases, and PM spending do not gate campaign access. The active design has no difficulty selector, mandatory encounter conditions, XP, or levels.
+All five bosses must be beatable solo with starting equipment, zero PM invested, and no techniques earned from bosses. The December 10, 2026 design decision opens the Ash Guardian contract on the first refuge visit. Later contracts depend on personal seals. Achievements, mastery, purchases, and PM spending do not gate campaign access. The active design has no difficulty selector, mandatory encounter conditions, XP, or levels.
 
 The initial scope uses private rooms, individual local profiles, and no host migration or combat reconnection. Do not expand a feature into public matchmaking, PvP, cloud saves, trading, or a persistent guild backend.
 

@@ -28,17 +28,8 @@ namespace ContractSlayers
         public bool IsRefuge => IsExpedition && IsRunning && SceneContext != null && SceneContext.IsRefuge &&
             (!IsOnline || Room != null && Room.InRefuge && !Room.Travelling);
         public RefugeInteraction CurrentInteraction { get; private set; }
-        public bool PracticeOffered { get; set; }
-        public bool PracticeActive { get; private set; }
-        public bool PracticeCompleted => Progression != null && Progression.Profile.TutorialCompleted;
-        public PracticeStep PracticeStep { get; private set; }
         public event Action<RefugeService> InteractionRequested;
         private RefugeInteraction[] interactions = Array.Empty<RefugeInteraction>();
-        private bool practiceRequested;
-        private bool practiceLocked;
-        private Vector3 practiceOrigin;
-        private float practiceYaw;
-        private int practiceCharges;
 
         private void Awake()
         {
@@ -185,15 +176,13 @@ namespace ContractSlayers
             attemptReward = null;
             settlementObserved = null;
             hunterCamera.Bind(null);
-            PracticeActive = false;
-            practiceRequested = false;
             CurrentInteraction = null;
             if (IsOnline)
                 foreach (var player in runner.ActivePlayers)
                     if (runner.TryGetPlayerObject(player, out var obj) && obj.IsValid) runner.Despawn(obj);
-            foreach (var actor in new NetworkBehaviour[] { Boss, Emitter, Dummy, IsOnline ? null : Hunter })
+            foreach (var actor in new NetworkBehaviour[] { Boss, IsOnline ? null : Hunter })
                 if (actor != null && actor.Object != null && actor.Object.IsValid) runner.Despawn(actor.Object);
-            Boss = null; Emitter = null; Dummy = null; Hunter = null;
+            Boss = null; Hunter = null;
             SceneContext = null;
         }
 
@@ -269,92 +258,6 @@ namespace ContractSlayers
             }
             if (intent.Presses.IsSet(HunterButton.Interact) && CurrentInteraction != null)
                 InteractionRequested?.Invoke(CurrentInteraction.Service);
-            ResolvePractice(intent);
-        }
-
-        public void RequestPractice()
-        {
-            if (!IsRefuge || IsOnline || busy || practiceRequested) return;
-            practiceRequested = true;
-            input.RequestReset();
-        }
-        public void StopPractice() { PracticeActive = false; practiceRequested = false; }
-        private void RestorePractice()
-        {
-            if (!practiceRequested) { PracticeActive = false; return; }
-            practiceRequested = false;
-            PracticeActive = true;
-            EnsurePracticeActors();
-            PracticeStep = PracticeStep.Movement;
-            practiceLocked = false;
-            Hunter.PlaceForPractice(SceneContext.PracticeSpawn);
-            practiceOrigin = SceneContext.PracticeSpawn.position;
-            practiceYaw = SceneContext.PracticeSpawn.eulerAngles.y;
-            practiceCharges = Hunter.HealingCharges;
-            hunterCamera.Bind(Hunter);
-            hunterCamera.SetLockTarget(SceneContext.TrainingFocus);
-        }
-
-        private void EnsurePracticeActors()
-        {
-            if (Dummy == null)
-            {
-                Transform spawn = SceneContext.DummySpawn;
-                Dummy = runner.Spawn(dummyPrefab, spawn.position, spawn.rotation).GetComponent<TrainingDummy>();
-            }
-            if (Emitter == null)
-            {
-                Transform spawn = SceneContext.EmitterSpawn;
-                Emitter = runner.Spawn(emitterPrefab, spawn.position, spawn.rotation).GetComponent<TrainingEmitter>();
-            }
-        }
-
-        private void PlaceForPracticeAttack()
-        {
-            Transform emitter = SceneContext.EmitterSpawn;
-            Hunter.PlaceForPractice(emitter.position + 3 * emitter.forward + .15f * Vector3.up, emitter.eulerAngles.y + 180);
-        }
-
-        private void ReleaseIdlePracticeActors()
-        {
-            if (PracticeActive || (Emitter != null && Emitter.Mode != TrainingAttack.None)) return;
-            if (Dummy == null && Emitter == null) return;
-            if (Dummy != null) runner.Despawn(Dummy.Object);
-            if (Emitter != null) runner.Despawn(Emitter.Object);
-            Dummy = null;
-            Emitter = null;
-            hunterCamera.SetLockTarget(null);
-        }
-        private void ResolvePractice(HunterNetworkInput intent)
-        {
-            if (!PracticeActive) return;
-            switch (PracticeStep)
-            {
-                case PracticeStep.Movement:
-                    if (Vector3.Distance(practiceOrigin, Hunter.transform.position) > 1.5f && Mathf.Abs(Mathf.DeltaAngle(practiceYaw, intent.CameraYaw)) > 10)
-                        PracticeStep = PracticeStep.TargetLock;
-                    break;
-                case PracticeStep.TargetLock:
-                    practiceLocked |= hunterCamera.IsLocked;
-                    if (practiceLocked && !hunterCamera.IsLocked) PracticeStep = PracticeStep.LightHit;
-                    break;
-                case PracticeStep.LightHit:
-                    if (CombatRules.IsLight(Hunter.Action) && Hunter.Hitbox.LastOutcome == DamageOutcome.Hit && Dummy.Health < Dummy.MaxHealth)
-                        PracticeStep = PracticeStep.Dodge;
-                    break;
-                case PracticeStep.Dodge:
-                    if (Hunter.IsInvulnerable) { PracticeStep = PracticeStep.Heal; Hunter.PreparePracticeHealing(); }
-                    break;
-                case PracticeStep.Heal:
-                    if (Hunter.HealingCharges < practiceCharges && Hunter.Health > Hunter.MaxHealth * 0.6f)
-                    {
-                        PracticeStep = PracticeStep.Complete;
-                        tutorialPending = true;
-                        tutorialSaveAttempted = false;
-                        PracticeActive = false;
-                    }
-                    break;
-            }
         }
 
         public async void QuitApplication()

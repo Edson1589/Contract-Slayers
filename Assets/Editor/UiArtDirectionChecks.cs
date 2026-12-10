@@ -150,7 +150,7 @@ namespace ContractSlayers.Editor
         private static void CheckHudPrompts(Transform canvas, UiUpgradeView view)
         {
             var station = canvas.Find("InteractionHint").GetComponent<TMP_Text>();
-            var field = canvas.Find("PracticeHint").GetComponent<TMP_Text>();
+            var field = canvas.Find("FieldHint").GetComponent<TMP_Text>();
             view.RenderInteractionPrompt(station, "Tablón de contratos", RefugeService.Contracts);
             var plaque = station.transform.Find("InteractionPrompt");
             var title = plaque.Find("Title").GetComponent<TMP_Text>();
@@ -276,10 +276,10 @@ namespace ContractSlayers.Editor
                 impact.Advance(.10f);
                 hunter.Find("StaminaBar").GetComponent<UnityEngine.UI.Slider>().value = .42f;
                 var boss = canvas.transform.Find("BossCard");
-                boss.Find("BossPosture").gameObject.SetActive(true); boss.Find("BossCue").gameObject.SetActive(false);
-                boss.Find("TrainingStatus").GetComponent<TMP_Text>().text = "GUARDIÁN DE CENIZA";
+                boss.Find("BossPosture").gameObject.SetActive(true);
+                boss.Find("BossStatus").GetComponent<TMP_Text>().text = "GUARDIÁN DE CENIZA";
                 boss.Find("StateSymbols/Phase").GetComponent<TMP_Text>().text = "FASE II";
-                boss.Find("DummyHealth").GetComponent<UnityEngine.UI.Slider>().value = .6f;
+                boss.Find("BossHealth").GetComponent<UnityEngine.UI.Slider>().value = .6f;
                 boss.Find("BossPosture").GetComponent<UnityEngine.UI.Slider>().value = .55f;
                 var view = canvas.GetComponent<UiUpgradeView>();
                 var coop = canvas.transform.Find("CooperativePanel"); coop.Find("CooperativeStatus").gameObject.SetActive(false);
@@ -290,14 +290,13 @@ namespace ContractSlayers.Editor
                     ally.Find("State").GetComponent<TMP_Text>().text = i == 1 ? "DERRIBADO 18s · AUXILIO 40%" : i == 2 ? "ESPECTADOR" : "EN PIE";
                     ally.Find("Health").GetComponent<UnityEngine.UI.Image>().fillAmount = i == 0 ? .8f : 0;
                 }
-                var field = canvas.transform.Find("PracticeHint").GetComponent<TMP_Text>();
+                var field = canvas.transform.Find("FieldHint").GetComponent<TMP_Text>();
                 if (refuge)
                 {
                     boss.gameObject.SetActive(false);
                     coop.gameObject.SetActive(false);
                     view.RenderRefugeControls(true);
                     view.RenderInteractionPrompt(canvas.transform.Find("InteractionHint").GetComponent<TMP_Text>(), "Tablón de contratos", RefugeService.Contracts);
-                    view.RenderFieldPrompt(field, "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador.", "SavePending", UiPalette.Warning);
                     backdrop = UiPresentationChecks.PreviewRefuge(active, canvas, resolution);
                 }
                 else

@@ -88,7 +88,7 @@ namespace ContractSlayers.Editor
                 toggle.transition = UnityEngine.UI.Selectable.Transition.ColorTint;
                 toggle.colors = Colors(false);
             }
-            foreach (string path in new[] { "TrialMenus/TrialMenu", "TrialMenus/CombatTestMenu", "EncounterResult", "CooperativePanel", "ExpeditionMenu" })
+            foreach (string path in new[] { "TrialMenus/TrialMenu", "EncounterResult", "CooperativePanel", "ExpeditionMenu" })
             {
                 var panel = root.Find(path);
                 if (panel != null) Surface(panel.GetComponent<UnityEngine.UI.Image>(), Ink, true);
@@ -97,8 +97,7 @@ namespace ContractSlayers.Editor
             if (menus != null)
             {
                 Place(menus, new Vector2(.5f, .5f), Vector2.zero, new Vector2(1100, 700));
-                Place(menus.Find("TrialMenu"), new Vector2(.5f, .5f), new Vector2(-280, 0), new Vector2(520, 650));
-                Place(menus.Find("CombatTestMenu"), new Vector2(.5f, .5f), new Vector2(280, 0), new Vector2(520, 650));
+                Place(menus.Find("TrialMenu"), new Vector2(.5f, .5f), Vector2.zero, new Vector2(520, 650));
             }
             StyleGameplay(root);
             var panelRoot = root.Find("ExpeditionMenu");
@@ -172,10 +171,9 @@ namespace ContractSlayers.Editor
             Decor(hunter, "StaminaIcon", "Sword", new Vector2(0, 1), new Vector2(24, -106), new Vector2(22, 28), Gold);
             var boss = Card(root, "BossCard", new Vector2(1, 1), new Vector2(-32, -32), new Vector2(590, 345));
             boss.GetComponent<UnityEngine.UI.Image>().color = Color.clear;
-            Move(root, boss, "TrainingStatus", new Vector2(24, -20), new Vector2(542, 106));
-            Move(root, boss, "DummyHealth", new Vector2(24, -137), new Vector2(542, 26));
+            Move(root, boss, "BossStatus", new Vector2(24, -20), new Vector2(542, 106));
+            Move(root, boss, "BossHealth", new Vector2(24, -137), new Vector2(542, 26));
             Move(root, boss, "BossPosture", new Vector2(24, -179), new Vector2(542, 12));
-            Move(root, boss, "BossCue", new Vector2(24, -213), new Vector2(542, 112));
             var status = root.Find("SessionStatus");
             if (status != null) Place(status, new Vector2(0, 0), new Vector2(36, 116), new Vector2(720, 60));
             var locked = root.Find("LockStatus");
@@ -235,7 +233,7 @@ namespace ContractSlayers.Editor
         private static void StyleBar(UnityEngine.UI.Slider slider)
         {
             Surface(slider.GetComponent<UnityEngine.UI.Image>(), Ink, true);
-            bool health = slider.name == "HealthBar" || slider.name == "DummyHealth";
+            bool health = slider.name == "HealthBar" || slider.name == "BossHealth";
             var fill = slider.fillRect.GetComponent<UnityEngine.UI.Image>();
             fill.sprite = Sprite("Surface"); fill.type = UnityEngine.UI.Image.Type.Sliced;
             fill.color = health ? Hex("B44F59") : slider.name == "StaminaBar" ? Hex("99A8AD") : Gold;
@@ -249,7 +247,7 @@ namespace ContractSlayers.Editor
                 colors.fadeDuration = .12f;
                 slider.colors = colors;
             }
-            if (slider.name != "HealthBar" && slider.name != "DummyHealth" && slider.name != "StaminaBar") return;
+            if (slider.name != "HealthBar" && slider.name != "BossHealth" && slider.name != "StaminaBar") return;
             var track = Child(slider.transform, "TrailTrack");
             Stretch(track, new Vector2(3, 3), new Vector2(-3, -3)); track.SetAsFirstSibling();
             var trail = Decor(track, "Trail", "Surface", Vector2.zero, Vector2.zero, Vector2.zero, health ? Gold : Steel);

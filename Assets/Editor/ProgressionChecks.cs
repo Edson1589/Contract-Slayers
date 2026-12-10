@@ -36,7 +36,7 @@ namespace ContractSlayers.Editor
                     Path.GetFileName(directory).StartsWith("ContractSlayersPhase5Checks-", StringComparison.Ordinal), "Unsafe fixture cleanup path.");
                 Directory.Delete(directory, true);
             }
-            Debug.Log("Phase 5 edit-mode checks passed: coherent payments/reload/deduplication, independent upgrades, failed writes, backup recovery, corrupt/future saves, tutorial/equipment selection, base-stat bonuses, passive loadouts and build configuration. No gameplay or personal saves were used.");
+            Debug.Log("Phase 5 edit-mode checks passed: coherent payments/reload/deduplication, independent upgrades, failed writes, backup recovery, corrupt/future saves, equipment selection, base-stat bonuses, passive loadouts and build configuration. No gameplay or personal saves were used.");
         }
 
         private static void CheckTransactions(string path)
@@ -50,8 +50,7 @@ namespace ContractSlayers.Editor
             foreach (var technique in TechniqueRules.Available)
                 Check(progression.TryEquipTechnique(technique) && PrivateRoomRules.ValidLoadout(PrivateRoomRules.Loadout(progression.Profile)),
                     "Every technique can be equipped and confirmed without seals or PM.");
-            Check(progression.TryEquipTechnique(HunterTechnique.PasoEspectral) && progression.TryCompleteTutorial(),
-                "Technique choice and introduction completion persist.");
+            Check(progression.TryEquipTechnique(HunterTechnique.PasoEspectral), "Technique choice persists.");
             var member = PrivateRoomRules.Loadout(progression.Profile);
             Check(member.Technique == HunterTechnique.PasoEspectral, "The wire snapshot carries the confirmed technique.");
             member.Technique = (HunterTechnique)99;
@@ -73,7 +72,7 @@ namespace ContractSlayers.Editor
                 reloaded.TryReward(Reward(reloaded.Profile), out _), "Separate victories fund the independent shield rank.");
 
             var final = new PlayerProgression(new ProfileStore(path));
-            Check(final.Profile.TutorialCompleted && final.Profile.SwordRank == 1 && final.Profile.ShieldRank == 1 &&
+            Check(final.Profile.SwordRank == 1 && final.Profile.ShieldRank == 1 &&
                 final.Profile.Coins == 160 && final.Profile.Iron == 6 && final.Profile.Experience == 0 &&
                 final.Profile.Rewards.Count == 3 && final.Profile.Victories.Count == 1,
                 "Three distinct attempts pay without duplicating contract unlocks or adding XP.");
@@ -119,7 +118,7 @@ namespace ContractSlayers.Editor
             var recovered = recoveryStore.Load();
             Check(recoveryStore.CanWrite && recovered.Coins == 200 && recoveryStore.Notice.Length > 0, "Corrupt primary must recover its last valid backup with a notice.");
             string backup = File.ReadAllText(path + ".bak");
-            recovered.TutorialCompleted = true;
+            recovered.Coins++;
             Check(recoveryStore.TrySave(recovered, out _) && File.ReadAllText(path + ".bak") == backup &&
                 Directory.GetFiles(Path.GetDirectoryName(path), Path.GetFileName(path) + ".corrupt-*").Length == 1,
                 "Recovery must preserve both the valid backup and corrupt evidence.");

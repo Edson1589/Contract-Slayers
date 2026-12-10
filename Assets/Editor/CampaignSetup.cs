@@ -35,7 +35,7 @@ namespace ContractSlayers.Editor
             var store = new ProfileStore(path); var profile = store.Load();
             if (advanced)
             {
-                profile.Coins = 1900; profile.Iron = 4; profile.Fangs = 6; profile.Cores = 8; profile.GuildFragments = 12; profile.TutorialCompleted = true;
+                profile.Coins = 1900; profile.Iron = 4; profile.Fangs = 6; profile.Cores = 8; profile.GuildFragments = 12;
                 for (int boss = 1; boss <= 5; boss++)
                 {
                     if (boss < 5) profile.Seals.Add(CampaignRules.BossIds[boss - 1]);

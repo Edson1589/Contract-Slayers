@@ -3463,7 +3463,7 @@ GameObject:
   - component: {fileID: 5127211626134966448}
   - component: {fileID: 5492396091426971108}
   m_Layer: 0
-  m_Name: East Training Sconce
+  m_Name: East Hall Sconce
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

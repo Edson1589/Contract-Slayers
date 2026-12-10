@@ -21,7 +21,7 @@ namespace ContractSlayers.Editor
             CheckReadinessAndAccess();
             CheckCooperation();
             CheckTargetingAndTiming();
-            Check(PrivateRoomRules.Protocol == "CS04C:42" && PrivateRoomRules.SessionPrefix == "CS04C42-",
+            Check(PrivateRoomRules.Protocol == "CS04C:43" && PrivateRoomRules.SessionPrefix == "CS04C43-",
                 "Peers must share the current v0.2 room protocol and session namespace.");
             Check(!NetworkProjectConfig.Global.NetworkConditions.Enabled, "Checks must not enable simulated latency.");
             Check(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0 &&
@@ -32,7 +32,7 @@ namespace ContractSlayers.Editor
 
         private static void CheckReadinessAndAccess()
         {
-            var member = PrivateRoomRules.Loadout(new PlayerProfile { TutorialSkipped = true });
+            var member = PrivateRoomRules.Loadout(new PlayerProfile());
             member.ProfileReceived = true; member.CanSave = true; member.Ready = true; member.ProfileRevision = 4;
             Check(PrivateRoomRules.CanConfirm(member, 4, 7, 7), "The synchronized profile may confirm the current group configuration.");
             Check(!PrivateRoomRules.CanConfirm(member, 3, 7, 7) && !PrivateRoomRules.CanConfirm(member, 5, 7, 7),
@@ -52,17 +52,15 @@ namespace ContractSlayers.Editor
             member.CanSave = true; member.ProfileReceived = false;
             Check(!PrivateRoomRules.CanConfirm(member, 4, 7, 7), "A missing personal profile cannot confirm.");
             member.ProfileReceived = true;
-            Check(PrivateRoomRules.Eligible(member, 1, 0) && !PrivateRoomRules.Eligible(member, 2, 0),
-                "Skipping introduction opens Guardian, but host progress cannot grant another hunter a seal.");
-            member.Introduction = false;
-            Check(!PrivateRoomRules.Eligible(member, 1, 0), "Every profile must complete or skip its own introduction.");
-            member.Introduction = true; member.Seals = 1; member.NormalVictories = 1;
+            var guardian = AssetDatabase.LoadAssetAtPath<ContractDefinition>(ExpeditionSetup.ContractPath);
+            Check(PrivateRoomRules.AccessBlocker(member, guardian, member.SceneGeneration) == null &&
+                PrivateRoomRules.CanDepart(new[] { member }, true) && !PrivateRoomRules.Eligible(member, 2, 0),
+                "A synchronized new hunter can ready for Guardian and still needs a seal for the intermediate contracts.");
+            member.Seals = 1; member.NormalVictories = 1;
             Check(PrivateRoomRules.Eligible(member, 2, 0) && !PrivateRoomRules.Eligible(member, 5, 0),
                 "Personal seals open intermediate contracts without bypassing Sovereign access.");
-            string missing = CampaignRules.MissingRequirements(5, 0, 1, 0, 1, false);
-            Check(missing.Contains("Introducción") && !missing.Contains(CampaignRules.SealNames[0]) &&
-                CampaignRules.SealNames.Skip(1).Take(3).All(missing.Contains),
-                "The individual blocker must list the introduction and each missing seal without listing earned seals.");
+            Check(CampaignRules.MissingRequirements(5, 0, member.Seals) == string.Join(" · ", CampaignRules.SealNames.Skip(1).Take(3)),
+                "The individual blocker must list only the missing seals.");
             Check(PrivateRoomRules.NormalizeHunterName("  Ágata <VII>\n ") == "Ágata VII" &&
                 PrivateRoomRules.NormalizeHunterName(new string('A', 30)).Length == PrivateRoomRules.HunterNameLimit,
                 "Room aliases must keep Spanish characters and exclude markup, line breaks and overflow.");
@@ -146,7 +144,7 @@ namespace ContractSlayers.Editor
             CheckHunterReferences(hunterPrefab);
             var definition = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BossSetup.DataPath);
             Check(definition.RecentDamageMemory > 0 && definition.RecentDamageWeight > 0, "Targeting must consider both distance and recent damage.");
-            Check(PrivateRoomRules.Protocol == "CS04C:42", "Earlier executables must not join the current v0.2 protocol.");
+            Check(PrivateRoomRules.Protocol == "CS04C:43", "Earlier executables must not join the current v0.2 protocol.");
             var conditions = NetworkProjectConfig.Global.NetworkConditions;
             Check(!conditions.Enabled, "Do not leave simulated network degradation enabled after authoring.");
             foreach (double delay in new[] { 0.080, 0.115, 0.150 })

@@ -105,7 +105,7 @@ namespace ContractSlayers.Editor
 
         private static void CheckProgression(string path, int boss)
         {
-            var p = new PlayerProgression(new ProfileStore(path)); Check(p.TrySkipTutorial(), "Disposable introduction.");
+            var p = new PlayerProgression(new ProfileStore(path));
             Check(!p.TryCraftBossPiece(boss) && !p.TryEquipBossPiece(boss, true), "Locked pieces cannot be crafted/equipped.");
             Check(p.TryReward(Reward(p.Profile, 1, false), out _), "Guardian seal opens intermediate bosses.");
             var receipt = Reward(p.Profile, boss, true);
@@ -139,7 +139,7 @@ namespace ContractSlayers.Editor
 
         private static void CheckMigration(string path)
         {
-            var old = new PlayerProfile { Version = 6, TutorialSkipped = true, Coins = 432, ShieldRank = 2 };
+            var old = new PlayerProfile { Version = 6, Coins = 432, ShieldRank = 2 };
             old.Seals.AddRange(CampaignRules.BossIds.Take(4)); CampaignRules.Synchronize(old);
             old.EquippedAbility = "corte-de-la-cripta";
             string payload = JsonUtility.ToJson(old), digest;

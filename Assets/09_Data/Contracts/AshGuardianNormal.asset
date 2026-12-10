@@ -21,7 +21,7 @@ MonoBehaviour:
   EncounterPrefab: {fileID: 5193603899135086239, guid: ea1350338002c2e42b07973972184c40, type: 3}
   PhaseCount: 2
   AvailableFromStart: 1
-  Requirements: "Completar u omitir la introducci\xF3n."
+  Requirements: Disponible desde el inicio.
   Conditions: Ninguna
   ExpectedCoins: 120
   ExpectedGuildFragments: 1

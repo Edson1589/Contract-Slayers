@@ -35,14 +35,13 @@ namespace ContractSlayers
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 10;
+        public const int CurrentVersion = 11;
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
         public string ProfileId = Guid.NewGuid().ToString("N");
         public int MigrationVersion;
         public int GuildFragments, CryptSteel, RuinShards, CreditedPm;
         public int ArchivedIron, ArchivedCores;
-        public bool TutorialSkipped;
         public List<string> Seals = new List<string>();
         public List<string> Recipes = new List<string>();
         public List<string> Achievements = new List<string>();
@@ -70,9 +69,8 @@ namespace ContractSlayers
         // Keep the serialized key for existing saves. The empty ID represents an unequipped technique.
         public string EquippedAbility = "";
         public HunterTechnique EquippedTechnique => TechniqueRules.FromId(EquippedAbility);
-        public bool TutorialCompleted;
         public List<string> Victories = new List<string>();
-        public List<string> UnlockedContracts = new List<string>();
+        public List<string> UnlockedContracts = new List<string> { InitialContractId };
         public List<string> LegendarySeals = new List<string>();
         public bool SupremeGuild;
         public List<RewardReceipt> Rewards = new List<RewardReceipt>();
@@ -113,12 +111,15 @@ namespace ContractSlayers
 
         internal static PlayerProfile Migrate(PlayerProfile legacy)
         {
-            if (legacy.Version >= 4 && legacy.Version <= 9)
+            if (legacy.Version >= 4 && legacy.Version <= 10)
             {
-                int legacyNodeCount = legacy.Version == 9 ? UpgradeTreeRules.Ids.Length : 20;
-                if (legacy.Tree.Bits >> (legacyNodeCount * 2) != 0 || !TechniqueRules.ValidId(legacy.EquippedAbility)) return null;
-                // Old technique allocations had different effects; clearing them refunds their PM without modifying other branches.
-                legacy.Tree.Bits &= (1UL << (UpgradeTreeRules.TechniqueBalance * 2)) - 1;
+                if (legacy.Version <= 9)
+                {
+                    int legacyNodeCount = legacy.Version == 9 ? UpgradeTreeRules.Ids.Length : 20;
+                    if (legacy.Tree.Bits >> (legacyNodeCount * 2) != 0 || !TechniqueRules.ValidId(legacy.EquippedAbility)) return null;
+                    // Old technique allocations had different effects; clearing them refunds their PM without modifying other branches.
+                    legacy.Tree.Bits &= (1UL << (UpgradeTreeRules.TechniqueBalance * 2)) - 1;
+                }
                 legacy.Version = CurrentVersion;
                 if (!legacy.IsValid()) return null;
                 legacy.MigrationVersion = CurrentVersion;
@@ -140,7 +141,7 @@ namespace ContractSlayers
                 legacy.Rewards.Sum(r => (long)r.Cores) >= legacy.Cores;
             var result = new PlayerProfile { Coins = legacy.Coins, Iron = ironMapped ? legacy.Iron : 0, Fangs = legacy.Fangs, Cores = coresMapped ? legacy.Cores : 0,
                 ArchivedIron = ironMapped ? 0 : legacy.Iron, ArchivedCores = coresMapped ? 0 : legacy.Cores,
-                SwordRank = legacy.SwordRank, ShieldRank = legacy.ShieldRank, TutorialCompleted = legacy.TutorialCompleted || legacy.Victories.Count > 0,
+                SwordRank = legacy.SwordRank, ShieldRank = legacy.ShieldRank,
                 MigrationVersion = CurrentVersion };
             foreach (string id in legacy.Victories)
             {

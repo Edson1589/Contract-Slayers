@@ -14,12 +14,9 @@ namespace ContractSlayers
         public AttemptPhase DisplayedResult => ConfirmedResult?.Result ?? Boss?.Result ?? AttemptPhase.Preparation;
         public string ResultDescription => ConfirmedResult == null ? "RESULTADO SIN COMPROBANTE\nEsperando confirmación personal de la autoridad." :
             ExpeditionHud.RewardDescription(AppliedReward ?? ConfirmedResult, Status, AppliedReward != null);
-        public bool TutorialSavePending => tutorialPending;
         public bool UsingTestProfile { get; private set; }
         private RewardReceipt attemptReward;
         private string settlementObserved;
-        private bool tutorialPending;
-        private bool tutorialSaveAttempted;
 
         private void InitializeProgression()
         {
@@ -35,7 +32,6 @@ namespace ContractSlayers
             string path = ResolveProfilePath(Application.persistentDataPath, virtualAssetsPath, fixture);
             Progression = new PlayerProgression(new ProfileStore(path));
             ConfirmedResult = Progression.PendingReceipt;
-            PracticeOffered = Progression.Profile.TutorialCompleted || Progression.Profile.TutorialSkipped;
         }
 
         private static string ResolveProfilePath(string persistentPath, string virtualAssetsPath, string fixture)
@@ -53,7 +49,6 @@ namespace ContractSlayers
             if (!IsExpedition || Progression == null) return;
             UpdateOnlineSession();
             // Persistence runs outside simulation ticks, never from prediction/resimulation callbacks.
-            if (tutorialPending && !tutorialSaveAttempted) SaveTutorial();
             if (IsOnline && Room != null && Room.Object.IsValid && Room.AttemptId.ToString() != "" &&
                 (attemptReward == null || attemptReward.AttemptId != Room.AttemptId.ToString()))
                 CaptureAttemptReward(Room.AttemptId.ToString());
@@ -140,24 +135,9 @@ namespace ContractSlayers
         public void RetryProfileSave()
         {
             if (Busy || Progression == null) return;
-            if (tutorialPending) SaveTutorial();
             if (PendingVictory) SettleVictory();
             if (Progression.RecoverPending()) return;
             if (Progression.PendingReceipt != null) { ConfirmedResult = Progression.PendingReceipt; AppliedReward = null; }
-        }
-
-        private void SaveTutorial()
-        {
-            tutorialSaveAttempted = true;
-            if (Progression.TryCompleteTutorial()) tutorialPending = false;
-            if (IsOnline && !tutorialPending) SendLocalProfile();
-        }
-
-        public void SkipIntroduction()
-        {
-            if (!IsRefuge || Busy || Progression == null) return;
-            if (Progression.TrySkipTutorial()) { PracticeOffered = true; RefreshLoadout(); }
-            else Status = Progression.Message;
         }
 
         public void AbandonAttempt()
@@ -200,8 +180,7 @@ namespace ContractSlayers
             if (IsRefuge && !Busy && Progression != null && Progression.TryEquipAmulet(heath)) RefreshLoadout();
         }
 
-        public bool CanEquipTechnique => IsRefuge && !Busy && !CountingDown && Progression is { CanSave: true } &&
-            !PracticeActive && !practiceRequested && (Emitter == null || Emitter.Mode == TrainingAttack.None);
+        public bool CanEquipTechnique => IsRefuge && !Busy && !CountingDown && Progression is { CanSave: true };
 
         public void EquipTechnique(HunterTechnique technique)
         {

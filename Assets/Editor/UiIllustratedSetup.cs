@@ -295,15 +295,13 @@ namespace ContractSlayers.Editor
             Set(view, "abilityText", Text(extras, "TechniqueLabel", "Sin técnica", 158, -4, 198, 54, 18, Hex("E9E1D1")));
             Place((RectTransform)boss, new Vector2(.5f, 1), new Vector2(0, -28), new Vector2(750, 172));
             boss.GetComponent<UnityEngine.UI.Image>().color = Color.clear; Hide(boss, "ThemeFrame");
-            Place((RectTransform)boss.Find("TrainingStatus"), 64, -2, 622, 44);
-            var bossName = boss.Find("TrainingStatus").GetComponent<TMP_Text>(); bossName.font = Heading; bossName.fontSize = 27; bossName.alignment = TextAlignmentOptions.Center;
-            Place((RectTransform)boss.Find("DummyHealth"), 20, -52, 710, 14);
+            Place((RectTransform)boss.Find("BossStatus"), 64, -2, 622, 44);
+            var bossName = boss.Find("BossStatus").GetComponent<TMP_Text>(); bossName.font = Heading; bossName.fontSize = 27; bossName.alignment = TextAlignmentOptions.Center;
+            Place((RectTransform)boss.Find("BossHealth"), 20, -52, 710, 14);
             var posture = boss.Find("BossPosture").GetComponent<UnityEngine.UI.Slider>();
             Place((RectTransform)posture.transform, 20, -77, 710, 5);
             posture.fillRect.offsetMin = new Vector2(3, 1);
             posture.fillRect.offsetMax = new Vector2(-3, -1);
-            Place((RectTransform)boss.Find("BossCue"), 64, -108, 622, 56);
-            var cue = boss.Find("BossCue").GetComponent<TMP_Text>(); cue.alignment = TextAlignmentOptions.Center;
             var symbols = Rect(boss, "StateSymbols", 0, 0, 750, 172);
             Set(view, "phaseIcon", Image(symbols, "PhaseIcon", "Rank", 20, -8, 28, 28, Gold));
             Set(view, "phaseText", Text(symbols, "Phase", "FASE I", 20, -88, 100, 24, 15, Gold, true));
@@ -311,7 +309,7 @@ namespace ContractSlayers.Editor
             var condition = Text(symbols, "Condition", "", 20, -174, 710, 60, 18, Hex("E9E1D1")); condition.alignment = TextAlignmentOptions.Center;
             Set(view, "conditionText", condition);
             foreach (var pair in new[] { new[] { "healthValue", "HunterCard/HealthValue" }, new[] { "staminaValue", "HunterCard/StaminaValue" },
-                new[] { "combatStatus", "HunterCard/CombatStatus" }, new[] { "bossName", "BossCard/TrainingStatus" }, new[] { "bossCue", "BossCard/BossCue" },
+                new[] { "combatStatus", "HunterCard/CombatStatus" }, new[] { "bossName", "BossCard/BossStatus" },
                 new[] { "sessionStatus", "SessionStatus" }, new[] { "lockStatus", "LockStatus" }, new[] { "allyText", "CooperativePanel/CooperativeStatus" } })
                 Set(view, pair[0], root.Find(pair[1]).GetComponent<TMP_Text>());
             Set(view, "hunterCard", hunter.gameObject); Set(view, "bossCard", boss.gameObject); Set(view, "controlsBand", root.Find("ControlsBand").gameObject);
@@ -706,7 +704,7 @@ namespace ContractSlayers.Editor
             Preview(ExpeditionScreen.Contracts, 4, new Vector2(2560, 1080), true);
             Preview(ExpeditionScreen.Record, 0, new Vector2(1920, 1080));
             foreach (var resolution in new[] { new Vector2(1920, 1080), new Vector2(1024, 768), new Vector2(2560, 1080) })
-                foreach (var screen in new[] { ExpeditionScreen.Pause, ExpeditionScreen.Join, ExpeditionScreen.Room, ExpeditionScreen.Training, ExpeditionScreen.Options, ExpeditionScreen.Result })
+                foreach (var screen in new[] { ExpeditionScreen.Pause, ExpeditionScreen.Join, ExpeditionScreen.Room, ExpeditionScreen.Options, ExpeditionScreen.Result })
                     Preview(screen, 0, resolution);
             Require(!Fusion.NetworkRunner.Instances.Any(), "No peers may be created by preview checks.");
             Debug.Log("Illustrated UI checks passed: bindings, input-safe art, cooldown boundaries, original UI regression and isolated layout fixtures at three resolutions. No gameplay or personal profiles used.");
@@ -735,7 +733,6 @@ namespace ContractSlayers.Editor
                 progression.Profile.SwordRank = equipmentRank; progression.Profile.ShieldRank = equipmentRank;
                 if (progressionFixture && screen != ExpeditionScreen.Result)
                 {
-                    progression.Profile.TutorialSkipped = true;
                     progression.Profile.CreditedPm = 30;
                     foreach (string boss in CampaignRules.BossIds)
                     {

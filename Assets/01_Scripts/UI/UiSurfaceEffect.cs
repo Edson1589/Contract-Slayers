@@ -5,7 +5,7 @@ namespace ContractSlayers
     [DisallowMultipleComponent, RequireComponent(typeof(CanvasRenderer))]
     public sealed class UiSurfaceEffect : UnityEngine.UI.MaskableGraphic
     {
-        public enum Style { None, Embers, Forge, Parchment, Ink, Runes, Steel, Frost, Practice, Smoke, Triumph, Ash, Shine, Pulse, Briar, Stone, Spectral, Corruption }
+        public enum Style { None, Embers, Forge, Parchment, Ink, Runes, Steel, Frost, Smoke = 9, Triumph, Ash, Shine, Pulse, Briar, Stone, Spectral, Corruption }
 
         private const float Frame = 1f / 30;
         private static Texture2D glowTexture;
@@ -158,7 +158,7 @@ namespace ContractSlayers
             bool fire = style == Style.Embers || style == Style.Forge;
             bool constellation = style == Style.Runes || style == Style.Frost;
             bool radiant = style == Style.Triumph;
-            bool metal = style == Style.Steel || style == Style.Practice;
+            bool metal = style == Style.Steel;
             if (style == Style.Smoke)
             {
                 for (int i = 0; i < 3; i++)
@@ -214,8 +214,7 @@ namespace ContractSlayers
                 if ((constellation || radiant || style == Style.Parchment) && i % 4 == 0)
                     Star(mesh, point, size * 2.6f, Tint(intensity));
                 else if (metal)
-                    Diamond(mesh, point, style == Style.Practice ? new Vector2(1.2f, size * 2.6f) :
-                        new Vector2(size * 3, .85f), Tint(intensity));
+                    Diamond(mesh, point, new Vector2(size * 3, .85f), Tint(intensity));
                 else
                 {
                     if (fire) SoftDisc(mesh, point, new Vector2(size * 3, size * 4), Tint(intensity * .31f));

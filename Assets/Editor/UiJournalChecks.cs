@@ -59,7 +59,7 @@ namespace ContractSlayers.Editor
                 var profile = progression.Profile;
                 if (fixture == Fixture.Progress || fixture == Fixture.Complete)
                 {
-                    profile.TutorialSkipped = true; profile.Coins = 942; profile.GuildFragments = 12;
+                    profile.Coins = 942; profile.GuildFragments = 12;
                     profile.CreditedPm = 8; profile.Seals.Add(CampaignRules.BossIds[0]);
                     profile.Tree.Set(0, 2); profile.Tree.Set(1, 2);
                     profile.Iron = 3; profile.Fangs = 10; profile.Cores = 2; profile.CryptSteel = 1; profile.RuinShards = 7;

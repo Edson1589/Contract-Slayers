@@ -97,7 +97,7 @@ namespace ContractSlayers.Editor
         private static void CheckRoute(string path, int[] order, int size)
         {
             var p = new PlayerProgression(new ProfileStore(path));
-            Check(p.TrySkipTutorial() && p.Profile.UnlockedContracts.SequenceEqual(new[] { PlayerProfile.InitialContractId }), "Fresh profile opens Guardian only.");
+            Check(p.Profile.UnlockedContracts.SequenceEqual(new[] { PlayerProfile.InitialContractId }), "Fresh profile opens Guardian only.");
             int[] route = new[] { 1 }.Concat(order).Concat(new[] { 5 }).ToArray();
             foreach (int boss in route)
             {
@@ -116,13 +116,13 @@ namespace ContractSlayers.Editor
             Check(p.TryReward(Reward(p.Profile, 5, size), out var repeat) && string.IsNullOrEmpty(repeat.GrantedSeal) && !repeat.GrantedSupremeGuild && repeat.GrantedPm == 0 &&
                 p.Profile.Coins == 1145 && p.Profile.RuinShards == 4, "Repeat pays resources without duplicate first rewards.");
             var member = PrivateRoomRules.Loadout(p.Profile); member.ProfileReceived = member.CanSave = member.Ready = true;
-            var guest = PrivateRoomRules.Loadout(new PlayerProfile { TutorialSkipped = true }); guest.ProfileReceived = guest.CanSave = guest.Ready = true;
+            var guest = PrivateRoomRules.Loadout(new PlayerProfile()); guest.ProfileReceived = guest.CanSave = guest.Ready = true;
             Check(!PrivateRoomRules.CanDepart(new[] { member, guest }, true, 5), "An advanced host cannot unlock an ineligible guest.");
         }
 
         private static void CheckEquipment(string path)
         {
-            var profile = new PlayerProfile { TutorialSkipped = true, Coins = 10000, GuildFragments = 100, Iron = 2, Fangs = 2, Cores = 2, CryptSteel = 2, RuinShards = 2 };
+            var profile = new PlayerProfile { Coins = 10000, GuildFragments = 100, Iron = 2, Fangs = 2, Cores = 2, CryptSteel = 2, RuinShards = 2 };
             profile.Seals.AddRange(CampaignRules.BossIds); CampaignRules.Synchronize(profile);
             var store = new ProfileStore(path); store.Load(); Check(store.TrySave(profile, out _), "Disposable equipped profile.");
             var p = new PlayerProgression(store);
@@ -175,7 +175,7 @@ namespace ContractSlayers.Editor
 
         private static void CheckMigration(string path)
         {
-            var profile = new PlayerProfile { Version = 7, TutorialSkipped = true, Coins = 432, SwordRank = 2, ShieldRank = 1, CreditedPm = 2 };
+            var profile = new PlayerProfile { Version = 7, Coins = 432, SwordRank = 2, ShieldRank = 1, CreditedPm = 2 };
             profile.Seals.Add(CampaignRules.BossIds[0]); CampaignRules.Synchronize(profile);
             string payload = JsonUtility.ToJson(profile), digest;
             using (var hash = System.Security.Cryptography.SHA256.Create()) digest = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(payload)));

@@ -166,7 +166,7 @@ namespace ContractSlayers.Editor
             boss.GetComponent<UnityEngine.UI.Image>().color = Color.clear;
             foreach (var slider in root.GetComponentsInChildren<UnityEngine.UI.Slider>(true))
             {
-                if (slider.name == "HealthBar" || slider.name == "DummyHealth") slider.fillRect.GetComponent<UnityEngine.UI.Image>().color = new Color(.66f, .19f, .25f);
+                if (slider.name == "HealthBar" || slider.name == "BossHealth") slider.fillRect.GetComponent<UnityEngine.UI.Image>().color = new Color(.66f, .19f, .25f);
                 else if (slider.name == "StaminaBar") slider.fillRect.GetComponent<UnityEngine.UI.Image>().color = new Color(.56f, .66f, .55f);
                 else if (slider.name == "BossPosture") slider.fillRect.GetComponent<UnityEngine.UI.Image>().color = UiPalette.Gold;
             }
@@ -181,7 +181,7 @@ namespace ContractSlayers.Editor
                     var health = row.Find("Health").GetComponent<UnityEngine.UI.Image>();
                     health.type = UnityEngine.UI.Image.Type.Filled; health.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
                 }
-            foreach (string name in new[] { "InteractionHint", "PracticeHint" })
+            foreach (string name in new[] { "InteractionHint", "FieldHint" })
             {
                 var hint = root.Find(name);
                 if (hint != null) hint.GetComponent<TMP_Text>().color = UiPalette.Paper;

@@ -405,7 +405,7 @@ namespace ContractSlayers.Editor
             var progression = new PlayerProgression(new ProfileStore(path));
             Check(!CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 0)), "II starts locked.");
             Check(!progression.TryCraftHeathAmulet() && !progression.TryEquipAmulet(true) && progression.TryEquipTechnique(HunterTechnique.Zarpazo), "Zarpazo equips before any fight while the recipe is locked.");
-            Check(progression.TrySkipTutorial(), "Introduction can be skipped.");
+            Check(CampaignRules.Eligible(progression.Profile, PlayerProfile.InitialContractId), "Guardian is available to a new profile.");
             Check(progression.TryReward(Reward(progression.Profile, 1), out _), "Guardian fixture payment.");
             Check(CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 0)) &&
                 progression.Profile.EquippedTechnique == HunterTechnique.Zarpazo, "Guardian opens contract II and preserves the equipped technique.");
@@ -450,8 +450,8 @@ namespace ContractSlayers.Editor
             var systems = AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath);
             var entries = new SerializedObject(systems.GetComponentInChildren<TrialSession>(true)).FindProperty("contracts");
             Check(entries.arraySize == 5, "Five active contracts.");
-            var profile = new PlayerProfile { TutorialSkipped = true }; CampaignRules.Synchronize(profile);
-            Check(profile.UnlockedContracts.SequenceEqual(new[] { CampaignRules.ContractId(1, 0) }), "Introduction opens only Guardian.");
+            var profile = new PlayerProfile();
+            Check(profile.UnlockedContracts.SequenceEqual(new[] { CampaignRules.ContractId(1, 0) }), "Only Guardian starts unlocked.");
             profile.Seals.Add("ash-guardian"); CampaignRules.Synchronize(profile);
             Check(profile.UnlockedContracts.Count == 4 && !CampaignRules.Eligible(profile, CampaignRules.ContractId(5, 0)), "Guardian opens the three intermediate bosses in parallel.");
             for (int boss = 1; boss <= 5; boss++)
@@ -462,15 +462,15 @@ namespace ContractSlayers.Editor
                 Check(!CampaignRules.Eligible(profile, CampaignRules.ContractId(boss, 1)) && !CampaignRules.Eligible(profile, CampaignRules.ContractId(boss, 2)), "Legacy variants cannot be selected.");
             }
             for (int mask = 0; mask < 16; mask++)
-                Check(CampaignRules.Eligible(5, 0, mask, 0, mask) == (mask == 15), "Sovereign requires every prior seal.");
+                Check(CampaignRules.Eligible(5, 0, mask) == (mask == 15), "Sovereign requires every prior seal.");
             var host = PrivateRoomRules.Loadout(profile); host.ProfileReceived = host.CanSave = host.Ready = true;
-            var guest = PrivateRoomRules.Loadout(new PlayerProfile { TutorialSkipped = true }); guest.ProfileReceived = guest.CanSave = guest.Ready = true;
+            var guest = PrivateRoomRules.Loadout(new PlayerProfile()); guest.ProfileReceived = guest.CanSave = guest.Ready = true;
             Check(!PrivateRoomRules.CanDepart(new[] { host, guest }, true, 2), "Host seals cannot bypass a client's missing access.");
         }
 
         private static void CheckMigration(string path)
         {
-            var old = new PlayerProfile { Version = 5, TutorialSkipped = true, Coins = 333, SwordRank = 2 };
+            var old = new PlayerProfile { Version = 5, Coins = 333, SwordRank = 2 };
             old.Seals.Add("ash-guardian"); old.Seals.Add("heath-fang"); CampaignRules.Synchronize(old);
             old.EquippedAbility = "zarpazo-de-brezal";
             string payload = JsonUtility.ToJson(old).Replace("\"HeathAmuletOwned\":false,", "").Replace("\"HeathAmuletEquipped\":false,", "");

@@ -6,7 +6,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 
 | Boss | Personal access | Coins | Exclusive material: 2 per valid victory | First-victory recipe |
 | --- | --- | --- | --- | --- |
-| I Guardián de Ceniza | Complete or skip introduction | 120 | Hierro de ceniza | Espada de ceniza |
+| I Guardián de Ceniza | Available on the first refuge visit | 120 | Hierro de ceniza | Espada de ceniza |
 | II Colmillo del Brezal | Sello de la Ceniza | 150 | Colmillo endurecido | Amuleto del brezal |
 | III Centinela del Monolito | Sello de la Ceniza | 175 | Núcleo de piedra | Escudo monolítico |
 | IV Verdugo de la Cripta | Sello de la Ceniza | 200 | Acero de cripta | Guanteletes de cripta |
@@ -71,7 +71,7 @@ Example from GDD: block base 40 with shield R3 gives 40 ×0.85 = 34. General mit
 
 ## Versioned local profile and migration
 
-Save each player's own coherent profile, including received/applied receipts, resources, victory/defeat history, introduction completion/skipping, seals, equipped technique ID, recipes/owned/equipped pieces, slot ranks, achievement IDs, credited PM, node ranks, records by initial group size, and mastery recognition as needed by the feature. Derive totals and ranks when practical; avoid divergent copies.
+Save each player's own coherent profile, including received/applied receipts, resources, victory/defeat history, seals, equipped technique ID, recipes/owned/equipped pieces, slot ranks, achievement IDs, credited PM, node ranks, records by initial group size, and mastery recognition as needed by the feature. Derive totals and ranks when practical; avoid divergent copies.
 
 For existing formats, migrate a copy by schema version. Preserve identifiable coins, cosmetics, and sword/shield ranks. An unambiguous defeated-boss record becomes at most one campaign victory per boss, its seal, recipe access, and 2 PM. Unify history by stable boss ID; apply campaign unlock order and enforce outstanding access prerequisites. New slots start at rank zero. Grant title only with all five seals.
 
@@ -80,3 +80,5 @@ Historical wins do not grant retroactive resource payments, feats, or extra PM f
 Journal confirmed received receipts before applying them atomically with the profile and applied ID. Recover pending receipts at startup or from a valid backup. Never overwrite recoverable data on parse/write failure; surface confirmed result versus pending save. No cloud sync or client-claimed reconstruction of missing results.
 
 The v10 migration preserves the equipped technique ID. Paso Espectral keeps `desafio` and Brasa Vital keeps `replica-de-ceniza`. The migration refunds the old special allocation and preserves credited PM, core ranks, receipts and campaign progress.
+
+The v11 migration recalculates contract access from seals. It preserves profile identity, receipts, resources, equipment and the v10 technique allocation.

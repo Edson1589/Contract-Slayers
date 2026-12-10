@@ -38,7 +38,6 @@ namespace ContractSlayers
                 RefugeService.Contracts => sealGlyph,
                 RefugeService.Smith => equipmentIcons[0],
                 RefugeService.Record => experienceSymbol,
-                RefugeService.Training => equipmentIcons[1],
                 _ => guildCrest
             };
             stationTitle.text = caption;

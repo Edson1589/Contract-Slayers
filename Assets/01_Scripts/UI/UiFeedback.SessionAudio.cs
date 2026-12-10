@@ -10,8 +10,7 @@ namespace ContractSlayers
         private PrivateRoomState observedRoom;
         private int observedRoomRevision = -1;
         private bool partyReady, localReady, criticalHealth, criticalStamina;
-        private bool practicing, profileBlocked;
-        private PracticeStep lastPracticeStep;
+        private bool profileBlocked;
         private int count = -1;
         private BossController observedBoss;
         private EncounterStage observedStage;
@@ -21,7 +20,7 @@ namespace ContractSlayers
 
         private void ObserveVitals(HunterController hunter, bool continued)
         {
-            bool critical = hunter.IsStanding && (session.PracticeActive || session.ArenaStage == EncounterStage.Combat);
+            bool critical = hunter.IsStanding && session.ArenaStage == EncounterStage.Combat;
             bool lowHealth = critical && hunter.Health <= hunter.MaxHealth * .24f;
             bool lowStamina = critical && hunter.Stamina <= hunter.MaxStamina * .09f;
             if (continued && lowHealth && !criticalHealth) Play(UiSound.LowHealth);
@@ -36,11 +35,6 @@ namespace ContractSlayers
             bool blocked = session.Progression is { CanSave: false };
             if (blocked && !profileBlocked) Play(UiSound.Error);
             profileBlocked = blocked;
-            var practiceStep = session.PracticeStep;
-            if (practicing && practiceStep != lastPracticeStep)
-                Play(practiceStep == PracticeStep.Complete ? UiSound.Unlock : UiSound.Notice);
-            practicing = session.PracticeActive;
-            lastPracticeStep = practiceStep;
 
             var room = session.HasRoom ? session.Room : null;
             if (room != observedRoom)

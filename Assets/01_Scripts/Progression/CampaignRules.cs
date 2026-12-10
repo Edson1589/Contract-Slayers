@@ -31,25 +31,24 @@ namespace ContractSlayers
             for (int boss = 1; boss <= 5; boss++) if (profile.Seals.Contains(BossIds[boss - 1])) mask |= 1 << (boss - 1);
             return mask;
         }
-        public static bool Eligible(int boss, int difficulty, int normals, int difficult, int seals, bool introduction = true)
+        public static bool Eligible(int boss, int difficulty, int seals)
         {
-            if (boss < 1 || boss > 5 || difficulty != 0 || !introduction) return false;
+            if (boss < 1 || boss > 5 || difficulty != 0) return false;
             int required = RequiredSeals(boss);
             return (seals & required) == required;
         }
         private static int RequiredSeals(int boss) => boss == 5 ? 15 : boss > 1 ? 1 : 0;
         public static bool Eligible(PlayerProfile profile, string id) => TryContract(id, out int boss, out int difficulty) &&
-            Eligible(boss, difficulty, VictoryMask(profile, 0), 0, SealMask(profile), profile.TutorialCompleted || profile.TutorialSkipped);
+            Eligible(boss, difficulty, SealMask(profile));
         public static int CountBits(int mask) { int count = 0; for (; mask > 0; mask >>= 1) count += mask & 1; return count; }
         public static bool ValidProgress(int normals, int difficult, int seals) => normals >= 0 && normals <= 31 && difficult == 0 && seals == normals;
         public static string Requirements(int boss, int difficulty) => difficulty != 0 ? "Contrato retirado." : boss == 1 ?
-            "Completar u omitir la introducción." : boss == 5 ? "Reunir los cuatro sellos anteriores." : "Sello de la Ceniza.";
-        public static string MissingRequirements(int boss, int difficulty, int normals, int difficult, int seals, bool introduction = true)
+            "Disponible desde el inicio." : boss == 5 ? "Reunir los cuatro sellos anteriores." : "Sello de la Ceniza.";
+        public static string MissingRequirements(int boss, int difficulty, int seals)
         {
             if (boss < 1 || boss > 5 || difficulty != 0) return "Contrato retirado.";
-            if (Eligible(boss, difficulty, normals, difficult, seals, introduction)) return "Requisitos cumplidos";
+            if (Eligible(boss, difficulty, seals)) return "Requisitos cumplidos";
             var missing = new List<string>();
-            if (!introduction) missing.Add("Introducción");
             int missingSeals = RequiredSeals(boss) & ~seals;
             for (int i = 0; i < SealNames.Length; i++)
                 if ((missingSeals & (1 << i)) != 0) missing.Add(SealNames[i]);

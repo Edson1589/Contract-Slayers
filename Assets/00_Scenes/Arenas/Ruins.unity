@@ -3427,10 +3427,6 @@ MonoBehaviour:
   IsRefuge: 0
   HunterSpawn: {fileID: 416201226}
   BossSpawn: {fileID: 388934200}
-  DummySpawn: {fileID: 0}
-  EmitterSpawn: {fileID: 0}
-  TrainingFocus: {fileID: 0}
-  PracticeSpawn: {fileID: 0}
   Threshold: {fileID: 1970064736}
   ArenaGate: {fileID: 2106618489}
 --- !u!4 &1023827256

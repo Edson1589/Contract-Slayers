@@ -140,7 +140,7 @@ namespace ContractSlayers.Editor
         private static void CheckLocalLoop(string path)
         {
             var p = new PlayerProgression(new ProfileStore(path));
-            Check(p.TrySkipTutorial() && p.TryReward(Win(p.Profile, feats: false), out _) && p.Profile.CreditedPm == 2, "Fresh profile receives Guardian payment and two first-win PM.");
+            Check(p.TryReward(Win(p.Profile, feats: false), out _) && p.Profile.CreditedPm == 2, "Fresh profile receives Guardian payment and two first-win PM.");
             Check(p.TryBuyNode(5, 1) && p.TryBuyNode(5, 1) && p.Profile.AvailablePoints == 1, "Duplicate node confirmation charges once.");
             string before = JsonUtility.ToJson(p.Profile);
             Check(!p.TryBuyNode(9, 1) && JsonUtility.ToJson(p.Profile) == before, "Missing prerequisites leave the profile unchanged.");
@@ -186,7 +186,7 @@ namespace ContractSlayers.Editor
                 migrated.Tree.Rank(0) == 2 && migrated.AvailablePoints == 4,
                 "Version 8 migration refunds only retired technique points.");
 
-            var v9 = new PlayerProfile { Version = 9, Coins = 210, CreditedPm = 6, TutorialSkipped = true, EquippedAbility = "desafio" };
+            var v9 = new PlayerProfile { Version = 9, Coins = 210, CreditedPm = 6, EquippedAbility = "desafio" };
             v9.Seals.AddRange(CampaignRules.BossIds.Take(3));
             CampaignRules.Synchronize(v9);
             v9.Tree.Set(0, 2);
@@ -200,7 +200,24 @@ namespace ContractSlayers.Editor
             Check(new PlayerProgression(new ProfileStore(path + ".v9")).Profile.AvailablePoints == 4,
                 "The specialization refund is idempotent.");
 
-            var profile = new PlayerProfile { Version = 4, Coins = 37, SwordRank = 2, TutorialSkipped = true };
+            string v10Path = path + ".v10";
+            var v10 = new PlayerProfile { Version = 10, Coins = 210, SwordRank = 2, CreditedPm = 6, EquippedAbility = "desafio" };
+            v10.UnlockedContracts.Clear();
+            v10.Tree.Set(UpgradeTreeRules.TechniqueBalance, 1);
+            WriteEnvelope(v10Path, v10.Version, JsonUtility.ToJson(v10));
+            string originalV10 = File.ReadAllText(v10Path);
+            var migratedV10 = new PlayerProgression(new ProfileStore(v10Path));
+            Check(migratedV10.CanSave && migratedV10.Profile.ProfileId == v10.ProfileId &&
+                migratedV10.Profile.UnlockedContracts.SequenceEqual(new[] { PlayerProfile.InitialContractId }) &&
+                migratedV10.Profile.Coins == v10.Coins && migratedV10.Profile.SwordRank == v10.SwordRank &&
+                migratedV10.Profile.Tree.Bits == v10.Tree.Bits && migratedV10.Profile.CreditedPm == v10.CreditedPm &&
+                migratedV10.Profile.EquippedTechnique == v10.EquippedTechnique,
+                "Version 10 opens Guardian while retaining identity, equipment, resources and allocated technique points.");
+            Check(Directory.GetFiles(Path.GetDirectoryName(path), Path.GetFileName(v10Path) + ".legacy-*.json").Any(p => File.ReadAllText(p) == originalV10) &&
+                JsonUtility.ToJson(new ProfileStore(v10Path).Load()) == JsonUtility.ToJson(migratedV10.Profile),
+                "Version 10 migration archives the original and preserves the result on reload.");
+
+            var profile = new PlayerProfile { Version = 4, Coins = 37, SwordRank = 2 };
             var receipt = Win(profile, feats: false);
             WriteEnvelope(path, 4, JsonUtility.ToJson(profile));
             Directory.CreateDirectory(path + ".receipts");

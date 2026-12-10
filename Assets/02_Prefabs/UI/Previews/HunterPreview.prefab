@@ -1171,7 +1171,7 @@ GameObject:
   m_Component:
   - component: {fileID: 516481055172799864}
   m_Layer: 0
-  m_Name: PracticeShieldPivot
+  m_Name: ShieldPivot
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -1936,7 +1936,7 @@ GameObject:
   m_Component:
   - component: {fileID: 731771708726732572}
   m_Layer: 0
-  m_Name: PracticeSwordPivot
+  m_Name: SwordPivot
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
