@@ -10,6 +10,7 @@ namespace ContractSlayers
         [SerializeField] private InputActionAsset actions;
         private InputActionAsset instance;
         private InputActionMap gameplay;
+        private InputAction tutorialContinue;
         private NetworkButtons presses;
         private bool uiCapture;
         private bool waitForRelease;
@@ -20,13 +21,25 @@ namespace ContractSlayers
         public bool GameplayEnabled => Application.isFocused && !MenuOpen && !uiCapture && !waitForRelease && !TextInputSelected();
         public Vector2 Look => GameplayEnabled ? gameplay.FindAction("Look").ReadValue<Vector2>() : Vector2.zero;
         public bool LockPressed => GameplayEnabled && gameplay.FindAction("LockTarget").WasPressedThisFrame();
+        internal bool TutorialContinuePressed => GameplayEnabled && tutorialContinue.WasPressedThisFrame();
         public event System.Action<bool> MenuChanged;
 
         private void Awake()
         {
             instance = Instantiate(actions);
             gameplay = instance.FindActionMap("Gameplay", true);
+            tutorialContinue = instance.FindAction("UI/TutorialContinue", true);
             instance.FindActionMap("UI", true).Enable();
+        }
+
+        internal string BindingLabel(string actionName)
+        {
+            var asset = instance != null ? instance : actions;
+            var action = asset != null ? asset.FindAction(actionName) : null;
+            return action == null ? "Sin asignar" : action.GetBindingDisplayString()
+                .Replace("Delta", "Ratón").Replace("Shift", "Mayús").Replace("Barra Espaciadora", "Espacio")
+                .Replace("Space", "Espacio").Replace("LMB", "Clic izq.").Replace("RMB", "Clic der.")
+                .Replace("MMB", "Clic central").Replace("Entrar", "Enter").Replace("+", " + ");
         }
 
         private void Update()

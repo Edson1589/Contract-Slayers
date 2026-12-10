@@ -111,6 +111,60 @@ namespace ContractSlayers.Editor
                 if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
             }
         }
+
+        [MenuItem("Contract Slayers/Validate Refuge Tutorial Route (Edit Mode)")]
+        public static void RunTutorial()
+        {
+            Check(!EditorApplication.isPlayingOrWillChangePlaymode, "Tutorial checks require Edit Mode.");
+            var systems = AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath);
+            Check(systems != null && systems.GetComponentsInChildren<ExpeditionHud>(true).Length == 1 &&
+                systems.GetComponentsInChildren<UiUpgradeView>(true).Length == 1, "The tutorial must use the existing HUD and view.");
+            var input = systems.GetComponentInChildren<HunterInput>(true);
+            var actions = (InputActionAsset)new SerializedObject(input).FindProperty("actions").objectReferenceValue;
+            Check(actions.FindAction("UI/TutorialContinue", true).bindings.Single().path == "<Keyboard>/enter",
+                "The tutorial's continue action must come from the shared input asset.");
+            var refuge = EditorSceneManager.OpenPreviewScene(TrialSession.RefugeScenePath);
+            try
+            {
+                var context = ExpeditionScene.RequireContext(refuge);
+                Check(context.IsRefuge, "The tour must use the playable refuge.");
+                var stations = refuge.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<RefugeInteraction>()).ToArray();
+                CheckTutorialRoute(stations);
+            }
+            finally { EditorSceneManager.ClosePreviewScene(refuge); }
+            Debug.Log("Refuge tutorial route verified in Edit Mode. Two control steps, four authored stations and the contract board last.");
+        }
+
+        private static void CheckTutorialRoute(RefugeInteraction[] stations)
+        {
+            var rules = typeof(RefugeTutorialStep).Assembly.GetType("ContractSlayers.RefugeTutorial");
+            var flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+            var target = rules.GetMethod("Target", flags);
+            var advance = rules.GetMethod("Advance", flags);
+            RefugeTutorialStep Next(RefugeTutorialStep step, bool confirmed, RefugeService? nearby = null) =>
+                (RefugeTutorialStep)advance.Invoke(null, new object[] { step, confirmed, nearby });
+
+            Check(Next(RefugeTutorialStep.Movement, false) == RefugeTutorialStep.Movement &&
+                Next(RefugeTutorialStep.Movement, true) == RefugeTutorialStep.Combat &&
+                Next(RefugeTutorialStep.Combat, true) == RefugeTutorialStep.Preparation,
+                "Controls advance with confirmation alone.");
+            var remaining = Enum.GetValues(typeof(RefugeService)).Cast<RefugeService>().ToHashSet();
+            var step = RefugeTutorialStep.Preparation;
+            for (; step < RefugeTutorialStep.Ready; step = Next(step, false, (RefugeService)target.Invoke(null, new object[] { step })))
+            {
+                var service = (RefugeService)target.Invoke(null, new object[] { step });
+                var station = stations.SingleOrDefault(s => s.Service == service && s.isActiveAndEnabled);
+                Check(remaining.Remove(service) && station != null && station.Range > 0 &&
+                    !string.IsNullOrWhiteSpace(station.DisplayName) && station.GetComponentInChildren<TMPro.TMP_Text>() != null,
+                    "The tour needs each existing service, its interaction range and its sign: " + service);
+                Check(Next(step, true) == step && Next(step, false, service) != step &&
+                    (step == RefugeTutorialStep.Contracts) == (service == RefugeService.Contracts),
+                    "Arrive at the matching station. Visit contracts last.");
+            }
+            Check(remaining.Count == 0 && step == RefugeTutorialStep.Ready &&
+                Next(step, true, RefugeService.Contracts) == RefugeTutorialStep.Ready, "The tour must cover every service and stop at the debrief.");
+        }
+
         private static void CheckArenaEntry(ExpeditionScene context)
         {
             Vector3 inside = context.BossSpawn.position;

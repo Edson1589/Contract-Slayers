@@ -13,6 +13,31 @@ namespace ContractSlayers
         public string SavePath => store.Path;
         public int Revision { get; private set; }
 
+        public bool TrySaveTutorial(RefugeTutorialStep step, out string error)
+        {
+            error = "";
+            if (!RefugeTutorial.IsValid(step))
+            {
+                error = "El paso del tutorial es inválido.";
+                return false;
+            }
+            bool resolved = Profile.TutorialResolved || RefugeTutorial.IsResolved(step);
+            if (Profile.TutorialStep == step && Profile.TutorialResolved == resolved) return true;
+            if (!CanSave)
+            {
+                error = "El perfil no admite cambios en este momento.";
+                return false;
+            }
+
+            var candidate = Profile.Copy();
+            candidate.TutorialStep = step;
+            candidate.TutorialResolved = resolved;
+            if (!store.TrySave(candidate, out error)) return false;
+            // Tutorial checkpoints do not change the room loadout revision or readiness.
+            Profile = candidate;
+            return true;
+        }
+
         public PlayerProgression(ProfileStore storage)
         {
             store = storage;

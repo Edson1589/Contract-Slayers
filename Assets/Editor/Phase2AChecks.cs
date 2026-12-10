@@ -36,13 +36,14 @@ namespace ContractSlayers.Editor
             {
                 CheckCatalog();
                 CheckVirtualProfiles(directory);
+                CheckTutorialSaves(directory);
                 CheckMetrics();
                 CheckTransactions(Path.Combine(directory, "transactions.json"));
                 CheckRecovery(Path.Combine(directory, "recovery.json"));
                 CheckFailures(Path.Combine(directory, "failures.json"));
                 for (int version = 1; version <= 3; version++) CheckMigration(Path.Combine(directory, "legacy" + version + ".json"), version);
                 Check(SceneManager.GetActiveScene() == scene && scene.isDirty == dirty, "Checks must preserve the active scene.");
-                Debug.Log("Phase2A: PASS - catalog, access, virtual player profile isolation, metrics, outcomes, exactly-once payment, journal restart, backup, failures, v1-v3 migration. No Play Mode, runner, build or personal profile used.");
+                Debug.Log("Phase2A: PASS - catalog, access, virtual player profile isolation, tutorial checkpoints and legacy choices, metrics, outcomes, exactly-once payment, journal restart, backup, failures, v1-v3 migration. No Play Mode, runner, build or personal profile used.");
             }
             finally
             {
@@ -243,6 +244,39 @@ namespace ContractSlayers.Editor
             File.WriteAllText(path, "truncated");
             var recovered = new PlayerProgression(new ProfileStore(path));
             Check(recovered.CanSave && recovered.Profile.ProfileId == profile.ProfileId && recovered.Profile.CreditedPm == 4, "Migration must seed a valid backup.");
+        }
+
+        private static void CheckTutorialSaves(string directory)
+        {
+            string hostPath = Path.Combine(directory, "tutorial-host.json");
+            string guestPath = Path.Combine(directory, "tutorial-guest.json");
+            var host = new PlayerProgression(new ProfileStore(hostPath));
+            var guest = new PlayerProgression(new ProfileStore(guestPath));
+            var initialLoadout = PrivateRoomRules.Loadout(host.Profile);
+            Check(host.Profile.TutorialStep == RefugeTutorialStep.Welcome && !host.Profile.TutorialResolved, "A fresh profile starts at welcome.");
+            Check(host.TrySaveTutorial(RefugeTutorialStep.Record, out _) &&
+                new ProfileStore(hostPath).Load().TutorialStep == RefugeTutorialStep.Record &&
+                new ProfileStore(guestPath).Load().TutorialStep == RefugeTutorialStep.Welcome, "A checkpoint is durable and belongs to one profile.");
+            Check(host.TrySaveTutorial(RefugeTutorialStep.Completed, out _) && guest.TrySaveTutorial(RefugeTutorialStep.Skipped, out _) &&
+                new ProfileStore(hostPath).Load().TutorialResolved && new ProfileStore(guestPath).Load().TutorialStep == RefugeTutorialStep.Skipped,
+                "Completed and skipped tours must survive a reload.");
+            Check(host.TrySaveTutorial(RefugeTutorialStep.Movement, out _) && new ProfileStore(hostPath).Load().TutorialResolved &&
+                host.Revision == 0 && guest.Revision == 0 && PrivateRoomRules.Loadout(host.Profile).Equals(initialLoadout) &&
+                CampaignRules.Eligible(host.Profile, PlayerProfile.InitialContractId) && CampaignRules.Eligible(guest.Profile, PlayerProfile.InitialContractId),
+                "Replay keeps automatic welcome suppressed without changing loadout, readiness revision or Guardian access.");
+
+            foreach (bool completed in new[] { true, false })
+            {
+                string path = Path.Combine(directory, completed ? "legacy-tutorial-complete.json" : "legacy-tutorial-skip.json");
+                var profile = new PlayerProfile { Version = 10, Coins = 17 };
+                string flag = completed ? "TutorialCompleted" : "TutorialSkipped";
+                string payload = JsonUtility.ToJson(profile).Replace($"\"{flag}\":false", $"\"{flag}\":true")
+                    .Replace("\"TutorialStep\":0,", "").Replace("\"TutorialResolved\":false,", "");
+                WriteEnvelope(path, 10, payload);
+                var migrated = new ProfileStore(path).Load();
+                Check(migrated.TutorialResolved && migrated.TutorialStep == (completed ? RefugeTutorialStep.Completed : RefugeTutorialStep.Skipped) &&
+                    migrated.ProfileId == profile.ProfileId && migrated.Coins == 17, "Existing practice choices and player data must survive migration.");
+            }
         }
 
         private static void WriteEnvelope(string path, int version, string payload)

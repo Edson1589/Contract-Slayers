@@ -299,6 +299,16 @@
                     "interactions": "",
                     "initialStateCheck": false,
                     "priority": 0
+                },
+                {
+                    "name": "TutorialContinue",
+                    "type": "Button",
+                    "id": "1a61dd22-07ff-40ef-a194-a055c51d0271",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
                 }
             ],
             "bindings": [
@@ -310,6 +320,17 @@
                     "processors": "",
                     "groups": "",
                     "action": "Menu",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "3f7452df-72ce-4fc5-9cce-00ce957447d4",
+                    "path": "<Keyboard>/enter",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "TutorialContinue",
                     "isComposite": false,
                     "isPartOfComposite": false
                 }

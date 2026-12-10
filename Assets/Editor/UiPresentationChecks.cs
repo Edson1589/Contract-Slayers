@@ -22,12 +22,14 @@ namespace ContractSlayers.Editor
             ExpeditionScreen.Main, ExpeditionScreen.Join, ExpeditionScreen.Room, ExpeditionScreen.Pause, ExpeditionScreen.Help,
             ExpeditionScreen.Options, ExpeditionScreen.Contracts, ExpeditionScreen.ContractDetails,
             ExpeditionScreen.Smith, ExpeditionScreen.Inventory, ExpeditionScreen.Record, ExpeditionScreen.Attributes,
-            ExpeditionScreen.Preparation, ExpeditionScreen.Result
+            ExpeditionScreen.Preparation, ExpeditionScreen.Result, ExpeditionScreen.TutorialWelcome, ExpeditionScreen.TutorialComplete
         };
 
         [MenuItem("Contract Slayers/UI/Validate Guild Presentation (Edit Mode)")]
         public static void Run() => Review(Screens, null);
         internal static void Run(ExpeditionScreen screen) => Review(new[] { screen }, null);
+        public static void RunTutorial() =>
+            Review(new[] { ExpeditionScreen.TutorialWelcome, ExpeditionScreen.TutorialComplete, ExpeditionScreen.Help }, null);
 
         public static void Capture(string[] names)
         {
@@ -198,6 +200,12 @@ namespace ContractSlayers.Editor
                                 Require(sheet.Find("Map").GetComponentsInChildren<Button>().Length == UpgradeTreeRules.Ids.Length, "The skill tree must show all current choices.");
                             if (captures != null)
                             {
+                                if (screen is ExpeditionScreen.TutorialWelcome or ExpeditionScreen.TutorialComplete)
+                                {
+                                    var buttons = (Button[])typeof(ExpeditionHud).GetField("actions", Fields).GetValue(hud);
+                                    buttons[0].interactable = buttons[1].interactable = true;
+                                    view.RenderMenu(screen, session, 0);
+                                }
                                 var renderer = view.GetType().GetField("previewStage", Fields)?.GetValue(view);
                                 if (renderer != null) Call(renderer, "Draw", 8f, true);
                                 foreach (var effect in menu.GetComponentsInChildren<UiSurfaceEffect>()) effect.Advance(.34f);
@@ -217,6 +225,8 @@ namespace ContractSlayers.Editor
                             rounds++;
                         }
                     }
+                    if (screens.Contains(ExpeditionScreen.TutorialWelcome))
+                        CheckTutorialGuide(view, menu, rect, captureCamera, resolution, captures, problems);
                 }
                 Require(before == JsonUtility.ToJson(progression.Profile), "Drawing UI or browsing a contract changed the fixture profile.");
                 Require(active == SceneManager.GetActiveScene() && sceneDirty == active.isDirty, "UI verification changed the editing scene.");
@@ -232,6 +242,76 @@ namespace ContractSlayers.Editor
             Require(problems.Count == 0, string.Join("\n", problems));
             Debug.Log($"Guild presentation verified in Edit Mode. {rounds} screen and tab layouts. " +
                 (captures != null ? "Captures: " + captures : "Three aspect ratios."));
+        }
+
+        private static void CheckTutorialGuide(UiUpgradeView view, RectTransform menu, RectTransform canvas, Camera camera,
+            Vector2 resolution, string captures, HashSet<string> problems)
+        {
+            menu.gameObject.SetActive(false);
+            var target = new GameObject("Tutorial station fixture", typeof(RefugeInteraction), typeof(TextMeshPro));
+            SceneManager.MoveGameObjectToScene(target, canvas.gameObject.scene);
+            try
+            {
+                var station = target.GetComponent<RefugeInteraction>();
+                var sign = target.GetComponent<TextMeshPro>();
+                sign.color = UiPalette.Paper;
+                target.transform.position = canvas.TransformPoint(new Vector3(260, 35, 4));
+                for (var step = RefugeTutorialStep.Movement; step <= RefugeTutorialStep.Contracts; step++)
+                {
+                    bool controls = step is RefugeTutorialStep.Movement or RefugeTutorialStep.Combat;
+                    station.Service = step switch
+                    {
+                        RefugeTutorialStep.Preparation => RefugeService.Preparation,
+                        RefugeTutorialStep.Record => RefugeService.Record,
+                        RefugeTutorialStep.Smith => RefugeService.Smith,
+                        _ => RefugeService.Contracts
+                    };
+                    station.DisplayName = step switch
+                    {
+                        RefugeTutorialStep.Preparation => "Mesa de preparación",
+                        RefugeTutorialStep.Record => "Registro del cazador",
+                        RefugeTutorialStep.Smith => "Herrería",
+                        _ => "Tablón de contratos"
+                    };
+                    Call(view, "RenderTutorialHud", step, controls ? null : station, false);
+                    var guide = (RectTransform)canvas.Find("RefugeTutorial");
+                    guide.GetComponent<UiPanelMotion>().Advance(1);
+                    Canvas.ForceUpdateCanvases();
+                    Require(guide.Find("Progress").GetComponent<TMP_Text>().text == $"{(int)step}/6" &&
+                        !guide.GetComponent<CanvasGroup>().blocksRaycasts && !guide.GetComponentsInChildren<Graphic>().Any(g => g.raycastTarget),
+                        "The tutorial shows progress without intercepting input.");
+                    Inspect(guide, canvas, $"Tutorial {step} at {resolution.x}x{resolution.y}", problems);
+                    Call(view, "RenderTutorialMarker", camera);
+                    if (captures != null && step <= RefugeTutorialStep.Preparation)
+                        UiSmithChecks.Capture(camera, resolution, Path.Combine(captures, "Tutorial-" + step + ".png"));
+                }
+
+                var marker = (RectTransform)canvas.Find("TutorialMarker");
+                Require(marker.gameObject.activeSelf && marker.Find("Target").gameObject.activeSelf && sign.color != UiPalette.Paper,
+                    "The in-view marker and highlight must follow the current station.");
+                target.transform.position += camera.transform.right * canvas.rect.width;
+                Call(view, "RenderTutorialMarker", camera);
+                Require(marker.Find("Direction").gameObject.activeSelf && marker.anchoredPosition.x > 0 && !marker.Find("Target").gameObject.activeSelf,
+                    "An off-screen station must show a rightward pointer inside the canvas.");
+                if (captures != null)
+                    UiSmithChecks.Capture(camera, resolution, Path.Combine(captures, "Tutorial-Offscreen.png"));
+                target.transform.position = camera.transform.position - camera.transform.forward * 5 - camera.transform.right;
+                Call(view, "RenderTutorialMarker", camera);
+                Require(marker.Find("Direction").gameObject.activeSelf && marker.anchoredPosition.x < 0,
+                    "A station behind the camera must guide the player toward the correct side.");
+
+                Call(view, "RenderTutorialHud", RefugeTutorialStep.Contracts, station, true);
+                Require(!marker.gameObject.activeSelf && sign.color == UiPalette.Paper, "Arrival removes the marker and restores the station.");
+                Call(view, "HideTutorialHud");
+                var card = canvas.Find("RefugeTutorial");
+                card.GetComponent<UiPanelMotion>().Advance(1);
+                Require(!card.gameObject.activeSelf && !marker.gameObject.activeSelf, "Leaving the guide clears its card and marker.");
+            }
+            finally
+            {
+                Call(view, "HideTutorialHud");
+                UnityEngine.Object.DestroyImmediate(target);
+            }
         }
 
         private static void CheckTechniqueCatalog(Transform sheet, ExpeditionHud hud, Vector2 resolution, RectTransform canvas,

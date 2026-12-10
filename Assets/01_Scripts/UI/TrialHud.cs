@@ -53,12 +53,12 @@ namespace ContractSlayers
 
         private void OnEnable()
         {
-            if (session.IsExpedition && presentation != null) hunterCamera.ViewUpdated += RenderHunterNames;
+            if (session.IsExpedition && presentation != null) hunterCamera.ViewUpdated += RenderWorldHud;
         }
 
         private void OnDisable()
         {
-            if (hunterCamera != null) hunterCamera.ViewUpdated -= RenderHunterNames;
+            if (hunterCamera != null) hunterCamera.ViewUpdated -= RenderWorldHud;
             if (presentation != null) presentation.HideHunterNames();
         }
 
@@ -142,9 +142,11 @@ namespace ContractSlayers
 
         private void LateUpdate() => presentation?.RenderCombat(session);
 
-        private void RenderHunterNames(Camera camera, LayerMask obstructionMask)
+        private void RenderWorldHud(Camera camera, LayerMask obstructionMask)
         {
-            if (presentation != null && presentation.isActiveAndEnabled) presentation.RenderHunterNames(session, camera, obstructionMask);
+            if (presentation == null || !presentation.isActiveAndEnabled) return;
+            presentation.RenderHunterNames(session, camera, obstructionMask);
+            presentation.RenderTutorialMarker(camera);
         }
 
         private static string ActionName(HunterAction action) => action switch

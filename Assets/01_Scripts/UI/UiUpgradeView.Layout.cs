@@ -31,6 +31,7 @@ namespace ContractSlayers
             var visible = busy ? ExpeditionScreen.None : screen;
             bool main = visible == ExpeditionScreen.Main;
             bool pause = visible == ExpeditionScreen.Pause;
+            bool tutorial = visible is ExpeditionScreen.TutorialWelcome or ExpeditionScreen.TutorialComplete;
             sheetSize = visible switch
             {
                 ExpeditionScreen.Main => new Vector2(1920, 1080),
@@ -38,6 +39,8 @@ namespace ContractSlayers
                 ExpeditionScreen.Join => new Vector2(794, 650),
                 ExpeditionScreen.Options => new Vector2(1344, 864),
                 ExpeditionScreen.Help => new Vector2(1192, 800),
+                ExpeditionScreen.TutorialWelcome => new Vector2(700, 367),
+                ExpeditionScreen.TutorialComplete => new Vector2(790, 488),
                 ExpeditionScreen.None => new Vector2(900, 380),
                 _ => new Vector2(1808, 1016)
             };
@@ -46,14 +49,14 @@ namespace ContractSlayers
             menu.anchoredPosition = pause ? new Vector2(-54, 0) : Vector2.zero;
             menu.sizeDelta = sheetSize;
             if (menu.TryGetComponent<UiPanelMotion>(out var motion))
-                motion.FitWithinParent(visible is ExpeditionScreen.Contracts or ExpeditionScreen.ContractDetails or
-                    ExpeditionScreen.Join or ExpeditionScreen.Room or ExpeditionScreen.Result ? sheetSize : Vector2.zero);
+                motion.FitWithinParent(tutorial || visible is ExpeditionScreen.Contracts or ExpeditionScreen.ContractDetails or
+                    ExpeditionScreen.Join or ExpeditionScreen.Room or ExpeditionScreen.Result or ExpeditionScreen.Help ? sheetSize : Vector2.zero);
             Fill(screenContent);
 
             var background = menu.Find("InnerSurface").GetComponent<Image>();
             var edge = menu.Find("ThemeFrame").GetComponent<Image>();
             var veilImage = menu.Find("MenuVeil").GetComponent<Image>();
-            veilImage.color = new Color(.012f, .009f, .008f, main ? .10f : pause ? .30f : .78f);
+            veilImage.color = new Color(.012f, .009f, .008f, main ? .10f : pause ? .30f : tutorial ? .44f : .78f);
             background.sprite = forgedSteel != null ? forgedSteel : background.sprite;
             background.type = Image.Type.Simple;
             background.color = main ? Color.clear : new Color(.32f, .32f, .34f, 1f);
@@ -71,7 +74,7 @@ namespace ContractSlayers
             heading.gameObject.SetActive(!main);
             StyleText(heading, true, pause ? 46 : 44, pause ? 28 : 34, UiPalette.Paper);
             heading.alignment = TextAlignmentOptions.MidlineLeft;
-            float headingWidth = sheetSize.x - (pause ? 112 : 315);
+            float headingWidth = sheetSize.x - (tutorial ? 94 : pause ? 112 : 315);
             Position(heading.rectTransform, 47, 21, headingWidth, 70);
             var close = (RectTransform)menu.Find("Close");
             Position(close, sheetSize.x - 221, pause ? sheetSize.y - 81 : 34, 176, 48);

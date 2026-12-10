@@ -33,18 +33,20 @@ namespace ContractSlayers
                 Artwork(interactionPlaque, "Separator", 73, 16, 1, 40, null, Gold * new Color(1, 1, 1, .5f));
                 stationTitle = Inscription(interactionPlaque, "Title", "", 85, 7, 303, 58, 27, Paper, true, TextAlignmentOptions.MidlineLeft);
             }
-            stationGlyph.sprite = service switch
-            {
-                RefugeService.Contracts => sealGlyph,
-                RefugeService.Smith => equipmentIcons[0],
-                RefugeService.Record => experienceSymbol,
-                _ => guildCrest
-            };
+            stationGlyph.sprite = RefugeServiceGlyph(service);
             stationTitle.text = caption;
             interactionPlaque.gameObject.SetActive(true);
             lastService = service;
             Flash(ref interactionGlint, interactionPlaque, Effect.Shine, Gold);
         }
+
+        private Sprite RefugeServiceGlyph(RefugeService service) => service switch
+        {
+            RefugeService.Contracts => sealGlyph,
+            RefugeService.Smith => equipmentIcons[0],
+            RefugeService.Record => experienceSymbol,
+            _ => guildCrest
+        };
 
         public void RenderFieldPrompt(TMP_Text label, string caption, string state, Color accent)
         {

@@ -150,7 +150,7 @@ namespace ContractSlayers
             Artwork(page, "Crest", 413, 27, 120, 72, guildCrest, Color.white, true);
             Inscription(page, "LiveStatus", description.text, 48, 140, 486, 83, 27, UiPalette.Muted);
             for (int i = 0; i < 5; i++) MoveAction(i, 48, 242 + i * 68, 494, primary: i == 0);
-            Choice(page, "Help", "Controles", 48, 609, 494, 52, () => hud.OpenPage(ExpeditionScreen.Help));
+            Choice(page, "Help", "Controles rápidos", 48, 609, 494, 52, () => hud.OpenPage(ExpeditionScreen.Help));
             Inscription(page, "Status", session.Status, 48, 701, 494, 112, 24, UiPalette.Muted);
         }
 
@@ -225,21 +225,10 @@ namespace ContractSlayers
             var combat = Plaque(page, "Combat", 596, 136, 550, 599);
             Inscription(movement, "Heading", "MOVIMIENTO", 29, 29, 462, 58, 34, Gold, true);
             Inscription(combat, "Heading", "COMBATE", 29, 29, 462, 58, 34, Gold, true);
-            ControlRows(movement, new[] { "WASD", "Ratón", "Botón central", "Espacio", "F", "Esc" },
-                new[] { "Moverse", "Girar la cámara", "Fijar objetivo", "Esquivar", "Interactuar", "Abrir menú" });
-            ControlRows(combat, new[] { "Clic izquierdo", "Mayús + clic izq.", "Clic derecho", "Q" },
-                new[] { "Ataque ligero", "Ataque pesado", "Guardia / parry", "Beber un frasco" });
-        }
-
-        private void ControlRows(RectTransform panel, string[] keys, string[] actions)
-        {
-            for (int i = 0; i < keys.Length; i++)
-            {
-                float y = 111 + i * 75;
-                var key = Plaque(panel, "Key" + i, 29, y, 205, 53);
-                Inscription(key, "Binding", keys[i], 6, 0, 193, 53, 24, Gold, alignment: TextAlignmentOptions.Center);
-                Inscription(panel, "Action" + i, actions[i], 258, y, 241, 53, 27, alignment: TextAlignmentOptions.MidlineLeft);
-            }
+            DrawControlRows(movement, MovementControls, 472, 104, 62, 29);
+            DrawControlRows(combat, CombatControls, 492, 104, 62, 29);
+            Inscription(movement, "Menu", $"{hud.Controls.BindingLabel("Menu")} abre el menú.", 29, 499, 466, 65, 24, UiPalette.Muted);
+            Inscription(combat, "Timing", CombatHint(), 29, 499, 486, 82, 24, UiPalette.Muted);
         }
 
     }

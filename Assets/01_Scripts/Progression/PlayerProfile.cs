@@ -40,6 +40,9 @@ namespace ContractSlayers
         public int Version = CurrentVersion;
         public string ProfileId = Guid.NewGuid().ToString("N");
         public int MigrationVersion;
+        public RefugeTutorialStep TutorialStep;
+        public bool TutorialResolved;
+        [SerializeField] private bool TutorialCompleted, TutorialSkipped;
         public int GuildFragments, CryptSteel, RuinShards, CreditedPm;
         public int ArchivedIron, ArchivedCores;
         public List<string> Seals = new List<string>();
@@ -111,6 +114,13 @@ namespace ContractSlayers
 
         internal static PlayerProfile Migrate(PlayerProfile legacy)
         {
+            // Keep the player's choice from the retired refuge practice.
+            if (legacy.TutorialCompleted || legacy.TutorialSkipped)
+            {
+                legacy.TutorialStep = legacy.TutorialCompleted ? RefugeTutorialStep.Completed : RefugeTutorialStep.Skipped;
+                legacy.TutorialResolved = true;
+                legacy.TutorialCompleted = legacy.TutorialSkipped = false;
+            }
             if (legacy.Version >= 4 && legacy.Version <= 10)
             {
                 if (legacy.Version <= 9)
@@ -142,6 +152,7 @@ namespace ContractSlayers
             var result = new PlayerProfile { Coins = legacy.Coins, Iron = ironMapped ? legacy.Iron : 0, Fangs = legacy.Fangs, Cores = coresMapped ? legacy.Cores : 0,
                 ArchivedIron = ironMapped ? 0 : legacy.Iron, ArchivedCores = coresMapped ? 0 : legacy.Cores,
                 SwordRank = legacy.SwordRank, ShieldRank = legacy.ShieldRank,
+                TutorialStep = legacy.TutorialStep, TutorialResolved = legacy.TutorialResolved,
                 MigrationVersion = CurrentVersion };
             foreach (string id in legacy.Victories)
             {

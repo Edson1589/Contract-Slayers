@@ -7,9 +7,9 @@ using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
 {
-    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Options, Result, Join, Room, Attributes, Conditions, Preparation, Help, Inventory, ContractDetails }
+    public enum ExpeditionScreen { None, Main, Pause, Contracts, Smith, Record, Options, Result, Join, Room, Attributes, Conditions, Preparation, Help, Inventory, ContractDetails, TutorialWelcome, TutorialComplete }
 
-    public sealed class ExpeditionHud : MonoBehaviour
+    public sealed partial class ExpeditionHud : MonoBehaviour
     {
         [SerializeField] private TrialSession session;
         [SerializeField] private HunterInput input;
@@ -141,6 +141,11 @@ namespace ContractSlayers
                 if (open) Show(ExpeditionScreen.None);
                 return;
             }
+            if (!open && CanUseTutorial)
+            {
+                if (screen == ExpeditionScreen.TutorialWelcome) { SkipTutorial(); return; }
+                if (screen == ExpeditionScreen.TutorialComplete) { CompleteTutorial(false); return; }
+            }
             if (IsFinished()) Show(ExpeditionScreen.Result);
             else if (!session.IsRunning) Show(ExpeditionScreen.Main);
             else Show(open ? ExpeditionScreen.Pause : ExpeditionScreen.None);
@@ -182,6 +187,8 @@ namespace ContractSlayers
         private void ShowScreen(ExpeditionScreen value)
         {
             if (value == ExpeditionScreen.Conditions) value = ExpeditionScreen.Contracts;
+            if (IsTutorialPage(value) && !session.IsRefuge) value = ExpeditionScreen.None;
+            if (value != ExpeditionScreen.None) presentation?.HideTutorialHud();
             if (screen != value)
             {
                 if (screen == ExpeditionScreen.Options) SaveAudioOptions();
@@ -359,6 +366,7 @@ namespace ContractSlayers
                 ExpeditionScreen.Attributes => Effect.Runes,
                 ExpeditionScreen.Join or ExpeditionScreen.Room => Effect.Frost,
                 ExpeditionScreen.Pause => Effect.Smoke,
+                ExpeditionScreen.TutorialWelcome or ExpeditionScreen.TutorialComplete => Effect.Runes,
                 ExpeditionScreen.Result => session.DisplayedResult == AttemptPhase.Victory ? Effect.Triumph : Effect.Ash,
                 _ => Effect.Steel
             };
@@ -386,7 +394,8 @@ namespace ContractSlayers
             body.fontSizeMin = 18;
             body.gameObject.SetActive(screen != ExpeditionScreen.Options || session.Busy);
             renderedActions = 0;
-            back.gameObject.SetActive(screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Result && screen != ExpeditionScreen.None && !busy);
+            back.gameObject.SetActive(screen != ExpeditionScreen.Main && screen != ExpeditionScreen.Result && screen != ExpeditionScreen.None &&
+                !IsTutorialPage(screen) && !busy);
             if (busy)
             {
                 HideUnusedActions();
@@ -439,7 +448,18 @@ namespace ContractSlayers
                         else Action(2, "Abandonar contrato", session.AbandonAttempt, session.IsHost && session.PaymentsSaved);
                         Action(3, "Reintentar desde la zona segura", session.RetryExpedition, session.CanResetAttempt);
                     }
+                    else TutorialPauseActions();
                     if (session.IsOnline) Action(4, "Sala y participantes", () => OpenPage(ExpeditionScreen.Room));
+                    break;
+                case ExpeditionScreen.TutorialWelcome:
+                    title.text = "Bienvenido, cazador";
+                    Action(0, "Comenzar tutorial", StartTutorial, CanUseTutorial);
+                    Action(1, "Omitir tutorial", SkipTutorial, CanUseTutorial, UiSound.Cancel);
+                    break;
+                case ExpeditionScreen.TutorialComplete:
+                    title.text = "Estás listo, cazador";
+                    Action(0, "Consultar contratos", () => CompleteTutorial(true), CanUseTutorial, UiSound.BoardOpen);
+                    Action(1, "Continuar explorando", () => CompleteTutorial(false), CanUseTutorial);
                     break;
                 case ExpeditionScreen.Contracts:
                     title.text = "TABLÓN DE CONTRATOS";
@@ -588,12 +608,14 @@ namespace ContractSlayers
             bool ready = session.Hunter != null && session.Hunter.Object != null && session.Hunter.Object.IsValid;
             bool presenting = session.PresentingEncounter;
             if (presenting && screen != ExpeditionScreen.None) Show(ExpeditionScreen.None);
+            else if (IsTutorialPage(screen) && !session.IsRefuge) Show(ExpeditionScreen.None);
             foreach (var element in gameplayHud) element.SetActive(ready);
             RenderHudPrompts(ready && !presenting && !session.Busy && !session.CountingDown && screen == ExpeditionScreen.None);
             if (wasBusy != session.Busy) { wasBusy = session.Busy; RenderScreen(); }
             input.SetUiCapture(screen != ExpeditionScreen.None || session.Busy || session.CountingDown);
             if (session.Busy)
             {
+                presentation?.HideTutorialHud();
                 presentation?.RenderContractActivity(session);
                 return;
             }
@@ -617,6 +639,7 @@ namespace ContractSlayers
             presentation?.RenderContractActivity(session);
             if (presentation != null && presentation.ProposalNoticeVisible && Keyboard.current?.f6Key.wasPressedThisFrame == true)
                 OpenProposedContract();
+            UpdateTutorial(ready);
         }
 
         internal void CancelCountdownPreparation()

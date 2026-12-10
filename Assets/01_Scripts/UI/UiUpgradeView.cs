@@ -93,6 +93,8 @@ namespace ContractSlayers
                 case ExpeditionScreen.Join: DrawJoin(session); break;
                 case ExpeditionScreen.Room: DrawRoom(session); break;
                 case ExpeditionScreen.Pause: DrawPause(session); break;
+                case ExpeditionScreen.TutorialWelcome: DrawTutorialPage(false); break;
+                case ExpeditionScreen.TutorialComplete: DrawTutorialPage(true); break;
                 case ExpeditionScreen.Options: DrawOptions(session.Options); break;
                 case ExpeditionScreen.Help: DrawHelp(); break;
                 case ExpeditionScreen.Contracts: DrawContracts(session, selected); break;
@@ -150,7 +152,7 @@ namespace ContractSlayers
             RenderEncounterPresentation(session, ready && !session.Busy, menuOpen);
             hunterCard.SetActive(ready && !menuOpen && !encounterSequence);
             combatExtras.SetActive(ready && !menuOpen && !encounterSequence);
-            RenderRefugeControls(ready && session.IsRefuge && !menuOpen);
+            RenderRefugeControls(ready && session.IsRefuge && !menuOpen && !TutorialShowsControls);
             var boss = session.Boss;
             bool fighting = ready && session.ArenaStage == EncounterStage.Combat;
             bossCard.SetActive(!menuOpen && (fighting || !session.IsExpedition));
@@ -300,6 +302,7 @@ namespace ContractSlayers
         private void OnDisable()
         {
             HideHunterNames();
+            HideTutorialHud();
             announcementBoss = null;
             HideBossAnnouncement();
             HideEncounterCard();

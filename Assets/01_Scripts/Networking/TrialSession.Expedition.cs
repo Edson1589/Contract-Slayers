@@ -31,6 +31,13 @@ namespace ContractSlayers
         public event Action<RefugeService> InteractionRequested;
         private RefugeInteraction[] interactions = Array.Empty<RefugeInteraction>();
 
+        internal RefugeInteraction FindRefugeStation(RefugeService service)
+        {
+            foreach (var station in interactions)
+                if (station != null && station.isActiveAndEnabled && station.Service == service) return station;
+            return null;
+        }
+
         private void Awake()
         {
             contracts = Array.FindAll(contracts, item => item != null && item.IsAvailable);
