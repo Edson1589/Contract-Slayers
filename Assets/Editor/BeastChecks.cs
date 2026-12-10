@@ -187,8 +187,9 @@ namespace ContractSlayers.Editor
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(BeastSetup.PrefabPath);
             Check(prefab != null && prefab.GetComponents<BossController>().Length == 1 && prefab.GetComponent<BeastVisuals>() != null &&
-                prefab.GetComponent<BossVisuals>() == null && prefab.GetComponent<NetworkTransform>() != null && prefab.GetComponent<SessionAudioVolume>() != null,
-                "One shared boss controller with separate quadruped presentation and network pose.");
+                prefab.GetComponent<BossVisuals>() == null && prefab.GetComponent<NetworkTransform>() != null &&
+                prefab.GetComponent<EncounterAudio>() != null && prefab.GetComponent<HeathFangAudio>() != null,
+                "One shared boss controller with separate quadruped presentation, network pose and encounter audio.");
             var network = prefab.GetComponent<NetworkObject>();
             Check(prefab.GetComponentsInChildren<NetworkBehaviour>(true).All(b => network.NetworkedBehaviours.Contains(b)), "Network behaviours remain baked.");
             Check(prefab.GetComponentsInChildren<MeleeHitbox>().Length == 4 && prefab.GetComponent<Rigidbody>().isKinematic &&
@@ -197,7 +198,7 @@ namespace ContractSlayers.Editor
             var skin = prefab.GetComponentInChildren<SkinnedMeshRenderer>();
             Check(skin != null && new[] { "ForeLPaw", "ForeRPaw", "HindLPaw", "HindRPaw" }
                 .All(name => skin.bones.Any(bone => bone != null && bone.name == name)), "Quadruped must have four skinned legs.");
-            foreach (string field in new[] { "boss", "animator", "warning", "direction", "audioSource", "chargeCue", "biteCue", "tailCue", "impactCue", "breakCue", "effects" })
+            foreach (string field in new[] { "boss", "animator", "warning", "direction", "effects" })
                 Check(visuals.FindProperty(field).objectReferenceValue != null, "Missing visual reference: " + field);
             var combat = new SerializedObject(prefab.GetComponent<BossController>());
             var terrain = combat.FindProperty("terrainHitbox").objectReferenceValue as MeleeHitbox;
@@ -225,7 +226,7 @@ namespace ContractSlayers.Editor
                     model.GetComponentInChildren<Animator>() == null, "Blender placeholders are linked and have static mesh geometry.");
             string skinPath = AssetDatabase.GetAssetPath(skin.sharedMesh);
             Check((skinPath == BeastAnimationSetup.ModelPath ||
-                skinPath == "Assets/05_Art/Characters/Stylized/Meshes/HeathFang.asset") &&
+                skinPath == BeastAnimationSetup.PaintedMeshPath) &&
                 prefab.GetComponentsInChildren<MeshFilter>().All(f => f.sharedMesh != null && AssetDatabase.Contains(f.sharedMesh)),
                 "The imported skinned mesh and other visible meshes must persist as assets.");
             for (int difficulty = 0; difficulty < 1; difficulty++)

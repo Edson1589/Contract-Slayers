@@ -8,19 +8,11 @@ namespace ContractSlayers
         [SerializeField] private BossController boss;
         [SerializeField] private LineRenderer warning;
         [SerializeField] private LineRenderer direction;
-        [SerializeField] private AudioSource audioSource;
-        [SerializeField] private AudioClip chargeCue;
-        [SerializeField] private AudioClip biteCue;
-        [SerializeField] private AudioClip tailCue;
-        [SerializeField] private AudioClip impactCue;
-        [SerializeField] private AudioClip breakCue;
         [SerializeField] private Animator animator;
         [SerializeField] private HeathFangEffects effects;
         private MaterialPropertyBlock properties;
         private bool hadObject;
-        private BossState lastState;
-        private int lastTick = -1;
-        private int lastAttempt;
+        private int lastAttempt = -1;
         private float previousHealth;
         private float hitTime = -10;
         private int animationState;
@@ -35,6 +27,9 @@ namespace ContractSlayers
         private bool stalkLeft;
 
         internal HeathFangEffects Effects => effects;
+        internal HeathFangAudio Sound { get; private set; }
+
+        private void Awake() => Sound = GetComponent<HeathFangAudio>();
 
         private void LateUpdate()
         {
@@ -46,29 +41,21 @@ namespace ContractSlayers
                     warning.enabled = direction.enabled = false;
                     hadObject = false;
                     sampledPosition = false;
+                    Sound?.ResetObservation();
                 }
                 return;
             }
             hadObject = true;
             effects?.Bind(animator);
             var state = boss.VisualState;
-            if (animator != null) Animate(state);
+            var audio = Sound != null && Sound.Observe(boss, state) ? Sound : null;
+            if (animator != null) Animate(state, audio);
             if (effects != null && effects.HasGroundTelegraphs)
                 warning.enabled = direction.enabled = false;
             else
                 DrawWarning(state, boss.Pattern, boss.MotionOrigin, boss.MotionDestination, boss.MotionRotation, boss.Step);
-            effects?.Draw(boss, state);
-            if (lastAttempt != boss.Attempt) { lastAttempt = boss.Attempt; lastTick = -1; audioSource.Stop(); }
-            if (lastState != state || lastTick != boss.StartedTick)
-            {
-                var action = boss.ActionPattern;
-                bool legacyAttack = action is BossPattern.Charge or BossPattern.Leap or BossPattern.Tail or BossPattern.Bite;
-                var sound = state == BossState.Preparation && legacyAttack ? (action == BossPattern.Charge || action == BossPattern.Leap ? chargeCue :
-                    action == BossPattern.Tail ? tailCue : biteCue) : state == BossState.Attacking && legacyAttack ? impactCue :
-                    state == BossState.PhaseTransition || state == BossState.Staggered || state == BossState.Dead ? breakCue : null;
-                if (sound != null) audioSource.PlayOneShot(sound);
-                lastState = state; lastTick = boss.StartedTick;
-            }
+            effects?.Draw(boss, state, audio);
+            lastAttempt = boss.Attempt;
         }
 
         // These authored clip sections are retimed to the actual tick windows, including linked recoveries.
@@ -107,7 +94,7 @@ namespace ContractSlayers
             return Mathf.Lerp(.16f, .4f, BeastRules.MotionProgress(BossPattern.Leap, timing, ticks, delta, flightSeconds));
         }
 
-        private void Animate(BossState state)
+        private void Animate(BossState state, HeathFangAudio audio)
         {
             float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
             bool reset = lastAttempt != boss.Attempt;
@@ -129,6 +116,8 @@ namespace ContractSlayers
             int ticks = boss.VisualElapsedTicks;
             float elapsed = ticks * delta;
             bool circling = name == "Stalk" && state == BossState.Preparation;
+            float previousGait = gaitDistance;
+            float stride = 0;
             float time;
             if (state == BossState.Approach || circling)
             {
@@ -136,8 +125,8 @@ namespace ContractSlayers
                 float side = Vector3.Dot(movement, transform.right);
                 if (circling && Mathf.Abs(side) > .002f) stalkLeft = side < 0;
                 if (circling) name = stalkLeft ? "StalkLeft" : "StalkRight";
-                gaitDistance += circling ? Mathf.Abs(side) / 1.12f : movement.magnitude / 1.90f;
-                gaitDistance = time = Mathf.Repeat(gaitDistance, 1);
+                stride = circling ? Mathf.Abs(side) / 1.12f : movement.magnitude / 1.90f;
+                gaitDistance = time = Mathf.Repeat(gaitDistance + stride, 1);
             }
             else if (boss.InSequence)
             {
@@ -183,6 +172,8 @@ namespace ContractSlayers
             else animator.Play(animationState, 0, time);
             animator.Update(0);
             animationTime = time;
+            if (audio != null && effects != null && name != "Hit" && stride > 0)
+                effects.Footfall(audio, previousGait, stride, circling);
         }
 
         public void DrawWarning(BossState state, BossPattern pattern, Vector3 origin, Vector3 destination, Quaternion rotation, int step = 0)

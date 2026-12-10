@@ -1063,9 +1063,9 @@ GameObject:
   - component: {fileID: 7176331745607104407}
   - component: {fileID: 2993561663644883825}
   - component: {fileID: 3320600919382578987}
-  - component: {fileID: 1439313236853598878}
-  - component: {fileID: 6672293570569941009}
   - component: {fileID: 5603441581353451294}
+  - component: {fileID: 1940899638869646340}
+  - component: {fileID: 3237925711904776547}
   m_Layer: 2
   m_Name: HeathFang
   m_TagString: Untagged
@@ -1328,112 +1328,9 @@ MonoBehaviour:
   boss: {fileID: 2993561663644883825}
   warning: {fileID: 2484963868200849607}
   direction: {fileID: 7052899176676424853}
-  audioSource: {fileID: 1439313236853598878}
-  chargeCue: {fileID: 8300000, guid: a367b33c6d492fe44a4e389eb94458de, type: 3}
-  biteCue: {fileID: 8300000, guid: 4860e5c811a7caf4995e795435244033, type: 3}
-  tailCue: {fileID: 8300000, guid: 2fcfb572e238c1c40bde6e8ed58dcb5b, type: 3}
-  impactCue: {fileID: 8300000, guid: 7bf631dc03b93ce4882263d853ced0b4, type: 3}
-  breakCue: {fileID: 8300000, guid: b6a1afc3ab236024287b7c3b5d0af207, type: 3}
   animator: {fileID: 2627260082598044833}
   effects: {fileID: 1521241456488207111}
---- !u!82 &1439313236853598878
-AudioSource:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4880392113967137798}
-  m_Enabled: 1
-  serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
-  m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 0}
-  m_PlayOnAwake: 0
-  m_Volume: 0.3
-  m_Pitch: 1
-  Loop: 0
-  Mute: 0
-  Spatialize: 0
-  SpatializePostEffects: 0
-  Priority: 128
-  DopplerLevel: 1
-  MinDistance: 1
-  MaxDistance: 45
-  Pan2D: 0
-  rolloffMode: 0
-  BypassEffects: 0
-  BypassListenerEffects: 0
-  BypassReverbZones: 0
-  rolloffCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    - serializedVersion: 3
-      time: 1
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  panLevelCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0.4
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  spreadCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  reverbZoneMixCustomCurve:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 1
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0.33333334
-      outWeight: 0.33333334
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
---- !u!114 &6672293570569941009
+--- !u!114 &1940899638869646340
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -1442,10 +1339,54 @@ MonoBehaviour:
   m_GameObject: {fileID: 4880392113967137798}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 0030c9de20d2ab54191c11b28f65522e, type: 3}
+  m_Script: {fileID: 11500000, guid: b948dfcdd3f45e54a870b77479375156, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.SessionAudioVolume
-  IsMusic: 0
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.EncounterAudio
+  effects: {fileID: 3146248679434329292, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  warnings: {fileID: 8940228427401987840, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  music: {fileID: 7268846645029645225, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  phaseOne: {fileID: 8300000, guid: b5070f7d185f09244a208663c1c7eb36, type: 3}
+  phaseTwo: {fileID: 8300000, guid: 4c9cba7cbb6f9d3449ebe207eacf7724, type: 3}
+  victory: {fileID: 8300000, guid: dbc73c7dd9509e94f9290725b66e4697, type: 3}
+  defeat: {fileID: 8300000, guid: 266dfceaa2c21ba429c9d04fc08e8c9c, type: 3}
+--- !u!114 &3237925711904776547
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4880392113967137798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fcf6d3a397ffc8644860c8efc31905ca, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.HeathFangAudio
+  entrance: {fileID: 8300000, guid: 020724cc290e35f4cbb480c133a9a2aa, type: 3}
+  fury: {fileID: 8300000, guid: be45df5ddee648846a0626bf4a8a5cbe, type: 3}
+  collapse: {fileID: 8300000, guid: 7c47b0b905e561b4bb6d38a0992f3026, type: 3}
+  breath: {fileID: 8300000, guid: 7ce2c283631347a4ba4350fc6ef2677c, type: 3}
+  pawstep: {fileID: 8300000, guid: c340a01a197434644911af0e2a2f4c44, type: 3}
+  windup: {fileID: 8300000, guid: ed69b1c93b0b256458be1d74072342b6, type: 3}
+  stalk: {fileID: 8300000, guid: 2b0711f2f807fed4e82130f9b148527a, type: 3}
+  bite: {fileID: 8300000, guid: d9fbed9af761b424ba6794d32bef225f, type: 3}
+  claw: {fileID: 8300000, guid: 93c01eb2378d27f438c86b21f6113dce, type: 3}
+  tail: {fileID: 8300000, guid: 95766ec9cf25fa040b558b2f9778ea21, type: 3}
+  charge: {fileID: 8300000, guid: 8284cc775f2283840ae8b92fe261172e, type: 3}
+  launch: {fileID: 8300000, guid: 91e38f629e21be246835b204b23aef82, type: 3}
+  landing: {fileID: 8300000, guid: 1bd2eee4bb4c40d459155021a9ae6a38, type: 3}
+  cast: {fileID: 8300000, guid: ce5b9764fa930fb41a966ce02db80e00, type: 3}
+  howl: {fileID: 8300000, guid: 91694d79651a0644eb4e56fb952368d2, type: 3}
+  thorn: {fileID: 8300000, guid: fe49f22bc01d59148b58c358e499a424, type: 3}
+  quillLaunch: {fileID: 8300000, guid: 1c258a39ea58e604cbc3e58562af2df0, type: 3}
+  quillHit: {fileID: 8300000, guid: deec027d5a379254f9588c0ccd28bf80, type: 3}
+  roots: {fileID: 8300000, guid: 2e9dc9c162c71d545a7f37a05515964f, type: 3}
+  packlingForm: {fileID: 8300000, guid: eb8b818b2ff0efe4d8f835e203a9e826, type: 3}
+  packlingBite: {fileID: 8300000, guid: db8b929be87633a489c5a89ee007e6d4, type: 3}
+  crash: {fileID: 8300000, guid: 874dca894b882d647824bc5ade41263c, type: 3}
+  posture: {fileID: 8300000, guid: f8cbd93ce1216614faf304a8a602f6e0, type: 3}
+  hit: {fileID: 8300000, guid: afec6e81b43b97e4992405040fe466d6, type: 3}
+  parryImpact: {fileID: 8300000, guid: 47971c18ded21e74cb850c7ff9cc041c, type: 3}
+  shieldImpact: {fileID: 8300000, guid: be0af797bc286d043ab3869015ea1122, type: 3}
 --- !u!114 &5603441581353451294
 MonoBehaviour:
   m_ObjectHideFlags: 0

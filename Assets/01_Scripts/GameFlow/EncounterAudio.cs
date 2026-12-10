@@ -116,9 +116,11 @@ namespace ContractSlayers
                 voice.Source.volume = voice.Gain * gain;
             }
 
-            bool waitingForIgnition = boss.IsAshGuardian && boss.State == BossState.PhaseTransition &&
-                boss.VisualElapsedTicks * boss.Runner.DeltaTime < boss.AshPhaseIgnitionSeconds;
-            var next = SelectTrack(boss.Result, boss.Phase, waitingForIgnition);
+            float phaseCue = boss.IsAshGuardian ? boss.AshPhaseIgnitionSeconds :
+                boss.IsBeast ? boss.Definition.TransitionDuration * HeathFangEffects.PhaseBurstFraction : 0;
+            bool waitingForPhaseCue = boss.State == BossState.PhaseTransition &&
+                boss.VisualElapsedTicks * boss.Runner.DeltaTime < phaseCue;
+            var next = SelectTrack(boss.Result, boss.Phase, waitingForPhaseCue);
             if (next > track && (track < Track.Victory || next == Track.Stopped)) ChangeTrack(next);
             duck = Mathf.MoveTowards(duck, Time.unscaledTime < duckUntil && gain > 0 ? .61f : 1,
                 Time.unscaledDeltaTime * (Time.unscaledTime < duckUntil ? 4.5f : 1.6f));

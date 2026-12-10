@@ -66,10 +66,11 @@ namespace ContractSlayers
             return Vector3.Lerp(launch, hazard.Center, progress) + Vector3.up * (4 * progress * (1 - progress) * height);
         }
 
-        private void DrawHazards(BossController boss, float tick, Color energy)
+        private void DrawHazards(BossController boss, float tick, Color energy, HeathFangAudio audio)
         {
             float delta = boss.Runner.DeltaTime;
             var data = boss.Definition.Heath;
+            audio?.BeginHazards(boss.transform.position);
 
             // Each cast keeps its point indices until it finishes, so expired waves need no lookup or trail migration.
             for (int i = 0; i < hazards.Length; i++)
@@ -89,6 +90,7 @@ namespace ContractSlayers
                     HideHazard(slot);
                     continue;
                 }
+                audio?.ObserveHazard(hazard, tick, delta);
                 slot ??= hazards[i] = CreateHazardSlot();
                 if (!slot.Used || !SameHazard(slot.Hazard, hazard))
                 {
@@ -98,6 +100,7 @@ namespace ContractSlayers
                 }
                 DrawHazard(slot, tick, delta, data.QuillHeight, attack, energy);
             }
+            audio?.PlayHazards();
         }
 
         private void DrawHazard(HazardSlot slot, float tick, float delta, float height, AttackDefinition attack, Color energy)
@@ -202,7 +205,7 @@ namespace ContractSlayers
                 if (exit?.Visual != null && exit.Visual.gameObject.activeSelf) exit.Visual.gameObject.SetActive(false);
         }
 
-        private void DrawSummonExits(BossController boss, float tick)
+        private void DrawSummonExits(BossController boss, float tick, HeathFangAudio audio)
         {
             var exits = boss.BeastSummonExits;
             float delta = boss.Runner.DeltaTime;
@@ -245,6 +248,7 @@ namespace ContractSlayers
                     PaintBark(slot.Visual.Skin, 1.17f, fade, Pale, .22f, Reduced ? 0 : clock);
                 }
                 if (!first || age > .37f) continue;
+                if (age <= HeathFangAudio.CueTolerance) audio?.PacklingExit(exit.Position, exit.Killed);
                 Color accent = exit.Killed ? Ivory : Pale;
                 Ring(exit.Position, exit.Killed ? 1.3f : .94f, .47f, Moss, accent, .78f);
                 PlaceBurst(briarVeil, flowMaterial, exit.Position, Quaternion.identity, Vector3.one * .82f,

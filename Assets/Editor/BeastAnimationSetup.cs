@@ -16,6 +16,8 @@ namespace ContractSlayers.Editor
         private const string PreviewPath = "Assets/02_Prefabs/UI/Previews/HeathFangPreview.prefab";
         private const string MaterialPath = "Assets/03_Materials/Bosses/HeathFang.mat";
         private const string TexturePath = "Assets/05_Art/Bosses/Boss_2_V2/Boss_2_V2.fbm/Boss_2_V2_basecolor.jpg";
+        internal const string PaintedMeshPath = "Assets/05_Art/Characters/Stylized/Meshes/HeathFang.asset";
+        private const string PaintedTexturePath = "Assets/05_Art/Characters/Stylized/Textures/T_HeathFang_Painted.jpg";
         private const string TakePrefix = "HeathFangV2_";
         internal static readonly string[] ClipNames =
         {
@@ -169,9 +171,8 @@ namespace ContractSlayers.Editor
             var body = prefab.transform.Find("VisualRoot");
             var skin = body.GetComponentsInChildren<SkinnedMeshRenderer>(true).Single();
             Require(body.childCount == 2 && body.GetComponentsInChildren<MeshRenderer>(true).Length == 0 &&
-                AssetDatabase.GetAssetPath(skin.sharedMesh) == ModelPath && skin.sharedMesh.GetIndexCount(0) == 19464 * 3 &&
-                AssetDatabase.GetAssetPath(skin.sharedMaterial.GetTexture("_BaseMap")) == TexturePath,
-                "The encounter must use the original V2 surface with the new rig as its only model.");
+                IsAuthoredSurface(skin) && skin.sharedMesh.GetIndexCount(0) == 19464 * 3,
+                "The encounter must use a single authored skinned V2 surface on its rig.");
             var rig = animator.GetComponentsInChildren<Transform>(true);
             foreach (var pair in Sockets)
                 Require(rig.Count(socket => socket.name == pair.Socket && socket.parent.name == pair.Bone) == 1,
@@ -192,7 +193,7 @@ namespace ContractSlayers.Editor
             var binding = new SerializedObject(preview.GetComponent<UiPreviewModel>());
             Require(binding.FindProperty("idle").objectReferenceValue == clips["Idle"] &&
                 binding.FindProperty("animator").objectReferenceValue == preview.GetComponentInChildren<Animator>() &&
-                AssetDatabase.GetAssetPath(preview.GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh) == ModelPath &&
+                IsAuthoredSurface(preview.GetComponentInChildren<SkinnedMeshRenderer>()) &&
                 preview.GetComponentsInChildren<Collider>().Length == 0, "Preview must use the new model and cosmetic idle.");
             var data = AssetDatabase.LoadAssetAtPath<BossCombatDefinition>(BeastSetup.DataPath);
             var capsule = prefab.GetComponent<CapsuleCollider>();
@@ -302,6 +303,13 @@ namespace ContractSlayers.Editor
                 UnityEngine.Object.DestroyImmediate(model);
                 EditorSceneManager.ClosePreviewScene(scene);
             }
+        }
+
+        private static bool IsAuthoredSurface(SkinnedMeshRenderer skin)
+        {
+            string mesh = AssetDatabase.GetAssetPath(skin.sharedMesh);
+            string texture = AssetDatabase.GetAssetPath(skin.sharedMaterial.GetTexture("_BaseMap"));
+            return mesh == ModelPath && texture == TexturePath || mesh == PaintedMeshPath && texture == PaintedTexturePath;
         }
 
         private static void Require(bool value, string message)

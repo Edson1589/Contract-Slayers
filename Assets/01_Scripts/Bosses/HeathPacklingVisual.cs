@@ -55,7 +55,7 @@ namespace ContractSlayers
             Phase = 0;
         }
 
-        internal void Draw(EncounterSummon actor, float clock, float age, int elapsed, float delta)
+        internal bool Draw(EncounterSummon actor, float clock, float age, int elapsed, float delta)
         {
             Vector3 position = actor.transform.position;
             if (!hasPosition)
@@ -73,20 +73,23 @@ namespace ContractSlayers
             {
                 var timing = actor.VisualAttack.Timing;
                 Sample(Bite, BeastVisuals.AttackAnimationTime(timing, timing.Recovery, elapsed, delta), clock);
-                return;
+                return false;
             }
             if (age < FormSeconds)
             {
                 Sample(Form, Mathf.Clamp01(age / FormSeconds), clock);
-                return;
+                return false;
             }
+            bool footfall = false;
             if (travel.sqrMagnitude is > .0000005f and < .49f)
             {
                 float forward = Vector3.Dot(travel, actor.transform.forward);
                 float side = Vector3.Dot(travel, actor.transform.right);
                 bool lateral = Mathf.Abs(side) > Mathf.Abs(forward) * 1.2f;
                 locomotion = lateral ? (side < 0 ? SideLeft : SideRight) : Trot;
-                gait = Mathf.Repeat(gait + (lateral ? Mathf.Abs(side) / SideStride : forward / TrotStride), 1);
+                float stride = lateral ? Mathf.Abs(side) / SideStride : forward / TrotStride;
+                footfall = HeathFangAudio.GaitContact(gait, stride) != 0;
+                gait = Mathf.Repeat(gait + stride, 1);
                 lastMove = clock;
             }
             bool moving = clock - lastMove < .09f;
@@ -96,6 +99,7 @@ namespace ContractSlayers
                 Sample(Hit, hitAge / HitSeconds, clock);
             else if (moving) Sample(locomotion, gait, clock);
             else Sample(Idle, Mathf.Repeat(age / 2.13f, 1), clock);
+            return footfall && Pose == locomotion;
         }
 
         internal void DrawExit(bool killed, float age, float clock, int previousPose, float previousPhase)

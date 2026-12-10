@@ -34,7 +34,7 @@ namespace ContractSlayers
         private readonly RaycastHit[] casts = new RaycastHit[16];
         private MeleeHitbox hitbox;
         private BeastVisuals ownerVisuals;
-        private int lastVisualSpawn, lastVisualStrike;
+        private int lastVisualSpawn, lastVisualStrike, lastVisualTell, lastVisualFoot;
         private MaterialPropertyBlock packlingTelegraphProperties;
         public override CombatTeam Team => CombatTeam.Enemies;
         public override float MaxHealth => maxHealth;
@@ -84,7 +84,7 @@ namespace ContractSlayers
         {
             hitbox = GetComponent<MeleeHitbox>();
             ownerVisuals = null;
-            lastVisualSpawn = lastVisualStrike = int.MinValue;
+            lastVisualSpawn = lastVisualStrike = lastVisualTell = lastVisualFoot = int.MinValue;
             if (packlingVisual != null) packlingVisual.ResetPose();
             if (packlingWarning != null)
             {
@@ -387,7 +387,7 @@ namespace ContractSlayers
         {
             float age = clock - CreatedTick * delta;
             float remaining = VisualRemaining(clock);
-            packlingVisual.Draw(this, clock, age, elapsed, delta);
+            bool stepped = packlingVisual.Draw(this, clock, age, elapsed, delta);
             var boss = OwnerBoss;
             bool present = boss == null || boss.EncounterEnabled && !boss.AttemptFinished;
             bool striking = present && Striking && Health > 0 && remaining > 0;
@@ -396,11 +396,25 @@ namespace ContractSlayers
             if (boss != null && ownerVisuals == null) boss.TryGetComponent(out ownerVisuals);
             var effect = ownerVisuals != null ? ownerVisuals.Effects : null;
             if (effect == null || boss == null || !present || remaining <= 0) return;
+            var audio = ownerVisuals.Sound is { Ready: true } sound ? sound : null;
             effect.DrawPackling(packlingVisual.Skin, age, remaining, striking && window == ActionWindow.Windup, clock + Ordinal);
             if (age >= 0 && age < .48f && HeathFangEffects.AcceptStamp(CreatedTick, ref lastVisualSpawn))
+            {
                 effect.PlayPacklingArrival(transform.position);
+                if (age <= HeathFangAudio.CueTolerance) audio?.PacklingArrival(transform.position);
+            }
+            if (striking && window == ActionWindow.Windup && elapsed * delta <= HeathFangAudio.CueTolerance &&
+                HeathFangEffects.AcceptStamp(AttackTick, ref lastVisualTell))
+                audio?.PacklingTell(packlingVisual.Muzzle.position);
             if (striking && window == ActionWindow.Active && HeathFangEffects.AcceptStamp(AttackTick, ref lastVisualStrike))
+            {
                 effect.PlayPacklingStrike(packlingVisual.Muzzle, attack.Range);
+                int activeAt = CombatRules.Ticks(attack.Timing.Windup, delta);
+                if ((elapsed - activeAt) * delta <= HeathFangAudio.CueTolerance)
+                    audio?.PacklingStrike(packlingVisual.Muzzle.position);
+            }
+            if (stepped && audio != null && HeathFangEffects.AcceptStamp(Mathf.FloorToInt(clock / delta), ref lastVisualFoot))
+                audio.PacklingStep(transform.position);
         }
     }
 }

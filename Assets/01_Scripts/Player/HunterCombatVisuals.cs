@@ -59,7 +59,7 @@ namespace ContractSlayers
                 bladeStamp = hunter.VisualActionStamp;
                 trackingBlade = false;
             }
-            if (parry && !PlayGuardianContact(DamageOutcome.Parried) && parryAudio != null && parryAudio.clip != null)
+            if (parry && !PlayEncounterContact(DamageOutcome.Parried) && parryAudio != null && parryAudio.clip != null)
                 parryAudio.PlayOneShot(parryAudio.clip);
             if (impact) PlayImpactAudio(hunter.ImpactKind);
             if (perfect && parryAudio != null && perfectDodgeAudio != null) parryAudio.PlayOneShot(perfectDodgeAudio, .80f);
@@ -99,7 +99,7 @@ namespace ContractSlayers
                 if (defense && (!ended || phase != previousPhase) && !(perfect && hunter.LastOutcome == DamageOutcome.Evaded))
                 {
                     if (hunter.LastOutcome is DamageOutcome.Hit or DamageOutcome.Blocked or DamageOutcome.GuardBroken or DamageOutcome.Absorbed)
-                        PlayGuardianContact(hunter.LastOutcome);
+                        PlayEncounterContact(hunter.LastOutcome);
                     PlayDefense(hunter.LastOutcome);
                 }
                 if (changedLife && (life == HunterLifeState.Standing || previousLife == HunterLifeState.Standing))
@@ -242,13 +242,13 @@ namespace ContractSlayers
                 Spray(HunterVfxParticle.Dust, point, Vector3.up * .62f, CinderSmoke, 3, .48f, .29f, .29f);
         }
 
-        private bool PlayGuardianContact(DamageOutcome outcome)
+        private bool PlayEncounterContact(DamageOutcome outcome)
         {
             var boss = TrialSession.Active?.Boss;
-            if (boss == null || boss.Object == null || !boss.Object.IsValid || boss.Runner != hunter.Runner ||
-                !boss.TryGetComponent<AshGuardianAudio>(out var sound)) return false;
+            if (boss == null || boss.Object == null || !boss.Object.IsValid || boss.Runner != hunter.Runner) return false;
             var point = outcome != DamageOutcome.Hit && shieldFace != null ? shieldFace.position : hunter.AimPoint;
-            return sound.PlayHunterContact(outcome, point);
+            if (boss.TryGetComponent<AshGuardianAudio>(out var guardian)) return guardian.PlayHunterContact(outcome, point);
+            return boss.TryGetComponent<HeathFangAudio>(out var heath) && heath.PlayHunterContact(outcome, point);
         }
 
         private void PlayParry()

@@ -11,7 +11,7 @@ using UnityEngine.SceneManagement;
 
 namespace ContractSlayers.Editor
 {
-    public static class BeastSetup
+    public static partial class BeastSetup
     {
         public const string ArenaPath = "Assets/00_Scenes/Arenas/Heath.unity";
         public const string PrefabPath = "Assets/02_Prefabs/Bosses/HeathFang.prefab";
@@ -124,15 +124,8 @@ namespace ContractSlayers.Editor
                 TrialSetup.Set(visuals, "boss", controller);
                 TrialSetup.Set(visuals, "warning", Line("AttackBoundary", root.transform));
                 TrialSetup.Set(visuals, "direction", Line("ChargeArrow", root.transform));
-                var audio = root.AddComponent<AudioSource>(); audio.playOnAwake = false; audio.volume = .3f; audio.spatialBlend = .4f; audio.maxDistance = 45;
-                TrialSetup.Set(visuals, "audioSource", audio);
-                string folder = "Assets/06_Audio/SFX/AshGuardian/";
-                TrialSetup.Set(visuals, "chargeCue", AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "Overhead.wav"));
-                TrialSetup.Set(visuals, "biteCue", AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "Slash.wav"));
-                TrialSetup.Set(visuals, "tailCue", AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "Thrust.wav"));
-                TrialSetup.Set(visuals, "impactCue", AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "Impact.wav"));
-                TrialSetup.Set(visuals, "breakCue", AssetDatabase.LoadAssetAtPath<AudioClip>(folder + "Break.wav"));
-                root.AddComponent<SessionAudioVolume>(); root.GetComponent<NetworkObject>().IsSpawnable = true;
+                ConfigureBossAudio(root);
+                root.GetComponent<NetworkObject>().IsSpawnable = true;
                 new Fusion.Editor.NetworkObjectBakerEditTime().Bake(root);
                 var prefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabPath); AssetDatabase.SetLabels(prefab, new[] { "FusionPrefab" });
             }
@@ -189,6 +182,7 @@ namespace ContractSlayers.Editor
                 RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat; RenderSettings.ambientLight = new Color(.5f, .55f, .5f);
                 var camera = Child("ArenaPreviewCamera", root, new Vector3(29, 34, -43)).gameObject.AddComponent<Camera>();
                 camera.transform.LookAt(new Vector3(0, 0, -2)); camera.enabled = false;
+                ConfigureArenaAudio(scene);
                 Require(EditorSceneManager.SaveScene(scene, ArenaPath), "Could not save the heath arena.");
             }
             finally { EditorSceneManager.CloseScene(scene, true); SceneManager.SetActiveScene(previous); }

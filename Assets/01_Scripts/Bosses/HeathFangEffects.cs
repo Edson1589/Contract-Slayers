@@ -5,6 +5,8 @@ namespace ContractSlayers
     [DisallowMultipleComponent]
     public sealed partial class HeathFangEffects : MonoBehaviour
     {
+        internal const float PhaseBurstFraction = .35f;
+
         [SerializeField] private Mesh thornGrove, rootSnare, quill, mantleQuills, rake, wake, fissure, briarVeil, eyeGlint;
         [SerializeField] private Mesh warningMesh;
         [SerializeField] private Material flowMaterial, barkMaterial, rootMaterial, warningMaterial;
@@ -55,7 +57,7 @@ namespace ContractSlayers
             rightPaw = Socket("FX_PawR");
         }
 
-        internal void Draw(BossController boss, BossState state)
+        internal void Draw(BossController boss, BossState state, HeathFangAudio audio)
         {
             if (!HasGroundTelegraphs || !bound) return;
             if (attempt != boss.Attempt)
@@ -85,15 +87,15 @@ namespace ContractSlayers
             float flight = pattern == BossPattern.Leap && boss.InSequence ?
                 BeastRules.MotionProgress(pattern, timing, boss.VisualElapsedTicks, delta, boss.BeastLeapFlight) : 0;
             DrawBody(boss, state, pattern, elapsed, charge, flight, fury);
-            DrawStatus(boss, state, elapsed, energy);
+            DrawStatus(boss, state, elapsed, energy, audio);
 
             if (present)
             {
                 DrawAttackTelegraph(boss, state, pattern, charge);
-                DrawMove(boss, state, pattern, flight, energy);
-                DrawHazards(boss, clock / delta, energy);
+                DrawMove(boss, state, pattern, flight, energy, audio);
+                DrawHazards(boss, clock / delta, energy, audio);
                 DrawAffectedHunters(boss);
-                DrawSummonExits(boss, clock / delta);
+                DrawSummonExits(boss, clock / delta, audio);
             }
             PaintBursts();
         }
@@ -154,12 +156,14 @@ namespace ContractSlayers
             }
         }
 
-        private void DrawStatus(BossController boss, BossState state, float elapsed, Color energy)
+        private void DrawStatus(BossController boss, BossState state, float elapsed, Color energy, HeathFangAudio audio)
         {
             var center = boss.transform.position;
-            if (state == BossState.PhaseTransition && elapsed >= boss.Definition.TransitionDuration * .35f &&
+            float burstAt = boss.Definition.TransitionDuration * PhaseBurstFraction;
+            if (state == BossState.PhaseTransition && elapsed >= burstAt &&
                 elapsed < boss.Definition.TransitionDuration + .12f && AcceptStamp(boss.StartedTick, ref phaseBurstTick))
             {
+                if (elapsed - burstAt <= HeathFangAudio.CueTolerance) audio?.PhaseBurst(muzzle.position);
                 Ring(center, 4.7f, .83f, Jade, Lime, .91f);
                 Crack(center, 2.8f, .91f, Jade, Lime, boss.transform.rotation);
                 PlaceBurst(rootSnare, rootMaterial, center, boss.transform.rotation, new Vector3(1.98f, .92f, 1.98f),
@@ -169,9 +173,12 @@ namespace ContractSlayers
             if ((state is BossState.Staggered or BossState.BeastExhausted or BossState.Dead) && elapsed < .48f &&
                 AcceptStamp(boss.StartedTick, ref statusTick))
             {
+                var point = boss.BeastCollisionStunned && state == BossState.Staggered ?
+                    center + boss.transform.forward * (boss.Definition.BodyRadius + boss.Definition.BodyHalfLength) : center;
+                if (elapsed <= HeathFangAudio.CueTolerance) audio?.Reaction(state, boss.BeastCollisionStunned, point);
                 if (state == BossState.Staggered && boss.BeastCollisionStunned)
                 {
-                    Vector3 wall = center + boss.transform.forward * (boss.Definition.BodyRadius + boss.Definition.BodyHalfLength);
+                    Vector3 wall = point;
                     Ring(wall, 2.9f, .57f, Soil, Ivory, .86f);
                     Crack(wall, 1.95f, .64f, Gold, Ivory, boss.transform.rotation);
                     GroundSpray(wall, 21, 5.1f, Ivory);
@@ -203,7 +210,16 @@ namespace ContractSlayers
             }
         }
 
-        private void DrawMove(BossController boss, BossState state, BossPattern pattern, float flight, Color energy)
+        internal void Footfall(HeathFangAudio audio, float previous, float travel, bool stalking)
+        {
+            int contact = HeathFangAudio.GaitContact(previous, travel);
+            if (!HasGroundTelegraphs || !bound || contact == 0) return;
+            var point = (contact < 0 ? leftPaw : rightPaw).position;
+            if (audio.Footfall(point, stalking) && !Reduced)
+                Spray(dust, point, Vector3.up * .55f, Soil, stalking ? .16f : .25f, .27f, 2);
+        }
+
+        private void DrawMove(BossController boss, BossState state, BossPattern pattern, float flight, Color energy, HeathFangAudio audio)
         {
             Vector3 forward = boss.MotionRotation * Vector3.forward;
             bool active = state == BossState.Attacking;
@@ -229,12 +245,19 @@ namespace ContractSlayers
 
             if (pattern == BossPattern.Leap && flight > 0 && flight < 1 && AcceptStamp(boss.StartedTick, ref leapTick))
             {
+                if (flight * boss.BeastLeapFlight <= HeathFangAudio.CueTolerance) audio?.Launch(boss.MotionOrigin);
                 Ring(boss.MotionOrigin, 1.78f, .40f, Jade, energy, .62f);
                 Spray(dust, boss.MotionOrigin + Vector3.up * .17f, -forward + Vector3.up * .55f, Soil, .61f, .49f, 6);
                 Spray(leaves, boss.MotionOrigin + Vector3.up * .28f, -forward * 2.2f + Vector3.up * 1.8f, Moss, .15f, .49f, 6);
             }
             if (active && AcceptStamp(boss.StartedTick, ref strikeTick))
+            {
                 Strike(boss, pattern, forward, energy, claw, alternate);
+                float delta = boss.Runner.DeltaTime;
+                int activeAt = CombatRules.Ticks(boss.AttackTiming.Windup, delta);
+                if ((boss.VisualElapsedTicks - activeAt) * delta <= HeathFangAudio.CueTolerance)
+                    audio?.Strike(boss, muzzle.position, (alternate ? rightPaw : leftPaw).position, tailTip.position);
+            }
 
             if (Time.time < nextStride) return;
             bool stalking = pattern == BossPattern.PredatorStalk && state == BossState.Preparation;
