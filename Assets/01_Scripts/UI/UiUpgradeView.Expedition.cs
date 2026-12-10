@@ -66,7 +66,14 @@ namespace ContractSlayers
             for (int i = 0; i < slots.Length; i++)
             {
                 var slot = Plaque(parent, "Slot" + i, x + i % columns * (cell + 13), y + i / columns * 117, cell, 105);
-                Artwork(slot, "Icon", 11, 24, 52, 55, icons[i], Paper, true);
+                if (i == 3 && technique != HunterTechnique.None)
+                    TechniqueMedallion(slot, "Icon", 9, 25, 57, technique, Gold);
+                else
+                {
+                    slot.Find("IconFrame")?.gameObject.SetActive(false);
+                    var icon = Artwork(slot, "Icon", 11, 24, 52, 55, icons[i], Paper, true);
+                    ApplyTechniqueIconShape(icon);
+                }
                 Inscription(slot, "Kind", slots[i], 73, 11, cell - 82, 27, 20, Gold);
                 Inscription(slot, "Gear", values[i], 73, 40, cell - 82, 55, 24);
             }

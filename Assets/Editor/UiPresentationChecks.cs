@@ -149,7 +149,7 @@ namespace ContractSlayers.Editor
                                 Field(hud, "selectedTechnique", HunterTechnique.PasoEspectral);
                             Field(view, "smithCategory", screen == ExpeditionScreen.Smith ? tab : 0);
                             Field(view, "smithSelection", screen == ExpeditionScreen.Smith ? 1 : 0);
-                            Field(hud, "recordBoss", screen == ExpeditionScreen.Record && tab == 1 ? 2 : 1);
+                            Field(hud, "recordBoss", screen == ExpeditionScreen.Record && tab == 1 && captures == null ? 2 : 1);
                             if (screen == ExpeditionScreen.Result)
                             {
                                 var fixture = results[tab];
@@ -192,8 +192,20 @@ namespace ContractSlayers.Editor
                                 if (tab == 0) CheckContractActivity(view, session, rect, captureCamera, resolution, captures, problems);
                                 if (tab == tabs - 1) CheckReadyRoster(sheet, view, hud, session, expectedContracts[tab], rect, problems);
                             }
-                            if (screen == ExpeditionScreen.Record && tab == 3)
-                                CheckTechniqueCatalog(sheet, hud, resolution, rect, menu, problems);
+                            if (screen == ExpeditionScreen.Record)
+                            {
+                                if (tab == 0)
+                                    CheckTechniqueIcon(sheet.Find("Leaf0/Profile/Slot3/Icon").GetComponent<Image>());
+                                if (tab is 1 or 2)
+                                    CheckHuntPages(sheet.Find("Leaf" + tab), hud, progression.Profile, tab == 2, rect, menu, problems);
+                                if (tab == 3)
+                                {
+                                    CheckTechniqueCatalog(sheet, hud, resolution, rect, menu, problems);
+                                    if (captures != null) hud.BrowseTechnique(HunterTechnique.Aliento);
+                                }
+                            }
+                            if (screen == ExpeditionScreen.Preparation)
+                                CheckTechniqueIcon(sheet.Find("Equipment/Slot3/Icon").GetComponent<Image>());
                             if (screen == ExpeditionScreen.Result)
                                 CheckResult(sheet, strings, session);
                             if (screen == ExpeditionScreen.Attributes)
@@ -323,6 +335,8 @@ namespace ContractSlayers.Editor
             Require(buttons.Length == 8 && buttons.All(button => button.interactable), "The journal browses all eight techniques.");
             var glyphs = buttons.Select(button => button.transform.Find("Glyph").GetComponent<Image>().sprite).ToArray();
             Require(glyphs.All(glyph => glyph != null) && glyphs.Distinct().Count() == 8, "Technique cards have eight authored glyphs.");
+            foreach (var button in buttons) CheckTechniqueIcon(button.transform.Find("Glyph").GetComponent<Image>());
+            CheckTechniqueIcon(detail.Find("Symbol").GetComponent<Image>());
             Require(buttons.Count(button => button.transform.Find("EquippedMark").gameObject.activeSelf) == 1,
                 "Highlight exactly the confirmed technique.");
             var actions = (Button[])typeof(ExpeditionHud).GetField("actions", Fields).GetValue(hud);
@@ -346,6 +360,53 @@ namespace ContractSlayers.Editor
                 detail.Find("Specialization").GetComponent<TMP_Text>().text.Contains("Potencia"),
                 "The UI displays the authored Potencia example.");
             hud.BrowseTechnique(HunterTechnique.PasoEspectral);
+        }
+
+        private static void CheckTechniqueIcon(Image icon)
+        {
+            var shape = icon.GetComponent<UiTechniqueIcon>();
+            Require(shape != null && shape.isActiveAndEnabled && !icon.raycastTarget, "Technique art must be round and leave the underlying control interactive.");
+            var mesh = icon.canvasRenderer.GetMesh();
+            if (mesh != null)
+                Require(mesh.vertexCount > 4 && mesh.colors32.Any(color => color.a == 0), "The rendered technique icon needs a feathered circular edge.");
+        }
+
+        private static void CheckHuntPages(Transform sheet, ExpeditionHud hud, PlayerProfile profile, bool feats, RectTransform canvas,
+            RectTransform menu, HashSet<string> problems)
+        {
+            var chronicle = sheet.Find("Chronicle");
+            int priorBoss = hud.SelectedRecordBoss;
+            for (int boss = 1; boss <= CampaignRules.BossNames.Length; boss++)
+            {
+                sheet.Find("Targets/Boss" + (boss - 1)).GetComponent<Button>().onClick.Invoke();
+                Canvas.ForceUpdateCanvases();
+                string id = CampaignRules.BossIds[boss - 1];
+                Require(chronicle.Find("Boss").GetComponent<TMP_Text>().text == CampaignRules.BossNames[boss - 1], "The archive must follow the selected boss.");
+                if (feats)
+                {
+                    var rows = chronicle.Cast<Transform>().Where(child => child.name.StartsWith("FeatRow", StringComparison.Ordinal)).ToArray();
+                    int shownEarned = rows.Count(row => row.Find("Status").GetComponent<TMP_Text>().text == "Obtenido");
+                    int expected = HuntResultRules.PmAchievementIds.Count(key => HuntResultRules.HasAchievement(profile, id, key));
+                    if (HuntResultRules.HasAchievement(profile, id, HuntMasteryRules.IdentityId(boss))) expected++;
+                    if (HuntResultRules.HasAchievement(profile, id, HuntMasteryRules.FastTimeId)) expected++;
+                    Require(rows.Length == 7 && shownEarned == expected && rows.All(row => row.Find("FeatGlyph").GetComponent<Image>().sprite != null),
+                        "Show each feat and its personal earned state with a visible glyph.");
+                }
+                else
+                {
+                    bool available = CampaignRules.Eligible(profile, CampaignRules.ContractId(boss, 0));
+                    Require(chronicle.Find("Stage/Effigy").gameObject.activeSelf == available &&
+                        chronicle.Find("Stage/LockedCrest").gameObject.activeSelf != available &&
+                        chronicle.Find("RankCard/Rank").GetComponent<TMP_Text>().text ==
+                        (string)typeof(ExpeditionHud).GetMethod("HuntRankName", BindingFlags.Static | BindingFlags.NonPublic)
+                            .Invoke(null, new object[] { HuntMasteryRules.Rank(profile, boss) }),
+                        "The archive must show the personal rank and reveal only accessible models.");
+                    Require(Enumerable.Range(0, 4).All(size => chronicle.Find($"Times/Time{size}/Time") != null),
+                        "The archive must keep all original group sizes.");
+                }
+                Inspect(menu, canvas, $"Record {(feats ? "feats" : "archive")} · boss {boss}", problems);
+            }
+            hud.BrowseRecordBoss(priorBoss);
         }
 
         private static void CheckResult(Transform sheet, SerializedObject view, TrialSession session)

@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using Effect = ContractSlayers.UiSurfaceEffect.Style;
 
 namespace ContractSlayers
@@ -16,6 +17,28 @@ namespace ContractSlayers
         private Sprite TechniqueGlyph(HunterTechnique technique) => technique == HunterTechnique.None
             ? guildCrest : techniqueGlyphs[(int)technique - 1];
 
+        private bool ApplyTechniqueIconShape(Image image)
+        {
+            bool round = image.sprite != null && techniqueGlyphs != null && Array.IndexOf(techniqueGlyphs, image.sprite) >= 0;
+            if (!image.TryGetComponent<UiTechniqueIcon>(out var shape))
+            {
+                if (!round) return false;
+                shape = image.gameObject.AddComponent<UiTechniqueIcon>();
+            }
+            shape.enabled = round;
+            return round;
+        }
+
+        private Image TechniqueMedallion(Transform parent, string name, float x, float y, float size, HunterTechnique technique, Color rim)
+        {
+            Artwork(parent, name + "Frame", x, y, size, size, nodeMedallion, rim, true).gameObject.SetActive(true);
+            float inset = size * .067f;
+            var glyph = Artwork(parent, name, x + inset, y + inset, size - 2 * inset, size - 2 * inset,
+                TechniqueGlyph(technique), Color.white, true);
+            ApplyTechniqueIconShape(glyph);
+            return glyph;
+        }
+
         private void DrawTechniques(Transform leaf, TrialSession session)
         {
             var profile = session.Progression.Profile;
@@ -29,7 +52,7 @@ namespace ContractSlayers
                 bool selectedCard = technique == selected, worn = technique == equipped;
                 var entry = Choice(list, "Technique" + i, name, 16 + i % 2 * 357, 19 + i / 2 * 158, 348, 151,
                     () => hud.BrowseTechnique(technique), selectedCard);
-                Artwork(entry.transform, "Glyph", 12, 15, 121, 121, TechniqueGlyph(technique), Color.white, true);
+                TechniqueMedallion(entry.transform, "Glyph", 10, 12, 127, technique, selectedCard ? Gold : new Color(.61f, .55f, .44f));
                 Inscription(entry.transform, "Label", name, 146, 22, 190, 79, 25, selectedCard ? Gold : Paper, true,
                     TextAlignmentOptions.MidlineLeft);
                 Inscription(entry.transform, "State", worn ? "Equipada" : "", 146, 106, 190, 28, 21, BenefitColor);
@@ -40,8 +63,7 @@ namespace ContractSlayers
             var definition = template.Definition.GetTechnique(selected);
             var currentDefinition = template.Definition.GetTechnique(equipped);
             var detail = Plaque(leaf, "Technique", 758, 0, 954, 666);
-            var symbol = Artwork(detail, "Symbol", 24, 24, 142, 142, TechniqueGlyph(selected), Color.white, true);
-            SetTrim(detail, "SymbolFrame", 146, 146, Gold).rectTransform.anchoredPosition = new Vector2(22, -22);
+            var symbol = TechniqueMedallion(detail, "Symbol", 22, 22, 147, selected, Gold);
             Inscription(detail, "Name", TechniqueRules.Name(selected), 190, 28, 734, 55, 39, Gold, true);
             Inscription(detail, "Description", definition.Description, 190, 91, 729, 74, 26);
             if (lastTechniqueSelection != selected || lastEquippedTechnique != equipped)

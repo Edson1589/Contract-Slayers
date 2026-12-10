@@ -161,18 +161,19 @@ namespace ContractSlayers
 
         private UiSurfaceEffect DrawBossBackdrop(RectTransform stage, int boss, float height, Color accent)
         {
-            const float width = 772;
+            float width = stage.rect.width - 30;
             var window = Region(stage, "Backdrop", 15, 15, width, height);
             if (!window.TryGetComponent<RectMask2D>(out _)) window.gameObject.AddComponent<RectMask2D>();
             Artwork(window, "Stone", 0, 0, width, height, forgedSteel, Color.Lerp(new Color(.15f, .13f, .15f), accent, .22f));
-            var portrait = ContractPortrait(boss);
+            var portrait = boss > 0 ? ContractPortrait(boss) : null;
             if (portrait != null)
             {
                 float cover = Mathf.Max(width / portrait.rect.width, height / portrait.rect.height);
                 var size = portrait.rect.size * cover;
                 Artwork(window, "Illustration", (width - size.x) / 2, (height - size.y) / 2, size.x, size.y, portrait,
-                    new Color(accent.r * .41f, accent.g * .41f, accent.b * .41f, .38f));
+                    new Color(accent.r * .41f, accent.g * .41f, accent.b * .41f, .38f)).gameObject.SetActive(true);
             }
+            else window.Find("Illustration")?.gameObject.SetActive(false);
             var aura = UiSurfaceEffect.Attach(window, "Atmosphere");
             var glowRect = Region(window, "Glow", -36, -18, width + 72, height + 37);
             if (!glowRect.TryGetComponent<RawImage>(out var glow))

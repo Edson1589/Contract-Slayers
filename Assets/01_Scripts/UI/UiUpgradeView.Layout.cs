@@ -91,6 +91,7 @@ namespace ContractSlayers
                 var button = icon.transform.parent.GetComponent<Button>();
                 Position((RectTransform)button.transform, sheetSize.x - 460, 138 + 69 * i, 408, 56);
                 icon.sprite = equipmentIcons[3];
+                ApplyTechniqueIconShape(icon);
                 icon.color = button.interactable ? Gold : UiPalette.Muted;
                 SkinButton(button, i == 0);
             }
@@ -123,7 +124,11 @@ namespace ContractSlayers
             var button = actionIcons[index].transform.parent.GetComponent<Button>();
             Position((RectTransform)button.transform, x, y, width, 54);
             if (caption != null) button.GetComponentInChildren<TMP_Text>(true).text = caption;
-            if (icon != null) actionIcons[index].sprite = icon;
+            if (icon != null)
+            {
+                actionIcons[index].sprite = icon;
+                if (ApplyTechniqueIconShape(actionIcons[index]) && button.interactable) actionIcons[index].color = Color.white;
+            }
             SkinButton(button, primary);
         }
 

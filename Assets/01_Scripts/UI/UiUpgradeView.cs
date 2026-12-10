@@ -168,7 +168,12 @@ namespace ContractSlayers
             staminaValue.text = $"{hunter.Stamina:0} / {hunter.MaxStamina:0}";
             combatStatus.text = hunter.IsDowned ? $"DERRIBADO · {hunter.DownedSeconds:0.0}s" : hunter.IsSpectating ? "ESPECTADOR" : "";
             for (int i = 0; i < flasks.Length; i++) flasks[i].color = i < hunter.HealingCharges ? Paper : new Color(.4f, .4f, .4f, .35f);
-            abilityIcon.sprite = TechniqueGlyph(hunter.EquippedTechnique);
+            var equippedGlyph = TechniqueGlyph(hunter.EquippedTechnique);
+            if (abilityIcon.sprite != equippedGlyph || observedHunter != hunter)
+            {
+                abilityIcon.sprite = equippedGlyph;
+                ApplyTechniqueIconShape(abilityIcon);
+            }
             abilityText.text = TechniqueRules.Name(hunter.EquippedTechnique);
             if (!menuOpen && observedHunter == hunter)
             {
