@@ -83,6 +83,15 @@ namespace ContractSlayers
             observedBoss = boss;
             observedStage = stage;
             observedAttempt = boss.Attempt;
+            if (boss.TryGetComponent<SovereignAudio>(out var sovereign) && sovereign.Ready)
+            {
+                if (stage == EncounterStage.Introduction)
+                {
+                    PlaySound(UiSound.BossTitle, sovereign.Clip(SovereignAudio.Cue.Title));
+                    return;
+                }
+                if (stage is EncounterStage.Combat or EncounterStage.Victory) return;
+            }
             Play(stage switch
             {
                 EncounterStage.Introduction => UiSound.BossTitle,

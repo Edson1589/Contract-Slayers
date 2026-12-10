@@ -591,7 +591,9 @@ PrefabInstance:
       propertyPath: 'NetworkedBehaviours.Array.data[12]'
       value:
       objectReference: {fileID: 1658781186781752643}
-    m_RemovedComponents: []
+    m_RemovedComponents:
+    - {fileID: 8363260031867126687, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
+    - {fileID: 6252830481388844525, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 1312139539096053588, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
@@ -601,6 +603,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 5541871660495688894, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
       insertIndex: -1
       addedObject: {fileID: 6467887495367104699}
+    - targetCorrespondingSourceObject: {fileID: 5541871660495688894, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1604273235786670610}
+    - targetCorrespondingSourceObject: {fileID: 5541871660495688894, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6670410083882670101}
   m_SourcePrefab: {fileID: 100100000, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}
 --- !u!1 &720107747774762435 stripped
 GameObject:
@@ -632,6 +640,161 @@ MonoBehaviour:
   rightFist: {fileID: 6632248733506650839}
   leftFoot: {fileID: 4694779012917703631}
   rightFoot: {fileID: 1763245074768468306}
+--- !u!114 &1604273235786670610
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 720107747774762435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b948dfcdd3f45e54a870b77479375156, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.EncounterAudio
+  effects: {fileID: 3146248679434329292, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  warnings: {fileID: 8940228427401987840, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  music: {fileID: 7268846645029645225, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  phaseOne: {fileID: 8300000, guid: 12464313a2b668947bc2518cdd959c42, type: 3}
+  phaseTwo: {fileID: 8300000, guid: c30fa47c8c7ee6547856dc455475f8c1, type: 3}
+  phaseThree: {fileID: 8300000, guid: acc2b076350cdb54e864ae14e6cfd98c, type: 3}
+  victory: {fileID: 8300000, guid: 0ad5ce0753f81134a9d473d3ea69eb2a, type: 3}
+  defeat: {fileID: 8300000, guid: 266dfceaa2c21ba429c9d04fc08e8c9c, type: 3}
+--- !u!114 &6670410083882670101
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 720107747774762435}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c2593ba25c944364387be5a3eecb4fb7, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.SovereignAudio
+  cues:
+  - Clips:
+    - {fileID: 8300000, guid: f94323a36e0ef6c469eab33c955392a2, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: f484366b94c7d9446af4ad23371c1b21, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 85c8eb1ed9888e04ea0e4de305e041db, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 49a92e094095c7c419071c399bfc8499, type: 3}
+    - {fileID: 8300000, guid: 4d1eb45100812994085a1fa1de164f1c, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 7153186ac9fa6f141a09d83be555c0ae, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 8d5556eaf88659a42a70c30812fede6e, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: a990f592bf61d194fa9330e135171d77, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: ec26baf628c2d254a8b9cc57a642a9c7, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: c9727d8bb9640c743914375e6cd95f14, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 9b0dc76da2f2ba14aa275bf6cf0f7b48, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 886b6dbbb3a415642988693add3a832e, type: 3}
+    - {fileID: 8300000, guid: fb731f0c15124f447878ffb9187a9a0d, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 936bcb3576cc9904380b6209bf8539e1, type: 3}
+    - {fileID: 8300000, guid: 7c7983082a3f16140b1b5a57780251d2, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 4251f1be952676c4cbd6f0962a70ca93, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 97876634cc0380849b6a0ccda6752f13, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 851e03805f06f3943bfab50a4df01292, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: ff4b2ca7984df2a4497d69caa3a9c27a, type: 3}
+    - {fileID: 8300000, guid: 7d26cb580102ade4db428c11cf378f1f, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 64a5da3c04f3fce46af94dee8ea8c261, type: 3}
+    - {fileID: 8300000, guid: b119bfbb78a1db54ca60f0ad659916e3, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 46523064b3b6abd4ebcd3bd73565c753, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 8782bb5fef68cf24f9a8180b6a24451f, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 1bde4d50de548d34399eb47379a89cf2, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 3feb6cdabdd770544a7ffe2beff2ef6f, type: 3}
+    - {fileID: 8300000, guid: bb4c1d1238440584dbe55ebbc79cb33f, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: bbd45b2d92066af4a896ca277d7294c9, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 3a3f3d6fa1d8c52488025101d4d8adae, type: 3}
+    - {fileID: 8300000, guid: 32754f7c13802fc448401ff9a3cdd64d, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: cd7a95bfaf4350e4bac28d94f3330eb7, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 7aab1c21a08d0f9459bd3ed2fd7ab47c, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 1cc4df96d1cab9b42a450fc3f1dd50a5, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: cd8b20e773122904a88889599000df30, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 5863a71fe0bd8244b9895bdc48f60691, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: fa02bc3023b7b014c852fe725c67790a, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 23b78baff5501f0408a10e5b17c91119, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: e2841fea7bdb17d42a4b65d599f73049, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 4234ffe8781f3b446a57d52c7d464360, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 686c6476040da2b45b4d140b0b20fc61, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 65a6fb9f8f073a643a4f2cfff5f3ae8e, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 0e8d3c08faf11034e9ebc8d93a14c930, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 308afb85a7ba6a64ea1dbe2af443ca24, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 82ddf187e686f0841b9928d90ce80f61, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 54b8964a192e4a743a706544d9331eed, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 701316af4a0be054a9e0ff8b7e68deb7, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: b5e1a407e8bbdb543b3285578f557cb1, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 337d5efe61d21c047a160be5b91d61e9, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 28e679befc7e16a47af3c680aac2a9d9, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: d691ecbb98ba6414c8b9bda10b610b1c, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 8b6672851e1a0a040abbd461d42b8cbb, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 5f2fea57ce3fdc14e8eade4ff67c1175, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: fba78f57b8096014bbe6f2f50c29bfb0, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: f1a6a378c6242a74f802c81e10137b74, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: ba8fa48d69204764183150fe1a2e8ab8, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 9afc6b3f56bbb3443a54b993b500bb9a, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: ad302646738edb344b5254e799022c8c, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 15afc44cea0588549a74a2dea8ed6a27, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: eab23acfcb042b04285094f6475dd341, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 618a9d5d01de9e648b0f84463ec3d941, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: d7af1430bd5e85d4ebd900adf366aa1f, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: a76586cdf891dd847929a145479a7e66, type: 3}
+  - Clips:
+    - {fileID: 8300000, guid: 384f5c0fb59d48f4082a994888cd02f8, type: 3}
+  shieldImpact: {fileID: 8300000, guid: be0af797bc286d043ab3869015ea1122, type: 3}
+  vortexLoop: {fileID: 8300000, guid: 2be7649cbef8e2540a8937383a6137cf, type: 3}
+  pillarLoop: {fileID: 8300000, guid: c847ee9e9572adb4e88f992be5c9268c, type: 3}
 --- !u!4 &1763245074768468306 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6732519471752233007, guid: d937df4bddccb2b4ab0346d4e3557b4f, type: 3}

@@ -68,7 +68,7 @@ namespace ContractSlayers
                 Particles = UiSurfaceEffect.Style.Stone, Accent = new Color(.71f, .81f, .87f) },
             new() { Boss = "Verdugo de la Cripta", Subtitle = "Ejecutor de las almas condenadas.",
                 Particles = UiSurfaceEffect.Style.Spectral, Accent = new Color(.47f, .90f, .84f) },
-            new() { Boss = "Soberano", Subtitle = "Último rey del reino caído.",
+            new() { Boss = "Soberano de la Ruina", Subtitle = "Último rey del reino caído.",
                 Particles = UiSurfaceEffect.Style.Corruption, Accent = new Color(.83f, .52f, .87f) }
         };
         public AnimationCurve Opacity = new(new Keyframe(0, 0), new Keyframe(.16f, 1), new Keyframe(.78f, 1), new Keyframe(1, 0));

@@ -7,6 +7,7 @@ namespace ContractSlayers
     {
         public bool IsMusic;
         public bool EncounterAmbience;
+        [Range(0, .5f)] public float AmbiencePhaseBoost;
         private AudioSource source;
         private float baseVolume;
         private float refugeGain = 1;
@@ -44,7 +45,10 @@ namespace ContractSlayers
                 session.SceneContext.gameObject.scene == gameObject.scene;
             var boss = inArena ? session.Boss : null;
             bool playing = inArena && (boss == null || boss.Object != null && boss.Object.IsValid && !boss.AttemptFinished);
-            ambienceGain = Mathf.MoveTowards(ambienceGain, playing ? 1 : 0, Time.unscaledDeltaTime * (playing ? 1.5f : 3.5f));
+            float target = playing ? 1 : 0;
+            if (playing && boss != null && AmbiencePhaseBoost > 0)
+                target += Mathf.Clamp(boss.Phase - 1, 0, 2) * AmbiencePhaseBoost;
+            ambienceGain = Mathf.MoveTowards(ambienceGain, target, Time.unscaledDeltaTime * (playing ? 1.5f : 3.5f));
             source.volume = baseVolume * ambienceGain * (session != null ? session.Options.AmbienceVolume : 1);
             if (playing && !source.isPlaying) source.Play();
             else if (ambienceGain <= 0 && source.isPlaying) source.Stop();

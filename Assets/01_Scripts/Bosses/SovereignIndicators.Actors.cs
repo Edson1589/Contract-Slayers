@@ -1,6 +1,7 @@
 
 using Fusion;
 using UnityEngine;
+using Cue = ContractSlayers.SovereignAudio.Cue;
 
 namespace ContractSlayers
 {
@@ -29,7 +30,7 @@ namespace ContractSlayers
             internal Vector3 Point;
             internal Quaternion Rotation;
             internal float Age, Wear, Exit, Expiry;
-            internal int LastStrike;
+            internal int LastTell, LastStrike;
             internal bool Visible, Ending, Departed, Broken;
             internal bool IsGuardian => Kind == RuinHazardKind.Guardian;
             internal bool IsPillar => Kind == RuinHazardKind.Pillar;
@@ -182,7 +183,7 @@ namespace ContractSlayers
                 if (alive)
                     DrawActor(view);
                 else if (view.Visible)
-                    FadeActor(view, view.IsGuardian && GuardianBreaks(dismiss, exists, view.Expiry - clock,
+                    FadeActor(view, dismiss, view.IsGuardian && GuardianBreaks(dismiss, exists, view.Expiry - clock,
                         exists && view.Guardian.Health <= 0));
             }
         }
@@ -199,7 +200,7 @@ namespace ContractSlayers
             view.Ending = view.Departed = view.Broken = false;
             view.Expiry = 0;
             view.Visible = true;
-            view.LastStrike = int.MinValue;
+            view.LastTell = view.LastStrike = int.MinValue;
             view.Wear = 0;
             view.Point = obj.transform.position;
             view.Rotation = obj.transform.rotation;
@@ -230,6 +231,8 @@ namespace ContractSlayers
             float lifetime = view.IsPillar ? boss.Sovereign.PillarLifetime : boss.Sovereign.FractureLifetime;
             float age = view.IsGuardian ? Age(view.Guardian.VisualStartTick) : Age(view.Obstacle.EndTick) + lifetime;
             if (age is < -.12f or > .4f) return;
+            if (view.IsGuardian) audio?.Queue(Cue.GuardianSpawn, view.Point, .71f, 48, 26);
+            else if (view.IsPillar) audio?.Queue(Cue.PillarRise, view.Point, .76f, 40, 28);
             Ring(view.Point, view.Rotation, .23f, view.IsPillar ? 1.8f : view.IsGuardian ? 1.4f : .93f,
                 360, .42f, view.Hue, .64f);
             if (view.IsGuardian)
@@ -264,6 +267,7 @@ namespace ContractSlayers
             {
                 activePillars++;
                 var crown = point + Vector3.up * 2.44f;
+                audio?.FollowPillar(point + Vector3.up * 1.23f);
                 Energy(view.Portal, crown, rotation * Quaternion.Euler(0, clock * 31, 0),
                     Vector3.one * (.72f + flare * .32f), Garnet, Gold, (.42f + flare * .38f) * pulse, .88f);
                 Energy(view.Aura, point + Vector3.up * 1.23f, rotation * Quaternion.Euler(0, -clock * 49, 0),
@@ -318,11 +322,12 @@ namespace ContractSlayers
             if (recentHit is >= 0 and < .15f)
                 color = Color.Lerp(color, Ivory, 1 - recentHit / .15f);
             var sole = view.Motion.Draw(actor, view.Age, clock, delta, recentHit);
-            if (sole != null && !reduced)
+            if (sole != null)
             {
                 Vector3 plant = sole.position;
                 plant.y = point.y + .042f;
-                Emit(rig.dust, plant, Vector3.up * .64f, Opacity(view.Hue, .29f), .14f, .33f, 3);
+                audio?.Queue(Cue.GuardianStep, plant, .39f, 96, 11, view.IsStaff ? 1.12f : 1);
+                if (!reduced) Emit(rig.dust, plant, Vector3.up * .64f, Opacity(view.Hue, .29f), .14f, .33f, 3);
             }
             view.Model.Spectral(color, point.y, 2.48f, Mathf.Min(.13f + .87f * rise, .09f + .91f * fade),
                 (.75f + .18f * rise) * fade, paint, .24f);
@@ -331,6 +336,8 @@ namespace ContractSlayers
                 Vector3.one * (view.IsStaff ? 1.30f : 1.05f), Garnet, view.Hue, (1 - rise) * .94f, 1.3f);
             var center = view.Motion.HeartPoint;
             var tip = view.Motion.WeaponPoint;
+            if (ready && warm < .85f && ReachedNewStamp(actor.VisualStrikeTick, tick, ref view.LastTell))
+                audio?.Queue(view.IsStaff ? Cue.GuardianBoltTell : Cue.GuardianTell, tip, .63f, 24, 20);
             Energy(view.Aura, center, facing * Quaternion.Euler(view.IsStaff ? 16 : -11, clock * (view.IsStaff ? 131 : 64), 0),
                 new Vector3(.37f + warm * .18f, .49f + warm * .25f, .37f + warm * .18f), Garnet, view.Hue,
                 (.17f + warm * .30f) * fade, view.IsStaff ? -1.8f : 1.35f);
@@ -344,10 +351,13 @@ namespace ContractSlayers
             }
             int impact = actor.VisualStrikeTick + CombatRules.Ticks(timing.Windup, delta);
             if (active && Age(impact) < ContactLinger && ReachedNewStamp(impact, tick, ref view.LastStrike))
+            {
+                if (!view.IsStaff) audio?.Queue(Cue.GuardianBlade, tip, .68f, 45, 19);
                 Emit(rig.sparks, tip, front * (view.IsStaff ? 2.2f : 3), view.Hue, .10f, .29f, 7);
+            }
         }
 
-        private void FadeActor(ActorView view, bool broken)
+        private void FadeActor(ActorView view, bool dismiss, bool broken)
         {
             if (!view.Ending)
             {
@@ -357,6 +367,12 @@ namespace ContractSlayers
                 view.Strike?.Hide();
                 if (view.Link != null) view.Link.enabled = false;
                 var point = view.Point + Vector3.up * (view.IsGuardian ? .91f : .52f);
+                if (!dismiss)
+                {
+                    var cue = view.IsGuardian ? broken ? Cue.GuardianDeath : Cue.GuardianFade :
+                        view.IsPillar ? Cue.PillarBreak : Cue.CrystalBreak;
+                    audio?.Queue(cue, point, view.IsPillar ? .83f : .61f, 43, 24);
+                }
                 Emit(rig.sparks, point, Vector3.up * 1.65f, view.Hue, .13f, .40f, view.IsPillar ? 14 : 8);
                 if (view.IsGuardian)
                     Emit(rig.dust, point, Vector3.up * .9f, Opacity(Garnet, .56f), .44f, .58f, 5);

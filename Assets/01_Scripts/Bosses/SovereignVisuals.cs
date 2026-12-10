@@ -13,12 +13,10 @@ namespace ContractSlayers
 
         [SerializeField] private BossController boss;
         [SerializeField] private Animator animator;
-        [SerializeField] private AudioSource audioSource;
-        [SerializeField] private AudioClip windupCue, waveCue, impactCue, breakCue;
 
         private readonly Dictionary<string, AnimationClip> clips = new();
         private AnimationEvent[] feet;
-        private int attempt = -1, poseHash, poseTick, outgoingHash, cueTick, cueStage;
+        private int attempt = -1, poseHash, poseTick, outgoingHash;
         private float poseTime, outgoingTime, blendStart, contact, recovery, gait, health, hitAt, victoryAt, yaw;
         private Vector3 position;
 
@@ -32,11 +30,7 @@ namespace ContractSlayers
             foreach (var clip in animator.runtimeAnimatorController.animationClips) clips.Add(clip.name, clip);
         }
 
-        private void OnDisable()
-        {
-            attempt = -1;
-            if (audioSource != null) audioSource.Stop();
-        }
+        private void OnDisable() => attempt = -1;
 
         private void LateUpdate()
         {
@@ -50,14 +44,12 @@ namespace ContractSlayers
             if (attempt != boss.Attempt)
             {
                 attempt = boss.Attempt;
-                poseHash = outgoingHash = cueStage = 0;
-                cueTick = int.MinValue;
+                poseHash = outgoingHash = 0;
                 gait = 0;
                 hitAt = victoryAt = float.NegativeInfinity;
                 health = boss.Health;
                 position = current;
                 yaw = facing;
-                audioSource.Stop();
             }
 
             if (boss.Health < health && state is BossState.Idle or BossState.Approach) hitAt = clock;
@@ -134,17 +126,6 @@ namespace ContractSlayers
             else animator.Play(poseHash, 0, sample);
             animator.Update(0);
             poseTime = sample;
-
-            if (!BossVisuals.AcceptCue(state, boss.StartedTick, ref cueTick, ref cueStage)) return;
-            var cue = state switch
-            {
-                BossState.Preparation when boss.ActionPattern == BossPattern.Stomp => waveCue,
-                BossState.Preparation when boss.ActionPattern == BossPattern.DoubleSlam => breakCue,
-                BossState.Preparation => windupCue,
-                BossState.Attacking => impactCue,
-                _ => breakCue
-            };
-            if (cue != null) audioSource.PlayOneShot(cue);
         }
 
         public static string ClipName(BossState state, BossPattern pattern, int step, int phase, int strafe = 0)

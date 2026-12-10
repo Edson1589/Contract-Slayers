@@ -1,6 +1,7 @@
 
 using System.Collections.Generic;
 using UnityEngine;
+using Cue = ContractSlayers.SovereignAudio.Cue;
 
 namespace ContractSlayers
 {
@@ -10,6 +11,7 @@ namespace ContractSlayers
         private readonly HazardView[] waves = new HazardView[SovereignCombat.WaveDirections];
         private readonly HazardView[] swords = new HazardView[SovereignCombat.SwordCapacity];
         private HazardView[] castRain, phaseRain, fractures;
+        private int phaseRainTell;
         private readonly Dictionary<GameObject, Stack<ModelView>> props = new();
 
         private sealed class HazardView
@@ -18,7 +20,7 @@ namespace ContractSlayers
             internal Layer[] VortexFragments;
             internal TrailRenderer Trail;
             internal RuinHazard Previous;
-            internal int Played, Released, NextMote, SwordLaunch;
+            internal int Played, Released, Warned, NextMote, SwordLaunch;
             internal Vector3 LastPosition;
             internal bool VisibleProjectile;
             internal GameObject Model;
@@ -139,7 +141,7 @@ namespace ContractSlayers
             ResetHazards(phaseRain);
             ResetHazards(fractures);
             refraction.Hide();
-            lastStrike = lastStagger = int.MinValue;
+            lastTell = lastStrike = lastStagger = phaseRainTell = int.MinValue;
 
             void ResetHazards(HazardView[] views)
             {
@@ -147,7 +149,7 @@ namespace ContractSlayers
                 {
                     HideHazard(view);
                     view.Previous = default;
-                    view.Played = view.Released = view.NextMote = int.MinValue;
+                    view.Played = view.Released = view.Warned = view.NextMote = int.MinValue;
                     view.SwordLaunch = 0;
                     view.VisibleProjectile = false;
                 }
@@ -189,6 +191,10 @@ namespace ContractSlayers
             int interval = CombatRules.Ticks(SovereignCombat.FieldInterval, delta);
             int tail = boss.RuinFieldActive(kind, delta);
             int before = boss.RuinFieldWarning(kind, delta);
+            int warning = field.FirstImpact - before;
+            if (phaseRainField && !interrupted && field.Count > 0 && Age(warning) is >= 0 and < .32f &&
+                ReachedNewStamp(warning, tick, ref phaseRainTell))
+                audio?.Play(Cue.RainTell, Floor + Vector3.up * 2.5f, .77f, 21);
             int first = tick >= field.FirstImpact + tail ? (tick - field.FirstImpact - tail) / interval + 1 : 0;
             for (int i = 0; i < views.Length; i++)
             {
@@ -223,12 +229,32 @@ namespace ContractSlayers
             var volume = hazard.Volume;
             bool active = tick >= volume.StartTick;
             float charge = Mathf.InverseLerp(hazard.WarningTick, volume.StartTick, tick);
+            if (!active && Age(hazard.WarningTick) < .28f && ReachedNewStamp(hazard.WarningTick, tick, ref view.Warned))
+                WarnHazard(hazard);
             if (hazard.Kind is RuinHazardKind.Wave or RuinHazardKind.Bolt)
                 DrawProjectile(view, hazard, active, charge, index);
             else
                 DrawSite(view, hazard, active, charge, index);
 
             if (active) ImpactIfDue(view, hazard);
+        }
+
+        private void WarnHazard(RuinHazard hazard)
+        {
+            var volume = hazard.Volume;
+            switch (hazard.Kind)
+            {
+                case RuinHazardKind.Meteor:
+                    audio?.Queue(Cue.MeteorFall, volume.Origin + Vector3.up * 2, .48f, 23, 11);
+                    break;
+                case RuinHazardKind.Fracture:
+                    audio?.Queue(Cue.FractureTell, volume.Origin, .49f, 24, 14, 1.07f);
+                    break;
+                case RuinHazardKind.Sector:
+                    var center = volume.Origin + volume.Rotation * Vector3.forward * (HazardRadius(hazard) * .38f);
+                    audio?.Play(Cue.FinaleTell, center, .92f, 12, 1 - hazard.Variant * .06f);
+                    break;
+            }
         }
 
         private void DrawSwords(bool interrupted)
@@ -248,19 +274,24 @@ namespace ContractSlayers
                         sword.Position = Vector3.Lerp(sword.Position, next.Position, alpha);
                         sword.Direction = Vector3.Slerp(sword.Direction, next.Direction, alpha);
                     }
-                    DrawSword(swords[i], sword, warning, i);
+                    DrawSword(swords[i], sword, warning, i, false);
                 }
                 return;
             }
 
             for (int i = 0; i < swords.Length; i++)
-                DrawSword(swords[i], interrupted ? default : boss.RuinSwords[i], warning, i);
+                DrawSword(swords[i], interrupted ? default : boss.RuinSwords[i], warning, i, interrupted);
         }
 
-        private void DrawSword(HazardView view, RuinSword sword, int warning, int index)
+        private void DrawSword(HazardView view, RuinSword sword, int warning, int index, bool interrupted)
         {
             if (view.SwordLaunch != sword.LaunchTick)
             {
+                if (!interrupted && view.VisibleProjectile && Age(view.SwordLaunch) < boss.Sovereign.SwordFlight - delta)
+                {
+                    audio?.Queue(Cue.BladeContact, view.LastPosition, .52f, 55, 15);
+                    Emit(rig.sparks, view.LastPosition, Vector3.up * 1.2f, Crimson, .10f, .24f, 4);
+                }
                 HideHazard(view);
                 view.SwordLaunch = sword.LaunchTick;
                 view.VisibleProjectile = false;
@@ -280,7 +311,11 @@ namespace ContractSlayers
             view.Prop?.MineralPose(point, rotation, Vector3.one * Mathf.Lerp(.38f, .85f, reveal), hue,
                 Mathf.Lerp(.12f, 1, reveal), 0, .58f + launch * Power, false, paint);
             if (flying)
+            {
+                if (Age(sword.LaunchTick) < ContactLinger && ReachedNewStamp(sword.LaunchTick, tick, ref view.Released))
+                    audio?.Queue(Cue.BladeRelease, point, .58f, 48, 23);
                 DrawTrail(view, point, hue, .23f);
+            }
             else if (launch > 0)
                 Energy(view.Sigil, point, rotation, Vector3.one * .58f, Garnet, Gold, launch * .65f);
         }
@@ -356,6 +391,7 @@ namespace ContractSlayers
             }
             if (Age(v.StartTick) < ContactLinger && ReachedNewStamp(v.StartTick, tick, ref view.Released))
             {
+                audio?.Queue(bolt ? Cue.GuardianBolt : Cue.WaveRelease, point, bolt ? .62f : .72f, 44, 24);
                 Emit(rig.sparks, point, forward * 4.3f, hue, .12f, .35f, 6);
                 Burst(rig.seal, v.Origin + Vector3.up * lift, v.Rotation * Quaternion.Euler(90, 0, 0),
                     Vector3.one * .22f, Vector3.one * .74f, .25f, Garnet, Gold);
@@ -472,6 +508,9 @@ namespace ContractSlayers
             }
             float squeeze = Mathf.SmoothStep(0, 1, Mathf.Clamp01((charge - .84f) / .16f));
             var eye = center + Vector3.up * Mathf.Lerp(1.36f, .95f, squeeze);
+            audio?.FollowVortex(eye);
+            if (Age(hazard.Volume.StartTick) is >= -.48f and < 0 && ReachedNewStamp(hazard.WarningTick, tick, ref view.Released))
+                audio?.Queue(Cue.VortexTell, eye, .59f, 21, 12, 1.16f);
             float size = Mathf.Lerp(.65f + charge * .69f, .24f, squeeze * .86f);
             SetProp(view, boss.Sovereign.VortexModel);
             view.Prop?.MineralPose(eye, Quaternion.Euler(18, spin, 0), Vector3.one * size, Magenta,
@@ -512,6 +551,7 @@ namespace ContractSlayers
                     Mathf.Min(travel.magnitude, 2.2f), 5, QueryTriggerInteraction.Ignore) && EncounterObstacle.BlocksPath(hit.collider))
                 point = hit.point;
             var color = hazard.Kind == RuinHazardKind.Bolt ? StaffTint : Crimson;
+            audio?.Queue(hazard.Kind == RuinHazardKind.Bolt ? Cue.BoltImpact : Cue.BladeContact, point, .43f, 58, 14);
             Emit(rig.sparks, point, Vector3.up * .72f, color, .11f, .32f, 7);
             Burst(rig.helix, point, volume.Rotation * Quaternion.Euler(90, 0, 0),
                 Vector3.one * .26f, Vector3.one * .55f, .34f, Garnet, color);
@@ -528,11 +568,16 @@ namespace ContractSlayers
             float radius = HazardRadius(hazard);
             if (hazard.Kind == RuinHazardKind.Sector)
             {
+                var center = ground + rotation * Vector3.forward * (radius * .35f);
+                audio?.Play(Cue.FinaleImpact, center, hazard.Variant == 2 ? 1 : .86f, 25, 1 - hazard.Variant * .055f);
                 FinaleImpact(ground, rotation, radius);
+                if (hazard.Variant == 2)
+                    Ring(ground + Vector3.up * .09f, rotation, radius * .16f, radius, boss.Sovereign.SectorArc, .65f, Magenta, .65f);
                 return;
             }
             if (hazard.Kind == RuinHazardKind.Vortex)
             {
+                audio?.Queue(Cue.VortexDetonate, ground, .87f, 27, 25);
                 CameraPulse(ground, .035f);
                 Burst(rig.helix, ground + Vector3.up * .87f, rotation, Vector3.one * 1.66f, Vector3.one * .12f, .27f, Garnet, Magenta);
                 Burst(rig.spire, ground, rotation, new Vector3(.27f, 1, .27f), new Vector3(radius, 3.4f, radius), .64f, Garnet, Ivory);
@@ -542,6 +587,7 @@ namespace ContractSlayers
             }
             if (hazard.Kind == RuinHazardKind.Fracture)
             {
+                audio?.Queue(Cue.CrystalRise, ground, .67f, 42, 18);
                 var half = volume.Size * .5f;
                 var scale = new Vector3(half.x, 1, half.y);
                 Burst(rig.fissure, ground + Vector3.up * FloorLift, rotation, scale * .83f, scale,
@@ -549,6 +595,7 @@ namespace ContractSlayers
                 GroundDebris(ground, Crimson, 6, Power);
                 return;
             }
+            audio?.Queue(Cue.MeteorImpact, ground, .67f, 43, 18);
             FractureBurst(ground, rotation, radius, hazard.Kind == RuinHazardKind.Meteor ? Ivory : Crimson, Power);
             if (hazard.Kind == RuinHazardKind.Meteor)
                 Burst(rig.spire, ground, rotation, Vector3.one * .4f, new Vector3(radius, radius * 1.85f, radius),

@@ -77,11 +77,14 @@ namespace ContractSlayers
             return true;
         }
 
-        public void Play(UiSound cue)
+        public void Play(UiSound cue) => PlaySound(cue, null);
+
+        private void PlaySound(UiSound cue, AudioClip overrideClip)
         {
             if (!Application.isPlaying || !AcceptSound(cue, Time.unscaledTime)) return;
             int index = (int)cue;
-            if (clips == null || index >= clips.Length || clips[index] == null || voices == null || voices.Length != activeCue.Length || Volume <= 0) return;
+            if (clips == null || index >= clips.Length || overrideClip == null && clips[index] == null ||
+                voices == null || voices.Length != activeCue.Length || Volume <= 0) return;
             int priority = Priority(cue);
             int channel = cue == UiSound.Hover ? 0 : priority == 0 ? 1 : 2;
             var voice = voices[channel];
@@ -89,7 +92,7 @@ namespace ContractSlayers
             voice.Stop();
             activeCue[channel] = cue;
             var takes = variants != null && index < variants.Length ? variants[index] : null;
-            voice.clip = takes?.Pick(variation, ref lastTake[index]) ?? clips[index];
+            voice.clip = overrideClip != null ? overrideClip : takes?.Pick(variation, ref lastTake[index]) ?? clips[index];
             voice.pitch = Mathf.Lerp(.978f, 1.025f, (float)variation.NextDouble());
             voice.priority = channel == 2 ? 144 : channel == 1 ? 182 : 215;
             voice.volume = Volume * Gain(cue);
@@ -115,9 +118,11 @@ namespace ContractSlayers
             _ => 0
         };
 
-        public void Notify(UiSound cue, string message)
+        public void Notify(UiSound cue, string message) => ShowNotification(cue, message, null);
+
+        private void ShowNotification(UiSound cue, string message, AudioClip overrideClip)
         {
-            Play(cue);
+            PlaySound(cue, overrideClip);
             if (notification == null) return;
             notificationText.text = message;
             notificationAccent.color = cue == UiSound.Error || cue == UiSound.Locked ? Red :
@@ -140,9 +145,13 @@ namespace ContractSlayers
             bool victory = receipt.Result == AttemptPhase.Victory && receipt.Eligible;
             bool milestone = victory && (receipt.GrantedSupremeGuild || !string.IsNullOrEmpty(receipt.GrantedSeal) ||
                 receipt.GrantedPm > 0 || !string.IsNullOrEmpty(receipt.GrantedAchievements));
-            Notify(milestone ? UiSound.Unlock : victory ? UiSound.Reward : UiSound.Notice,
-                $"RESULTADO GUARDADO · +{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio");
-            if (milestone && Application.isPlaying) score?.PlayMilestone();
+            AudioClip accent = null;
+            var boss = session?.Boss;
+            if (victory && receipt.BossId == CampaignRules.BossIds[4] && boss != null && boss.TryGetComponent<SovereignAudio>(out var sovereign))
+                accent = sovereign.Clip(receipt.GrantedSupremeGuild ? SovereignAudio.Cue.Campaign : SovereignAudio.Cue.Seal);
+            ShowNotification(milestone ? UiSound.Unlock : victory ? UiSound.Reward : UiSound.Notice,
+                $"RESULTADO GUARDADO · +{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio", accent);
+            if (milestone && accent == null && Application.isPlaying) score?.PlayMilestone();
             return true;
         }
 

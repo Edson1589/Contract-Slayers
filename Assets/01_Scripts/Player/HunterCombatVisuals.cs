@@ -240,6 +240,10 @@ namespace ContractSlayers
             float force = impact switch { HunterImpact.PostureBreak => 1.55f, HunterImpact.Heavy => 1.26f,
                 HunterImpact.Finisher => .91f, _ => .63f };
             var outward = (hunter.AimPoint - point).normalized;
+            var boss = TrialSession.Active?.Boss;
+            if (boss != null && boss.IsSovereign && boss.Object != null && boss.Object.IsValid && boss.Runner == hunter.Runner &&
+                boss.TryGetComponent<SovereignIndicators>(out var sovereign))
+                sovereign.PlayHit(point, -outward, impact, weak);
             var surface = effects.Look(hunter.ImpactSurface);
             var rotation = Facing(outward);
             effects.Burst(weak ? HunterVfxCue.WeakPoint : heavy ? HunterVfxCue.HeavyImpact : HunterVfxCue.Contact,
@@ -264,6 +268,7 @@ namespace ContractSlayers
             if (boss.TryGetComponent<AshGuardianAudio>(out var guardian)) return guardian.PlayHunterContact(outcome, point);
             if (boss.TryGetComponent<MonolithAudio>(out var monolith)) return monolith.PlayHunterContact(outcome, point);
             if (boss.TryGetComponent<CryptAudio>(out var crypt)) return crypt.PlayHunterContact(outcome, point);
+            if (boss.TryGetComponent<SovereignAudio>(out var sovereign)) return sovereign.PlayHunterContact(outcome, point);
             return boss.TryGetComponent<HeathFangAudio>(out var heath) && heath.PlayHunterContact(outcome, point);
         }
 

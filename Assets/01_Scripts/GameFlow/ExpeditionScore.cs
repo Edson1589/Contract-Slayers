@@ -13,6 +13,7 @@ namespace ContractSlayers
         private readonly AudioSource[] players = new AudioSource[2];
         private readonly float[] fades = new float[2];
         private AudioSource accent;
+        private AudioClip sovereignHomecoming;
         private int active = -1;
         private Location location, lastDestination;
         private float shade = 1, accentGain;
@@ -43,19 +44,29 @@ namespace ContractSlayers
         {
             if (session == null) return;
             var scene = session.SceneContext;
+            var boss = session.Boss;
             var next = SelectLocation(session.IsRunning, session.Busy, scene != null, scene != null && scene.IsRefuge, lastDestination);
+            if (next == Location.Arena && boss != null && boss.Object != null && boss.Object.IsValid)
+                sovereignHomecoming = boss.Result == AttemptPhase.Victory && boss.TryGetComponent<SovereignAudio>(out var sovereign)
+                    ? sovereign.Clip(SovereignAudio.Cue.Return) : null;
             if (next != location)
             {
                 if (location == Location.Refuge && session.IsRunning && (next is Location.Transit or Location.Arena))
                     PlayAccent(departure, .67f, true);
                 if (next == Location.Refuge && lastDestination == Location.Arena)
-                    PlayAccent(homecoming, .62f, true);
-                if (next == Location.Menu) accent.Stop();
+                {
+                    PlayAccent(sovereignHomecoming != null ? sovereignHomecoming : homecoming, .62f, true);
+                    sovereignHomecoming = null;
+                }
+                if (next == Location.Menu)
+                {
+                    accent.Stop();
+                    sovereignHomecoming = null;
+                }
                 if (next != Location.Transit) lastDestination = next;
                 location = next;
             }
 
-            var boss = session.Boss;
             var target = location switch
             {
                 Location.Menu => menu,
@@ -133,6 +144,7 @@ namespace ContractSlayers
             fades[0] = fades[1] = 0;
             active = -1;
             accentGain = 0;
+            sovereignHomecoming = null;
             location = lastDestination = Location.Menu;
             shade = 1;
         }

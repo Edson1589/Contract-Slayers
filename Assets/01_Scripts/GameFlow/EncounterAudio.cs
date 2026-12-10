@@ -10,11 +10,11 @@ namespace ContractSlayers
         [SerializeField] private AudioMixerGroup effects;
         [SerializeField] private AudioMixerGroup warnings;
         [SerializeField] private AudioMixerGroup music;
-        [SerializeField] private AudioClip phaseOne, phaseTwo, victory, defeat;
+        [SerializeField] private AudioClip phaseOne, phaseTwo, phaseThree, victory, defeat;
 
         internal const int WarningPriority = 24;
         private const int VoiceCount = 10;
-        internal enum Track { Silent, PhaseOne, PhaseTwo, Victory, Defeat, Stopped }
+        internal enum Track { Silent, PhaseOne, PhaseTwo, PhaseThree, Victory, Defeat, Stopped }
 
         private struct Voice
         {
@@ -36,6 +36,7 @@ namespace ContractSlayers
         private int activeScore = -1;
         private Track track;
         private float duckUntil, duck = 1;
+        private double scoreStarts;
 
         internal bool Ready => isActiveAndEnabled && effects != null && warnings != null && music != null;
         internal bool HasScore => Ready && phaseOne != null;
@@ -141,6 +142,16 @@ namespace ContractSlayers
                     CryptAnimations.PactImpactTick(boss.CryptPactTick, boss.Definition.TransitionDuration, delta);
             }
             var next = SelectTrack(boss.Result, boss.Phase, waitingForPhaseCue);
+            if (phaseThree != null)
+            {
+                float clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
+                float phaseAge = clock - boss.SovereignPhaseTick * boss.Runner.DeltaTime;
+                bool building = phaseAge < SovereignAudio.TransitionBurstTime(boss.Phase, boss.Definition.TransitionDuration);
+                bool dying = clock - boss.StartedTick * boss.Runner.DeltaTime < SovereignAudio.VictoryScoreTime;
+                next = SelectSovereignTrack(boss.Result, boss.Phase, building, dying);
+                if (boss.Result == AttemptPhase.Victory && dying && track < Track.Victory)
+                    activeScore = -1;
+            }
             if (next > track && (track < Track.Victory || next == Track.Stopped)) ChangeTrack(next);
             duck = Mathf.MoveTowards(duck, Time.unscaledTime < duckUntil && gain > 0 ? .61f : 1,
                 Time.unscaledDeltaTime * (Time.unscaledTime < duckUntil ? 4.5f : 1.6f));
@@ -148,7 +159,8 @@ namespace ContractSlayers
             float volume = .72f * SessionGain(true) * duck;
             for (int i = 0; i < score.Length; i++)
             {
-                levels[i] = Mathf.MoveTowards(levels[i], i == activeScore ? 1 : 0, Time.unscaledDeltaTime / fade);
+                if (phaseThree == null || now >= scoreStarts || activeScore < 0)
+                    levels[i] = Mathf.MoveTowards(levels[i], i == activeScore ? 1 : 0, Time.unscaledDeltaTime / fade);
                 score[i].volume = Mathf.Sqrt(levels[i]) * volume;
                 if (i != activeScore && levels[i] == 0 && score[i].clip != null)
                 {
@@ -167,11 +179,19 @@ namespace ContractSlayers
             _ => Track.Silent
         };
 
+        internal static Track SelectSovereignTrack(AttemptPhase result, int phase, bool building, bool dying)
+        {
+            if (result == AttemptPhase.Victory && dying) return Track.Silent;
+            if (result != AttemptPhase.Combat) return SelectTrack(result, phase, false);
+            int audiblePhase = building ? phase - 1 : phase;
+            return audiblePhase >= 3 ? Track.PhaseThree : audiblePhase == 2 ? Track.PhaseTwo : Track.PhaseOne;
+        }
+
         private void ChangeTrack(Track next)
         {
             track = next;
             if (next == Track.Stopped) { activeScore = -1; return; }
-            activeScore = activeScore == 0 ? 1 : 0;
+            activeScore = activeScore == 0 ? 1 : activeScore == 1 ? 0 : levels[0] > levels[1] ? 1 : 0;
             var source = score[activeScore];
             levels[activeScore] = 0;
             source.Stop();
@@ -179,12 +199,14 @@ namespace ContractSlayers
             {
                 Track.PhaseOne => phaseOne,
                 Track.PhaseTwo => phaseTwo,
+                Track.PhaseThree => phaseThree,
                 Track.Victory => victory,
                 _ => defeat
             };
-            source.loop = next is Track.PhaseOne or Track.PhaseTwo;
+            source.loop = next is Track.PhaseOne or Track.PhaseTwo or Track.PhaseThree;
             source.volume = 0;
-            if (source.clip != null) source.PlayScheduled(AudioSettings.dspTime + .1);
+            scoreStarts = AudioSettings.dspTime + .1;
+            if (source.clip != null) source.PlayScheduled(scoreStarts);
         }
 
         private bool SyncAttempt()
@@ -226,6 +248,7 @@ namespace ContractSlayers
             attempt = activeScore = -1;
             track = Track.Silent;
             duck = 1;
+            scoreStarts = 0;
         }
 
         internal static float SessionGain(bool isMusic)

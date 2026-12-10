@@ -1,5 +1,6 @@
 
 using UnityEngine;
+using Cue = ContractSlayers.SovereignAudio.Cue;
 
 namespace ContractSlayers
 {
@@ -12,7 +13,8 @@ namespace ContractSlayers
         private readonly ModelView[] plates = new ModelView[5];
         private readonly LineRenderer[] joints = new LineRenderer[3];
         private ModelView dyingBody;
-        private int phaseStamp, brokenStamp, coreState, pillarLast, deathBeat, footfall, nextAmbient;
+        private int phaseStamp, phaseBurstStamp, brokenStamp, coreState, pillarLast, deathBeat, footfall, nextAmbient;
+        private bool introducing;
         private float coreHitUntil, finaleFlashUntil, phaseFade, shieldLevel, deathAge;
 
         private void BuildRegalia()
@@ -56,22 +58,56 @@ namespace ContractSlayers
             rig.bloom.weight = 0;
             coreHitUntil = finaleFlashUntil = phaseFade = shieldLevel = deathAge = 0;
             coreState = pillarLast = deathBeat = 0;
-            phaseStamp = brokenStamp = nextAmbient = int.MinValue;
+            phaseStamp = phaseBurstStamp = brokenStamp = nextAmbient = int.MinValue;
+            introducing = false;
         }
 
         private void UpdatePhase()
         {
-            if (boss.Phase <= phase || !ReachedNewStamp(boss.SovereignPhaseTick, tick, ref phaseStamp)) return;
-            phase = boss.Phase;
-            ClearPool();
-            if (Age(phaseStamp) > boss.Definition.TransitionDuration + .12f) return;
-            float radius = phase == 3 ? 9.2f : 6.2f;
-            CameraPulse(Ground, phase == 3 ? .042f : .028f);
-            Ring(Ground, body.rotation, .48f, radius, 360, .83f, phase == 3 ? Ivory : Gold, .96f);
+            float duration = boss.Definition.TransitionDuration;
+            bool final = boss.Phase == 3;
+            float burstTime = SovereignAudio.TransitionBurstTime(boss.Phase, duration);
+            if (boss.Phase > phase && ReachedNewStamp(boss.SovereignPhaseTick, tick, ref phaseStamp))
+            {
+                phase = boss.Phase;
+                ClearPool();
+                if (Age(phaseStamp) < burstTime)
+                {
+                    audio?.Play(final ? Cue.PhaseThreeCharge : Cue.PhaseTwoCharge, CorePoint, .90f, 16);
+                    Ring(Ground, body.rotation, final ? 5.4f : 3.8f, .48f, 360, burstTime, Crimson, .58f);
+                }
+            }
+            float age = Age(phaseStamp);
+            if (phase < 2 || age < burstTime || age > duration + .12f || phaseBurstStamp == phaseStamp) return;
+            phaseBurstStamp = phaseStamp;
+            audio?.Play(final ? Cue.PhaseThreeBurst : Cue.PhaseTwoBurst, Ground, final ? 1 : .92f, 18);
+            float radius = final ? 9.2f : 6.2f;
+            CameraPulse(Ground, final ? .042f : .028f);
+            Ring(Ground, body.rotation, .48f, radius, 360, .83f, final ? Ivory : Gold, .96f);
+            if (final) Ring(Ground + Vector3.up * .035f, body.rotation, 1.15f, radius * .76f, 360, .66f, Magenta, .74f);
             Burst(rig.spire, Ground, transform.rotation, new Vector3(.68f, 1.3f, .68f), new Vector3(2.4f, 5.9f, 2.4f),
-                phase == 3 ? .82f : .59f, Garnet, phase == 3 ? Crimson : Gold);
-            Emit(rig.sparks, CorePoint, Vector3.up * 4.3f, phase == 3 ? Ivory : Crimson, .19f, .69f, phase == 3 ? 28 : 16, 4.3f);
-            Emit(rig.chips, CorePoint, Vector3.up * 3.5f, Stone, .21f, .86f, phase == 3 ? 20 : 9, 3.4f);
+                final ? .82f : .59f, Garnet, final ? Crimson : Gold);
+            Emit(rig.sparks, CorePoint, Vector3.up * 4.3f, final ? Ivory : Crimson, .19f, .69f, final ? 28 : 16, 4.3f);
+            Emit(rig.chips, CorePoint, Vector3.up * 3.5f, Stone, .21f, .86f, final ? 20 : 9, 3.4f);
+        }
+
+        private void DrawIntroduction()
+        {
+            introducing = true;
+            float charge = Mathf.SmoothStep(0, 1, Mathf.Clamp01(boss.PresentationAge / 2.4f));
+            DrawCore(Color.Lerp(Garnet, Gold, charge), .18f + .43f * charge, .34f + .20f * charge, 0, charge * .4f, charge);
+            DrawAtmosphere(.58f, charge * .42f, 0);
+            Energy(royalMark, crownAnchor.position + Vector3.up * .27f, crownAnchor.rotation,
+                Vector3.one * (.25f + charge * .39f), Garnet, Gold, charge * .63f, .73f);
+        }
+
+        private void EndIntroduction()
+        {
+            if (!introducing) return;
+            introducing = false;
+            if (boss.AttemptSeconds > .5f) return;
+            Ring(Ground, body.rotation, .72f, 3.85f, 360, .61f, Gold, .66f);
+            Emit(rig.sparks, CorePoint, Vector3.up * 2.2f, Gold, .14f, .38f, 11, 2.8f);
         }
 
         private void DrawRegalia(BossState state)
@@ -102,6 +138,7 @@ namespace ContractSlayers
 
             if (sign != coreState)
             {
+                if (open) audio?.Play(Cue.CoreOpen, CorePoint, .76f, 29);
                 if (open || coreState == 1 || coreState == 2)
                 {
                     Burst(rig.seal, CorePoint, coreAnchor.rotation * Quaternion.Euler(90, 0, 0),
@@ -113,6 +150,7 @@ namespace ContractSlayers
             }
             if (weakened && breakAge < .25f && ReachedNewStamp(boss.SovereignProtectionBrokenTick, tick, ref brokenStamp))
             {
+                audio?.Play(Cue.CoreOpen, CorePoint, .91f, 26, .84f);
                 Ring(Ground, transform.rotation, 2.3f, 4.85f, 360, .61f, Ivory);
                 Burst(rig.aegis, CorePoint, body.rotation, Vector3.one * 2.5f, Vector3.one * .32f, .46f, Garnet, Gold);
                 Emit(rig.sparks, CorePoint, -Vector3.up * 1.4f, Gold, .15f, .64f, 20, 3.7f);
@@ -252,6 +290,8 @@ namespace ContractSlayers
             footfall = visuals.Footfall;
             var foot = (visuals.LeftFootfall ? leftFoot : rightFoot).position;
             foot.y = Ground.y;
+            audio?.Play(Cue.ArmoredStep, foot, .56f, 89, visuals.LeftFootfall ? .97f : 1.03f);
+            if (footfall % 3 == 0) audio?.Play(Cue.ArmorMotion, CorePoint, .32f, 104);
             Emit(rig.dust, foot + Vector3.up * .10f, Vector3.up * .8f, Opacity(Stone, .57f), .33f, .48f, 5, .97f);
             if (phase > 1)
                 Ring(foot, transform.rotation, .18f, .92f, 360, .37f, Magenta, .44f);
@@ -292,6 +332,7 @@ namespace ContractSlayers
                 deathBeat = 1;
                 if (deathAge < .52f)
                 {
+                    audio?.Play(Cue.Death, CorePoint, .92f, 25);
                     Emit(rig.chips, CorePoint, Vector3.up * 3, Stone, .21f, 1.06f, 16, 3.8f);
                     Burst(rig.fissure, CorePoint, body.rotation * Quaternion.Euler(90, 0, 0),
                         Vector3.one * .45f, Vector3.one * 1.98f, .56f, Garnet, Crimson);
@@ -306,10 +347,11 @@ namespace ContractSlayers
                     Emit(rig.sparks, CorePoint, Vector3.up * 4.1f, Gold, .13f, .82f, 20, 4f);
                 }
             }
-            if (deathBeat == 2 && deathAge >= 1.14f)
+            if (deathBeat == 2 && deathAge >= SovereignAudio.DeathReleaseTime)
             {
                 deathBeat = 3;
                 if (deathAge >= 1.54f) return;
+                audio?.Play(Cue.Dissipate, Ground, .95f, 25);
                 CameraPulse(Ground, .044f);
                 finaleFlashUntil = Time.time + .33f;
                 Ring(Ground, transform.rotation, .42f, 10.2f, 360, .75f, Ivory, 1.18f);

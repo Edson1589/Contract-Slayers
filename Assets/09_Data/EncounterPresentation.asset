@@ -86,7 +86,7 @@ MonoBehaviour:
     Emblem: {fileID: 21300000, guid: b6325a501760b564cba2925e976f4dcc, type: 3}
     Particles: 16
     Accent: {r: 0.47, g: 0.9, b: 0.84, a: 1}
-  - Boss: Soberano
+  - Boss: Soberano de la Ruina
     Subtitle: "\xDAltimo rey del reino ca\xEDdo."
     Emblem: {fileID: 21300000, guid: b80754eec88794f41af1f7c49e62ffd3, type: 3}
     Particles: 17

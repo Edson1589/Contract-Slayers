@@ -1,5 +1,6 @@
 
 using UnityEngine;
+using Cue = ContractSlayers.SovereignAudio.Cue;
 
 namespace ContractSlayers
 {
@@ -11,7 +12,7 @@ namespace ContractSlayers
         // The throne court has decorative inlays up to .08 m above its collision floor.
         private const float FloorLift = .115f;
         private Layer attackMark, weaponCut, secondaryCut, attackCharge;
-        private int lastStrike, lastStagger;
+        private int lastTell, lastStrike, lastStagger;
 
         private void BuildAttack()
         {
@@ -62,6 +63,7 @@ namespace ContractSlayers
                 ReachedNewStamp(boss.StartedTick, tick, ref lastStagger))
             {
                 ClearPool();
+                audio?.Play(Cue.PostureBreak, Ground, .85f, 29);
                 Ring(Ground, transform.rotation, .45f, 3.45f, 360, .54f, Ivory);
                 GroundDebris(Ground, Ivory, 13, .87f);
             }
@@ -80,6 +82,12 @@ namespace ContractSlayers
             float radius = attack.Range;
             bool special = boss.Sovereign.Cast(action) != null;
             Color cue = active ? WarningRed : attack.Parryable ? WarningParry : WarningGold;
+            if (!active && charge < .82f && ReachedNewStamp(boss.StartedTick, tick, ref lastTell))
+            {
+                bool critical = SovereignCombat.Ultimate(action) || action is BossPattern.DoubleSlam or BossPattern.Stomp;
+                audio?.Play(SovereignAudio.AttackTell(action), special ? CorePoint : origin, critical ? .81f : .68f,
+                    critical ? 19 : EncounterAudio.WarningPriority, action == BossPattern.Punch && boss.Step > 0 ? .88f : 1);
+            }
 
             if (special)
             {
@@ -169,6 +177,7 @@ namespace ContractSlayers
             {
                 float half = LaterBossRules.CorridorHalfWidth;
                 if (radius <= half) return;
+                audio?.Play(Cue.CollapseImpact, origin, .88f, 34);
                 CameraPulse(origin, .032f);
                 float room = (radius - half) * .44f;
                 for (int side = -1; side <= 1; side += 2)
@@ -181,11 +190,14 @@ namespace ContractSlayers
             var groundHit = origin + facing * Vector3.forward * (action == BossPattern.Stomp ? .22f : Mathf.Min(radius * .72f, 2.75f));
             if (action == BossPattern.Stomp)
             {
+                audio?.Play(Cue.Shockwave, groundHit, .83f, 36);
                 GroundDebris(groundHit, hue, 11, .93f);
                 return;
             }
             bool second = action == BossPattern.Punch && boss.Step > 0;
             var fist = second ? leftFist : rightFist;
+            audio?.Play(action == BossPattern.Sweep ? Cue.Sweep : Cue.HeavyStrike,
+                action == BossPattern.Sweep ? fist.position : groundHit, second ? .90f : .74f, 44, second ? .89f : 1);
             Emit(rig.sparks, fist.position, facing * Vector3.forward * 2.8f, second ? Ivory : hue, .12f, .36f, second ? 10 : 7);
             GroundDebris(groundHit, second ? Ivory : hue, second ? 12 : 7, second ? 1.03f : .66f);
             Ring(groundHit, facing, .15f, second ? 1.63f : .98f, 360, .34f, second ? Gold : hue, .63f);

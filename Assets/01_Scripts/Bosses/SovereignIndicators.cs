@@ -3,6 +3,7 @@ using System;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
+using Cue = ContractSlayers.SovereignAudio.Cue;
 
 namespace ContractSlayers
 {
@@ -42,6 +43,7 @@ namespace ContractSlayers
         private const float ContactLinger = .24f;
         private const float DefeatDuration = SovereignVisuals.DeathDuration;
         private SovereignVfxRig rig;
+        private SovereignAudio audio;
         private MaterialPropertyBlock paint;
         private Transform localRoot;
         private float clock, delta;
@@ -63,6 +65,7 @@ namespace ContractSlayers
         private void Awake()
         {
             if (!IsConfigured) return;
+            TryGetComponent(out audio);
             paint = new MaterialPropertyBlock();
             rig = Instantiate(rigPrefab, transform);
             localRoot = rig.transform;
@@ -76,16 +79,24 @@ namespace ContractSlayers
         private void LateUpdate()
         {
             if (rig == null) return;
-            if (boss.Object == null || !boss.Object.IsValid || !boss.EncounterEnabled ||
-                boss.AttemptFinished && boss.Result != AttemptPhase.Victory)
+            if (boss.Object == null || !boss.Object.IsValid)
             {
                 if (presenting) ResetView();
+                audio?.Suspend();
                 return;
             }
 
             clock = boss.HasStateAuthority ? boss.Runner.LocalRenderTime : boss.Runner.RemoteRenderTime;
             delta = boss.Runner.DeltaTime;
             tick = Mathf.FloorToInt(clock / delta + .0001f);
+            audio?.BeginFrame(boss, tick, delta, CorePoint);
+            bool introduction = boss.Stage == EncounterStage.Introduction;
+            if (!introduction && (!boss.EncounterEnabled || boss.AttemptFinished && boss.Result != AttemptPhase.Victory))
+            {
+                if (presenting) ResetView();
+                audio?.EndFrame();
+                return;
+            }
             reduced = UiFeedback.ReducedMotion;
             hasOpaqueTexture = !reduced && UniversalRenderPipeline.asset != null &&
                 UniversalRenderPipeline.asset.supportsCameraOpaqueTexture;
@@ -100,7 +111,8 @@ namespace ContractSlayers
             var state = boss.VisualState;
             distortionPriority = 0;
             refraction.Hide();
-            if (boss.Result == AttemptPhase.Victory)
+            if (introduction) DrawIntroduction();
+            else if (boss.Result == AttemptPhase.Victory)
             {
                 if (!victory)
                 {
@@ -113,6 +125,7 @@ namespace ContractSlayers
             }
             else
             {
+                EndIntroduction();
                 UpdatePhase();
                 DrawActors(state == BossState.PhaseTransition);
                 DrawAttack(state);
@@ -122,10 +135,12 @@ namespace ContractSlayers
                 DrawRegalia(state);
             }
             UpdatePool();
+            audio?.EndFrame();
         }
 
         private void OnDisable()
         {
+            audio?.Suspend();
             if (rig != null) ResetView();
         }
 
@@ -187,10 +202,12 @@ namespace ContractSlayers
             Emit(rig.chips, point, direction * 1.3f + Vector3.up, Stone, .09f, .48f, coreHit ? 9 : 4);
             if (coreHit)
             {
+                audio?.Play(Cue.CoreHit, point, .62f, 36);
                 coreHitUntil = Time.time + .34f;
                 Burst(rig.lens, point, Quaternion.LookRotation(direction.sqrMagnitude > .01f ? direction : body.forward),
                     Vector3.one * .16f, Vector3.one * .58f, .30f, Magenta, Ivory, 2);
             }
+            else if (onBoss) audio?.Play(Cue.ArmorHit, point, .38f, 76);
             return true;
         }
 

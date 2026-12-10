@@ -47,13 +47,7 @@ namespace ContractSlayers.Editor
                 }
                 var visual = root.GetComponent<SovereignVisuals>() ?? root.AddComponent<SovereignVisuals>();
                 var legacy = root.GetComponent<GuardianVisuals>();
-                if (legacy != null)
-                {
-                    var source = new SerializedObject(legacy);
-                    foreach (var field in new[] { "audioSource", "windupCue", "waveCue", "impactCue", "breakCue" })
-                        TrialSetup.Set(visual, field, source.FindProperty(field).objectReferenceValue);
-                    UnityEngine.Object.DestroyImmediate(legacy);
-                }
+                if (legacy != null) UnityEngine.Object.DestroyImmediate(legacy);
                 var oldMarkers = root.GetComponent<MonolithMarkers>();
                 if (oldMarkers != null) UnityEngine.Object.DestroyImmediate(oldMarkers);
                 var boss = root.GetComponent<BossController>();
