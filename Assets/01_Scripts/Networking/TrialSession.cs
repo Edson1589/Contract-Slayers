@@ -107,8 +107,27 @@ namespace ContractSlayers
             if (IsOnline) localInteractPending |= intent.Presses.IsSet(HunterButton.Interact);
             networkInput.Set(intent);
         }
-        public void EmitTestAttack(TrainingAttack attack) { if (Emitter != null && runner != null && runner.GameMode == GameMode.Single) Emitter.TryEmit(attack); }
-        public void ResolveTrainingTick() { if (Emitter != null && runner != null && runner.GameMode == GameMode.Single) Emitter.ResolveTick(); }
+        public void EmitTestAttack(TrainingAttack attack)
+        {
+            if (runner == null || runner.GameMode != GameMode.Single) return;
+            if (IsExpedition && IsRefuge)
+            {
+                EnsurePracticeActors();
+                if (Emitter.Mode == TrainingAttack.None && !PracticeActive && !TechniquePractice.HasValue)
+                {
+                    PlaceForPracticeAttack();
+                    hunterCamera.Bind(Hunter);
+                }
+            }
+            if (Emitter != null) Emitter.TryEmit(attack);
+        }
+
+        public void ResolveTrainingTick()
+        {
+            if (runner == null || runner.GameMode != GameMode.Single) return;
+            if (Emitter != null) Emitter.ResolveTick();
+            if (IsExpedition && IsRefuge) ReleaseIdlePracticeActors();
+        }
         public void RestoreTraining()
         {
             if (runner == null || runner.GameMode != GameMode.Single) return;

@@ -129,13 +129,24 @@ namespace ContractSlayers.Editor
                 var slots = data.FindProperty("slots");
                 Require(slots.arraySize == CampaignRules.BossIds.Length && !display.GetComponentsInChildren<Collider>(true).Any(),
                     "The cabinet holds five nonblocking displays.");
+                var context = ExpeditionScene.RequireContext(scene);
+                var services = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<RefugeInteraction>());
+                Require(services.Select(service => service.Service).OrderBy(service => service)
+                    .SequenceEqual(new[] { RefugeService.Contracts, RefugeService.Smith, RefugeService.Record, RefugeService.Preparation }),
+                    "The four refuge services remain available after removing the permanent training station.");
+                Require(context.PracticeSpawn != null && context.TrainingFocus != null && context.DummySpawn != null && context.EmitterSpawn != null &&
+                    Vector3.Distance(context.PracticeSpawn.position, context.DummySpawn.position) > 3f,
+                    "Solo practice retains valid anchors outside the removed station.");
                 var fresh = new PlayerProfile { TutorialSkipped = true };
+                var savedSeal = new PlayerProfile { TutorialSkipped = true };
+                savedSeal.Seals.Add(CampaignRules.BossIds[0]);
                 var progress = complete.Copy();
                 progress.Hunts[0].Victories = 1;
                 progress.Hunts[1].Victories = 3;
                 progress.Achievements.Remove(CampaignRules.BossIds[0] + ":" + HuntMasteryRules.IdentityId(1));
                 int hierarchySize = display.GetComponentsInChildren<Transform>(true).Length;
-                foreach (var profile in new[] { complete, fresh, progress, complete })
+                string[] rankNames = { "Bloqueado", "Aprendiz", "Cazador", "Veterano", "Maestro" };
+                foreach (var profile in new[] { complete, fresh, savedSeal, progress, complete })
                 {
                     display.Draw(profile);
                     var title = (TMP_Text)data.FindProperty("display").objectReferenceValue;
@@ -144,19 +155,23 @@ namespace ContractSlayers.Editor
                     {
                         var slot = slots.GetArrayElementAtIndex(i);
                         var rank = HuntMasteryRules.Rank(profile, i + 1);
-                        bool Active(string field) => ((GameObject)slot.FindPropertyRelative(field).objectReferenceValue).activeInHierarchy;
-                        Require(Active("Seal") == profile.Seals.Contains(CampaignRules.BossIds[i]) &&
-                            Active("Plaque") == (rank >= HuntRank.Hunter) && Active("MasterBadge") == (rank == HuntRank.Master) &&
-                            Active("Emblem") == ((HuntMasteryRules.Merits(profile, i + 1) & HuntMerit.Identity) != 0),
-                            "Seal, plaque, emblem and badge match the local saved record.");
-                        var trophy = (MeshRenderer)slot.FindPropertyRelative("Trophy").objectReferenceValue;
-                        string finish = rank == HuntRank.Master ? "masterMaterials" : "veteranMaterials";
-                        var materials = data.FindProperty(finish);
-                        var expectedMaterials = Enumerable.Range(0, materials.arraySize)
-                            .Select(index => (Material)materials.GetArrayElementAtIndex(index).objectReferenceValue);
-                        Require(trophy.gameObject.activeInHierarchy == (rank >= HuntRank.Veteran) &&
-                            trophy.sharedMaterials.SequenceEqual(expectedMaterials),
-                            "The trophy appears at Veteran and changes finish at Master.");
+                        GameObject Item(string field) => (GameObject)slot.FindPropertyRelative(field).objectReferenceValue;
+                        bool Active(string field) => Item(field).activeInHierarchy;
+                        bool ownsSeal = profile.Seals.Contains(CampaignRules.BossIds[i]);
+                        Require(Active("Seal") == ownsSeal && Active("MasterBadge") == (ownsSeal && rank == HuntRank.Master) &&
+                            Active("VeteranTrim") == (ownsSeal && rank >= HuntRank.Veteran) &&
+                            Active("Emblem") == (ownsSeal && (HuntMasteryRules.Merits(profile, i + 1) & HuntMerit.Identity) != 0),
+                            "Seals and rank decorations follow the local saved record.");
+                        var label = (TMP_Text)slot.FindPropertyRelative("RankLabel").objectReferenceValue;
+                        Require(Item("Plaque").GetComponent<TMP_Text>().text == CampaignRules.BossNames[i] &&
+                            label.text.Contains(rankNames[(int)rank]) &&
+                            label.text.Contains(ownsSeal ? CampaignRules.SealNames[i] : "Sin sello"),
+                            "Every alcove names the boss, seal state and mastery rank.");
+                        var exhibit = Item("Exhibit");
+                        Require(exhibit.activeInHierarchy == ownsSeal && exhibit.GetComponentInChildren<MeshFilter>(true)?.sharedMesh != null &&
+                            exhibit.GetComponentInChildren<MeshRenderer>(true).bounds.size.y is > .45f and < 1.9f &&
+                            exhibit.GetComponentInChildren<Fusion.NetworkObject>(true) == null,
+                            "The first personal seal unlocks a full-size local 3D trophy with no network object.");
                     }
                 }
                 Require(display.GetComponentsInChildren<Transform>(true).Length == hierarchySize, "Redrawing never duplicates an award object.");

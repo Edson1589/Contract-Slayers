@@ -151,8 +151,6 @@ namespace ContractSlayers
                 return;
             }
             if (!SceneContext.IsRefuge && Boss == null) Boss = FindObjectsByType<BossController>().FirstOrDefault(b => b.Runner == runner && b.Object.IsValid);
-            if (SceneContext.IsRefuge && Dummy == null) Dummy = FindObjectsByType<TrainingDummy>().FirstOrDefault(d => d.Runner == runner && d.Object.IsValid);
-            if (SceneContext.IsRefuge && Emitter == null) Emitter = FindObjectsByType<TrainingEmitter>().FirstOrDefault(e => e.Runner == runner && e.Object.IsValid);
             if (runner.TryGetPlayerObject(runner.LocalPlayer, out var obj) && obj.TryGetComponent<HunterController>(out var local) && Hunter != local)
             {
                 Hunter = local; hunterCamera.Bind(local);
@@ -163,8 +161,8 @@ namespace ContractSlayers
                 SceneContext.ArenaGate.enabled = Boss.ArenaClosed;
                 if (onlineLockTarget != Boss.LockPoint) { onlineLockTarget = Boss.LockPoint; hunterCamera.SetLockTarget(onlineLockTarget); }
             }
-            else if (SceneContext.IsRefuge && onlineLockTarget != SceneContext.TrainingFocus)
-            { onlineLockTarget = SceneContext.TrainingFocus; hunterCamera.SetLockTarget(onlineLockTarget); }
+            else if (SceneContext.IsRefuge && onlineLockTarget != null)
+            { onlineLockTarget = null; hunterCamera.SetLockTarget(null); }
             if (Room == null || !Room.Object.IsValid || Progression == null) return;
             if (Room.InRefuge && !Room.Travelling && Room.Members.ContainsKey(runner.LocalPlayer) &&
                 (sentProfileRevision != Progression.Revision || sentProfileCanSave != Progression.CanSave))

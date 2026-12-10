@@ -5,7 +5,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 ## World, arena, and family direction
 
 - Stylized dark fantasy with slightly caricatured proportions, readable silhouettes, stone, iron, ash, and subdued vegetation. Keep hunters distinct from the boss and floor.
-- Warm, walkable compact refuge: board, smithy, preparation table for tree/equipment, hunt record, trophy display, and stationary training target. Training repeats movement, lock-on, attacks, dodge, block, parry, flask, and techniques without spending profile resources or altering hunt records.
+- Warm, walkable compact refuge with a board, smithy, preparation table, hunt record, and trophy hall. The solo practice menu and technique previews summon temporary training actors in the open hall. Practice preserves profile resources and hunt records.
 - Two arena art bases: modular ruins for I/III/IV/V and open heath for II. Vary layout for axes, charge routes, sectors, and safe corridors. Keep vestibule/spawn safe; start the attempt only at group entry/confirmation.
 - Three animation families: armed humanoid (I/IV), quadruped (II), and heavy guardian (III/V). Reuse rig, locomotion, and AI states while preserving distinct anticipation, trajectories, sequences, and responses.
 - Each family needs locomotion, windup, impact, recovery, break reaction, transition, and death. Validate the silhouette gesture before particles. Boss V has three phases at 55%/20%; other bosses have two at 50%.
@@ -19,7 +19,7 @@ Use [contract-slayers-ui](../../contract-slayers-ui/SKILL.md) for the illustrate
 
 Introduction, boss dossiers, and trophies explain the guild and five seals; title acquisition closes the story. Introduction can be completed or skipped. After the first defeat against a boss, offer a brief relevant hint in results. No branching dialogue or elaborate cinematics are required.
 
-Physical trophies and emblems reflect the local profile's saved seals/mastery/identity achievements. Read [hunt record rules](../../contract-slayers-progression/references/hunt-record.md) for unlocks; cosmetic production does not define eligibility.
+Each trophy alcove displays the boss name, seal, and mastery rank from the viewing peer's own profile. The first earned seal reveals the physical trophy. Read [hunt record rules](../../contract-slayers-progression/references/hunt-record.md) for later decorations.
 
 ## Project paths and stack
 

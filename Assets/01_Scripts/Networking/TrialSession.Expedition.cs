@@ -214,9 +214,7 @@ namespace ContractSlayers
             hunterCamera.Bind(Hunter);
             if (SceneContext.IsRefuge)
             {
-                Dummy = runner.Spawn(dummyPrefab, SceneContext.DummySpawn.position, SceneContext.DummySpawn.rotation).GetComponent<TrainingDummy>();
-                Emitter = runner.Spawn(emitterPrefab, SceneContext.EmitterSpawn.position, SceneContext.EmitterSpawn.rotation).GetComponent<TrainingEmitter>();
-                hunterCamera.SetLockTarget(SceneContext.TrainingFocus);
+                hunterCamera.SetLockTarget(null);
                 interactions = FindObjectsByType<RefugeInteraction>();
             }
             else
@@ -312,13 +310,9 @@ namespace ContractSlayers
             {
                 techniquePracticeRequested = null;
                 TechniquePractice = technique;
-                var spawn = SceneContext.PracticeSpawn;
-                if (technique == ActiveAbility.Bastion && SceneContext.EmitterSpawn != null)
-                {
-                    var emitter = SceneContext.EmitterSpawn;
-                    Hunter.PlaceForPractice(emitter.position + 3 * emitter.forward + .15f * Vector3.up, emitter.eulerAngles.y + 180);
-                }
-                else Hunter.PlaceForPractice(spawn);
+                EnsurePracticeActors();
+                if (technique == ActiveAbility.Bastion) PlaceForPracticeAttack();
+                else Hunter.PlaceForPractice(SceneContext.PracticeSpawn);
                 Hunter.PrepareTechniquePractice(technique);
                 hunterCamera.Bind(Hunter);
                 hunterCamera.SetLockTarget(SceneContext.TrainingFocus);
@@ -328,6 +322,7 @@ namespace ContractSlayers
             if (!practiceRequested) { PracticeActive = false; return; }
             practiceRequested = false;
             PracticeActive = true;
+            EnsurePracticeActors();
             PracticeStep = PracticeStep.Movement;
             practiceLocked = false;
             Hunter.PlaceForPractice(SceneContext.PracticeSpawn);
@@ -336,6 +331,37 @@ namespace ContractSlayers
             practiceCharges = Hunter.HealingCharges;
             hunterCamera.Bind(Hunter);
             hunterCamera.SetLockTarget(SceneContext.TrainingFocus);
+        }
+
+        private void EnsurePracticeActors()
+        {
+            if (Dummy == null)
+            {
+                Transform spawn = SceneContext.DummySpawn;
+                Dummy = runner.Spawn(dummyPrefab, spawn.position, spawn.rotation).GetComponent<TrainingDummy>();
+            }
+            if (Emitter == null)
+            {
+                Transform spawn = SceneContext.EmitterSpawn;
+                Emitter = runner.Spawn(emitterPrefab, spawn.position, spawn.rotation).GetComponent<TrainingEmitter>();
+            }
+        }
+
+        private void PlaceForPracticeAttack()
+        {
+            Transform emitter = SceneContext.EmitterSpawn;
+            Hunter.PlaceForPractice(emitter.position + 3 * emitter.forward + .15f * Vector3.up, emitter.eulerAngles.y + 180);
+        }
+
+        private void ReleaseIdlePracticeActors()
+        {
+            if (PracticeActive || TechniquePractice.HasValue || (Emitter != null && Emitter.Mode != TrainingAttack.None)) return;
+            if (Dummy == null && Emitter == null) return;
+            if (Dummy != null) runner.Despawn(Dummy.Object);
+            if (Emitter != null) runner.Despawn(Emitter.Object);
+            Dummy = null;
+            Emitter = null;
+            hunterCamera.SetLockTarget(null);
         }
         private void ResolvePractice(HunterNetworkInput intent)
         {

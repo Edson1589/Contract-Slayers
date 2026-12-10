@@ -38,9 +38,11 @@ Store per-boss/profile victories, defeats, best times by initial group size, no-
 | Rank | Saved cumulative requirement | Recognition |
 | --- | --- | --- |
 | Aprendiz | Contract opens | Record dossier and silhouette |
-| Cazador | 1 valid victory | Campaign seal and hunt plaque |
-| Veterano | 3 valid victories and 1 distinct merit | Refuge table trophy |
-| Maestro | 5 valid victories and 2 distinct merits | Maestro badge and trophy finish |
+| Cazador | 1 valid victory | Campaign seal and 3D trophy in the refuge |
+| Veterano | 3 valid victories and 1 distinct merit | Gilt insets on the trophy plaque |
+| Maestro | 5 valid victories and 2 distinct merits | Maestro badge |
+
+The local campaign seal drives trophy visibility. Mastery and identity drive the additional decorations. Each peer reads its own profile.
 
 Merits are unique categories per boss: no damage, no healing, identity, and fast time. Identity plus fast time can satisfy Maestro without either flawless feat. The 10-victory PM milestone is separate from Maestro. Mastery and the campaign title can coexist; neither mastery nor merits gate access.
 

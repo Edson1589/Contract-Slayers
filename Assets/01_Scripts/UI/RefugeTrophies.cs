@@ -12,6 +12,7 @@ namespace ContractSlayers
             public GameObject Seal, Plaque, Emblem, MasterBadge;
             public TMP_Text RankLabel;
             public MeshRenderer Trophy;
+            public GameObject Exhibit, VeteranTrim;
         }
 
         [SerializeField] private TMP_Text display;
@@ -39,20 +40,31 @@ namespace ContractSlayers
                 return;
             }
 
-            display.text = profile.SupremeGuild ? "GREMIO SUPREMO · 5/5 SELLOS" : $"SELLOS {profile.Seals.Count}/5";
+            display.text = profile.SupremeGuild ? "GREMIO SUPREMO · 5/5 SELLOS" : $"SALÓN DE TROFEOS · {profile.Seals.Count}/5 SELLOS";
             for (int i = 0; i < slots.Length; i++)
             {
                 var slot = slots[i];
                 int boss = i + 1;
                 var rank = HuntMasteryRules.Rank(profile, boss);
                 bool master = rank == HuntRank.Master;
-                slot.Seal.SetActive(profile.Seals.Contains(CampaignRules.BossIds[i]));
-                slot.Plaque.SetActive(rank >= HuntRank.Hunter);
-                slot.RankLabel.text = ExpeditionHud.HuntRankName(rank);
-                slot.Emblem.SetActive((HuntMasteryRules.Merits(profile, boss) & HuntMerit.Identity) != 0);
-                slot.Trophy.sharedMaterials = master ? masterMaterials : veteranMaterials;
-                slot.Trophy.gameObject.SetActive(rank >= HuntRank.Veteran);
-                slot.MasterBadge.SetActive(master);
+                bool earned = profile.Seals.Contains(CampaignRules.BossIds[i]);
+                string rankName = ExpeditionHud.HuntRankName(rank);
+                slot.Seal.SetActive(earned);
+                slot.Plaque.SetActive(slot.Exhibit != null || rank >= HuntRank.Hunter);
+                slot.Emblem.SetActive(earned && (HuntMasteryRules.Merits(profile, boss) & HuntMerit.Identity) != 0);
+                slot.MasterBadge.SetActive(earned && master);
+                if (slot.Exhibit != null)
+                {
+                    slot.RankLabel.text = $"{rankName} · {(earned ? CampaignRules.SealNames[i] : "Sin sello")}";
+                    slot.Exhibit.SetActive(earned);
+                    slot.VeteranTrim.SetActive(earned && rank >= HuntRank.Veteran);
+                }
+                else
+                {
+                    slot.RankLabel.text = rankName;
+                    slot.Trophy.sharedMaterials = master ? masterMaterials : veteranMaterials;
+                    slot.Trophy.gameObject.SetActive(rank >= HuntRank.Veteran);
+                }
             }
         }
     }
