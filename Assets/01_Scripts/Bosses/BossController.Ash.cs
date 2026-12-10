@@ -35,6 +35,7 @@ namespace ContractSlayers
         private Quaternion plannedAshRushFacing;
         private AshGuardianCombat Ash => definition.Ash;
         public float AshHeatFraction => IsAshGuardian ? Mathf.Clamp01(AshHeat / Mathf.Max(1, Ash.HeatLimit)) : 0;
+        internal float AshPhaseIgnitionSeconds => definition.TransitionDuration * Ash.PhaseIgnitionFraction;
         public bool AshOverload => IsAshGuardian && State == BossState.Overloaded;
         public ElementalVolume AshVolume(int index)
         {

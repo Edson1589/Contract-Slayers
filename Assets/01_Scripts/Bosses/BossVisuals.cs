@@ -40,6 +40,7 @@ namespace ContractSlayers
         private float blendStarted;
         private Quaternion previousFacing;
         private AshGuardianEffects ashEffects;
+        private AshGuardianAudio ashAudio;
         private CryptMarkers cryptEffects;
         private float hitStopUntil;
         private Vector3 ashWalkPosition;
@@ -48,7 +49,11 @@ namespace ContractSlayers
 
         private void Awake()
         {
-            if (boss.IsAshGuardian) TryGetComponent(out ashEffects);
+            if (boss.IsAshGuardian)
+            {
+                TryGetComponent(out ashEffects);
+                TryGetComponent(out ashAudio);
+            }
             if (boss.IsExecutioner)
             {
                 TryGetComponent(out cryptEffects);
@@ -97,14 +102,16 @@ namespace ContractSlayers
             if (attackLine.enabled) DrawAttack(boss.Attack, boss.ActionPattern, color);
             DrawAsh(!cryptTelegraph && boss.AshPresent, boss.AshVisuallyActive, boss.AshCenter, boss.AshRotation);
             if (lastAttempt != boss.Attempt) { audioSource.Stop(); lastTick = -1; lastCueStage = 0; lastAttempt = boss.Attempt; }
-            if (AcceptCue(state, boss.StartedTick, ref lastTick, ref lastCueStage))
+            bool dedicatedAudio = ashAudio != null && ashAudio.Ready;
+            if (dedicatedAudio) ashAudio.Draw(boss, state, elapsed);
+            else if (AcceptCue(state, boss.StartedTick, ref lastTick, ref lastCueStage))
             {
                 AudioClip sound = state == BossState.Preparation ? (boss.Attack.Parryable ? thrustCue :
                     boss.ActionPattern == BossPattern.Overhead ? heavyCue : normalCue) : state == BossState.Attacking ? impactCue :
                     state == BossState.Staggered || state == BossState.PhaseTransition || state == BossState.Dead ? breakCue : null;
                 if (sound != null) audioSource.PlayOneShot(sound);
             }
-            if (ashTelegraph) ashEffects.Draw(boss, state, weaponFlash, audioSource);
+            if (ashTelegraph) ashEffects.Draw(boss, state, weaponFlash, dedicatedAudio ? null : audioSource, dedicatedAudio ? ashAudio : null);
         }
 
         public static bool AcceptCue(BossState state, int tick, ref int lastTick, ref int lastStage)
@@ -191,6 +198,8 @@ namespace ContractSlayers
                 { name = turn > 0 ? "TurnRight" : "TurnLeft"; time = Mathf.Repeat(clock / 1.2f, 1); }
             }
             bool ashLocomotion = boss.IsAshGuardian && (name is "Walk" or "CombatLeft" or "CombatRight");
+            float previousStride = ashWalkPhase;
+            float stride = 0;
             if (boss.IsAshGuardian)
             {
                 var position = transform.position;
@@ -203,7 +212,8 @@ namespace ContractSlayers
                 {
                     // Match the stride authored into each in-place clip to the rendered displacement.
                     float cycleDistance = name == "Walk" ? AshWalkCycleMeters : AshStrafeCycleMeters;
-                    ashWalkPhase = Mathf.Repeat(ashWalkPhase + distance / cycleDistance, 1);
+                    stride = distance / cycleDistance;
+                    ashWalkPhase = Mathf.Repeat(ashWalkPhase + stride, 1);
                     time = ashWalkPhase;
                     if (clock - lastAshWalkStep > .15f)
                     {
@@ -217,6 +227,7 @@ namespace ContractSlayers
             if (hash == animationState && tick == animationTick && Time.unscaledTime < hitStopUntil &&
                 (state is BossState.Recovery or BossState.Overloaded or BossState.Staggered)) time = animationTime;
             SampleAnimation(hash, tick, clock, time, ashLocomotion ? .16f : .08f);
+            if (stride > 0 && ashAudio != null) ashAudio.Footfall(boss, previousStride, stride);
         }
 
         private void SampleAnimation(int hash, int tick, float clock, float sample, float duration)

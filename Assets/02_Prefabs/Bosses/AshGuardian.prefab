@@ -1887,6 +1887,8 @@ GameObject:
   - component: {fileID: 368285580563609977}
   - component: {fileID: 8131078544487994811}
   - component: {fileID: 6978558544990823913}
+  - component: {fileID: 2406439926658656466}
+  - component: {fileID: 827026934626034396}
   m_Layer: 2
   m_Name: AshGuardian
   m_TagString: Untagged
@@ -2170,7 +2172,7 @@ AudioSource:
   m_GameObject: {fileID: 7314599325036935399}
   m_Enabled: 1
   serializedVersion: 4
-  OutputAudioMixerGroup: {fileID: 0}
+  OutputAudioMixerGroup: {fileID: 3146248679434329292, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 0}
   m_PlayOnAwake: 0
@@ -2866,4 +2868,68 @@ Transform:
 MeshRenderer:
   m_CorrespondingSourceObject: {fileID: 1826731367585910097, guid: cac260e5748b5ea4cbd1ce12ff45ff85, type: 3}
   m_PrefabInstance: {fileID: 9081461286462162344}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &2406439926658656466
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7314599325036935399}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b948dfcdd3f45e54a870b77479375156, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.EncounterAudio
+  effects: {fileID: 3146248679434329292, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  warnings: {fileID: 8940228427401987840, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  music: {fileID: 7268846645029645225, guid: 996716581e779d742b5c6bb2dd7cdcb3, type: 2}
+  phaseOne: {fileID: 8300000, guid: 7b449c081cde4c54b937639a56c5296c, type: 3}
+  phaseTwo: {fileID: 8300000, guid: aef5a5a41feaf6149bab96f6bbf5841b, type: 3}
+  victory: {fileID: 8300000, guid: dbc73c7dd9509e94f9290725b66e4697, type: 3}
+  defeat: {fileID: 8300000, guid: 266dfceaa2c21ba429c9d04fc08e8c9c, type: 3}
+--- !u!114 &827026934626034396
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7314599325036935399}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 561c5a2184badaf4ca694c2a03d852c9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.AshGuardianAudio
+  leftFoot: {fileID: 4981860625927763327}
+  rightFoot: {fileID: 6002446793877491764}
+  armoredStep: {fileID: 8300000, guid: 44f19c863b75ba9499807a1378c6032f, type: 3}
+  weaponReady: {fileID: 8300000, guid: 6ec1fa926df3d5c45afaa93e394fd013, type: 3}
+  parryTell: {fileID: 8300000, guid: d03d7601c25627a448beb9180b737340, type: 3}
+  heavyTell: {fileID: 8300000, guid: e1d589c70394b0641a1af09d7ac415ee, type: 3}
+  fireTell: {fileID: 8300000, guid: b9a4f3d7ca4198d48b79e8b24742cda0, type: 3}
+  lightCut: {fileID: 8300000, guid: bf0f75d3fa86d1640ab8f89632fb3eaf, type: 3}
+  heavyCut: {fileID: 8300000, guid: 53be41315a3c0ae418e8a544042f1615, type: 3}
+  thrustRelease: {fileID: 8300000, guid: 77ad8633ace54d140942b3dc7a7da16b, type: 3}
+  stoneSlam: {fileID: 8300000, guid: a183808cf4f487248bf3805a1a3446f1, type: 3}
+  burningRush: {fileID: 8300000, guid: bdff2357f850b554c9acc40df31d7163, type: 3}
+  ashWave: {fileID: 8300000, guid: 6166017816bbe1c468459b0d6975362f, type: 3}
+  column: {fileID: 8300000, guid: 85887eb0d2208a748ae7ea8c0292e259, type: 3}
+  blast: {fileID: 8300000, guid: 50ebb55fbec089142aee333c32ff1f0f, type: 3}
+  trailIgnite: {fileID: 8300000, guid: c4d8d1b33b9da38449480e242c94b055, type: 3}
+  armorHit: {fileID: 8300000, guid: a58b0aabe3a250d4583a27b471e4eae8, type: 3}
+  parryImpact: {fileID: 8300000, guid: 47971c18ded21e74cb850c7ff9cc041c, type: 3}
+  shieldImpact: {fileID: 8300000, guid: be0af797bc286d043ab3869015ea1122, type: 3}
+  postureBreak: {fileID: 8300000, guid: 03fcb62070d312e40a3e5feb5eca1fc2, type: 3}
+  ignition: {fileID: 8300000, guid: fd091374ffd4de948942ddfe3754448a, type: 3}
+  entrance: {fileID: 8300000, guid: 76b79f5e37197f949b7866b5306bdb3b, type: 3}
+  collapse: {fileID: 8300000, guid: ba918db5104e30f4db23efa2bca62b0e, type: 3}
+--- !u!4 &4981860625927763327 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6218378375049454547, guid: 0fadaff7ccccc654fa98e18b9dc135f3, type: 3}
+  m_PrefabInstance: {fileID: 1400340172375512748}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6002446793877491764 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4621810841982256792, guid: 0fadaff7ccccc654fa98e18b9dc135f3, type: 3}
+  m_PrefabInstance: {fileID: 1400340172375512748}
   m_PrefabAsset: {fileID: 0}

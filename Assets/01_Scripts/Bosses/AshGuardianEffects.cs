@@ -32,6 +32,7 @@ namespace ContractSlayers
         private const int AttackCapacity = BossController.AshVolumeCapacity;
         private const int Capacity = AttackCapacity + BossController.AshPhaseColumnCapacity;
         private const int SharedRippleCount = 3;
+        internal const float CollapseSeconds = .8f;
         private const float CinderSeconds = .52f;
         private const float BlastTailSeconds = .18f;
         private static readonly int Tint = Shader.PropertyToID("_Tint");
@@ -88,7 +89,7 @@ namespace ContractSlayers
         public bool IsConfigured => groundMaterial != null && effectsPrefab != null && eruptionPrefab != null &&
             wavePrefab != null && blastShellMaterial != null && bladeFire != null && bladeHeel != null && bladeTip != null;
 
-        public void Draw(BossController boss, BossState state, Renderer weapon, AudioSource audio)
+        public void Draw(BossController boss, BossState state, Renderer weapon, AudioSource audio, AshGuardianAudio sound = null)
         {
             if (!IsConfigured || weapon == null) return;
             if (rig == null) CreatePool();
@@ -111,7 +112,7 @@ namespace ContractSlayers
             float renderTime = boss.AshRenderTime;
             int tick = boss.AshRenderTick;
             float clock = tick * delta;
-            bool planted = changing && elapsed >= boss.Definition.TransitionDuration * boss.Definition.Ash.PhaseIgnitionFraction;
+            bool planted = changing && elapsed >= boss.AshPhaseIgnitionSeconds;
             bool lit = present && boss.Phase == 2 && (!changing || planted);
             var action = boss.ActionPattern;
             bool striking = present && state == BossState.Attacking && !boss.AshRushParried;
@@ -124,34 +125,34 @@ namespace ContractSlayers
 
             if (planted && AcceptTick(boss.StartedTick, ref lastIgnition))
             {
-                audio.PlayOneShot(awakeningCue);
+                audio?.PlayOneShot(awakeningCue);
                 GroundBurst(new Vector3(tip.x, boss.transform.position.y, tip.z), 7, clock, Amber, 1.1f);
             }
             if ((overloaded || state == BossState.Dead || present && state == BossState.Staggered) &&
                 AcceptTick(boss.StartedTick, ref lastStateCue))
             {
-                if (overloaded) audio.PlayOneShot(overloadCue);
+                if (overloaded) audio?.PlayOneShot(overloadCue);
                 Color color = state == BossState.Staggered ? Steel : Gold;
                 float diameter = state == BossState.Dead ? 5.6f : overloaded ? 4.4f : 3.1f;
                 GroundBurst(boss.transform.position, diameter, clock, color, state == BossState.Dead ? .72f : .56f);
             }
-            if (state == BossState.Dead && elapsed >= .8f && elapsed < 1.6f && AcceptTick(boss.StartedTick, ref lastCollapse))
+            if (state == BossState.Dead && elapsed >= CollapseSeconds && elapsed < 1.6f && AcceptTick(boss.StartedTick, ref lastCollapse))
                 GroundBurst(boss.transform.position, 3.5f, clock, Coal, .64f);
             if (lastState == BossState.Overloaded && present && !overloaded)
             {
-                audio.PlayOneShot(releaseCue);
+                audio?.PlayOneShot(releaseCue);
                 Spray(rig.Sparks, tip, Vector3.up * 2.1f, Gold, .076f, .32f, 6);
             }
             if (striking && AcceptTick(boss.StartedTick, ref lastStrike))
             {
-                if (fireMove) audio.PlayOneShot(fireCue, .8f);
+                if (fireMove) audio?.PlayOneShot(fireCue, .8f);
                 Spray(rig.Sparks, tip, forward * 2.8f + Vector3.up, boss.Attack.Parryable ? Steel : Gold,
                     .075f, .27f, fireMove ? 10 : 5);
                 if (action == BossPattern.Overhead)
                     GroundBurst(boss.MotionOrigin + forward * 1.65f, 4.4f, clock, Amber, .48f);
             }
             if (heat > lastHeat && !overloaded)
-                audio.PlayOneShot(kindlingCue, Mathf.Lerp(.3f, .67f, heat));
+                audio?.PlayOneShot(kindlingCue, Mathf.Lerp(.3f, .67f, heat));
 
             float charge = preparing ? Mathf.Clamp01(elapsed / Mathf.Max(.01f, boss.AttackTiming.Windup)) : 0;
             bool parryFlash = preparing && boss.Attack.Parryable;
@@ -193,6 +194,7 @@ namespace ContractSlayers
             var phaseTiming = eruption != null ? boss.AshPhaseColumnTiming : null;
             int phaseWindupTicks = phaseTiming != null ? CombatRules.Ticks(phaseTiming.Windup, delta) : 0;
             float attackWindup = boss.AttackTiming.Windup;
+            sound?.BeginHazards(boss.transform.position);
             for (int i = 0; i < Capacity; i++)
             {
                 ElementalVolume volume;
@@ -225,6 +227,7 @@ namespace ContractSlayers
                     ground[i].enabled = false;
                     continue;
                 }
+                sound?.ObserveHazard(i, volume, tick, delta, i >= AttackCapacity && !(boss.InSequence && action == BossPattern.AshEruption));
                 if (volume.Shape == ElementalShape.Disc && tick >= volume.StartTick &&
                     DrawBlastShell(blastShells[blast], volume, Mathf.Max(0, renderTime - volume.StartTick * delta),
                         (volume.EndTick - volume.StartTick) * delta)) blast++;
@@ -233,6 +236,7 @@ namespace ContractSlayers
             for (int i = column; i < columns.Length; i++) columns[i].Hide();
             for (int i = wave; i < waves.Length; i++) waves[i].Hide();
             for (int i = blast; i < blastShells.Length; i++) blastShells[i].enabled = false;
+            sound?.PlayHazards(tick, delta);
 
             DrawWarnings(boss, preparing, striking, charge);
             ground[Capacity + 1].enabled = planted || overloaded;
