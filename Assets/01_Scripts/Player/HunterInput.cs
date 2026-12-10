@@ -53,7 +53,6 @@ namespace ContractSlayers
                 Capture("Dodge", HunterButton.Dodge);
                 Capture("Block", HunterButton.Block);
                 Capture("Heal", HunterButton.Heal);
-                Capture("Ability", HunterButton.Ability);
                 Capture("Interact", HunterButton.Interact);
                 if (gameplay.FindAction("LightAttack").WasPressedThisFrame())
                     presses.Set(gameplay.FindAction("Sprint").IsPressed() ? HunterButton.HeavyAttack : HunterButton.LightAttack, true);

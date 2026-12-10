@@ -82,13 +82,9 @@ namespace ContractSlayers.Editor
 
         private static void CheckTechniques()
         {
-            Check(Enum.GetValues(typeof(ActiveAbility)).Length == 8 && Enum.GetValues(typeof(EquipmentSlot)).Length == 7, "Complete catalogs.");
-            foreach (ActiveAbility ability in Enum.GetValues(typeof(ActiveAbility)))
-                Check(CampaignRules.Ability(CampaignRules.AbilityId(ability)) == ability && CampaignRules.AbilityUnlocked(ability, 31), "Stable ability IDs and full unlocks.");
-            var state = new ActiveAbilityState();
-            Check(state.TryActivate(ActiveAbility.Juramento, HunterAction.Ready, 0, .01f) && state.ExpiresTick == 600 && state.ReadyTick == 3400 &&
-                state.IsActive(599) && !state.IsActive(600), "Juramento holds its full six-second window and cooldown.");
-            Near(ActiveAbilityState.JuramentoReach(default), 2);
+            Check(TechniqueRules.Available.Count == 8 && Enum.GetValues(typeof(EquipmentSlot)).Length == 7, "Complete catalogs.");
+            foreach (var technique in TechniqueRules.Available)
+                Check(TechniqueRules.FromId(TechniqueRules.Id(technique)) == technique, "Stable technique IDs.");
             var tree = new TreeAllocation(); tree.Set(1, 2); tree.Set(2, 2); tree.Set(6, 2); tree.Set(11, 2);
             Near(UpgradeTreeRules.Posture(tree, 22, true, crypt: true, finalRecovery: true, gauntlets: 2), 22 * 1.28f);
             Near(UpgradeTreeRules.Mitigation(tree, 2, true), .12f); Near(UpgradeTreeRules.Speed(tree, 2, false), 1.07f);
@@ -113,10 +109,10 @@ namespace ContractSlayers.Editor
                 Check(p.TryReward(wire, out _) && snapshot == JsonUtility.ToJson(p.Profile), "Reload and duplicate result never repay.");
                 if (boss == 1) Check(new[] { 2, 3, 4 }.All(b => CampaignRules.Eligible(p.Profile, CampaignRules.ContractId(b, 0))), "Guardian opens intermediates in parallel.");
                 Check(CampaignRules.Eligible(p.Profile, CampaignRules.ContractId(5, 0)) == ((CampaignRules.SealMask(p.Profile) & 15) == 15), "Four personal seals open Sovereign.");
-                Check(p.Profile.Tree.Bits == 0 && p.Profile.SwordRank == 0 && p.Profile.ShieldRank == 0 && p.Profile.EquippedAbility == PlayerProfile.ImpulsoId, "Progress never forces purchases, PM or boss technique.");
+                Check(p.Profile.Tree.Bits == 0 && p.Profile.SwordRank == 0 && p.Profile.ShieldRank == 0 && p.Profile.EquippedTechnique == HunterTechnique.None, "Progress never forces purchases, PM or boss technique.");
             }
             Check(p.Profile.SupremeGuild && p.Profile.Seals.Count == 5 && p.Profile.Coins == 895 && p.Profile.GuildFragments == 5 &&
-                p.Profile.UnlockedAbilities.Count == 8 && p.Profile.Recipes.Count == 5 && p.Profile.CreditedPm == 10, "Full personal campaign totals/title/catalog.");
+                p.Profile.Recipes.Count == 5 && p.Profile.CreditedPm == 10, "Full personal campaign totals/title/catalog.");
             Check(p.TryReward(Reward(p.Profile, 5, size), out var repeat) && string.IsNullOrEmpty(repeat.GrantedSeal) && !repeat.GrantedSupremeGuild && repeat.GrantedPm == 0 &&
                 p.Profile.Coins == 1145 && p.Profile.RuinShards == 4, "Repeat pays resources without duplicate first rewards.");
             var member = PrivateRoomRules.Loadout(p.Profile); member.ProfileReceived = member.CanSave = member.Ready = true;
@@ -149,7 +145,7 @@ namespace ContractSlayers.Editor
                     p.TryCraftBossPiece(boss) && p.Profile.Coins == coins - 140 && p.TryEquipBossPiece(boss, true), "Five recipes consume only their exclusive material once.");
                 Check(p.TryEquipBossPiece(boss, false) && p.TryEquipBossPiece(boss, true), "Guild and special variant switch free.");
             }
-            Check(p.TryEquipAbility(ActiveAbility.Juramento) && p.TryEquipAbility(ActiveAbility.Corte) && p.TryEquipAbility(ActiveAbility.Juramento), "Exactly one equipped technique.");
+            Check(p.TryEquipTechnique(HunterTechnique.Juramento) && p.TryEquipTechnique(HunterTechnique.Corte) && p.TryEquipTechnique(HunterTechnique.Juramento), "Exactly one equipped technique.");
             string saved = JsonUtility.ToJson(p.Profile); p = new PlayerProgression(new ProfileStore(path));
             Check(saved == JsonUtility.ToJson(p.Profile) && p.Profile.IsValid(), "All slots/pieces/technique persist together.");
             var member = PrivateRoomRules.Loadout(p.Profile);

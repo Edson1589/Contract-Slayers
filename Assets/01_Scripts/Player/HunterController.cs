@@ -44,9 +44,7 @@ namespace ContractSlayers
         [Networked] private float SpawnYaw { get; set; }
         [Networked] public int SwordRank { get; private set; }
         [Networked] public int ShieldRank { get; private set; }
-        [Networked] public int TechniqueSequence { get; private set; }
-        [Networked] public ActiveAbility EquippedAbility { get; private set; }
-        [Networked] public ActiveAbilityState AbilityState { get; private set; }
+        [Networked] public HunterTechnique EquippedTechnique { get; private set; }
         [Networked] public int HealthPoints { get; private set; }
         [Networked] public int StaminaPoints { get; private set; }
         [Networked] public int SpeedPoints { get; private set; }
@@ -64,13 +62,10 @@ namespace ContractSlayers
         public CombatDefinition Combat => combat;
         public MeleeHitbox Hitbox => hitbox;
         public override CombatTeam Team => CombatTeam.Hunters;
-        public override float MaxHealth => definition.MaxHealth * (1 + Mathf.Min(.12f, .06f * Tree.Rank(5)));
-        public float MaxStamina => UpgradeTreeRules.MaxStamina(definition.MaxStamina, Tree);
+        public override float MaxHealth => Stats.MaxHealth;
+        public float MaxStamina => Stats.MaxStamina;
         public float PlanarSpeed => new Vector2(kcc.RealVelocity.x, kcc.RealVelocity.z).magnitude;
-        public float MoveSpeedMultiplier => UpgradeTreeRules.Speed(Tree, BootsRank, RuinArmor);
-        public float AbilityCooldownSeconds => Mathf.Max(0, AbilityState.ReadyTick - Runner.Tick.Raw) * Runner.DeltaTime;
-        public float AbilityActiveSeconds => Mathf.Max(0, AbilityState.ExpiresTick - Runner.Tick.Raw) * Runner.DeltaTime;
-        public bool JuramentoSwing => CombatRules.IsAttack(Action) && TechniqueActive(ActiveAbility.Juramento);
+        public float MoveSpeedMultiplier => Stats.MoveSpeed(BootsRank, RuinArmor);
         public int ActionElapsedTicks => Runner.Tick.Raw - ActionStartedTick;
         internal int VisualActionStamp => ActionStartedTick;
         internal bool VisualGrounded => kcc.IsGrounded;
@@ -81,15 +76,22 @@ namespace ContractSlayers
         internal float VisualElapsedTickTime => Mathf.Max(0, VisualTime / Runner.DeltaTime - ActionStartedTick);
         internal float VisualMovementSlowRemaining => MovementSlowTimer.TargetTick is int tick ?
             Mathf.Max(0, tick * Runner.DeltaTime - VisualTime) : 0;
-        public ActionWindow VisualWindow => Timing != null ? CombatRules.Window(Timing, VisualElapsedTicks, Runner.DeltaTime) : Window;
+        public ActionWindow VisualWindow => Timing != null ? CurrentActionTicks.Window(VisualElapsedTicks) : Window;
         public bool IsVisuallyParrying => Action == HunterAction.Block && ParryEligible && VisualElapsedTicks < CombatRules.Ticks(combat.ParryWindow, Runner.DeltaTime);
-        public ActionTiming Timing => combat.GetAttack(Action)?.Timing ?? (Action == HunterAction.Dodge ? combat.Dodge : Action == HunterAction.Heal ? combat.Heal : null);
-        public ActionWindow Window => Timing != null ? CombatRules.Window(Timing, ActionElapsedTicks, Runner.DeltaTime) :
-            Action == HunterAction.Block ? ActionWindow.Active : Action is HunterAction.Staggered or HunterAction.BlockRecovery or HunterAction.TechniqueCut ? ActionWindow.Recovery : ActionWindow.None;
-        public bool IsInvulnerable => Action == HunterAction.Dodge && Window == ActionWindow.Active;
+        private ActionTiming Timing => combat.GetAttack(Action)?.Timing ?? (Action == HunterAction.Dodge ? combat.Dodge : Action == HunterAction.Heal ? combat.Heal : null);
+        internal ActionTicks CurrentActionTicks => Action == HunterAction.Dodge
+            ? Stats.DodgeTiming(combat, Runner.DeltaTime)
+            : new ActionTicks(Timing, Runner.DeltaTime, CombatRules.IsAttack(Action) ? Stats.AttackSpeed : 1);
+        public ActionWindow Window => Timing != null ? CurrentActionTicks.Window(ActionElapsedTicks) :
+            Action == HunterAction.Block ? ActionWindow.Active :
+            Action is HunterAction.Staggered or HunterAction.BlockRecovery ? ActionWindow.Recovery : ActionWindow.None;
+        public bool IsInvulnerable => Action == HunterAction.Dodge && ActionElapsedTicks >= CurrentActionTicks.Windup &&
+            ActionElapsedTicks < Stats.DodgeInvulnerabilityEnd(combat, Runner.DeltaTime);
+        internal int AttackImpactEndTick => CombatRules.IsAttack(Action) && Window == ActionWindow.Active
+            ? ActionStartedTick + CurrentActionTicks.ImpactEnd : Runner.Tick.Raw;
         public bool IsParrying => Action == HunterAction.Block && ParryEligible && ActionElapsedTicks < CombatRules.Ticks(combat.ParryWindow, Runner.DeltaTime);
         public bool ComboWindowOpen => CombatRules.IsLight(Action) &&
-            CombatRules.TotalTicks(Timing, Runner.DeltaTime) - ActionElapsedTicks <= CombatRules.Ticks(combat.InputBufferSeconds, Runner.DeltaTime);
+            CurrentActionTicks.Total - ActionElapsedTicks <= CombatRules.Ticks(combat.InputBufferSeconds, Runner.DeltaTime);
 
         public override void Spawned()
         {
@@ -97,7 +99,6 @@ namespace ContractSlayers
             trial = FindAnyObjectByType<TrialSession>();
             if (HasStateAuthority)
             {
-                EquippedAbility = ActiveAbility.Impulso;
                 SpawnPosition = transform.position;
                 SpawnYaw = transform.eulerAngles.y;
                 ResetHunter();
@@ -129,7 +130,6 @@ namespace ContractSlayers
             }
             if (!IsStanding) { kcc.Move(Vector3.zero); return; }
             if (WaitingForArenaCombat) input = input.MovementOnly();
-            ApplyTechniqueHealing();
             if (input.TestAttack != TrainingAttack.None && Runner.GameMode == GameMode.Single && trial != null)
                 trial.EmitTestAttack(input.TestAttack);
             if (!HunterResourceRules.IsFinite(input.CameraYaw) ||
@@ -139,27 +139,23 @@ namespace ContractSlayers
             RescueHeld = input.Buttons.IsSet(HunterButton.Interact) && move.sqrMagnitude < 0.01f && Action == HunterAction.Ready &&
                 !input.Presses.IsSet(HunterButton.LightAttack) && !input.Presses.IsSet(HunterButton.HeavyAttack) &&
                 !input.Presses.IsSet(HunterButton.Dodge) && !input.Presses.IsSet(HunterButton.Heal) &&
-                !input.Presses.IsSet(HunterButton.Ability) && !input.Buttons.IsSet(HunterButton.Block);
+                !input.Buttons.IsSet(HunterButton.Block);
             if (!input.Buttons.IsSet(HunterButton.Interact)) RescueReleaseRequired = false;
             if (IsRescuing && RescueHeld) { LocomotionVelocity = Vector3.zero; kcc.Move(EncounterPullVelocity); return; }
             Vector3 movementOrigin = kcc.Position;
             CaptureAction(input, direction);
             HunterAction previousAction = Action;
-            var timing = Timing;
-            bool finished = timing != null
-                ? ActionElapsedTicks >= CombatRules.TotalTicks(timing, Runner.DeltaTime)
-                : (Action is HunterAction.Staggered or HunterAction.BlockRecovery or HunterAction.TechniqueCut) && ActionElapsedTicks >= RecoveryTicks;
+            bool finished = Timing != null
+                ? ActionElapsedTicks >= CurrentActionTicks.Total
+                : (Action is HunterAction.Staggered or HunterAction.BlockRecovery) && ActionElapsedTicks >= RecoveryTicks;
             if (finished) Enter(HunterAction.Ready, keepBuffer: true);
 
-            bool dashed = TryStartDodge();
-            bool techniqueHandledAction = !dashed && BufferedAction != HunterAction.Dodge && UpdateTechnique(input, direction);
-            bool stepped = techniqueHandledAction && EquippedAbility == ActiveAbility.ReturnStep;
-            if (!dashed && !techniqueHandledAction) UpdateAction(input, direction, previousAction);
+            if (!TryStartDodge()) UpdateAction(input, direction, previousAction);
             if (Action == HunterAction.Heal && Window == ActionWindow.Active && !HealApplied && !HealthRestorationBlocked)
             {
                 float health = Health;
                 int charges = HealingCharges;
-                if (CombatRules.TryApplyFlask(ref health, ref charges, MaxHealth, UpgradeTreeRules.FlaskFraction(FlaskRank)))
+                if (CombatRules.TryApplyFlask(ref health, ref charges, MaxHealth, Stats.FlaskFraction(FlaskRank)))
                 {
                     RecordHealing(health - Health, true);
                     Health = health;
@@ -170,20 +166,20 @@ namespace ContractSlayers
                 }
             }
 
-            IsSprinting = !stepped && Action == HunterAction.Ready && input.Buttons.IsSet(HunterButton.Sprint) &&
-                move.sqrMagnitude > .01f && (IsSprinting || UnlimitedStamina || Stamina >= definition.SprintStartStamina) &&
+            IsSprinting = Action == HunterAction.Ready && input.Buttons.IsSet(HunterButton.Sprint) &&
+                move.sqrMagnitude > .01f && (IsSprinting || Stamina >= definition.SprintStartStamina) &&
                 TrySpendStamina(definition.SprintCostPerSecond * Runner.DeltaTime);
-            if (!IsSprinting && RegenerationTimer.ExpiredOrNotRunning(Runner))
+            if (!IsSprinting && CombatRules.RegeneratesStamina(Action) && RegenerationTimer.ExpiredOrNotRunning(Runner))
                 Stamina = HunterResourceRules.Regenerate(Stamina, MaxStamina,
-                    definition.StaminaRegeneration * (1 + .06f * Tree.Rank(12)) * (Action == HunterAction.Block ? 0.5f : 1f), Runner.DeltaTime);
+                    Stats.StaminaRegeneration * (Action == HunterAction.Block ? 0.5f : 1f), Runner.DeltaTime);
 
-            var velocity = MoveVelocity(direction, input.CameraYaw, stepped);
+            var velocity = MoveVelocity(direction, input.CameraYaw);
             if (HasStateAuthority && CombatRules.IsAttack(Action) && Window == ActionWindow.Active)
             {
                 swordTick = Runner.Tick.Raw;
                 swordTickOrigin = movementOrigin + Vector3.up;
             }
-            kcc.Move(velocity + (!stepped && Action != HunterAction.Dodge ? EncounterPullVelocity : Vector3.zero));
+            kcc.Move(velocity + (Action != HunterAction.Dodge ? EncounterPullVelocity : Vector3.zero));
             if (trial == null || trial.Boss == null) ResolveSwordTick();
             // Resolve test hits after this tick's defensive intent and KCC displacement.
             if (Runner.GameMode == GameMode.Single && trial != null) trial.ResolveTrainingTick();
@@ -196,16 +192,15 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority || swordTick != Runner.Tick.Raw || !CombatRules.IsAttack(Action)) return;
             swordTick = int.MinValue;
-            hitbox.ResolveSword(combat.GetAttack(Action), swordTickOrigin, kcc.Position + Vector3.up, kcc.TransformDirection,
-                JuramentoSwing ? ActiveAbilityState.JuramentoReach(Tree) : 0);
+            hitbox.ResolveSword(combat.GetAttack(Action), swordTickOrigin, kcc.Position + Vector3.up, kcc.TransformDirection);
         }
 
-        private Vector3 MoveVelocity(Vector3 direction, float cameraYaw, bool stepped)
+        private Vector3 MoveVelocity(Vector3 direction, float cameraYaw)
         {
             var attack = combat.GetAttack(Action);
             var window = Window;
             bool dashing = Action == HunterAction.Dodge && window == ActionWindow.Active;
-            if (stepped || dashing || (attack == null && Action is not (HunterAction.Ready or HunterAction.Block or HunterAction.Dodge)))
+            if (dashing || (attack == null && Action is not (HunterAction.Ready or HunterAction.Block or HunterAction.Dodge)))
             {
                 LocomotionVelocity = Vector3.zero;
                 return dashing ? DodgeDirection * combat.DodgeSpeed : Vector3.zero;
@@ -213,7 +208,6 @@ namespace ContractSlayers
 
             float delta = Runner.DeltaTime;
             float speed = (IsSprinting ? definition.SprintSpeed : definition.WalkSpeed) * MoveSpeedMultiplier;
-            if (TechniqueActive(ActiveAbility.Zarpazo)) speed += ActiveAbilityState.ZarpazoSpeed;
             if (EncounterSlowed) speed *= MovementSlowMultiplier;
             if (attack != null)
             {
@@ -236,7 +230,7 @@ namespace ContractSlayers
             float rate = slowing ? definition.MoveDeceleration : definition.MoveAcceleration;
             LocomotionVelocity = Vector3.MoveTowards(previous, desired, rate * delta);
             if (Action == HunterAction.Light1 && window == ActionWindow.Windup)
-                return LocomotionVelocity + kcc.TransformDirection * (combat.FirstLightStepDistance / (CombatRules.Ticks(attack.Timing.Windup, delta) * delta));
+                return LocomotionVelocity + kcc.TransformDirection * (combat.FirstLightStepDistance / (CurrentActionTicks.Windup * delta));
             return LocomotionVelocity;
         }
 
@@ -291,10 +285,11 @@ namespace ContractSlayers
         {
             if (BufferedAction != HunterAction.Dodge || !CombatRules.CanStartDodge(Action)) return false;
             BufferedAction = HunterAction.Ready;
-            if (!TrySpendStamina(combat.DodgeCost * UpgradeTreeRules.DodgeCostMultiplier(Tree, HeathAmulet))) return false;
+            if (!TrySpendStamina(Stats.DodgeCost(combat.DodgeCost, HeathAmulet))) return false;
             if (CombatRules.IsAttack(Action)) hitbox.BeginStrike();
             DodgeDirection = BufferedDodgeDirection;
             PerfectDodgeRewarded = false;
+            DodgeStaminaRestored = 0;
             Enter(HunterAction.Dodge);
             return true;
         }
@@ -330,7 +325,7 @@ namespace ContractSlayers
 
         private void BeginAttack(HunterAction action, Vector3 direction, float cameraYaw)
         {
-            if (!TrySpendStamina(combat.GetAttack(action).StaminaCost)) return;
+            if (!TrySpendStamina(Stats.AttackCost(combat.GetAttack(action).StaminaCost))) return;
             Enter(action);
             hitbox.BeginStrike();
             Face(direction.sqrMagnitude > 0.001f ? direction : Quaternion.Euler(0, cameraYaw, 0) * Vector3.forward, true);
@@ -359,7 +354,6 @@ namespace ContractSlayers
 
         private bool TrySpendStamina(float cost)
         {
-            if (UnlimitedStamina) return true;
             float remaining = Stamina;
             if (!HunterResourceRules.TrySpend(ref remaining, cost)) return false;
             Stamina = remaining;
@@ -375,12 +369,11 @@ namespace ContractSlayers
                 return new HitResolution(DamageOutcome.Rejected);
             return CombatRules.ResolveDefense(attack, IsInvulnerable, Action == HunterAction.Block,
                 CombatRules.InArc(kcc.TransformDirection, source.Origin - AimPoint, combat.BlockArc),
-                IsParrying, UnlimitedStamina ? float.MaxValue : Stamina, combat.BlockDamageMultiplier,
-                CombatRules.RoundApplied(combat.ParryPostureContribution * (1 + Mathf.Min(.35f, .12f * Tree.Rank(9)))),
-                UpgradeTreeRules.Block(Tree, ShieldRank, MonolithShield,
+                IsParrying, Stamina, combat.BlockDamageMultiplier,
+                CombatRules.RoundApplied(Stats.ParryPosture(combat.ParryPostureContribution)),
+                Stats.BlockCost(ShieldRank, MonolithShield,
                     source.GetComponentInParent<BossController>() is BossController boss && boss.ActionPattern == BossPattern.Stomp && !attack.Unblockable),
-                UpgradeTreeRules.Mitigation(Tree, ArmorRank, RuinArmor && attack.IsArea && source.GetComponentInParent<BossController>() != null),
-                TechniqueActive(ActiveAbility.Bastion));
+                Stats.Mitigation(ArmorRank, RuinArmor && attack.IsArea && source.GetComponentInParent<BossController>() != null));
         }
 
         internal bool IsHeavySword(MeleeHitbox source) => source == hitbox && Action == HunterAction.Heavy;
@@ -396,7 +389,8 @@ namespace ContractSlayers
         {
             if (!HasStateAuthority || !CombatRules.CanRefundStrike(strike, RefundedStrike, damage)) return;
             RefundedStrike = strike;
-            Stamina = HunterResourceRules.Regenerate(Stamina, MaxStamina, attack.StaminaOnHit, 1);
+            float refund = HunterStats.ActionRefund(Stats.AttackCost(attack.StaminaCost), 0, attack.StaminaOnHit);
+            Stamina = Mathf.Min(MaxStamina, Stamina + refund);
         }
 
         internal void ConfirmPerfectDodge(DamageOutcome outcome)
@@ -405,7 +399,7 @@ namespace ContractSlayers
             int perfectTicks = CombatRules.Ticks(Mathf.Min(combat.PerfectDodgeWindow, combat.Dodge.Active), Runner.DeltaTime);
             if (!CombatRules.IsPerfectDodge(outcome, PerfectDodgeRewarded, ActionElapsedTicks, perfectTicks)) return;
             PerfectDodgeRewarded = true;
-            Stamina = HunterResourceRules.Regenerate(Stamina, MaxStamina, MaxStamina * combat.PerfectDodgeStaminaFraction, 1);
+            RestoreDodgeStamina(MaxStamina * combat.PerfectDodgeStaminaFraction);
             PerfectDodgeSequence++;
         }
 
@@ -457,9 +451,6 @@ namespace ContractSlayers
                 state.Fall(trial != null && trial.Boss != null ? trial.Boss.ParticipantCount : 1, Runner.Tick.Raw, Runner.DeltaTime, HealthRestorationBlocked);
                 Cooperation = state;
                 ReleaseRescuer();
-                var technique = AbilityState;
-                technique.EndEffect();
-                AbilityState = technique;
                 Enter(HunterAction.Dead);
                 kcc.ResetVelocity();
             }
@@ -493,8 +484,8 @@ namespace ContractSlayers
             hitbox.BeginStrike();
             LocomotionVelocity = Vector3.zero;
             RegenerationTimer = TickTimer.None;
-            AbilityState = default;
-            TechniquePoseTick = RevivePoseTick = 0;
+            RevivePoseTick = 0;
+            DodgeStaminaRestored = 0;
             ReactiveUntilTick = ReactiveCharge = NextEvasionRestoreTick = 0;
             ReactiveParry = false;
         }
@@ -505,7 +496,6 @@ namespace ContractSlayers
             CancelRescue(); ReleaseRescuer();
             var state = Cooperation; state.EndAttempt(); Cooperation = state;
             Phase = result;
-            AbilityState = default;
             if (Health > 0 || Action != HunterAction.Dead) Enter(Health <= 0 ? HunterAction.Dead : HunterAction.Ready);
             HealApplied = false;
             hitbox.BeginStrike();
@@ -513,24 +503,25 @@ namespace ContractSlayers
             kcc.ResetVelocity();
         }
 
-        internal void ApplyProfileLoadout(PlayerProfile profile)
+        internal void ApplyProfileLoadout(PlayerProfile profile, bool initializeResources = false)
         {
             if (!HasStateAuthority || profile == null) return;
-            ApplyNetworkLoadout(PrivateRoomRules.Loadout(profile));
+            ApplyNetworkLoadout(PrivateRoomRules.Loadout(profile), initializeResources);
         }
 
-        internal void ApplyNetworkLoadout(RoomMember member)
+        internal void ApplyNetworkLoadout(RoomMember member, bool initializeResources = false)
         {
-            if (!HasStateAuthority || !PrivateRoomRules.ValidLoadout(member) || Phase == AttemptPhase.Combat) return;
+            if (!HasStateAuthority || !PrivateRoomRules.ValidLoadout(member) || Phase != AttemptPhase.Preparation ||
+                !initializeResources && (trial == null || !trial.IsRefuge)) return;
             SwordRank = member.SwordRank;
             ShieldRank = member.ShieldRank;
             Tree = member.Tree; AshSword = member.AshSword; HeathAmulet = member.HeathAmulet;
             MonolithShield = member.MonolithShield; CryptGauntlets = member.CryptGauntlets; GauntletsRank = member.GauntletsRank;
             ArmorRank = member.ArmorRank; BootsRank = member.BootsRank; FlaskRank = member.FlaskRank; RuinArmor = member.RuinArmor;
             HealthPoints = member.HealthPoints; StaminaPoints = member.StaminaPoints; SpeedPoints = member.SpeedPoints;
-            EquippedAbility = member.Ability;
-            AbilityState = default;
-            Health = Mathf.Min(Health, MaxHealth); Stamina = Mathf.Min(Stamina, MaxStamina);
+            EquippedTechnique = member.Technique;
+            Health = initializeResources ? MaxHealth : Mathf.Min(Health, MaxHealth);
+            Stamina = initializeResources ? MaxStamina : Mathf.Min(Stamina, MaxStamina);
         }
 
         public void PlaceForPractice(Transform point)
@@ -545,15 +536,6 @@ namespace ContractSlayers
             kcc.SetLookRotation(0, yaw);
             kcc.ResetVelocity();
             LocomotionVelocity = Vector3.zero;
-        }
-
-        internal void PrepareTechniquePractice(ActiveAbility ability)
-        {
-            if (!HasStateAuthority || trial == null || !trial.IsRefuge) return;
-            EquippedAbility = ability;
-            AbilityState = default;
-            if (ability == ActiveAbility.Replica) Health = MaxHealth * .6f;
-            if (ability == ActiveAbility.Aliento) Stamina = 0;
         }
 
         public void PreparePracticeHealing()

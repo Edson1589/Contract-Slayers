@@ -35,8 +35,7 @@ namespace ContractSlayers
     [Serializable]
     public sealed class PlayerProfile
     {
-        public const int CurrentVersion = 9;
-        public const string ImpulsoId = "impulso";
+        public const int CurrentVersion = 10;
         public const string InitialContractId = "ash-guardian-normal";
         public int Version = CurrentVersion;
         public string ProfileId = Guid.NewGuid().ToString("N");
@@ -46,7 +45,6 @@ namespace ContractSlayers
         public bool TutorialSkipped;
         public List<string> Seals = new List<string>();
         public List<string> Recipes = new List<string>();
-        public List<string> Techniques = new List<string> { ImpulsoId, "aliento" };
         public List<string> Achievements = new List<string>();
         public List<HuntRecord> Hunts = new List<HuntRecord>();
         public TreeAllocation Tree;
@@ -69,9 +67,10 @@ namespace ContractSlayers
         public int SpeedPoints;
         public int SwordRank;
         public int ShieldRank;
-        public string EquippedAbility = ImpulsoId;
+        // Keep the serialized key for existing saves. The empty ID represents an unequipped technique.
+        public string EquippedAbility = "";
+        public HunterTechnique EquippedTechnique => TechniqueRules.FromId(EquippedAbility);
         public bool TutorialCompleted;
-        public List<string> UnlockedAbilities = new List<string> { ImpulsoId, "aliento" };
         public List<string> Victories = new List<string>();
         public List<string> UnlockedContracts = new List<string>();
         public List<string> LegendarySeals = new List<string>();
@@ -94,11 +93,9 @@ namespace ContractSlayers
                 ArmorRank < 0 || ArmorRank > 2 || BootsRank < 0 || BootsRank > 2 || FlaskRank < 0 || FlaskRank > 1 ||
                 GauntletsRank < 0 || GauntletsRank > 2 ||
                 SwordRank < 0 || SwordRank > 3 || ShieldRank < 0 || ShieldRank > 3 || Rewards == null ||
-                !ValidIds(UnlockedAbilities) || !ValidIds(Victories) || !ValidIds(UnlockedContracts) || !ValidIds(LegendarySeals) ||
-                !ValidIds(Seals) || !ValidIds(Recipes) || !ValidIds(Techniques) || !ValidIds(Achievements) || Hunts == null ||
-                !Seals.All(id => CampaignRules.BossIds.Contains(id)) || !UnlockedAbilities.Contains(ImpulsoId) ||
-                !UnlockedAbilities.Contains(EquippedAbility) || !UnlockedAbilities.All(id => Enum.GetValues(typeof(ActiveAbility)).Cast<ActiveAbility>().Any(a => CampaignRules.AbilityId(a) == id)) ||
-                !CampaignRules.AbilityUnlocked(CampaignRules.Ability(EquippedAbility), CampaignRules.VictoryMask(this, 0)) ||
+                !ValidIds(Victories) || !ValidIds(UnlockedContracts) || !ValidIds(LegendarySeals) ||
+                !ValidIds(Seals) || !ValidIds(Recipes) || !ValidIds(Achievements) || Hunts == null ||
+                !Seals.All(id => CampaignRules.BossIds.Contains(id)) || !TechniqueRules.ValidId(EquippedAbility) ||
                 !Victories.All(id => CampaignRules.TryContract(id, out _, out int difficulty) && difficulty == 0) ||
                 !UnlockedContracts.All(id => CampaignRules.Eligible(this, id)) ||
                 SupremeGuild != (CampaignRules.SealMask(this) == 31)) return false;
@@ -116,11 +113,12 @@ namespace ContractSlayers
 
         internal static PlayerProfile Migrate(PlayerProfile legacy)
         {
-            if (legacy.Version >= 4 && legacy.Version <= 8)
+            if (legacy.Version >= 4 && legacy.Version <= 9)
             {
-                if (legacy.Tree.Bits >> 40 != 0) return null;
+                int legacyNodeCount = legacy.Version == 9 ? UpgradeTreeRules.Ids.Length : 20;
+                if (legacy.Tree.Bits >> (legacyNodeCount * 2) != 0 || !TechniqueRules.ValidId(legacy.EquippedAbility)) return null;
                 // Old technique allocations had different effects; clearing them refunds their PM without modifying other branches.
-                legacy.Tree.Bits &= (1UL << (UpgradeTreeRules.TechniqueRhythm * 2)) - 1;
+                legacy.Tree.Bits &= (1UL << (UpgradeTreeRules.TechniqueBalance * 2)) - 1;
                 legacy.Version = CurrentVersion;
                 if (!legacy.IsValid()) return null;
                 legacy.MigrationVersion = CurrentVersion;
@@ -154,7 +152,7 @@ namespace ContractSlayers
                 result.Achievements.Add(bossId + ":first-victory"); result.CreditedPm += 2;
             }
             CampaignRules.Synchronize(result);
-            if (result.UnlockedAbilities.Contains(legacy.EquippedAbility)) result.EquippedAbility = legacy.EquippedAbility;
+            if (TechniqueRules.ValidId(legacy.EquippedAbility)) result.EquippedAbility = legacy.EquippedAbility;
             return result.IsValid() ? result : null;
         }
 

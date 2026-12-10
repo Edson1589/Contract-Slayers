@@ -25,13 +25,12 @@ namespace ContractSlayers
         }
 
         [SerializeField] private GameObject recordPanel, treePanel;
-        [SerializeField] private JournalChoice[] recordBosses, recordTechniques;
+        [SerializeField] private JournalChoice[] recordBosses;
         [SerializeField] private TreeNodeView[] treeNodes;
         [SerializeField] private TMP_Text[] recordSummary, recordStats, recordTimes, recordMaterials, treeSummary, treeBranches;
         [SerializeField] private JournalAchievement[] recordAchievements;
-        [SerializeField] private UnityEngine.UI.Image recordPortrait, recordSeal, techniqueIcon, treeDetailIcon;
+        [SerializeField] private UnityEngine.UI.Image recordPortrait, recordSeal, treeDetailIcon;
         [SerializeField] private TMP_Text recordName, recordSealText, recordStatus, recordIdentity;
-        [SerializeField] private TMP_Text techniqueName, techniqueDescription, techniqueState;
         [SerializeField] private TMP_Text treeDetailName, treeDetailBranch, treeDetailEffect, treeDetailRank, treeDetailRequirement, treeDetailState, treeStatus;
         [SerializeField] private Sprite journalCheck, journalPending;
 

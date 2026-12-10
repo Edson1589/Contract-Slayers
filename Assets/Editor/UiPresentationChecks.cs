@@ -35,7 +35,10 @@ namespace ContractSlayers.Editor
             Review(Array.ConvertAll(names, Enum.Parse<ExpeditionScreen>), "Temp/GuildPresentation");
         }
 
-        private static void Review(ExpeditionScreen[] screens, string captures)
+        public static void CaptureTechniques() =>
+            Review(new[] { ExpeditionScreen.Record, ExpeditionScreen.Attributes }, "Temp/GuildPresentation", techniquesOnly: true);
+
+        private static void Review(ExpeditionScreen[] screens, string captures, bool techniquesOnly = false)
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "UI verification requires Edit Mode.");
             var active = SceneManager.GetActiveScene();
@@ -76,6 +79,8 @@ namespace ContractSlayers.Editor
                     ("Victory", saved, applied), ("Defeat", defeat, defeat), ("Pending", saved, null),
                     ("Ineligible", ineligible, ineligible), ("Abandoned", abandoned, abandoned), ("Unconfirmed", null, null)
                 };
+                Require(progression.TryEquipTechnique(HunterTechnique.BrasaVital) && progression.TryBuyNode(UpgradeTreeRules.TechniquePower, 1),
+                    "The technique preview needs a confirmed specialization fixture.");
                 var canvas = root.GetComponentInChildren<Canvas>(true);
                 view = canvas.GetComponent<UiUpgradeView>();
                 var hud = canvas.GetComponent<ExpeditionHud>();
@@ -131,7 +136,8 @@ namespace ContractSlayers.Editor
                             ExpeditionScreen.Result => results.Length,
                             _ => 1
                         };
-                        for (int tab = 0; tab < tabs; tab++)
+                        int firstTab = techniquesOnly && screen == ExpeditionScreen.Record ? 3 : 0;
+                        for (int tab = firstTab; tab < tabs; tab++)
                         {
                             Field(hud, "screen", screen);
                             if (screen == ExpeditionScreen.Join) Field(hud, "creatingRoom", tab == 1);
@@ -139,7 +145,7 @@ namespace ContractSlayers.Editor
                             Field(view, "settingsTab", screen == ExpeditionScreen.Options ? tab : 0);
                             Field(view, "journalTab", screen == ExpeditionScreen.Record ? tab : 0);
                             if (screen == ExpeditionScreen.Record && tab == 3)
-                                Field(hud, "selectedAbility", (int)ActiveAbility.ReturnStep);
+                                Field(hud, "selectedTechnique", HunterTechnique.PasoEspectral);
                             Field(view, "smithCategory", screen == ExpeditionScreen.Smith ? tab : 0);
                             Field(view, "smithSelection", screen == ExpeditionScreen.Smith ? 1 : 0);
                             Field(hud, "recordBoss", screen == ExpeditionScreen.Record && tab == 1 ? 2 : 1);
@@ -185,6 +191,8 @@ namespace ContractSlayers.Editor
                                 if (tab == 0) CheckContractActivity(view, session, rect, captureCamera, resolution, captures, problems);
                                 if (tab == tabs - 1) CheckReadyRoster(sheet, view, hud, session, expectedContracts[tab], rect, problems);
                             }
+                            if (screen == ExpeditionScreen.Record && tab == 3)
+                                CheckTechniqueCatalog(sheet, hud, resolution, rect, menu, problems);
                             if (screen == ExpeditionScreen.Result)
                                 CheckResult(sheet, strings, session);
                             if (screen == ExpeditionScreen.Attributes)
@@ -225,6 +233,40 @@ namespace ContractSlayers.Editor
             Require(problems.Count == 0, string.Join("\n", problems));
             Debug.Log($"Guild presentation verified in Edit Mode. {rounds} screen and tab layouts. " +
                 (captures != null ? "Captures: " + captures : "Three aspect ratios."));
+        }
+
+        private static void CheckTechniqueCatalog(Transform sheet, ExpeditionHud hud, Vector2 resolution, RectTransform canvas,
+            RectTransform menu, HashSet<string> problems)
+        {
+            var grid = sheet.Find("Leaf3/Techniques");
+            var detail = sheet.Find("Leaf3/Technique");
+            var buttons = grid.GetComponentsInChildren<Button>();
+            Require(buttons.Length == 8 && buttons.All(button => button.interactable), "The journal browses all eight techniques.");
+            var glyphs = buttons.Select(button => button.transform.Find("Glyph").GetComponent<Image>().sprite).ToArray();
+            Require(glyphs.All(glyph => glyph != null) && glyphs.Distinct().Count() == 8, "Technique cards have eight authored glyphs.");
+            Require(buttons.Count(button => button.transform.Find("EquippedMark").gameObject.activeSelf) == 1,
+                "Highlight exactly the confirmed technique.");
+            var actions = (Button[])typeof(ExpeditionHud).GetField("actions", Fields).GetValue(hud);
+            Require(!actions[2].interactable && !actions[3].interactable, "Equipment changes require an active refuge session.");
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                buttons[i].onClick.Invoke();
+                Canvas.ForceUpdateCanvases();
+                string advantage = detail.Find("Benefits/Effects").GetComponent<TMP_Text>().text;
+                Require(hud.SelectedTechnique == TechniqueRules.Available[i] &&
+                    detail.Find("Description").GetComponent<TMP_Text>().text.Length > 0 &&
+                    (advantage.StartsWith("+") || advantage.StartsWith("−")),
+                    "Every accessible card shows a definition and a signed advantage.");
+                Require(detail.Find("Penalties/Effects").GetComponent<TMP_Text>().text.Length > 0 &&
+                    detail.Find("Comparison/Stat0/After").GetComponent<TMP_Text>().text.Length > 0,
+                    "Show drawbacks and prospective statistics.");
+                Inspect(menu, canvas, $"Technique {i + 1} at {resolution.x}x{resolution.y}", problems);
+            }
+            hud.BrowseTechnique(HunterTechnique.BrasaVital);
+            Require(detail.Find("Comparison/Stat0/After").GetComponent<TMP_Text>().text == "430" &&
+                detail.Find("Specialization").GetComponent<TMP_Text>().text.Contains("Potencia"),
+                "The UI displays the authored Potencia example.");
+            hud.BrowseTechnique(HunterTechnique.PasoEspectral);
         }
 
         private static void CheckResult(Transform sheet, SerializedObject view, TrialSession session)

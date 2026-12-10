@@ -37,7 +37,6 @@ namespace ContractSlayers.Editor
             {
                 var view = root.GetComponentInChildren<UiUpgradeView>(true);
                 UiSmithSetup.ConfigureHeathOption(view);
-                UiJournalSetup.ConfigureHeathTechnique(view);
                 PrefabUtility.SaveAsPrefabAsset(root, ExpeditionSetup.SystemsPath);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }

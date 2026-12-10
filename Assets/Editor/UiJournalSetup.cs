@@ -11,7 +11,8 @@ namespace ContractSlayers.Editor
         private static TMP_FontAsset Heading => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/07_UI/Fonts/Oswald SDF.asset");
         private static TMP_FontAsset Body => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset");
         internal static readonly string[] NodeIcons = { "Sword", "Might", "Shield", "Sword", "AshSword", "Shield", "Challenge", "Shield", "Breath", "Challenge", "Flask", "Breath", "Breath", "Fang", "Breath", "Experience", "Might", "Flask", "Ring", "Experience" };
-        internal static readonly string[] TechniqueIcons = { "Might", "Breath", "Challenge", "AshSword", "Fang", "Shield", "Sword", "Crown" };
+        internal static readonly string[] TechniqueIcons = { "TechniqueImpulso", "TechniqueAliento", "TechniqueBrasaVital", "TechniqueZarpazo",
+            "TechniqueBastion", "TechniquePasoEspectral", "TechniqueCorte", "TechniqueJuramento" };
 
         [MenuItem("Contract Slayers/UI/Apply Hunter Journal Presentation")]
         public static void Apply()
@@ -84,7 +85,7 @@ namespace ContractSlayers.Editor
                     var card = Choice(column, "JournalNode" + index, NodeIcons[index], xs[local], ys[local], 124, 160, entry.FindPropertyRelative("Choice"));
                     Image(card, "Icon", NodeIcons[index], 12, -10, 32, 32, Gold);
                     Text(card, "Id", UpgradeTreeRules.Ids[index], 70, -12, 34, 28, 20, accents[branch], true);
-                    string[] captions = { "Filo diestro", "Golpe\ndecisivo", "Quebraguardias", "Remate de\noficio", "Réplica\nafilada", "Fortaleza", "Temple", "Guardia\nfirme", "Reponerse", "Desvío\nfirme", "Fondo", "Paso ligero", "Respiración", "Paso\nmedido", "Vuelta al\nritmo", "Ritmo", "Potencia" };
+                    string[] captions = { "Filo diestro", "Golpe\ndecisivo", "Quebraguardias", "Remate de\noficio", "Réplica\nafilada", "Fortaleza", "Temple", "Guardia\nfirme", "Reponerse", "Desvío\nfirme", "Fondo", "Paso ligero", "Respiración", "Paso\nmedido", "Vuelta al\nritmo", "Equilibrio", "Potencia" };
                     var name = Text(card, "Caption", captions[index], 12, -44, 100, 42, 18, Paper);
                     name.textWrappingMode = TextWrappingModes.NoWrap; name.fontSizeMin = 13;
                     Assign(entry.FindPropertyRelative("Choice"), "State", Text(card, "State", "", 12, -122, 100, 22, 13, Muted, true));
@@ -167,13 +168,6 @@ namespace ContractSlayers.Editor
                 Text(time, "Size", i == 0 ? "SOLO" : (i + 1) + " CAZADORES", 0, 0, 172, 24, 15, Muted, true);
                 times.GetArrayElementAtIndex(i).objectReferenceValue = Text(time, "Value", "", 0, -28, 172, 40, 24, Paper, true);
             }
-            var techniques = Plate(root, "TechniqueDossier", 1108, -120, 472, 660);
-            Text(techniques, "Heading", "TÉCNICA ACTIVA", 24, -14, 424, 30, 22, Gold, true);
-            ConfigureTechniqueChoices(techniques, data);
-            Set(data, "techniqueIcon", Image(techniques, "SelectedIcon", "Might", 24, -286, 54, 54, Gold));
-            Set(data, "techniqueName", Text(techniques, "Name", "", 94, -286, 354, 54, 32, Paper, true));
-            Set(data, "techniqueDescription", Text(techniques, "Description", "", 24, -350, 424, 80, 21, Paper));
-            Set(data, "techniqueState", Text(techniques, "State", "", 24, -434, 424, 44, 18, Gold));
             var materials = data.FindProperty("recordMaterials"); materials.arraySize = 5;
             string[] materialIcons = { "Iron", "Fang", "Core", "CryptSteel", "RuinShard" };
             string[] materialLabels = { "HIERROS", "COLMILLOS", "NÚCLEOS", "ACEROS", "ESQUIRLAS" };
@@ -188,40 +182,6 @@ namespace ContractSlayers.Editor
             var status = ((TMP_Text)data.FindProperty("recordStatus").objectReferenceValue).rectTransform;
             Place(status, 16, -838, 1052, 40);
             Place((RectTransform)root.Find("StatusPlate"), 0, -792, 1084, 96);
-        }
-
-        public static void ConfigureHeathTechnique(UiUpgradeView view)
-        {
-            if (view.HasGuildPresentation) return;
-            var data = new SerializedObject(view);
-            var root = ((GameObject)data.FindProperty("recordPanel").objectReferenceValue).transform.Find("TechniqueDossier");
-            ConfigureTechniqueChoices(root, data);
-            Place((RectTransform)root.Find("SelectedIcon"), 24, -286, 54, 54);
-            Place((RectTransform)root.Find("Name"), 94, -286, 354, 54);
-            Place((RectTransform)root.Find("Description"), 24, -350, 424, 80);
-            Place((RectTransform)root.Find("State"), 24, -434, 424, 44);
-            data.FindProperty("abilityIcons").arraySize = 8;
-            data.FindProperty("abilityIcons").GetArrayElementAtIndex(4).objectReferenceValue = Sprite("Fang");
-            data.FindProperty("abilityIcons").GetArrayElementAtIndex(5).objectReferenceValue = Sprite("Shield");
-            data.FindProperty("abilityIcons").GetArrayElementAtIndex(6).objectReferenceValue = Sprite("Sword");
-            data.FindProperty("abilityIcons").GetArrayElementAtIndex(7).objectReferenceValue = Sprite("Crown");
-            data.ApplyModifiedPropertiesWithoutUndo();
-        }
-
-        private static void ConfigureTechniqueChoices(Transform techniques, SerializedObject data)
-        {
-            var choices = data.FindProperty("recordTechniques"); choices.arraySize = 8;
-            var glyphs = TechniqueIcons;
-            for (int i = 0; i < 8; i++)
-            {
-                var choice = Choice(techniques, "JournalTechnique" + i, glyphs[i], 24 + i % 4 * 106, -58 - i / 4 * 114, 80, 106, choices.GetArrayElementAtIndex(i));
-                choice.GetComponent<UnityEngine.UI.Image>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Surface.png");
-                choice.Find("Frame").GetComponent<UnityEngine.UI.Image>().sprite = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/07_UI/Icons/Frame.png");
-                Image(choice, "Icon", glyphs[i], 22, -10, 36, 36, Gold);
-                Text(choice, "Caption", i == 2 ? "Retorno" : i == 3 ? "Brasa" : i == 4 ? "Zarpazo" : i == 5 ? "Bastión" : i == 6 ? "Corte" : i == 7 ? "Juramento" : CampaignRules.AbilityName((ActiveAbility)i), 6, -52, 68, 22, 13, Paper, true).alignment = TextAlignmentOptions.Center;
-                Text(choice, "State", "", 8, -78, 64, 20, 10, Muted, true).alignment = TextAlignmentOptions.Center;
-                Image(choice, "Lock", "Lock", 60, -8, 14, 14, Muted);
-            }
         }
 
         private static void Status(Transform root, SerializedObject data, string field, float width)

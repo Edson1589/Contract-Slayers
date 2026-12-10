@@ -404,12 +404,11 @@ namespace ContractSlayers.Editor
         {
             var progression = new PlayerProgression(new ProfileStore(path));
             Check(!CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 0)), "II starts locked.");
-            Check(!progression.TryCraftHeathAmulet() && !progression.TryEquipAmulet(true) && !progression.TryEquipAbility(ActiveAbility.Zarpazo), "Fresh equipment and technique stay locked.");
+            Check(!progression.TryCraftHeathAmulet() && !progression.TryEquipAmulet(true) && progression.TryEquipTechnique(HunterTechnique.Zarpazo), "Zarpazo equips before any fight while the recipe is locked.");
             Check(progression.TrySkipTutorial(), "Introduction can be skipped.");
             Check(progression.TryReward(Reward(progression.Profile, 1), out _), "Guardian fixture payment.");
             Check(CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 0)) &&
-                progression.Profile.UnlockedAbilities.Contains("aliento") && !progression.Profile.UnlockedAbilities.Contains("zarpazo-de-brezal"),
-                "Aliento starts unlocked and Zarpazo remains the reward for II.");
+                progression.Profile.EquippedTechnique == HunterTechnique.Zarpazo, "Guardian opens contract II and preserves the equipped technique.");
             var metrics = new HuntMetrics { Evasions = 2 }; metrics.CounterCharge(2); metrics.CounterCharge(2);
             Check(metrics.ChargeCounterattacks == 1, "One charge cannot grant two counterattacks.");
             metrics.CounterCharge(3); metrics.CounterCharge(2);
@@ -418,11 +417,10 @@ namespace ContractSlayers.Editor
             Check(progression.TryReward(first, out var awarded), "Heath first win.");
             Check(progression.Profile.Coins == 270 && progression.Profile.Fangs == 2 && progression.Profile.Iron == 2 && progression.Profile.GuildFragments == 2 &&
                 progression.Profile.CreditedPm == 4 && awarded.GrantedSeal == "heath-fang" && !progression.Profile.Achievements.Contains("heath-fang:trajectory-hunter"), "Base victory pays and unlocks, but does not grant an ineligible identity.");
-            Check(progression.Profile.UnlockedAbilities.Contains("aliento") && progression.Profile.UnlockedAbilities.Contains("zarpazo-de-brezal") &&
-                progression.Profile.Recipes.Contains("heath-fang") && !CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 1)), "II unlocks both techniques and the recipe; retired contracts remain unavailable.");
+            Check(progression.Profile.Recipes.Contains("heath-fang") && !CampaignRules.Eligible(progression.Profile, CampaignRules.ContractId(2, 1)), "II unlocks the amulet recipe; retired contracts remain unavailable.");
             Check(progression.TryCraftHeathAmulet() && progression.TryCraftHeathAmulet() && progression.TryEquipAmulet(true) && progression.Profile.Coins == 130 && progression.Profile.Fangs == 0,
                 "Amulet craft charges once and consumes only Heath material.");
-            Check(progression.TryEquipAbility(ActiveAbility.Zarpazo) && PrivateRoomRules.Loadout(progression.Profile).HeathAmulet && PrivateRoomRules.ValidLoadout(PrivateRoomRules.Loadout(progression.Profile)), "Confirmed cooperative loadout contains amulet and Zarpazo.");
+            Check(progression.TryEquipTechnique(HunterTechnique.Zarpazo) && PrivateRoomRules.Loadout(progression.Profile).HeathAmulet && PrivateRoomRules.ValidLoadout(PrivateRoomRules.Loadout(progression.Profile)), "Confirmed cooperative loadout contains amulet and Zarpazo.");
             var feat = Reward(progression.Profile, 2); feat.Metrics = metrics; feat.Metrics.Flasks = 1; feat.Metrics.LifeLost = 1; feat.FeatEligible = true;
             feat.Seconds = HuntMasteryRules.FastTimeLimit(2) + 1;
             Check(progression.TryReward(feat, out var emblem) && emblem.GrantedPm == 0 && emblem.GrantedAchievements == "trajectory-hunter", "Identity awards an emblem without PM.");
@@ -438,13 +436,6 @@ namespace ContractSlayers.Editor
 
         private static void CheckOptions()
         {
-            foreach (float delta in new[] { 1f / 30, 1f / 60, 1f / 120 })
-            {
-                var state = new ActiveAbilityState();
-                Check(state.TryActivate(ActiveAbility.Zarpazo, HunterAction.Ready, 100, delta) &&
-                    state.ReadyTick == 100 + CombatRules.Ticks(26, delta) && state.ExpiresTick == 100 + CombatRules.Ticks(5, delta),
-                    "Zarpazo activates directly for five seconds and cools down in 26 seconds.");
-            }
             var tree = new TreeAllocation(); tree.Set(13, 1);
             Near(UpgradeTreeRules.DodgeCostMultiplier(default, true), 1.05f, "Amulet surcharge on base cost.");
             Near(UpgradeTreeRules.DodgeCostMultiplier(tree, true), 0.95f, "Amulet and M4 sum on the same base.");
@@ -481,15 +472,15 @@ namespace ContractSlayers.Editor
         {
             var old = new PlayerProfile { Version = 5, TutorialSkipped = true, Coins = 333, SwordRank = 2 };
             old.Seals.Add("ash-guardian"); old.Seals.Add("heath-fang"); CampaignRules.Synchronize(old);
-            old.UnlockedAbilities.Remove("zarpazo-de-brezal");
+            old.EquippedAbility = "zarpazo-de-brezal";
             string payload = JsonUtility.ToJson(old).Replace("\"HeathAmuletOwned\":false,", "").Replace("\"HeathAmuletEquipped\":false,", "");
             string digest;
             using (var hash = System.Security.Cryptography.SHA256.Create()) digest = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(payload)));
             File.WriteAllText(path, JsonUtility.ToJson(new LegacyEnvelope { Version = 5, Payload = payload, Checksum = digest }));
             var migrated = new PlayerProgression(new ProfileStore(path));
             Check(migrated.CanSave && migrated.Profile.Version == PlayerProfile.CurrentVersion && migrated.Profile.ProfileId == old.ProfileId &&
-                migrated.Profile.Coins == 333 && migrated.Profile.SwordRank == 2 && migrated.Profile.UnlockedAbilities.Contains("zarpazo-de-brezal") &&
-                !migrated.Profile.HeathAmuletOwned && !migrated.Profile.HeathAmuletEquipped, "v5 migration preserves identity/resources/ranks and adds earned technique access without granting equipment.");
+                migrated.Profile.Coins == 333 && migrated.Profile.SwordRank == 2 && migrated.Profile.EquippedTechnique == HunterTechnique.Zarpazo &&
+                !migrated.Profile.HeathAmuletOwned && !migrated.Profile.HeathAmuletEquipped, "v5 migration preserves identity/resources/ranks and preserves equipped technique without granting equipment.");
             Check(new PlayerProgression(new ProfileStore(path)).Profile.Coins == 333, "Reload does not repeat migration payment.");
             string before = JsonUtility.ToJson(migrated.Profile);
             Check(!migrated.TryCraftHeathAmulet() && JsonUtility.ToJson(migrated.Profile) == before, "Missing exclusive material leaves every balance unchanged.");

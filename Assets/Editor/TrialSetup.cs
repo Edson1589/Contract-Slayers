@@ -73,7 +73,7 @@ namespace ContractSlayers.Editor
             foreach (var component in prefab.GetComponentsInChildren<MonoBehaviour>(true))
                 ValidateReferences(component);
             var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>(InputPath);
-            foreach (var action in new[] { "Move", "Look", "LockTarget", "LightAttack", "HeavyAttack", "Dodge", "Sprint", "Block", "Heal", "Ability", "Interact" })
+            foreach (var action in new[] { "Move", "Look", "LockTarget", "LightAttack", "HeavyAttack", "Dodge", "Sprint", "Block", "Heal", "Interact" })
                 Require(actions.FindAction("Gameplay/" + action, true).bindings.Count > 0, $"Missing input binding: {action}");
             Require(actions.FindAction("UI/Menu", true).bindings.Any(b => b.path == "<Keyboard>/escape"), "Missing separate menu action.");
             Require(UnityEngine.Object.FindObjectsByType<NetworkRunner>().Length == 0, "Validation must not start a runner.");

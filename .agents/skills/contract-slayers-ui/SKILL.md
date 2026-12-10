@@ -19,12 +19,12 @@ Source: [GDD v0.2](../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Novembe
 
 - **Board:** one illustrated poster per boss with personal completion and lock state. The dossier shows the themed interactive idle preview, arena, access requirements and individual reward icons. Solo starts directly from this page.
 - **Room preparation:** show the proposer, participant names, host, readiness count and personal blockers. Provide only the applicable propose, ready, cancel and departure actions. Notify other hunters without taking focus. Present the host's synchronized countdown with a cancellation action above the current page.
-- **Tree and equipment:** four branches, 17 nodes (including exclusive Ritmo and Potencia), credited/available PM and active cap, current/next rank effect, cost, prerequisites, confirmed free full-tree reset, seven slots, variant comparison, and recipe access.
+- **Tree and equipment:** four branches, 17 nodes (including exclusive Equilibrio and Potencia), credited/available PM and active cap, current/next rank effect, cost, prerequisites, confirmed free full-tree reset, seven slots, variant comparison, and recipe access.
 - **Smithy:** resources, known/unlocked recipes, slot ranks and limits, cost, tradeoff, and purchase result. Show actionable rejection/pending states; duplicate confirmation cannot cause another purchase.
-- **Techniques:** show the applied effect and cooldown in the journal. The solo refuge trial uses a temporary selection, the shared dummy, and the emitter. Preserve the saved loadout.
+- **Techniques:** show all eight illustrated choices in the journal. List green benefits, red drawbacks, current and projected statistics, PM modifiers, equipped choice, and equip/unequip controls.
 - **Hunt record:** victories/defeats, times separated by initial size, earned/pending achievements with criteria, PM, seals, mastery, and trophy/emblem status.
-- **HUD:** compact hunter life/stamina, flask icons, one equipped technique with circular cooldown, compact ally/downed/rescue states. Boss life/posture and phase sit top center. Preserve floor and weapon visibility.
-- **Results:** personal outcome, time, payment, new PM, achievements, seals, techniques, and unlocks; explicit inelegibility reason or pending save when applicable. Offer retry/refuge and a brief hint after the first defeat against that boss.
+- **HUD:** compact hunter life/stamina, flask icons, the equipped passive technique, compact ally/downed/rescue states. Boss life/posture and phase sit top center. Preserve floor and weapon visibility.
+- **Results:** personal outcome, time, payment, new PM, achievements, seals and unlocks; explicit inelegibility reason or pending save when applicable. Offer retry/refuge and a brief hint after the first defeat against that boss.
 
 Read [progression references](../contract-slayers-progression/SKILL.md) when the requested screen depends on domain rules; do not copy formulas into view code. Keep player-facing Spanish names.
 
@@ -47,4 +47,4 @@ New art must have a distinct meaning: boss-exclusive materials cannot silently s
 
 Keep warnings readable through shape, contrast, sound, and motion, with reduced shake/effects. Retain Spanish glyphs, text scaling, visible focus/disabled states, useful icon labels/tooltips, readable counts, and separate audio controls. Decoration must not intercept input. Online menus leave combat running while suppressing gameplay input.
 
-Check scoped serialized references/events, missing sprites, selection/lock/pending/error states, overflow at supported aspect ratios/text scales, cooldown source, and input routing. Reuse applicable edit-mode checks after inspecting their scope. Inspect visual output when authorized; static references do not prove rendered quality. Do not enter or exit Play Mode. Report static/editor/visual evidence and pending user gameplay checks separately.
+Check scoped serialized references/events, missing sprites, selection/lock/pending/error states, overflow at supported aspect ratios/text scales, the shared technique comparison, and input routing. Reuse applicable edit-mode checks after inspecting their scope. Inspect visual output when authorized; static references do not prove rendered quality. Do not enter or exit Play Mode. Report static/editor/visual evidence and pending user gameplay checks separately.

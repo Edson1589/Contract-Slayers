@@ -38,23 +38,21 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Image paymentMaterial;
         [SerializeField] private Sprite experienceSymbol;
         [SerializeField] private UnityEngine.UI.Image[] rewardIcons, actionIcons;
-        [SerializeField] private Sprite[] portraits, materialIcons, abilityIcons, equipmentIcons;
+        [SerializeField] private Sprite[] portraits, materialIcons, equipmentIcons;
+        [SerializeField] private Sprite breathSymbol, ashSwordSymbol;
         [SerializeField] private GameObject combatExtras, hunterCard, bossCard, controlsBand;
         [SerializeField] private TMP_Text healthValue, staminaValue, combatStatus, bossName, bossCue, sessionStatus, lockStatus, allyText;
         [SerializeField] private UnityEngine.UI.Image[] flasks;
-        [SerializeField] private UnityEngine.UI.Image abilityIcon, cooldown, phaseIcon, conditionIcon;
+        [SerializeField] private UnityEngine.UI.Image abilityIcon, phaseIcon, conditionIcon;
         [SerializeField] private TMP_Text abilityText, phaseText, conditionText;
         [SerializeField] private Sprite phaseOne, phaseTwo, furySymbol, postureSymbol, terrainSymbol;
         [SerializeField] private AllyRow[] allies;
         private ExpeditionScreen lastScreen = (ExpeditionScreen)(-1);
         private int viewedNode = -1;
         private UiSurfaceEffect treeEffect;
-        private UiSurfaceEffect abilityEffect, flaskEffect, lifeEffect;
+        private UiSurfaceEffect flaskEffect, lifeEffect;
         private HunterController observedHunter;
         private HunterLifeState previousLife;
-        private ActiveAbility previousAbility;
-        private int previousTechniqueSequence;
-        private bool wasCooling;
         private int previousCharges;
         private ExpeditionHud hud;
         private readonly TMP_Text[] hunterNames = new TMP_Text[PrivateRoomRules.Capacity];
@@ -140,17 +138,6 @@ namespace ContractSlayers
             _ => ("Acero entre cenizas.", "Observa la preparación y castiga la recuperación.")
         };
 
-        private static Color TechniqueColor(ActiveAbility ability) => ability switch
-        {
-            ActiveAbility.Bastion => UiPalette.SteelBlue,
-            ActiveAbility.Aliento or ActiveAbility.Replica or ActiveAbility.Zarpazo => UiPalette.Verdigris,
-            ActiveAbility.ReturnStep or ActiveAbility.Juramento => UiPalette.Violet,
-            _ => UiPalette.Gold
-        };
-
-        public static float CooldownFraction(ActiveAbility ability, float seconds) =>
-            Mathf.Clamp01(seconds / CampaignRules.AbilityCooldown(ability));
-
         private static void Flash(ref UiSurfaceEffect effect, RectTransform target, Effect style, Color tint, float position = .5f)
         {
             if (effect == null) effect = UiSurfaceEffect.Attach(target, "StateEffect");
@@ -169,7 +156,7 @@ namespace ContractSlayers
             RenderRefugeControls(ready && session.IsRefuge && !menuOpen);
             var boss = session.Boss;
             bool fighting = ready && session.ArenaStage == EncounterStage.Combat;
-            bool practicing = ready && session.IsRefuge && (session.PracticeActive || session.TechniquePractice.HasValue ||
+            bool practicing = ready && session.IsRefuge && (session.PracticeActive ||
                 session.Emitter != null && session.Emitter.Object != null && session.Emitter.Object.IsValid && session.Emitter.Mode != TrainingAttack.None);
             bossCard.SetActive(!menuOpen && (fighting || practicing || !session.IsExpedition));
             if (session.IsExpedition) RenderBossAnnouncement(fighting ? boss : null, !menuOpen && !session.Busy);
@@ -181,18 +168,13 @@ namespace ContractSlayers
             }
             if (!session.IsExpedition) return; // Retain the diagnostic trial text and test controls.
             healthValue.text = $"{hunter.Health:0} / {hunter.MaxHealth:0}";
-            staminaValue.text = hunter.UnlimitedStamina ? "∞" : $"{hunter.Stamina:0} / {hunter.MaxStamina:0}";
+            staminaValue.text = $"{hunter.Stamina:0} / {hunter.MaxStamina:0}";
             combatStatus.text = hunter.IsDowned ? $"DERRIBADO · {hunter.DownedSeconds:0.0}s" : hunter.IsSpectating ? "ESPECTADOR" : "";
             for (int i = 0; i < flasks.Length; i++) flasks[i].color = i < hunter.HealingCharges ? Paper : new Color(.4f, .4f, .4f, .35f);
-            abilityIcon.sprite = abilityIcons[Mathf.Clamp((int)hunter.EquippedAbility, 0, abilityIcons.Length - 1)];
-            bool cooling = hunter.AbilityCooldownSeconds > 0;
-            cooldown.fillAmount = Mathf.Clamp01(hunter.AbilityCooldownSeconds / hunter.TechniqueCooldown);
+            abilityIcon.sprite = TechniqueGlyph(hunter.EquippedTechnique);
+            abilityText.text = TechniqueRules.Name(hunter.EquippedTechnique);
             if (!menuOpen && observedHunter == hunter)
             {
-                if (previousTechniqueSequence != hunter.TechniqueSequence)
-                    Flash(ref abilityEffect, abilityIcon.rectTransform, Effect.Shine, TechniqueColor(hunter.EquippedAbility));
-                else if (previousAbility == hunter.EquippedAbility && wasCooling && !cooling && hunter.IsStanding)
-                    Flash(ref abilityEffect, abilityIcon.rectTransform, Effect.Pulse, UiSurfaceEffect.Accent(Effect.Runes));
                 if (hunter.HealingCharges != previousCharges && flasks.Length > 0)
                 {
                     int changed = Mathf.Clamp(Mathf.Min(previousCharges, hunter.HealingCharges), 0, flasks.Length - 1);
@@ -204,14 +186,8 @@ namespace ContractSlayers
                     Flash(ref lifeEffect, combatStatus.rectTransform, Effect.Shine, hunter.IsStanding ? Gold : UiFeedback.Red);
             }
             observedHunter = hunter;
-            previousAbility = hunter.EquippedAbility;
-            previousTechniqueSequence = hunter.TechniqueSequence;
             previousLife = hunter.Cooperation.Life;
             previousCharges = hunter.HealingCharges;
-            wasCooling = cooling;
-            string abilityStatus = TrialHud.ReturnStepPrompt(hunter) ?? (hunter.AbilityActiveSeconds > 0
-                ? $"ACTIVO {hunter.AbilityActiveSeconds:0}s" : hunter.AbilityCooldownSeconds > 0 ? $"{hunter.AbilityCooldownSeconds:0}s" : "E");
-            abilityText.text = CampaignRules.AbilityName(hunter.EquippedAbility) + " · " + abilityStatus;
             if (!hunter.IsSpectating) lockStatus.text = session.IsRefuge ? "" : lockStatus.text == "OBJETIVO FIJADO" ? "OBJETIVO FIJADO" : "";
             sessionStatus.text = session.UsingTestProfile ? "PERFIL DE PRUEBA" : "";
             if (fighting)
@@ -221,7 +197,7 @@ namespace ContractSlayers
                 phaseText.text = boss.Phase switch { 2 => "FASE II", 3 => "FASE III", _ => "FASE I" };
                 phaseIcon.sprite = boss.Phase > 1 ? phaseTwo : phaseOne;
                 int state = boss.IsFurious ? 1 : boss.IsExhausted ? 2 : boss.TerrainMask != 0 ? 3 : boss.State == BossState.Staggered ? 4 : 0;
-                conditionIcon.sprite = state == 1 ? furySymbol : state == 2 ? abilityIcons[1] : state == 3 ? terrainSymbol : state == 4 ? postureSymbol : phaseOne;
+                conditionIcon.sprite = state == 1 ? furySymbol : state == 2 ? breathSymbol : state == 3 ? terrainSymbol : state == 4 ? postureSymbol : phaseOne;
                 conditionText.text = boss.ConditionCue;
                 conditionIcon.gameObject.SetActive(state != 0 || session.Condition != EncounterCondition.None);
             }

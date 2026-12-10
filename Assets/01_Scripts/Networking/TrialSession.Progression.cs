@@ -200,10 +200,12 @@ namespace ContractSlayers
             if (IsRefuge && !Busy && Progression != null && Progression.TryEquipAmulet(heath)) RefreshLoadout();
         }
 
-        public void EquipAbility(ActiveAbility ability)
+        public bool CanEquipTechnique => IsRefuge && !Busy && !CountingDown && Progression is { CanSave: true } &&
+            !PracticeActive && !practiceRequested && (Emitter == null || Emitter.Mode == TrainingAttack.None);
+
+        public void EquipTechnique(HunterTechnique technique)
         {
-            if (!IsRefuge || Busy || Progression == null) return;
-            if (Progression.TryEquipAbility(ability)) RefreshLoadout();
+            if (CanEquipTechnique && Progression.TryEquipTechnique(technique)) RefreshLoadout();
         }
 
         public void CraftBossPiece(int boss)

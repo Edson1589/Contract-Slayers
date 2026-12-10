@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace ContractSlayers
@@ -19,5 +20,14 @@ namespace ContractSlayers
         [Min(0.1f)] public float WalkAnimationSpeed = 3f;
         [Min(0.1f)] public float SprintAnimationSpeed = 6.75f;
         [Min(0.1f)] public float RescueRange = 3f;
+        public TechniqueDefinition[] Techniques = Array.Empty<TechniqueDefinition>();
+
+        public TechniqueDefinition GetTechnique(HunterTechnique technique)
+        {
+            if (technique == HunterTechnique.None) return null;
+            foreach (var entry in Techniques)
+                if (entry != null && entry.Technique == technique) return entry;
+            return null;
+        }
     }
 }

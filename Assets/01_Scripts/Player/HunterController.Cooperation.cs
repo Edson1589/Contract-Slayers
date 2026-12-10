@@ -83,7 +83,7 @@ namespace ContractSlayers
             {
                 target.Cooperation = state;
                 RecordContribution(0, 0, true);
-                float health = CooperationRules.RescueHealth(target.MaxHealth);
+                float health = CooperationRules.RescueHealth(target.MaxHealth) * target.Stats.Modifier(TechniqueStat.Healing);
                 target.RecordHealing(health - target.Health);
                 target.Health = health;
                 target.Enter(HunterAction.Ready);

@@ -8205,6 +8205,7 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: Assembly-CSharp::ContractSlayers.SessionAudioVolume
   IsMusic: 1
+  EncounterAmbience: 0
 --- !u!1 &2798768917627140277
 GameObject:
   m_ObjectHideFlags: 0
@@ -12434,81 +12435,6 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
---- !u!1 &4412440150237006058
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 2418353049860350196}
-  - component: {fileID: 8259369083241619914}
-  - component: {fileID: 1088799167122788101}
-  m_Layer: 5
-  m_Name: Cooldown
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!224 &2418353049860350196
-RectTransform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4412440150237006058}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1775579394912520338}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 1}
-  m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 100, y: 6}
-  m_SizeDelta: {x: 56, y: 56}
-  m_Pivot: {x: 0, y: 1}
---- !u!222 &8259369083241619914
-CanvasRenderer:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4412440150237006058}
-  m_CullTransparentMesh: 1
---- !u!114 &1088799167122788101
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 4412440150237006058}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
-  m_Material: {fileID: 0}
-  m_Color: {r: 0.5058824, g: 0.19607843, b: 0.23137255, a: 1}
-  m_RaycastTarget: 0
-  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
-  m_OnCullStateChanged:
-    m_PersistentCalls:
-      m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: a205e87301e917b4d8219759a7efd87e, type: 3}
-  m_Type: 3
-  m_PreserveAspect: 0
-  m_FillCenter: 1
-  m_FillMethod: 4
-  m_FillAmount: 1
-  m_FillClockwise: 1
-  m_FillOrigin: 2
-  m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
 --- !u!1 &4501262488233859241
 GameObject:
   m_ObjectHideFlags: 0
@@ -13440,7 +13366,6 @@ RectTransform:
   - {fileID: 5919124384903186215}
   - {fileID: 945014709390363692}
   - {fileID: 2838000702033881193}
-  - {fileID: 2418353049860350196}
   - {fileID: 9012313984649671441}
   m_Father: {fileID: 4380318922080317208}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -18338,55 +18263,6 @@ MonoBehaviour:
     Lock: {fileID: 0}
     Caption: {fileID: 0}
     State: {fileID: 0}
-  recordTechniques:
-  - Button: {fileID: 0}
-    Frame: {fileID: 0}
-    Icon: {fileID: 0}
-    Lock: {fileID: 0}
-    Caption: {fileID: 0}
-    State: {fileID: 0}
-  - Button: {fileID: 0}
-    Frame: {fileID: 0}
-    Icon: {fileID: 0}
-    Lock: {fileID: 0}
-    Caption: {fileID: 0}
-    State: {fileID: 0}
-  - Button: {fileID: 0}
-    Frame: {fileID: 0}
-    Icon: {fileID: 0}
-    Lock: {fileID: 0}
-    Caption: {fileID: 0}
-    State: {fileID: 0}
-  - Button: {fileID: 0}
-    Frame: {fileID: 0}
-    Icon: {fileID: 0}
-    Lock: {fileID: 0}
-    Caption: {fileID: 0}
-    State: {fileID: 0}
-  - Button: {fileID: 0}
-    Frame: {fileID: 0}
-    Icon: {fileID: 0}
-    Lock: {fileID: 0}
-    Caption: {fileID: 0}
-    State: {fileID: 0}
-  - Button: {fileID: 0}
-    Frame: {fileID: 0}
-    Icon: {fileID: 0}
-    Lock: {fileID: 0}
-    Caption: {fileID: 0}
-    State: {fileID: 0}
-  - Button: {fileID: 0}
-    Frame: {fileID: 0}
-    Icon: {fileID: 0}
-    Lock: {fileID: 0}
-    Caption: {fileID: 0}
-    State: {fileID: 0}
-  - Button: {fileID: 0}
-    Frame: {fileID: 0}
-    Icon: {fileID: 0}
-    Lock: {fileID: 0}
-    Caption: {fileID: 0}
-    State: {fileID: 0}
   treeNodes:
   - Choice:
       Button: {fileID: 0}
@@ -18643,15 +18519,11 @@ MonoBehaviour:
     State: {fileID: 0}
   recordPortrait: {fileID: 0}
   recordSeal: {fileID: 0}
-  techniqueIcon: {fileID: 0}
   treeDetailIcon: {fileID: 0}
   recordName: {fileID: 0}
   recordSealText: {fileID: 0}
   recordStatus: {fileID: 0}
   recordIdentity: {fileID: 0}
-  techniqueName: {fileID: 0}
-  techniqueDescription: {fileID: 0}
-  techniqueState: {fileID: 0}
   treeDetailName: {fileID: 0}
   treeDetailBranch: {fileID: 0}
   treeDetailEffect: {fileID: 0}
@@ -18670,14 +18542,14 @@ MonoBehaviour:
   sealGlyph: {fileID: 21300000, guid: cf51bf99dee645c40b087bb2a15ca289, type: 3}
   guildFragmentGlyph: {fileID: 21300000, guid: ae632feb2dfd8914c8d887ed4a2e8906, type: 3}
   techniqueGlyphs:
-  - {fileID: 21300000, guid: 689a8fe72a1cdd949b614a50172781b4, type: 3}
-  - {fileID: 21300000, guid: 8dc9d7b8c1c1d4e4b9eef0bd0394d7a0, type: 3}
-  - {fileID: 21300000, guid: b97e51724ccbe4c4b823d91aaa980d14, type: 3}
-  - {fileID: 21300000, guid: d8d2c2966f41cca4faa7d5262454b73a, type: 3}
-  - {fileID: 21300000, guid: ccb1e793dd6a32e46af47156227a094b, type: 3}
-  - {fileID: 21300000, guid: 0c180fcddde6f4f4bbcb6325341f9523, type: 3}
-  - {fileID: 21300000, guid: 97d7fdafbf6cbd04da1366c94b278514, type: 3}
-  - {fileID: 21300000, guid: b80754eec88794f41af1f7c49e62ffd3, type: 3}
+  - {fileID: 21300000, guid: 41e6bf3a12fd15b45bfae03124b225b1, type: 3}
+  - {fileID: 21300000, guid: 54c3e540a3d74bf4b849b252c568ec54, type: 3}
+  - {fileID: 21300000, guid: 23c263ba3a1cd8246b7c895595231dd6, type: 3}
+  - {fileID: 21300000, guid: c7284b9c2d1a84144b91a916a20b42e8, type: 3}
+  - {fileID: 21300000, guid: 99c1630e05c34094ea47396c1c1dffd6, type: 3}
+  - {fileID: 21300000, guid: 359f86d95789a114cb5f8b0d212e4afd, type: 3}
+  - {fileID: 21300000, guid: d8fe786c87ecd2145a2a53e80d9fe0f3, type: 3}
+  - {fileID: 21300000, guid: 5882178965dd42b419c5dc834df42a6d, type: 3}
   nodeGlyphs:
   - {fileID: 21300000, guid: 97d7fdafbf6cbd04da1366c94b278514, type: 3}
   - {fileID: 21300000, guid: 689a8fe72a1cdd949b614a50172781b4, type: 3}
@@ -18856,15 +18728,8 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 126f41a640071da48a9e3f91f88ed006, type: 3}
   - {fileID: 21300000, guid: b6325a501760b564cba2925e976f4dcc, type: 3}
   - {fileID: 21300000, guid: 3cdaff164d480fd498272eab660fdad1, type: 3}
-  abilityIcons:
-  - {fileID: 21300000, guid: 689a8fe72a1cdd949b614a50172781b4, type: 3}
-  - {fileID: 21300000, guid: 8dc9d7b8c1c1d4e4b9eef0bd0394d7a0, type: 3}
-  - {fileID: 21300000, guid: b97e51724ccbe4c4b823d91aaa980d14, type: 3}
-  - {fileID: 21300000, guid: d8d2c2966f41cca4faa7d5262454b73a, type: 3}
-  - {fileID: 21300000, guid: ccb1e793dd6a32e46af47156227a094b, type: 3}
-  - {fileID: 21300000, guid: 0c180fcddde6f4f4bbcb6325341f9523, type: 3}
-  - {fileID: 21300000, guid: 97d7fdafbf6cbd04da1366c94b278514, type: 3}
-  - {fileID: 21300000, guid: b80754eec88794f41af1f7c49e62ffd3, type: 3}
+  breathSymbol: {fileID: 21300000, guid: 8dc9d7b8c1c1d4e4b9eef0bd0394d7a0, type: 3}
+  ashSwordSymbol: {fileID: 21300000, guid: d8d2c2966f41cca4faa7d5262454b73a, type: 3}
   equipmentIcons:
   - {fileID: 21300000, guid: 97d7fdafbf6cbd04da1366c94b278514, type: 3}
   - {fileID: 21300000, guid: 0c180fcddde6f4f4bbcb6325341f9523, type: 3}
@@ -18888,7 +18753,6 @@ MonoBehaviour:
   - {fileID: 7858815554132171150}
   - {fileID: 3173311223892053991}
   abilityIcon: {fileID: 9210906068592575351}
-  cooldown: {fileID: 1088799167122788101}
   phaseIcon: {fileID: 724263945228586655}
   conditionIcon: {fileID: 5664245002816579338}
   abilityText: {fileID: 8470568326441723928}
@@ -19169,6 +19033,50 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   CustomBlends: {fileID: 0}
+--- !u!114 &6646235774807922902
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6587554813965217513}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
+  m_RenderShadows: 1
+  m_RequiresDepthTextureOption: 2
+  m_RequiresOpaqueTextureOption: 2
+  m_CameraType: 0
+  m_Cameras: []
+  m_RendererIndex: -1
+  m_VolumeLayerMask:
+    serializedVersion: 2
+    m_Bits: 1
+  m_VolumeTrigger: {fileID: 0}
+  m_VolumeFrameworkUpdateModeOption: 2
+  m_RenderPostProcessing: 1
+  m_Antialiasing: 0
+  m_AntialiasingQuality: 2
+  m_StopNaN: 0
+  m_Dithering: 0
+  m_ClearDepth: 1
+  m_AllowXRRendering: 1
+  m_AllowHDROutput: 1
+  m_UseScreenCoordOverride: 0
+  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
+  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
+  m_RequiresDepthTexture: 0
+  m_RequiresColorTexture: 0
+  m_TaaSettings:
+    m_Quality: 3
+    m_FrameInfluence: 0.1
+    m_JitterScale: 1
+    m_MipBias: 0
+    m_VarianceClampScale: 0.9
+    m_ContrastAdaptiveSharpening: 0
+  m_Version: 2
 --- !u!1 &6618435429959109846
 GameObject:
   m_ObjectHideFlags: 0
@@ -20304,7 +20212,7 @@ GameObject:
   - component: {fileID: 1983409222046864158}
   - component: {fileID: 9210906068592575351}
   m_Layer: 5
-  m_Name: Ability
+  m_Name: TechniqueIcon
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -20350,14 +20258,14 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.7176471, g: 0.6039216, b: 0.3882353, a: 1}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 689a8fe72a1cdd949b614a50172781b4, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 66407275c4a82304c9dc8cd72eb91080, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -24350,7 +24258,7 @@ GameObject:
   - component: {fileID: 5401514636835913028}
   - component: {fileID: 8470568326441723928}
   m_Layer: 5
-  m_Name: AbilityLabel
+  m_Name: TechniqueLabel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -24372,8 +24280,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 170, y: -10}
-  m_SizeDelta: {x: 186, y: 48}
+  m_AnchoredPosition: {x: 158, y: -4}
+  m_SizeDelta: {x: 198, y: 54}
   m_Pivot: {x: 0, y: 1}
 --- !u!222 &5401514636835913028
 CanvasRenderer:
@@ -24403,7 +24311,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "IMPULSO \xB7 E"
+  m_text: "Sin t\xE9cnica"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: d91269956faa9554d8df4c6d6a131fe6, type: 2}
   m_sharedMaterial: {fileID: -1701022479505804520, guid: d91269956faa9554d8df4c6d6a131fe6, type: 2}
@@ -27917,47 +27825,3 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
---- !u!114 &6646235774807922902
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6587554813965217513}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: a79441f348de89743a2939f4d699eac1, type: 3}
-  m_Name:
-  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalCameraData
-  m_RenderShadows: 1
-  m_RequiresDepthTextureOption: 2
-  m_RequiresOpaqueTextureOption: 2
-  m_CameraType: 0
-  m_Cameras: []
-  m_RendererIndex: -1
-  m_VolumeLayerMask:
-    serializedVersion: 2
-    m_Bits: 1
-  m_VolumeTrigger: {fileID: 0}
-  m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 1
-  m_Antialiasing: 0
-  m_AntialiasingQuality: 2
-  m_StopNaN: 0
-  m_Dithering: 0
-  m_ClearDepth: 1
-  m_AllowXRRendering: 1
-  m_AllowHDROutput: 1
-  m_UseScreenCoordOverride: 0
-  m_ScreenSizeOverride: {x: 0, y: 0, z: 0, w: 0}
-  m_ScreenCoordScaleBias: {x: 0, y: 0, z: 0, w: 0}
-  m_RequiresDepthTexture: 0
-  m_RequiresColorTexture: 0
-  m_TaaSettings:
-    m_Quality: 3
-    m_FrameInfluence: 0.1
-    m_JitterScale: 1
-    m_MipBias: 0
-    m_VarianceClampScale: 0.9
-    m_ContrastAdaptiveSharpening: 0
-  m_Version: 2

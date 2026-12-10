@@ -15,7 +15,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 | Two hunters propose from the same room revision | One proposal wins. An outdated request cannot overwrite it. Changing the active contract resets the other hunters' readiness |
 | Join, leave, change a configuration, or cancel readiness during the countdown | Countdown cancels. New hunters remain pending. Departure revalidates personal access when everyone is ready again |
 | Host starts a fully ready group | All peers see the same three-second countdown and load the arena once. Guests can cancel their readiness |
-| Start/retry at group threshold or confirmation | New attempt ID/clock, fixed roster/configuration/scaling, resources/cooldowns reset once |
+| Start/retry at group threshold or confirmation | New attempt ID/clock, fixed roster/configuration/scaling, resources reset once |
 | Inspect all active menus/routes | Five contracts; no active difficulty/mandatory-condition selector, XP, or levels |
 
 ## Combat, boss identity, and fairness
@@ -27,7 +27,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 | Press guard with enough/insufficient parry stamina | Affordable press costs 12 and opens 0.15 s; insufficient stamina guards without parry |
 | Block with cost exactly equal to remaining stamina | Guard breaks for 1 s; that hit has no shield reduction |
 | Combine mitigation and valid guard | General mitigation applies first, then 80% shield absorption; residual life loss counts against no-damage |
-| Dodge at invulnerability boundary near walls/bodies | Validated 0.25 s window, allowed recovery cancels, collision retained; progression does not extend dodge/parry windows |
+| Dodge at invulnerability boundary near walls/bodies | Base and Paso Espectral invulnerability boundaries, full vulnerable recovery, authored distance and collision |
 | Interrupt flask before application; then apply at full health | Early interruption keeps charge; application consumes/records use even with zero restoration |
 | Cross health and posture thresholds on one impact | Death precedes transition, transition precedes break; effective posture credit excludes excess |
 | Cross a threshold during exposure or multiple thresholds nonlethally | Transition starts after crossing impact action ends; ordered threshold transitions occur once before attacks resume |
@@ -37,7 +37,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 | Monolito two waves and exposed core | Second pulse +0.95 s, valid exits for four, wave block base cost 50, no angle/gear damage gate |
 | Cripta delayed overhead and sweep | Same target, continuous corridor, strips last 2.2 s and hit once; next pattern waits for cleanup |
 | Soberano crosses 55% then 20% | Three phases and two recognizable last-phase chains; collapse has no residual hazard during pulse |
-| Activate all eight personal techniques from E | Verify the effect, duration, cooldown, buffered presses, and expiry in solo and co-op |
+| Browse the eight techniques on a fresh profile, equip and remove in the refuge | Preview matches the saved and host-confirmed effects. Switching preserves or clamps existing resources. Changes clear readiness and expedition loadouts stay fixed |
 | Test Paso de retorno, Bastión, Aliento, Corte, and Juramento | Collision-limited step and one timed return, unblockable absorption, actions at zero stamina, immediate frontal strike, and a shared sword/wave impact |
 
 Every boss must be beatable solo with starting equipment, zero PM spent, and no boss-earned techniques. Dodging can be the main defense; at least one safe punish opening exists per boss. Testers must distinguish I/IV and III/V by combat responses.
@@ -72,7 +72,7 @@ Multiplayer Play Mode and Fusion multi-peer are distinct harnesses. Record wheth
 | Configure with 2, 10, and 30 PM; reset in refuge | Valid prerequisites, at most 30 active, exact free refund and coherent saved balance/configuration |
 | Compare historical credited PM and active capacity | UI distinguishes them; future sources cannot silently raise active cap |
 | Combine tree, smithing, variants, and technique | +30% damage, +35% percentage posture, 112 life, 121 stamina, +7% speed, 12% mitigation, fixed defense windows |
-| Combine dodge, shield, Ritmo, cooldown, and flask effects | Dodge reduction ≤10% / surcharge ≤5%, total block reduction ≤35%, Ritmo cooldown reduction of 4 s, flask ≤44% with three charges |
+| Combine techniques, PM and equipment | Verify the exclusive 2-PM nodes, the three Brasa Vital examples, block and parry, Juramento at 35%, refunds below cost and co-op posture protection |
 | Apply technique damage, posture, and fractional costs | Impulso adds a flat amount after sword modifiers. Corte uses a separate attack. Applied integer values round half up. Stamina and costs keep decimals |
 | Buy R1 after Guardian | 100 coins + one guild fragment; victory payment 120 + one fragment + two Hierros de ceniza |
 | Buy ranks/variants, switch equipped piece | Rank costs 100/220/360 and fragments 1/2/3, correct slot caps, recipe 140 + two exclusive material, slot ranks preserved |
@@ -89,7 +89,7 @@ For exact slot caps, recipe tradeoffs, nodes, techniques, receipt fields, and el
 - Aprendiz on access, Cazador at one valid win, Veterano at three plus one distinct merit, Maestro at five plus two. Identity plus fast merit can reach Maestro; ten wins are a separate PM milestone.
 - Initial fast thresholds: I 5:30, II 6:00, III/IV 6:30, V 8:00. Award once per boss regardless of qualifying group size.
 - New players identify cue/response for two Guardian attacks after two attempts. Test silhouette, sound, shape, reduced effects, camera/floor visibility, and four-player clutter.
-- Inspect compact life/stamina, flask icons, circular technique cooldown, allies/rescue, top-center boss posture/life/phase, PM/recipe requirements, record criteria, and personal result/save/inelegibility state.
+- Inspect compact life/stamina, flask icons, passive technique label, allies/rescue, top-center boss posture/life/phase, PM/recipe requirements, record criteria, and personal result/save/inelegibility state.
 - Check text scaling, Spanish glyphs, focus/disabled/error feedback, sensitivity/inversion, reduced shake, separate volumes, and first-defeat hint per boss.
 - T070 measures purchases, participation, routes to Maestro, and 2/10/30-PM configurations. Session 20-40 min, campaign 6-10 h, mastery 12-20 h, successful I-IV 4-7 min and V 6-9 min are hypotheses, not verified times.
 - T071 requires an authorized PC build checked end to end with clean profiles: startup/input, solo campaign, private room, restart persistence, and Gremio Supremo. T072 retains evidence, fixes blockers, and separates pending polish/expansion.

@@ -4,8 +4,6 @@ using System.Linq;
 
 namespace ContractSlayers
 {
-    public enum ActiveAbility { Impulso, Aliento, ReturnStep, Replica, Zarpazo, Bastion, Corte, Juramento }
-
     public static class CampaignRules
     {
         public static readonly string[] BossIds = { "ash-guardian", "heath-fang", "monolith-sentinel", "crypt-executioner", "ruin-sovereign" };
@@ -19,31 +17,6 @@ namespace ContractSlayers
                 for (difficulty = 0; difficulty < 3; difficulty++)
                     if (ContractId(boss, difficulty) == id) return true;
             boss = 0; difficulty = -1; return false;
-        }
-        // Persisted technique IDs survive changes to display names and effects.
-        public static string AbilityId(ActiveAbility ability) => ability switch
-        { ActiveAbility.Impulso => "impulso", ActiveAbility.Aliento => "aliento", ActiveAbility.ReturnStep => "desafio", ActiveAbility.Replica => "replica-de-ceniza", ActiveAbility.Zarpazo => "zarpazo-de-brezal", ActiveAbility.Bastion => "bastion-del-monolito", ActiveAbility.Corte => "corte-de-la-cripta", ActiveAbility.Juramento => "juramento-de-la-ruina", _ => "" };
-        public static string AbilityName(ActiveAbility ability) => ability == ActiveAbility.Juramento ? "Juramento de la Ruina" : ability == ActiveAbility.Bastion ? "Bastión del Monolito" : ability == ActiveAbility.Corte ? "Corte de la Cripta" : ability == ActiveAbility.Zarpazo ? "Zarpazo de Brezal" : ability == ActiveAbility.Replica ? "Brasa Vital" : ability == ActiveAbility.ReturnStep ? "Paso de retorno" : ability.ToString();
-        public static ActiveAbility Ability(string id) => id == "juramento-de-la-ruina" ? ActiveAbility.Juramento : id == "bastion-del-monolito" ? ActiveAbility.Bastion : id == "corte-de-la-cripta" ? ActiveAbility.Corte : id == "zarpazo-de-brezal" ? ActiveAbility.Zarpazo : id == "replica-de-ceniza" ? ActiveAbility.Replica : id == "aliento" ? ActiveAbility.Aliento : id == "desafio" ? ActiveAbility.ReturnStep : ActiveAbility.Impulso;
-        public static bool AbilityUnlocked(ActiveAbility ability, int normals) => ability switch
-        {
-            ActiveAbility.Impulso or ActiveAbility.Aliento => true,
-            ActiveAbility.Replica => (normals & 1) != 0,
-            ActiveAbility.Zarpazo => (normals & 2) != 0,
-            ActiveAbility.ReturnStep or ActiveAbility.Bastion => (normals & 4) != 0,
-            ActiveAbility.Corte => (normals & 8) != 0,
-            ActiveAbility.Juramento => (normals & 16) != 0,
-            _ => false
-        };
-        public static float AbilityCooldown(ActiveAbility ability, TreeAllocation tree = default)
-        {
-            float seconds = ability switch
-            {
-                ActiveAbility.Impulso => 25, ActiveAbility.Zarpazo => 26, ActiveAbility.Corte => 28,
-                ActiveAbility.Aliento or ActiveAbility.ReturnStep => 30, ActiveAbility.Juramento => 34,
-                ActiveAbility.Replica => 36, ActiveAbility.Bastion => 40, _ => 0
-            };
-            return seconds == 0 ? 0 : seconds - (tree.Rank(UpgradeTreeRules.TechniqueRhythm) > 0 ? 4 : 0);
         }
         public static int VictoryMask(PlayerProfile profile, int difficulty)
         {
@@ -88,11 +61,7 @@ namespace ContractSlayers
         {
             profile.SupremeGuild = SealMask(profile) == 31;
             profile.Victories = profile.Seals.Select(id => id + "-normal").ToList();
-            profile.UnlockedAbilities = Enum.GetValues(typeof(ActiveAbility)).Cast<ActiveAbility>()
-                .Where(a => AbilityUnlocked(a, VictoryMask(profile, 0))).Select(AbilityId).ToList();
-            if (!profile.UnlockedAbilities.Contains(profile.EquippedAbility)) profile.EquippedAbility = PlayerProfile.ImpulsoId;
             profile.Recipes = profile.Seals.ToList();
-            profile.Techniques = profile.UnlockedAbilities.ToList();
             profile.UnlockedContracts.Clear();
             for (int boss = 1; boss <= 5; boss++)
                 if (Eligible(profile, ContractId(boss, 0))) profile.UnlockedContracts.Add(ContractId(boss, 0));

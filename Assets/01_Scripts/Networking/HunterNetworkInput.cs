@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public enum HunterButton { Sprint, LightAttack, HeavyAttack, Dodge, Block, Heal, Ability, Interact, Reset, ActionsSuppressed }
+    public enum HunterButton { Sprint, LightAttack, HeavyAttack, Dodge, Block, Heal, Interact, Reset, ActionsSuppressed }
 
     public struct HunterNetworkInput : INetworkInput
     {

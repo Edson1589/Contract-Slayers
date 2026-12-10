@@ -30,8 +30,6 @@ namespace ContractSlayers
         public RefugeInteraction CurrentInteraction { get; private set; }
         public bool PracticeOffered { get; set; }
         public bool PracticeActive { get; private set; }
-        public ActiveAbility? TechniquePractice { get; private set; }
-        private ActiveAbility? techniquePracticeRequested;
         public bool PracticeCompleted => Progression != null && Progression.Profile.TutorialCompleted;
         public PracticeStep PracticeStep { get; private set; }
         public event Action<RefugeService> InteractionRequested;
@@ -185,7 +183,6 @@ namespace ContractSlayers
             hunterCamera.Bind(null);
             PracticeActive = false;
             practiceRequested = false;
-            TechniquePractice = techniquePracticeRequested = null;
             CurrentInteraction = null;
             if (IsOnline)
                 foreach (var player in runner.ActivePlayers)
@@ -227,7 +224,7 @@ namespace ContractSlayers
                 hunterCamera.SetLockTarget(Boss.LockPoint);
                 interactions = Array.Empty<RefugeInteraction>();
             }
-            if (!IsOnline) Hunter.ApplyProfileLoadout(Progression.Profile);
+            if (!IsOnline) Hunter.ApplyProfileLoadout(Progression.Profile, initializeResources: true);
             Options.Apply(hunterCamera);
         }
 
@@ -274,51 +271,12 @@ namespace ContractSlayers
         public void RequestPractice()
         {
             if (!IsRefuge || IsOnline || busy || practiceRequested) return;
-            EndTechniquePractice();
             practiceRequested = true;
             input.RequestReset();
         }
         public void StopPractice() { PracticeActive = false; practiceRequested = false; }
-        public bool CanTryTechnique(ActiveAbility ability) => IsRefuge && !IsOnline && !Busy && Hunter != null &&
-            SceneContext != null && SceneContext.PracticeSpawn != null && CanResetAttempt && Progression != null &&
-            Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(ability));
-
-        public bool RequestTechniquePractice(ActiveAbility ability)
-        {
-            if (!CanTryTechnique(ability)) return false;
-            StopPractice();
-            techniquePracticeRequested = ability;
-            input.RequestReset();
-            return true;
-        }
-
-        public void EndTechniquePractice()
-        {
-            techniquePracticeRequested = null;
-            if (!TechniquePractice.HasValue) return;
-            TechniquePractice = null;
-            if (IsRefuge && !IsOnline && Progression != null && Hunter != null)
-            {
-                Hunter.ApplyProfileLoadout(Progression.Profile);
-                if (Emitter != null) Emitter.ResetEmitter();
-            }
-        }
-
         private void RestorePractice()
         {
-            if ((techniquePracticeRequested ?? TechniquePractice) is ActiveAbility technique && CanTryTechnique(technique))
-            {
-                techniquePracticeRequested = null;
-                TechniquePractice = technique;
-                EnsurePracticeActors();
-                if (technique == ActiveAbility.Bastion) PlaceForPracticeAttack();
-                else Hunter.PlaceForPractice(SceneContext.PracticeSpawn);
-                Hunter.PrepareTechniquePractice(technique);
-                hunterCamera.Bind(Hunter);
-                hunterCamera.SetLockTarget(SceneContext.TrainingFocus);
-                return;
-            }
-            EndTechniquePractice();
             if (!practiceRequested) { PracticeActive = false; return; }
             practiceRequested = false;
             PracticeActive = true;
@@ -355,7 +313,7 @@ namespace ContractSlayers
 
         private void ReleaseIdlePracticeActors()
         {
-            if (PracticeActive || TechniquePractice.HasValue || (Emitter != null && Emitter.Mode != TrainingAttack.None)) return;
+            if (PracticeActive || (Emitter != null && Emitter.Mode != TrainingAttack.None)) return;
             if (Dummy == null && Emitter == null) return;
             if (Dummy != null) runner.Despawn(Dummy.Object);
             if (Emitter != null) runner.Despawn(Emitter.Object);

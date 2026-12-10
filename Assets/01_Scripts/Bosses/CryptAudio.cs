@@ -142,7 +142,7 @@ namespace ContractSlayers
                 DamageOutcome.Parried => output.Play(parryImpact, point, .98f, 26, .97f),
                 DamageOutcome.Blocked => output.Play(shieldImpact, point, .70f, 37),
                 DamageOutcome.GuardBroken => output.Play(shieldImpact, point, .91f, 31, .78f),
-                DamageOutcome.Absorbed => output.Play(shieldImpact, point, .52f, 49, 1.1f),
+
                 DamageOutcome.Hit => output.Play(armorHit, point, .45f, 60, 1.14f),
                 _ => false
             };

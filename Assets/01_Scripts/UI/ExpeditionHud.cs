@@ -45,7 +45,8 @@ namespace ContractSlayers
         private string shownStatus;
         private int contractIndex;
         private int treeNode;
-        private int recordBoss = 1, selectedAbility;
+        private int recordBoss = 1;
+        private HunterTechnique selectedTechnique = HunterTechnique.Impulso;
         public int SmithVariant { get; private set; }
         public bool SmithAmulet { get => SmithVariant == 1; private set => SmithVariant = value ? 1 : 0; }
         public void BrowseSmithVariant()
@@ -64,7 +65,7 @@ namespace ContractSlayers
         public ExpeditionScreen Screen => screen;
         public int SelectedTreeNode => treeNode;
         public int SelectedRecordBoss => recordBoss;
-        public int SelectedTechnique => selectedAbility;
+        public HunterTechnique SelectedTechnique => selectedTechnique;
         public bool ConfirmingTreeReset => confirmTreeReset;
         internal bool HasParentPage => menuHistory.Count > 0 || screen == ExpeditionScreen.Join;
         internal bool CreatingRoom => creatingRoom;
@@ -131,7 +132,6 @@ namespace ContractSlayers
         public void ShowService(RefugeService service)
         {
             if (!session.IsRefuge || session.Busy || session.CountingDown || screen != ExpeditionScreen.None) return;
-            session.EndTechniquePractice();
             Show(service switch
             {
                 RefugeService.Contracts => ExpeditionScreen.Contracts,
@@ -212,17 +212,10 @@ namespace ContractSlayers
             feedback?.Play(UiSound.Click);
             RenderScreen();
         }
-        internal void TryTechnique(ActiveAbility technique)
+        public void BrowseTechnique(HunterTechnique technique)
         {
-            if (!session.CanTryTechnique(technique)) return;
-            Show(ExpeditionScreen.None);
-            session.RequestTechniquePractice(technique);
-        }
-
-        public void BrowseTechnique(int technique)
-        {
-            if (screen != ExpeditionScreen.Record || session.Busy || technique < 0 || technique >= Enum.GetValues(typeof(ActiveAbility)).Length) return;
-            selectedAbility = technique;
+            if (screen != ExpeditionScreen.Record || session.Busy || !TechniqueRules.Valid(technique) || technique == HunterTechnique.None) return;
+            selectedTechnique = technique;
             feedback?.Play(UiSound.Click);
             RenderScreen();
         }
@@ -414,8 +407,6 @@ namespace ContractSlayers
                     {
                         Action(2, "Práctica inicial", () => OpenPage(ExpeditionScreen.Training));
                         Action(3, "Restaurar cazador y entrenamiento", input.RequestReset);
-                        if (session.TechniquePractice.HasValue) Action(4, "Terminar prueba de técnica", () =>
-                        { session.EndTechniquePractice(); Show(ExpeditionScreen.None); input.RequestReset(); });
                     }
                     else
                     {
@@ -457,10 +448,14 @@ namespace ContractSlayers
                     break;
                 case ExpeditionScreen.Record:
                     title.text = "REGISTRO DEL CAZADOR";
-                    var chosenAbility = (ActiveAbility)selectedAbility;
                     if (presentation.TechniqueTab)
-                        Action(3, "Equipar " + CampaignRules.AbilityName(chosenAbility), () => session.EquipAbility(chosenAbility), session.Progression.CanSave &&
-                            session.Progression.Profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(chosenAbility)) && session.Progression.Profile.EquippedAbility != CampaignRules.AbilityId(chosenAbility), UiSound.Confirm);
+                    {
+                        var equipped = session.Progression.Profile.EquippedTechnique;
+                        Action(2, "Desequipar técnica", () => session.EquipTechnique(HunterTechnique.None),
+                            session.CanEquipTechnique && equipped != HunterTechnique.None, UiSound.Confirm);
+                        Action(3, "Equipar técnica", () => session.EquipTechnique(selectedTechnique),
+                            session.CanEquipTechnique && equipped != selectedTechnique, UiSound.Confirm);
+                    }
                     Action(4, "Árbol de Puntos de Mejora", () => OpenPage(ExpeditionScreen.Attributes));
                     break;
                 case ExpeditionScreen.Attributes:
@@ -631,19 +626,6 @@ namespace ContractSlayers
                 hint = "Práctica completada · Guardado pendiente. Reintenta desde el registro del cazador.";
                 accent = UiPalette.Warning;
             }
-            else if (visible && session.TechniquePractice is ActiveAbility technique)
-            {
-                state = "TechniquePractice";
-                hint = technique switch
-                {
-                    ActiveAbility.Bastion => "E · Activa Bastión y espera el golpe del emisor. Esc · Menú.",
-                    ActiveAbility.Replica => "E · Activa Brasa Vital y observa cómo recuperas vida. Esc · Menú.",
-                    ActiveAbility.Corte => "Mira al muñeco y pulsa E. Esc · Terminar prueba.",
-                    ActiveAbility.ReturnStep => "E · Desplázate. Pulsa E de nuevo para volver a la marca.",
-                    _ => "E · " + CampaignRules.AbilityName(technique) + "   •   Esc · Terminar prueba"
-                };
-                accent = UiPalette.Violet;
-            }
             else if (visible && session.PracticeActive)
             {
                 hint = state = PracticeInstruction(session.PracticeStep);
@@ -682,7 +664,7 @@ namespace ContractSlayers
             return text + "\n\n" + UpgradeTreeRules.Effects[selected] + (branch == 3 ? "\nElige una mejora de técnica. Cambiarla es gratis." : " por rango\nRequiere: " + UpgradeTreeRules.Requirement(selected));
         }
         public static string RecordDescription(PlayerProfile profile, int boss = 1) => Wallet(profile) +
-            $"\n\nEquipada: {CampaignRules.AbilityName(CampaignRules.Ability(profile.EquippedAbility))} · E\nSellos: {profile.Seals.Count}/5 · {(profile.SupremeGuild ? "Gremio Supremo" : "Campaña en curso")}" + HuntDescription(profile, boss) +
+            $"\n\nEquipada: {TechniqueRules.Name(profile.EquippedTechnique)}\nSellos: {profile.Seals.Count}/5 · {(profile.SupremeGuild ? "Gremio Supremo" : "Campaña en curso")}" + HuntDescription(profile, boss) +
             (profile.ArchivedIron + (long)profile.ArchivedCores > 0 ? $"\nMateriales antiguos conservados en archivo: {profile.ArchivedIron} hierros · {profile.ArchivedCores} núcleos. Origen sin confirmar." : "");
         private static string HuntDescription(PlayerProfile profile, int boss)
         {

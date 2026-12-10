@@ -13,6 +13,13 @@ namespace ContractSlayers
         public override float MaxHealth => definition.DummyHealth;
         public override void Spawned() { if (HasStateAuthority) Restore(); }
         public void Restore() { if (HasStateAuthority) { Health = MaxHealth; LastDamage = LastPosture = 0; ClearFeedback(); } }
+        protected override HitResolution ResolveHit(MeleeHitbox source, AttackDefinition attack, bool weakPoint)
+        {
+            var hunter = source.GetComponentInParent<HunterController>();
+            float posture = hunter != null ? hunter.SwordPosture(attack, false) : attack.PostureContribution;
+            return new HitResolution(DamageOutcome.Hit, attack.Damage, postureContribution: CombatRules.RoundApplied(posture));
+        }
+
         protected override void OnHitResolved(HitResolution result, MeleeHitbox source)
         {
             LastDamage = result.Damage;

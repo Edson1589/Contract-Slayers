@@ -12,7 +12,7 @@ namespace ContractSlayers
         private Vector2 footLevels, footMotion;
         private bool grounded, trackingBlade;
         private float stride, airbornePeak, nextGroundAccent, nextCritical, nextStamina, nextSlow, nextPull;
-        private int sceneryStamp = int.MinValue, brasaPulses, dashWakes;
+        private int sceneryStamp = int.MinValue, dashWakes;
         private Collider lastSurfaceCollider;
         private HunterVfxSurface lastSurface;
 
@@ -67,8 +67,8 @@ namespace ContractSlayers
                     if (Ground(foot.position, out var step) && foot.position.y - step.point.y < .28f)
                     {
                         GroundBurst(step, -direction, sprint ? .79f : .49f, false);
-                        if (hunter.EquippedAbility == ActiveAbility.Zarpazo && hunter.AbilityActiveSeconds > 0)
-                            effects.Burst(HunterVfxCue.Zarpazo, step.point + step.normal * .034f,
+                        if (hunter.EquippedTechnique == HunterTechnique.Zarpazo)
+                            effects.Burst(HunterVfxCue.WindGust, step.point + step.normal * .034f,
                                 GroundFacing(direction, step.normal), now, .64f, .52f * MotionGain());
                         nextGroundAccent = now + (sprint ? .12f : .16f);
                     }
@@ -267,7 +267,7 @@ namespace ContractSlayers
                 if (!reduced)
                     Spray(HunterVfxParticle.Mote, point, Vector3.up * .58f, WarmSpark, 2, .50f, .040f, .21f);
             }
-            if (hunter.Stamina <= hunter.MaxStamina * .09f && !hunter.UnlimitedStamina && now >= nextStamina)
+            if (hunter.Stamina <= hunter.MaxStamina * .09f && now >= nextStamina)
             {
                 nextStamina = now + 1.1f;
                 effects.Burst(HunterVfxCue.Exhausted, position + Vector3.up * .06f, transform.rotation, now, .65f, MotionGain());
@@ -286,7 +286,7 @@ namespace ContractSlayers
             {
                 nextPull = now + .42f;
                 var point = position + Vector3.up * .065f;
-                effects.Burst(HunterVfxCue.Zarpazo, point, GroundFacing(pull, Vector3.up), now, .68f, .48f * MotionGain());
+                effects.Burst(HunterVfxCue.WindGust, point, GroundFacing(pull, Vector3.up), now, .68f, .48f * MotionGain());
                 Spray(HunterVfxParticle.Mote, point, pull * .65f, new Color(.67f, .53f, .92f), 4, .75f, .06f, .28f);
             }
         }

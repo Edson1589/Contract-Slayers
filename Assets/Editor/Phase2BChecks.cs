@@ -82,7 +82,7 @@ namespace ContractSlayers.Editor
             Check(!HuntResultRules.QualifiedForFeats(metrics, 2, 2400, 160, 3, true, true), "Any fall invalidates feats.");
             var both = default(TreeAllocation);
             both.Set(UpgradeTreeRules.TechniquePower, 1);
-            both.Set(UpgradeTreeRules.TechniqueRhythm, 1);
+            both.Set(UpgradeTreeRules.TechniqueBalance, 1);
             Check(!UpgradeTreeRules.Valid(both, 4), "Technique improvements are mutually exclusive.");
             var member = PrivateRoomRules.Loadout(new PlayerProfile { CreditedPm = 30, Tree = thirty });
             Check(PrivateRoomRules.ValidLoadout(member), "Confirmed tree crosses the shared loadout boundary.");
@@ -147,7 +147,7 @@ namespace ContractSlayers.Editor
             Check(p.TryUpgrade(EquipmentSlot.Sword, 1) && p.TryUpgrade(EquipmentSlot.Sword, 1) && p.Profile.Coins == 20 && p.Profile.GuildFragments == 0 && p.Profile.Iron == 2,
                 "R1 costs exactly 100 coins and one fragment, and duplicate requests do not charge again.");
             Check(p.TryReward(Win(p.Profile, feats: false), out _) && p.TryCraftAshSword() && p.TryCraftAshSword() && p.Profile.Coins == 0 && p.Profile.Iron == 2, "Second win affords the unique sword recipe; duplicate craft is free.");
-            Check(p.TryEquipSword(true) && p.TryEquipAbility(ActiveAbility.Replica) && p.Profile.SwordRank == 1 && p.TryEquipSword(false) && p.Profile.SwordRank == 1 && p.TryEquipSword(true), "Variant changes preserve slot rank and Replica unlocks on first victory.");
+            Check(p.TryEquipSword(true) && p.TryEquipTechnique(HunterTechnique.BrasaVital) && p.Profile.SwordRank == 1 && p.TryEquipSword(false) && p.Profile.SwordRank == 1 && p.TryEquipSword(true), "Variant changes preserve slot rank while Brasa Vital equips independently.");
             Directory.CreateDirectory(path + ".tmp"); before = JsonUtility.ToJson(p.Profile);
             Check(!p.TryResetTree() && JsonUtility.ToJson(p.Profile) == before, "Failed reset commit preserves allocation and balance.");
             Directory.Delete(path + ".tmp");
@@ -165,9 +165,9 @@ namespace ContractSlayers.Editor
             for (int node = 0; node < UpgradeTreeRules.Ids.Length; node++)
                 for (int rank = 1; rank <= allocation.Rank(node); rank++) Check(ranks.TryBuyNode(node, rank), "Thirty-PM configuration buys through the transaction API.");
             Check(ranks.Profile.AvailablePoints == 0 && ranks.Profile.Tree.Bits == allocation.Bits, "All thirty PM and their configuration commit coherently.");
-            Check(ranks.TryBuyNode(UpgradeTreeRules.TechniqueRhythm, 1) && ranks.Profile.AvailablePoints == 0 &&
+            Check(ranks.TryBuyNode(UpgradeTreeRules.TechniqueBalance, 1) && ranks.Profile.AvailablePoints == 0 &&
                 ranks.Profile.Tree.Rank(UpgradeTreeRules.TechniquePower) == 0 &&
-                new PlayerProgression(new ProfileStore(path + ".ranks")).Profile.Tree.Rank(UpgradeTreeRules.TechniqueRhythm) == 1,
+                new PlayerProgression(new ProfileStore(path + ".ranks")).Profile.Tree.Rank(UpgradeTreeRules.TechniqueBalance) == 1,
                 "Switching technique upgrades at the active cap is free and survives reload.");
             foreach (EquipmentSlot slot in Enum.GetValues(typeof(EquipmentSlot)))
             {
@@ -179,13 +179,26 @@ namespace ContractSlayers.Editor
         private static void CheckV4Recovery(string path)
         {
             var old = new PlayerProfile { Version = 8, CreditedPm = 6, Coins = 110 };
-            old.UnlockedAbilities.Remove("aliento");
             old.Tree.Set(0, 2); old.Tree.Set(15, 2); old.Tree.Set(16, 2);
             WriteEnvelope(path + ".v8", 8, JsonUtility.ToJson(old));
             var migrated = new ProfileStore(path + ".v8").Load();
             Check(migrated != null && migrated.Version == PlayerProfile.CurrentVersion && migrated.Coins == 110 &&
-                migrated.Tree.Rank(0) == 2 && migrated.AvailablePoints == 4 && migrated.UnlockedAbilities.Contains("aliento"),
-                "Version 8 migration refunds only retired technique points and grants starting Aliento.");
+                migrated.Tree.Rank(0) == 2 && migrated.AvailablePoints == 4,
+                "Version 8 migration refunds only retired technique points.");
+
+            var v9 = new PlayerProfile { Version = 9, Coins = 210, CreditedPm = 6, TutorialSkipped = true, EquippedAbility = "desafio" };
+            v9.Seals.AddRange(CampaignRules.BossIds.Take(3));
+            CampaignRules.Synchronize(v9);
+            v9.Tree.Set(0, 2);
+            v9.Tree.Set(UpgradeTreeRules.TechniqueBalance, 1);
+            WriteEnvelope(path + ".v9", 9, JsonUtility.ToJson(v9));
+            var migratedV9 = new PlayerProgression(new ProfileStore(path + ".v9"));
+            Check(migratedV9.CanSave && migratedV9.Profile.ProfileId == v9.ProfileId && migratedV9.Profile.Coins == 210 &&
+                migratedV9.Profile.CreditedPm == 6 && migratedV9.Profile.AvailablePoints == 4 && migratedV9.Profile.Tree.Rank(0) == 2 &&
+                migratedV9.Profile.Seals.SequenceEqual(v9.Seals) && migratedV9.Profile.EquippedTechnique == HunterTechnique.PasoEspectral,
+                "Version 9 keeps progress and the old Paso ID while refunding the original special node.");
+            Check(new PlayerProgression(new ProfileStore(path + ".v9")).Profile.AvailablePoints == 4,
+                "The specialization refund is idempotent.");
 
             var profile = new PlayerProfile { Version = 4, Coins = 37, SwordRank = 2, TutorialSkipped = true };
             var receipt = Win(profile, feats: false);

@@ -16,7 +16,7 @@ Source: [GDD v0.2](../../../../Docs/Design/Contract_Slayers_GDD_v0.2.docx), Nove
 | Guard break | Block cost greater than or equal to remaining stamina breaks guard for 1 s; that hit receives no shield reduction |
 | Parry | Guard press costs 12 if affordable and opens 0.15 s; a resolved parry replaces a parryable impact and adds 35 posture |
 | Flask | Three charges; 40% maximum health; application after 1.1 s of vulnerable animation |
-| Technique | One equipped; E starts cooldown only on valid activation; no stamina cost |
+| Technique | Up to one passive specialization, equipped or removed in the refuge |
 
 Insufficient stamina on guard press starts guard without parry. A failed parry window falls back to the available defense; holding the button returns to guard after the window. Areas and charges are not canceled by parry. Every action requires its cost at initiation. Separate windup, impact, and recovery; allow dodge cancellation only in marked recoveries. Initial total light/heavy durations are 0.70/1.15 s, to be matched to available animations.
 
@@ -26,34 +26,32 @@ Each damaging volume applies one impact per target, except separately announced 
 
 ## Current Hunter tuning
 
-- Base health and stamina are 200 each. Regenerate 36 stamina/s after 0.30 s without spending, including while walking. Held guard recovers at half rate. Fondo rank 2 raises maximum stamina to 220.
+- Base health and stamina are 200 each. Regenerate 36 stamina/s after 0.30 s without spending, including while walking. Held guard recovers at half rate. Sprint, sword actions and dashes pause natural regeneration. Fondo rank 2 raises maximum stamina to 220.
 - Light strikes cost 9/10/12, recover 5/6/9 stamina on confirmed damage, and take 0.36/0.37/0.435 s before tick quantization. Heavy costs 22, recovers 14, and takes 0.79 s. Each strike refunds once across all targets. Light 1 advances 0.34 m during windup through Simple KCC if unobstructed. Windup steering and close-range aim assist adjust facing within the authored limits.
-- Walk at 4.95 m/s and sprint at 8.50 m/s for 8 stamina per second. Held sprint resumes once 5 stamina is available. Dodge costs 18 before modifiers and travels at 13.65 m/s during its 0.20 s invulnerability window. A 0.08 s vulnerable recovery separates consecutive dashes. The first 0.075 s of a dash can refund 15% of maximum stamina when an incoming damaging attack resolves as evaded. Guard release recovery remains 0.10 s. Parry costs 12, and block costs are authored per impact.
+- Walk at 4.95 m/s and sprint at 8.50 m/s for 8 stamina per second. Held sprint resumes once 5 stamina is available. Dodge costs 18 before modifiers and travels at 13.65 m/s during its 0.20 s invulnerability window. A 0.08 s vulnerable recovery separates consecutive dashes. The first 0.075 s of a dash can refund up to 15% of maximum stamina on a confirmed evade. Sword refunds and combined dodge refunds cap at 80% of the cost paid. Guard release recovery remains 0.10 s. Parry costs 12, and block costs are authored per impact.
 - Store one command for 0.13 s and execute it when the action state allows it. Dash has priority and can cancel any sword phase immediately. A light press chains the first two strikes, and a heavy press can follow any light after recovery. A light after the third strike opens a new chain.
 - Sword sweeps and dash wakes use warm embers and a bright flame core. The last light and heavy strikes use larger release and impact cues. Confirmed impacts use the simulated hit sequence and contact position. A teal ring with gold embers and a dedicated spatial sound signal a perfect dodge. Reduced motion tones down the VFX and local camera shake.
 
 ## Posture and resolution order
 
-Posture accumulates without decay within a phase. Credit only effective contribution up to the scaled threshold. A break opens 3 s; ignore new posture contributions during the break. Reset posture at break end or phase change. Resolve boss death first, then a health-threshold transition, then posture break. A health threshold crossed during exposure enters transition after the impact action that crossed it ends. See the boss skill for ordered transitions and cleanup.
+Posture accumulates without decay within a phase. Credit only effective contribution up to the scaled threshold. A break opens 3 s; ignore new posture contributions during the break. Reset posture at break end or phase change. In co-op, an ordinary break is followed by two seconds of posture protection. Resolve boss death first, then a health-threshold transition, then posture break. A health threshold crossed during exposure enters transition after the impact action that crossed it ends. See the boss skill for ordered transitions and cleanup.
 
 ## Eight techniques
 
-The approved November 29 technique redesign supersedes GDD v0.2 section 7.4 for these effects. Equip one technique in the refuge. Press E for a personal effect with the same rules in solo and co-op. The 0.2 s input buffer covers the end of locked animations. Cooldown starts on activation, even if an immediate strike misses.
+The approved passive redesign supersedes GDD v0.2 section 7.4. All eight techniques are available from the first refuge visit. Equip one or leave the slot empty. The host validates the choice in the confirmed loadout and retains it throughout the expedition. Author modifiers on `DefaultHunter.asset`. `HunterStats` applies them after ordinary PM and equipment bonuses.
 
-| Technique / access | Base effect | Cooldown | Potencia |
-| --- | --- | --- | --- |
-| Impulso / initial | +5 flat damage per connecting sword strike for 6 s | 25 s | +2 damage |
-| Aliento / initial | Zero stamina cost for actions for 5 s | 30 s | +1 s |
-| Brasa Vital / I | 6 life per second for four pulses. Effective restore counts as healing | 36 s | +2 life per pulse |
-| Zarpazo de Brezal / II | +2.5 m/s to walk/sprint speed for 5 s | 26 s | +1 s |
-| Bastión del Monolito / III | Absorb attack damage, including unblockables, for 3 s | 40 s | +0.5 s |
-| Paso de retorno / III | Step up to 4 m in the movement direction, mark the origin, and press E again within 4 s to return | 30 s | +1 s to return |
-| Corte de la Cripta / IV | Immediate frontal strike with 20 base damage and 32 posture | 28 s | +8 posture |
-| Juramento de la Ruina / V | For 6 s, sword waves extend reach by 2 m using the same strike identity | 34 s | +1 m |
+| Technique | Benefits | Drawbacks |
+| --- | --- | --- |
+| Impulso | +30% light and heavy sword damage | −25% maximum health |
+| Aliento | +100% maximum stamina | −50% maximum health |
+| Brasa Vital | +100% maximum health | −50% maximum stamina |
+| Zarpazo del Brezal | +25% walk and sprint speed, +20% sword action speed | +35% sword action cost |
+| Bastión del Monolito | −25% damage received and block stamina cost | −25% outgoing damage |
+| Paso Espectral | +30% dash invulnerability, −30% dodge stamina cost | −30% natural stamina regeneration |
+| Corte de la Cripta | +50% posture from sword and parry | −25% direct damage |
+| Juramento de la Ruina | +15% damage, rising to a total +50% below 35% health | −50% healing received |
 
-Ritmo subtracts 4 s from cooldown. It is exclusive with Potencia. Bastión absorption has its own outcome so it cannot grant parry or evasion credit. An independently executed dodge or parry still resolves normally. Reactive equipment, tree bonuses and feats continue to recognize the first connecting sword hit within 2 s of the validated trigger. See [PM rules](../../contract-slayers-progression/references/upgrade-tree.md).
-
-Paso de retorno uses forward facing when there is no movement input. The Simple KCC capsule limits the outward distance and validates the full return path. A failed return keeps the marker available until expiry. A successful return interrupts the current action except stagger and retains the cooldown started by the first press. Falling or resetting clears the marker.
+Zarpazo retimes windup, impact and recovery in simulation ticks. Animations, combo timing and hitboxes share those windows. Paso Espectral preserves dash displacement, the early perfect-dodge window and the vulnerable recovery after invulnerability. Juramento modifies restoration from flasks and rescue. Changing the equipped technique caps current resources at the new maxima. A fresh expedition starts with resources filled from the confirmed loadout. See the [PM rules](../../contract-slayers-progression/references/upgrade-tree.md).
 
 ## PC controls and presentation
 
@@ -64,7 +62,7 @@ Paso de retorno uses forward facing when there is no movement input. The Simple 
 | Light / heavy | Left mouse / Shift + left mouse |
 | Dodge / sprint | Space / Shift with movement |
 | Block / parry | Hold right mouse / timed press |
-| Flask / technique | Q / E |
+| Flask | Q |
 | Interact / menu | F / Esc |
 
 Preserve approved remaps. Menus suppress gameplay input while online combat continues. Support free look, lock-on, collision correction, sensitivity, vertical inversion, and reduced shake. Telegraphs combine form, motion, and sound; distinguish parryable flashes and unblockable glyphs. Cosmetic animation never authorizes damage. Controller support is deferred.

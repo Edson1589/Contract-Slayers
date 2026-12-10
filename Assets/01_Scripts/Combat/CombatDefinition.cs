@@ -4,9 +4,9 @@ using UnityEngine.Serialization;
 
 namespace ContractSlayers
 {
-    public enum HunterAction { Ready, Light1, Light2, Light3, Heavy, Dodge, Block, Heal, Staggered, Dead, BlockRecovery, TechniqueCut }
+    public enum HunterAction { Ready, Light1, Light2, Light3, Heavy, Dodge, Block, Heal, Staggered, Dead, BlockRecovery }
     public enum ActionWindow { None, Windup, Active, Recovery }
-    public enum DamageOutcome { Rejected, Hit, Blocked, Parried, Evaded, GuardBroken, Absorbed }
+    public enum DamageOutcome { Rejected, Hit, Blocked, Parried, Evaded, GuardBroken }
     public enum HunterImpact { Light, Finisher, Heavy, PostureBreak, WeakPoint = 4 }
     public enum TrainingAttack { None, Normal, Parryable, Unblockable, Area }
     public enum CombatTeam { Hunters, Enemies }

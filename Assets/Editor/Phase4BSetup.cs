@@ -36,22 +36,8 @@ namespace ContractSlayers.Editor
             crypt.ExecutionLinkRecovery = 0;
             crypt.AshWarning = crypt.Overhead.Timing.Windup; crypt.AshDuration = 2.2f; crypt.AshDamage.Damage = 14;
             BindExecutionerStrips();
-            var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
-            try
-            {
-                var view = root.GetComponentInChildren<UiUpgradeView>(true);
-                UiJournalSetup.ConfigureHeathTechnique(view);
-                var data = new SerializedObject(view);
-                var icons = data.FindProperty("abilityIcons"); icons.arraySize = 8;
-                icons.GetArrayElementAtIndex(5).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(UiIllustratedSetup.Art + "Shield.png");
-                icons.GetArrayElementAtIndex(6).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(UiIllustratedSetup.Art + "Sword.png");
-                icons.GetArrayElementAtIndex(7).objectReferenceValue = AssetDatabase.LoadAssetAtPath<Sprite>(UiIllustratedSetup.Art + "Crown.png");
-                data.ApplyModifiedPropertiesWithoutUndo();
-                PrefabUtility.SaveAsPrefabAsset(root, ExpeditionSetup.SystemsPath);
-            }
-            finally { PrefabUtility.UnloadPrefabContents(root); }
             AssetDatabase.SaveAssets();
-            Debug.Log("Phase4B adapted: existing encounters, seven techniques and four recipes. No scene, profile, runner or Play Mode used.");
+            Debug.Log("Phase4B adapted: existing encounters, eight passive techniques and four recipes. No scene, profile, runner or Play Mode used.");
         }
 
         private static void Configure(AttackDefinition attack, float damage, float windup, float active, float recovery)

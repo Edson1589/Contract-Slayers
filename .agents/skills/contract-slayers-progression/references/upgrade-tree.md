@@ -25,10 +25,10 @@ Costs are per rank. Every rank requires the previous rank of that node and the l
 | M3 Respiración | 2 × 2 | +6% base stamina regeneration | M1 rank 2 |
 | M4 Paso medido | 1 × 2 | −10% base dodge cost | M2 rank 2 |
 | M5 Vuelta al ritmo | 1 × 2 | Restore 6 stamina after valid evasion, once per 4 s | M3 rank 1 and M4 |
-| H1 Ritmo | 1 × 2 | −4 s technique cooldown | Exclusive with H2 |
-| H2 Potencia | 1 × 2 | Upgrade the equipped technique's primary effect | Exclusive with H1 |
+| H1 Equilibrio | 1 × 2 | Reduce passive drawback magnitudes by 15% | Exclusive with H2 |
+| H2 Potencia | 1 × 2 | Increase passive benefit magnitudes by 15% | Exclusive with H1 |
 
-Switch between choices for free at the refuge in one saved transaction. See the [technique catalog](../../contract-slayers-combat/references/combat-rules.md#eight-techniques).
+Switch between choices for free at the refuge in one saved transaction. Apply changes to the modifier delta. Brasa Vital on 200 base health and stamina gives 400/100, 400/115 with Equilibrio, or 430/100 with Potencia. See the [technique catalog](../../contract-slayers-combat/references/combat-rules.md#eight-techniques).
 
 ## Budget and reassignment
 
@@ -37,4 +37,4 @@ Switch between choices for free at the refuge in one saved transaction. See the 
 - Configuration edits clear group readiness. The attempt uses the confirmed snapshot; no mid-fight allocation changes.
 - Additional future content may increase historical PM earned. Keep historical total separate from active spending capacity; at most 30 remain assignable without an explicit design revision. This is an extension constraint, not an instruction to add content.
 
-A valid 30-PM configuration can spend 12 in one core branch, 8 in each of the other two, and 2 on Ritmo or Potencia. Verify prerequisites, rejected spending, exact refunds, a free switch at the active cap, and the saved choice after reloading.
+A valid 30-PM configuration can spend 12 in one core branch, 8 in each of the other two, and 2 on Equilibrio or Potencia. Verify prerequisites, rejected spending, exact refunds, a free switch at the active cap, and the saved choice after reloading.

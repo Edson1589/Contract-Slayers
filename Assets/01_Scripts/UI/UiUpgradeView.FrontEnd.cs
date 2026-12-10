@@ -129,7 +129,7 @@ namespace ContractSlayers
                 PreviewModel(card, "Model", 22, 97, 369, 353, member.ProfileReceived ? PortraitModel(0) : null,
                     member.ProfileReceived ? portraits[0] : null, member, rotation: false, interactive: false);
                 Inscription(card, "Gear", member.ProfileReceived ?
-                    $"{CampaignRules.AbilityName(member.Ability)}  ·  Espada R{member.SwordRank}  ·  Escudo R{member.ShieldRank}" : "",
+                    $"{TechniqueRules.Name(member.Technique)}  ·  Espada R{member.SwordRank}  ·  Escudo R{member.ShieldRank}" : "",
                     20, 452, 373, 38, 25, Gold, alignment: TextAlignmentOptions.Center);
                 string blocker = PrivateRoomRules.AccessBlocker(member, session.Contract, room.SceneGeneration);
                 bool ready = session.ContractProposed && blocker == null && member.Ready;
@@ -222,8 +222,8 @@ namespace ContractSlayers
             Inscription(combat, "Heading", "COMBATE", 29, 29, 462, 58, 34, Gold, true);
             ControlRows(movement, new[] { "WASD", "Ratón", "Botón central", "Espacio", "F", "Esc" },
                 new[] { "Moverse", "Girar la cámara", "Fijar objetivo", "Esquivar", "Interactuar", "Abrir menú" });
-            ControlRows(combat, new[] { "Clic izquierdo", "Mayús + clic izq.", "Clic derecho", "Q", "E" },
-                new[] { "Ataque ligero", "Ataque pesado", "Guardia / parry", "Beber un frasco", "Técnica equipada" });
+            ControlRows(combat, new[] { "Clic izquierdo", "Mayús + clic izq.", "Clic derecho", "Q" },
+                new[] { "Ataque ligero", "Ataque pesado", "Guardia / parry", "Beber un frasco" });
         }
 
         private void ControlRows(RectTransform panel, string[] keys, string[] actions)

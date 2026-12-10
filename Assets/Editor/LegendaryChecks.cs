@@ -113,7 +113,7 @@ namespace ContractSlayers.Editor
                     bool expected = level == 0 ? boss == 1 || (normals & (bit >> 1)) != 0 : level == 1 ? (normals & bit) != 0 :
                         (difficult & bit) != 0 && (boss == 5 ? (seals & 15) == 15 : CampaignRules.CountBits(normals) >= 3);
                     var member = new RoomMember { ProfileReceived = true, CanSave = true, Ready = true, NormalVictories = normals,
-                        DifficultVictories = difficult, Seals = seals, Ability = ActiveAbility.Impulso };
+                        DifficultVictories = difficult, Seals = seals, Technique = HunterTechnique.Impulso };
                     for (int count = 1; count <= 4; count++)
                     {
                         var party = Enumerable.Repeat(member, count).ToArray();

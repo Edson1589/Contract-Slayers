@@ -10,6 +10,7 @@ namespace ContractSlayers
     public sealed partial class TrialSession : MonoBehaviour, INetworkRunnerCallbacks
     {
         [SerializeField] private NetworkObject hunterPrefab;
+        internal HunterController HunterTemplate => hunterPrefab.GetComponent<HunterController>();
         [SerializeField] private Transform spawnPoint;
         [SerializeField] private ContractDefinition contract;
         [SerializeField] private ContractDefinition[] contracts = Array.Empty<ContractDefinition>();
@@ -75,7 +76,6 @@ namespace ContractSlayers
             attemptReward = null; settlementObserved = null;
             if (input != null) input.ClearPending();
             PracticeActive = false;
-            TechniquePractice = techniquePracticeRequested = null;
             practiceRequested = false;
             CurrentInteraction = null;
             SceneContext = null;
@@ -113,7 +113,7 @@ namespace ContractSlayers
             if (IsExpedition && IsRefuge)
             {
                 EnsurePracticeActors();
-                if (Emitter.Mode == TrainingAttack.None && !PracticeActive && !TechniquePractice.HasValue)
+                if (Emitter.Mode == TrainingAttack.None && !PracticeActive)
                 {
                     PlaceForPracticeAttack();
                     hunterCamera.Bind(Hunter);
@@ -163,7 +163,6 @@ namespace ContractSlayers
             SettleVictory();
             roomDisconnected = true;
             PracticeActive = false;
-            TechniquePractice = techniquePracticeRequested = null;
             practiceRequested = false;
             CurrentInteraction = null;
             SceneContext = null;

@@ -135,25 +135,12 @@ namespace ContractSlayers.Editor
                 else
                 {
                     var bosses = (UiUpgradeView.JournalChoice[])typeof(UiUpgradeView).GetField("recordBosses", Private).GetValue(view);
-                    var techniques = (UiUpgradeView.JournalChoice[])typeof(UiUpgradeView).GetField("recordTechniques", Private).GetValue(view);
-                    foreach (var technique in techniques) UiSmithChecks.Inset((RectTransform)technique.Button.transform, technique.State.rectTransform, 8);
-                    var stateRect = (RectTransform)panel.Find("TechniqueDossier/State");
-                    var stateCorners = new Vector3[4]; var buttonCorners = new Vector3[4];
-                    stateRect.GetWorldCorners(stateCorners); ((RectTransform)controls[2].transform).GetWorldCorners(buttonCorners);
-                    Require(stateCorners[0].y >= buttonCorners[1].y + 4, "Technique status must remain above the action buttons.");
                     for (int i = 0; i < 5; i++)
                     {
                         bosses[i].Button.onClick.Invoke(); Require(hud.SelectedRecordBoss == i + 1, "Select every boss, including locked dossiers.");
                         CheckText(menu, resolution);
                     }
-                    for (int i = 0; i < techniques.Length; i++)
-                    {
-                        techniques[i].Button.onClick.Invoke(); Require(hud.SelectedTechnique == i, "Select every implemented technique.");
-                        string id = CampaignRules.AbilityId((ActiveAbility)i);
-                        Require(controls[3].interactable == (progression.CanSave && profile.UnlockedAbilities.Contains(id) && profile.EquippedAbility != id), "Equipment respects save/unlock/current selection.");
-                        CheckText(menu, resolution);
-                    }
-                    hud.BrowseRecordBoss(Mathf.Clamp(selected + 1, 1, 5)); hud.BrowseTechnique(selectedTechnique);
+                    hud.BrowseRecordBoss(Mathf.Clamp(selected + 1, 1, 5));
                 }
                 CheckText(menu, resolution);
                 Contains(canvasRect, (RectTransform)menu);

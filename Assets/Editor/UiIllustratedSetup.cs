@@ -25,7 +25,8 @@ namespace ContractSlayers.Editor
                 string before = OriginalReferences(canvas);
                 var view = canvas.GetComponent<UiUpgradeView>();
                 SetObjects(view, "materialIcons", new[] { Sprite("Iron"), Sprite("Fang"), Sprite("Core"), Sprite("CryptSteel"), Sprite("RuinShard") });
-                SetObjects(view, "abilityIcons", new[] { Sprite("Might"), Sprite("Breath"), Sprite("Challenge"), Sprite("AshSword"), Sprite("Fang"), Sprite("Shield"), Sprite("Sword"), Sprite("Crown") });
+                Set(view, "breathSymbol", Sprite("Breath"));
+                Set(view, "ashSwordSymbol", Sprite("AshSword"));
                 BuildGallery(canvas.transform.Find("ExpeditionMenu"), view);
                 var board = canvas.transform.Find("ExpeditionMenu/HuntBoard");
                 ((RectTransform)board).sizeDelta = new Vector2(1572, 868);
@@ -81,7 +82,8 @@ namespace ContractSlayers.Editor
             Set(view, "description", menu.Find("Description").GetComponent<TMP_Text>());
             SetObjects(view, "portraits", PortraitNames.Select(n => Sprite(n + "Portrait")).ToArray());
             SetObjects(view, "materialIcons", new[] { Sprite("Iron"), Sprite("Fang"), Sprite("Core"), Sprite("CryptSteel"), Sprite("RuinShard") });
-            SetObjects(view, "abilityIcons", new[] { Sprite("Might"), Sprite("Breath"), Sprite("Challenge"), Sprite("AshSword"), Sprite("Fang"), Sprite("Shield"), Sprite("Sword"), Sprite("Crown") });
+            Set(view, "breathSymbol", Sprite("Breath"));
+            Set(view, "ashSwordSymbol", Sprite("AshSword"));
             SetObjects(view, "equipmentIcons", new[] { Sprite("Sword"), Sprite("Shield"), Sprite("Flask"), Sprite("Chevron"), Sprite("Coin") });
             Set(view, "experienceSymbol", Sprite("Experience"));
             SetObjects(view, "actionIcons", menu.Find("Actions").GetComponentsInChildren<UnityEngine.UI.Button>(true).Select(b => b.transform.Find("ActionGlyph").GetComponent<UnityEngine.UI.Image>()).ToArray());
@@ -287,11 +289,8 @@ namespace ContractSlayers.Editor
             for (int i = 0; i < 3; i++) flasks.Add(Image(extras, "Flask" + i, "Flask", i * 28, -12, 22, 30, Gold));
             Text(extras, "HealKey", "Q", 32, -45, 42, 22, 15, Gold, true);
             SetObjects(view, "flasks", flasks.ToArray());
-            Set(view, "abilityIcon", Image(extras, "Ability", "Might", 106, 0, 44, 44, Gold));
-            var ring = Image(extras, "Cooldown", "Ring", 100, 6, 56, 56, Blood);
-            ring.type = UnityEngine.UI.Image.Type.Filled; ring.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360; ring.fillOrigin = 2; ring.fillClockwise = true;
-            Set(view, "cooldown", ring);
-            Set(view, "abilityText", Text(extras, "AbilityLabel", "IMPULSO · E", 170, -10, 186, 48, 18, Hex("E9E1D1")));
+            Set(view, "abilityIcon", Image(extras, "TechniqueIcon", "GuildFragment", 106, 0, 44, 44, Color.white));
+            Set(view, "abilityText", Text(extras, "TechniqueLabel", "Sin técnica", 158, -4, 198, 54, 18, Hex("E9E1D1")));
             Place((RectTransform)boss, new Vector2(.5f, 1), new Vector2(0, -28), new Vector2(750, 172));
             boss.GetComponent<UnityEngine.UI.Image>().color = Color.clear; Hide(boss, "ThemeFrame");
             Place((RectTransform)boss.Find("TrainingStatus"), 64, -2, 622, 44);
@@ -676,9 +675,6 @@ namespace ContractSlayers.Editor
         {
             if (UiPresentationSetup.UsesGuildPresentation()) { UiPresentationChecks.Run(); return; }
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "Edit mode only.");
-            Require(UiUpgradeView.CooldownFraction(ActiveAbility.Impulso, 25) == 1 && UiUpgradeView.CooldownFraction(ActiveAbility.Aliento, 15) == .5f &&
-                UiUpgradeView.CooldownFraction(ActiveAbility.ReturnStep, 0) == 0 && UiUpgradeView.CooldownFraction(ActiveAbility.Impulso, -1) == 0,
-                "Radial cooldown must use the equipped ability and clamp to its range.");
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(ExpeditionSetup.SystemsPath);
             var view = prefab.GetComponentInChildren<UiUpgradeView>(true);
             var field = new SerializedObject(view).GetIterator();

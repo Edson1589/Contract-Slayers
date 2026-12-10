@@ -6,12 +6,12 @@ namespace ContractSlayers
 {
     public enum HunterVfxSurface { Metal, Stone, Flesh, Spectral, Earth, Ash, Wood, Grass }
     public enum HunterVfxParticle { Spark, Mote, Dust, Chip }
-    public enum HunterVfxLoop { Charge, Flask, Ability, Anchor, Rescue, Downed, FlaskMote }
+    public enum HunterVfxLoop { Charge, Flask, Rescue, Downed, FlaskMote }
     public enum HunterVfxCue
     {
         CutGlint, HeavyCharge, HeavyRelease, Contact, WeakPoint, PostureBreak, Block, Parry, GuardBreak,
         Evade, Flask, Heal, Critical, Exhausted, Slowed, Fall, Downed, Rescue, Revived,
-        Impulso, Aliento, ReturnAnchor, ReturnStep, Brasa, Zarpazo, Bastion, BastionBreak, Corte, Juramento,
+        WindGust,
         AshSword, HeathAmulet, MonolithShield, CryptGauntlets, RuinArmor, FlaskMote, PerfectDodge,
         BladeFire, DashWake, HeavyImpact
     }
@@ -68,7 +68,7 @@ namespace ContractSlayers
             public bool Follow;
         }
 
-        public bool IsConfigured => energyMaterial != null && bladeMaterial != null && trailStyles?.Length == 5 &&
+        public bool IsConfigured => energyMaterial != null && bladeMaterial != null && trailStyles?.Length == 4 &&
             cues?.Length == (int)HunterVfxCue.HeavyImpact + 1 && surfaces?.Length == (int)HunterVfxSurface.Grass + 1 &&
             emitters?.Length == (int)HunterVfxParticle.Chip + 1;
         public bool ReducedMotion { get; set; }

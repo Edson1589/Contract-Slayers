@@ -223,15 +223,15 @@ namespace ContractSlayers
             return Commit(candidate, "Pieza equipada; rango conservado.");
         }
 
-        public bool TryEquipAbility(ActiveAbility ability)
+        public bool TryEquipTechnique(HunterTechnique technique)
         {
-            if (!CanSave) { Message = "Resuelve el guardado pendiente antes de equipar."; return false; }
-            string id = CampaignRules.AbilityId(ability);
-            if (!Profile.UnlockedAbilities.Contains(id)) { Message = "Habilidad bloqueada."; return false; }
+            if (!CanSave) { Message = "Resuelve el guardado pendiente antes de cambiar de técnica."; return false; }
+            if (!TechniqueRules.Valid(technique)) return false;
+            string id = TechniqueRules.Id(technique);
             if (Profile.EquippedAbility == id) return true;
             var candidate = Profile.Copy();
             candidate.EquippedAbility = id;
-            return Commit(candidate, "Habilidad equipada y guardada.");
+            return Commit(candidate, technique == HunterTechnique.None ? "Técnica desequipada." : TechniqueRules.Name(technique) + " equipada.");
         }
 
         public bool TryCompleteTutorial()

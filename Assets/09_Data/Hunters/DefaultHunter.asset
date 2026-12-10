@@ -26,3 +26,76 @@ MonoBehaviour:
   WalkAnimationSpeed: 3
   SprintAnimationSpeed: 6.75
   RescueRange: 3
+  Techniques:
+  - Technique: 1
+    Description: Compromete tu defensa para encadenar golpes ligeros y pesados más contundentes.
+    LowHealthThreshold: 0
+    Effects:
+    - Stat: 0
+      Delta: 0.3
+    - Stat: 3
+      Delta: -0.25
+  - Technique: 2
+    Description: Amplía tus reservas de resistencia a costa de soportar menos daño antes de caer.
+    LowHealthThreshold: 0
+    Effects:
+    - Stat: 4
+      Delta: 1
+    - Stat: 3
+      Delta: -0.5
+  - Technique: 3
+    Description: Resiste golpes más duros y administra una reserva de resistencia más pequeña.
+    LowHealthThreshold: 0
+    Effects:
+    - Stat: 3
+      Delta: 1
+    - Stat: 4
+      Delta: -0.5
+  - Technique: 4
+    Description: Persigue y castiga aberturas con un ritmo más rápido. Cada ataque exige más resistencia.
+    LowHealthThreshold: 0
+    Effects:
+    - Stat: 5
+      Delta: 0.25
+    - Stat: 6
+      Delta: 0.2
+    - Stat: 7
+      Delta: 0.35
+  - Technique: 5
+    Description: Afianza la guardia y amortigua el daño recibido a cambio de infligir menos daño.
+    LowHealthThreshold: 0
+    Effects:
+    - Stat: 8
+      Delta: -0.25
+    - Stat: 9
+      Delta: -0.25
+    - Stat: 0
+      Delta: -0.25
+  - Technique: 6
+    Description: Gana margen al esquivar y dosifica tus desplazamientos mientras recuperas resistencia.
+    LowHealthThreshold: 0
+    Effects:
+    - Stat: 10
+      Delta: 0.3
+    - Stat: 11
+      Delta: -0.3
+    - Stat: 12
+      Delta: -0.3
+  - Technique: 7
+    Description: Rompe la postura rival con mayor rapidez a cambio de reducir el daño directo.
+    LowHealthThreshold: 0
+    Effects:
+    - Stat: 2
+      Delta: 0.5
+    - Stat: 0
+      Delta: -0.25
+  - Technique: 8
+    Description: Tus golpes ganan fuerza cuando estás herido y tus curaciones restauran menos vida.
+    LowHealthThreshold: 0.35
+    Effects:
+    - Stat: 0
+      Delta: 0.15
+    - Stat: 1
+      Delta: 0.5
+    - Stat: 13
+      Delta: -0.5

@@ -28,7 +28,7 @@ namespace ContractSlayers
             var settings = session.PresentationSettings;
             var stage = session.ArenaStage;
             var refuge = session.IsRefuge ? session.SceneContext : null;
-            bool showArrival = ready && !menuOpen && !session.CountingDown && !session.PracticeActive && !session.TechniquePractice.HasValue;
+            bool showArrival = ready && !menuOpen && !session.CountingDown && !session.PracticeActive;
             float arrivalAge = RefugeArrivalAge(refuge, showArrival, Time.unscaledTime);
             if (ready && settings != null)
             {

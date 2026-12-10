@@ -25,13 +25,6 @@ namespace ContractSlayers.Editor
             data.DoubleSlam.Range = 7.5f;
             data.PairLinkRecovery = 0; data.RoyalLinkRecovery = .30f; data.RoyalCoreRecovery = 2.20f;
             EditorUtility.SetDirty(data.Boss); EditorUtility.SetDirty(data);
-            var root = PrefabUtility.LoadPrefabContents(ExpeditionSetup.SystemsPath);
-            try
-            {
-                UiJournalSetup.ConfigureHeathTechnique(root.GetComponentInChildren<UiUpgradeView>(true));
-                PrefabUtility.SaveAsPrefabAsset(root, ExpeditionSetup.SystemsPath);
-            }
-            finally { PrefabUtility.UnloadPrefabContents(root); }
             AssetDatabase.SaveAssets();
             Debug.Log("Phase4C adapted: existing heavy-family boss/arena retained, eight techniques, seven slots and five recipes. No Play Mode, runner or personal profile used.");
         }

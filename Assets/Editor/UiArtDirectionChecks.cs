@@ -62,7 +62,8 @@ namespace ContractSlayers.Editor
                 var expected = new[] { .01f.ToString("0.00"), 1f.ToString("0.00"), "0%", "50%", "100%", "25%" };
                 for (int i = 0; i < expected.Length; i++)
                     Require(((TMP_Text)values.GetArrayElementAtIndex(i).objectReferenceValue).text == expected[i], "Setting readout must match the actual option.");
-                Require(data.FindProperty("materialIcons").arraySize == 5 && data.FindProperty("abilityIcons").arraySize == 8 &&
+                Require(data.FindProperty("materialIcons").arraySize == 5 && data.FindProperty("breathSymbol").objectReferenceValue != null &&
+                    data.FindProperty("ashSwordSymbol").objectReferenceValue != null &&
                     (view.HasGuildPresentation ? data.FindProperty("techniqueGlyphs").arraySize == 8 && data.FindProperty("nodeGlyphs").arraySize == 20 :
                         data.FindProperty("walletValues").arraySize == 8), "Materials, techniques and improvement nodes require distinct bindings.");
                 for (int i = 0; i < 3; i++)

@@ -48,8 +48,9 @@ namespace ContractSlayers
                     DrawTechniques(leaf, session);
                     break;
             }
-            MoveAction(4, 1292, 904, 468, icon: experienceSymbol);
-            Inscription(page, "Status", JournalStatus(session), 48, 911, 1210, 68, 24, session.Progression.CanSave ? UiPalette.Muted : UiPalette.Warning);
+            MoveAction(4, 1292, TechniqueTab ? 894 : 904, 468, icon: experienceSymbol);
+            Inscription(page, "Status", JournalStatus(session), 48, TechniqueTab ? 958 : 911, TechniqueTab ? 1712 : 1210,
+                TechniqueTab ? 39 : 68, 24, session.Progression.CanSave ? UiPalette.Muted : UiPalette.Warning);
         }
 
         private void DrawProfile(Transform leaf, TrialSession session)
@@ -194,71 +195,5 @@ namespace ContractSlayers
             Inscription(detail, "Note", "Los méritos requieren participación apta y terminar en pie sin derribos.", 30, 601, 1250, 43, 24, ink);
         }
 
-        private void DrawTechniques(Transform leaf, TrialSession session)
-        {
-            var profile = session.Progression.Profile;
-            int selected = hud.SelectedTechnique;
-            var list = Plaque(leaf, "Techniques", 0, 0, 738, 666);
-            for (int i = 0; i < techniqueGlyphs.Length; i++)
-            {
-                var ability = (ActiveAbility)i;
-                string name = CampaignRules.AbilityName(ability);
-                string id = CampaignRules.AbilityId(ability);
-                bool unlocked = profile.UnlockedAbilities.Contains(id);
-                bool equipped = profile.EquippedAbility == id;
-                int index = i;
-                var entry = Choice(list, "Technique" + i, name, 14 + i % 2 * 357, 16 + i / 2 * 156, 353, 146,
-                    () => hud.BrowseTechnique(index), i == selected);
-                Artwork(entry.transform, "Glyph", 14, 33, 73, 79, techniqueGlyphs[i], unlocked ? Gold : UiPalette.Muted, true);
-                Inscription(entry.transform, "Label", name, 100, 18, 237, 70, 26);
-                Inscription(entry.transform, "State", equipped ? "Equipada" : unlocked ? "Disponible" : "Bloqueada", 100, 95, 237, 36, 23,
-                    equipped ? UiPalette.Verdigris : unlocked ? Gold : UiPalette.Muted);
-            }
-            var current = (ActiveAbility)selected;
-            bool known = profile.UnlockedAbilities.Contains(CampaignRules.AbilityId(current));
-            var detail = Plaque(leaf, "Technique", 758, 0, 954, 666);
-            Artwork(detail, "Symbol", 350, 36, 254, 218, techniqueGlyphs[selected], known ? Gold : UiPalette.Muted, true);
-            Inscription(detail, "Name", CampaignRules.AbilityName(current), 31, 265, 892, 64, 40, Gold, true, TextAlignmentOptions.Center);
-            Inscription(detail, "Effect", TechniqueEffect(current, profile.Tree), 61, 337, 832, 105, 29, Paper,
-                alignment: TextAlignmentOptions.Center);
-            string upgrade = UpgradeTreeRules.HasTechniquePower(profile.Tree) ? "  ·  Potencia" :
-                profile.Tree.Rank(UpgradeTreeRules.TechniqueRhythm) > 0 ? "  ·  Ritmo" : "";
-            Inscription(detail, "Cooldown", $"Enfriamiento  ·  {CampaignRules.AbilityCooldown(current, profile.Tree):0} s" + upgrade,
-                61, 445, 832, 45, 26, Gold, alignment: TextAlignmentOptions.Center);
-            bool equippedNow = profile.EquippedAbility == CampaignRules.AbilityId(current);
-            Inscription(detail, "State", known ? equippedNow ? "Equipada · E" : "Disponible en el refugio" : TechniqueRequirement(current),
-                61, 500, 832, 52, 25, known ? UiPalette.Verdigris : UiPalette.Warning, alignment: TextAlignmentOptions.Center);
-            if (!known) detail.Find("Demonstrate")?.gameObject.SetActive(false);
-            else
-            {
-                var demo = Choice(detail, "Demonstrate", session.IsOnline ? "Prueba en Jugar solo" : "Probar en el refugio", 42, 584, 322, 54,
-                    () => hud.TryTechnique(current));
-                demo.interactable = session.CanTryTechnique(current);
-                demo.gameObject.SetActive(true);
-            }
-            MoveAction(3, 1198, 790, 534, equippedNow ? "Técnica equipada" : "Equipar técnica", true, techniqueGlyphs[selected]);
-        }
-
-        private static string TechniqueEffect(ActiveAbility ability, TreeAllocation tree)
-        {
-            string duration = $"{ActiveAbilityState.Duration(ability, tree):0.#} s";
-            return ability switch
-            {
-                ActiveAbility.Impulso => $"+{ActiveAbilityState.ImpulsoDamage(tree):0} de daño por espadazo durante {duration}.",
-                ActiveAbility.Aliento => $"Durante {duration}, atacar, esquivar, correr y bloquear cuestan cero resistencia.",
-                ActiveAbility.Zarpazo => $"+{ActiveAbilityState.ZarpazoSpeed:0.#} m/s al caminar o correr durante {duration}.",
-                ActiveAbility.ReturnStep => $"Avanza hasta {ActiveAbilityState.ReturnStepDistance:0} m y deja una marca. Vuelve a pulsar E en {duration} para regresar.",
-                ActiveAbility.Bastion => $"Durante {duration}, los ataques no te quitan vida, incluidos los imbloqueables.",
-                ActiveAbility.Corte => $"Corte frontal inmediato · {ActiveAbilityState.Cut(tree).Damage:0} de daño y {ActiveAbilityState.Cut(tree).PostureContribution:0} de postura.",
-                ActiveAbility.Juramento => $"Durante {duration}, tus espadazos proyectan una onda que añade {ActiveAbilityState.JuramentoReach(tree):0} m de alcance.",
-                _ => $"Recupera {ActiveAbilityState.BrasaHealing(tree):0} de vida por segundo durante {duration}. Cuenta como curación."
-            };
-        }
-
-        private static string TechniqueRequirement(ActiveAbility ability) => "Bloqueada · Requiere " + CampaignRules.SealNames[ability switch
-        {
-            ActiveAbility.Juramento => 4, ActiveAbility.Corte => 3, ActiveAbility.Bastion or ActiveAbility.ReturnStep => 2,
-            ActiveAbility.Zarpazo => 1, _ => 0
-        }];
     }
 }

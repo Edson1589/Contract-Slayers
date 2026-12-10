@@ -33,15 +33,6 @@ namespace ContractSlayers
 
         public bool IsAtThreshold(Vector3 position) => !IsRefuge && Threshold.bounds.Contains(position + Vector3.up);
 
-        public bool CrossesThreshold(Vector3 origin, Vector3 destination)
-        {
-            if (IsRefuge) return false;
-            Vector3 offset = destination - origin;
-            float distance = offset.magnitude;
-            return distance > .001f && Threshold.bounds.IntersectRay(new Ray(origin + Vector3.up, offset / distance), out var entry) &&
-                entry <= distance;
-        }
-
         public bool AreHuntersInsideArena(IReadOnlyList<Vector3> positions)
         {
             if (positions.Count == 0) return false;

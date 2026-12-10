@@ -6,8 +6,8 @@ namespace ContractSlayers
     public enum HunterPose
     {
         None, Light1, Light2, Light3, Heavy, DodgeForward, DodgeBackward, DodgeLeft, DodgeRight,
-        Heal, GuardBreak, Stagger, Death, Downed, Rescue, Revive, Cut, Step, Airborne, Land,
-        GuardEnter, GuardHold, GuardExit, BlockImpact, Parry, ParryDeflect, ParryMiss, Hit, Focus, Bastion
+        Heal, GuardBreak, Stagger, Death, Downed, Rescue, Revive, Airborne, Land,
+        GuardEnter, GuardHold, GuardExit, BlockImpact, Parry, ParryDeflect, ParryMiss, Hit
     }
 
     public enum HunterGait { Forward, Backward, StrafeLeft, StrafeRight }
@@ -24,7 +24,6 @@ namespace ContractSlayers
         public const float FlaskFollowThroughPose = .77f;
         public const float DodgeFollowThroughPose = .76f;
 
-        [Networked] private int TechniquePoseTick { get; set; }
         [Networked] private int RevivePoseTick { get; set; }
 
         private readonly PoseLayer fullPose = new PoseLayer(FullPoseLayer);
@@ -48,16 +47,16 @@ namespace ContractSlayers
             return localDirection.z > 0 ? HunterPose.DodgeForward : HunterPose.DodgeBackward;
         }
 
-        public static float TimedPose(ActionTiming timing, float elapsedTicks, float tickDelta, float contact, float followThrough)
+        public static float TimedPose(ActionTiming timing, float elapsedTicks, float tickDelta, float contact, float followThrough) =>
+            TimedPose(new ActionTicks(timing, tickDelta), elapsedTicks, contact, followThrough);
+
+        public static float TimedPose(ActionTicks timing, float elapsedTicks, float contact, float followThrough)
         {
-            int windup = CombatRules.Ticks(timing.Windup, tickDelta);
-            int active = CombatRules.Ticks(timing.Active, tickDelta);
-            int recovery = CombatRules.Ticks(timing.Recovery, tickDelta);
-            if (elapsedTicks < windup)
-                return Mathf.Lerp(0, contact, elapsedTicks / windup);
-            if (elapsedTicks < windup + active)
-                return Mathf.Lerp(contact, followThrough, (elapsedTicks - windup) / active);
-            return Mathf.Lerp(followThrough, 1f, (elapsedTicks - windup - active) / Mathf.Max(1, recovery));
+            if (elapsedTicks < timing.Windup)
+                return Mathf.Lerp(0, contact, elapsedTicks / timing.Windup);
+            if (elapsedTicks < timing.ImpactEnd)
+                return Mathf.Lerp(contact, followThrough, (elapsedTicks - timing.Windup) / timing.Active);
+            return Mathf.Lerp(followThrough, 1f, (elapsedTicks - timing.ImpactEnd) / Mathf.Max(1, timing.Recovery));
         }
 
         private void InitializeAnimation()
@@ -124,7 +123,7 @@ namespace ContractSlayers
                 if (ActionStartedTick != renderedAttackTick) hitstopUntil = 0;
                 renderedAttackTick = ActionStartedTick;
                 renderedAttack = Action;
-                float progress = TimedPose(Timing, ticks, Runner.DeltaTime, AttackContactPose, AttackFollowThroughPose);
+                float progress = TimedPose(CurrentActionTicks, ticks, AttackContactPose, AttackFollowThroughPose);
                 if (ImpactSequence > renderedImpactSequence && HasInputAuthority && !UiFeedback.ReducedMotion &&
                     ImpactActionTick == ActionStartedTick)
                 {
@@ -137,25 +136,20 @@ namespace ContractSlayers
 
             renderedImpactSequence = ImpactSequence;
             if (Action == HunterAction.Dodge)
-                return (DodgePose(transform.InverseTransformDirection(DodgeDirection)), TimedPose(Timing, ticks, Runner.DeltaTime, 0, DodgeFollowThroughPose));
+                return (DodgePose(transform.InverseTransformDirection(DodgeDirection)), TimedPose(CurrentActionTicks, ticks, 0, DodgeFollowThroughPose));
             if (Action == HunterAction.Heal)
-                return (HunterPose.Heal, TimedPose(Timing, ticks, Runner.DeltaTime, FlaskApplicationPose, FlaskFollowThroughPose));
+                return (HunterPose.Heal, TimedPose(CurrentActionTicks, ticks, FlaskApplicationPose, FlaskFollowThroughPose));
             if (Action == HunterAction.Staggered)
                 return (LastOutcome == DamageOutcome.GuardBroken ? HunterPose.GuardBreak : HunterPose.Stagger,
                     ticks / Mathf.Max(1, RecoveryTicks));
-            if (Action == HunterAction.TechniqueCut)
-                return (HunterPose.Cut, AttackContactPose + (1 - AttackContactPose) * ticks / Mathf.Max(1, RecoveryTicks));
-
-            float techniqueTime = PoseAge(TechniquePoseTick);
             if (Phase == AttemptPhase.Victory)
             {
-                if (EquippedAbility == ActiveAbility.Corte && techniqueTime is >= 0 and < .25f)
-                    return (HunterPose.Cut, AttackContactPose + (1 - AttackContactPose) * techniqueTime / .25f);
                 if (ImpactActionTick == renderedAttackTick && combat.GetAttack(renderedAttack) is { } attack)
                 {
                     float attackTicks = (VisualTime / Runner.DeltaTime) - renderedAttackTick;
-                    if (attackTicks < CombatRules.TotalTicks(attack.Timing, Runner.DeltaTime))
-                        return (AttackPose(renderedAttack), TimedPose(attack.Timing, attackTicks, Runner.DeltaTime, AttackContactPose, AttackFollowThroughPose));
+                    var timing = new ActionTicks(attack.Timing, Runner.DeltaTime, Stats.AttackSpeed);
+                    if (attackTicks < timing.Total)
+                        return (AttackPose(renderedAttack), TimedPose(timing, attackTicks, AttackContactPose, AttackFollowThroughPose));
                 }
             }
 
@@ -164,8 +158,6 @@ namespace ContractSlayers
             if (IsRescuing) return (HunterPose.Rescue, PoseAge(RescueStartedTick) / CooperationRules.RescueSeconds);
             if (RevivePoseTick != 0 && RevivePoseTick == ActionStartedTick && speed < .35f && elapsed < .52f)
                 return (HunterPose.Revive, elapsed / .52f);
-            if (EquippedAbility == ActiveAbility.ReturnStep && techniqueTime is >= 0 and < .19f)
-                return (HunterPose.Step, techniqueTime / .19f);
             if (!VisualGrounded && airPeak - transform.position.y > .12f && verticalSpeed < -.4f)
                 return (HunterPose.Airborne, Mathf.Clamp01(-verticalSpeed * .11f));
             if (now - landedTime < .24f) return (HunterPose.Land, (now - landedTime) / .24f);
@@ -196,9 +188,6 @@ namespace ContractSlayers
             if (Action != HunterAction.Ready) return default;
             if (LastOutcome == DamageOutcome.Hit && feedbackAge is >= 0 and < .24f)
                 return (HunterPose.Hit, feedbackAge / .24f);
-            float techniqueAge = PoseAge(TechniquePoseTick);
-            if (techniqueAge is >= 0 and < .40f && EquippedAbility is not (ActiveAbility.Corte or ActiveAbility.ReturnStep))
-                return (EquippedAbility == ActiveAbility.Bastion ? HunterPose.Bastion : HunterPose.Focus, techniqueAge / .40f);
             return default;
         }
 

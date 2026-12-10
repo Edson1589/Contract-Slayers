@@ -171,7 +171,7 @@ namespace ContractSlayers
             return outcome switch
             {
                 DamageOutcome.Parried => output.Play(parryImpact, point, .95f, 28),
-                DamageOutcome.Blocked or DamageOutcome.GuardBroken or DamageOutcome.Absorbed =>
+                DamageOutcome.Blocked or DamageOutcome.GuardBroken =>
                     output.Play(shieldImpact, point, .81f, 51),
                 DamageOutcome.Hit => output.Play(hit, point, .81f, 56, .89f),
                 _ => false

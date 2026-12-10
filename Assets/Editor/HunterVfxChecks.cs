@@ -37,16 +37,12 @@ namespace ContractSlayers.Editor
                 meshes.All(mesh => mesh.subMeshCount == 1 && mesh.HasVertexAttribute(VertexAttribute.Normal) &&
                     mesh.HasVertexAttribute(VertexAttribute.TexCoord0)),
                 "The imported VFX kit must contain ten lightweight, UV-mapped meshes with normals.");
-            var cut = meshes.Single(mesh => mesh.name == "Hunter_Cut");
-            Require(cut.bounds.max.z is > .95f and < 1.05f && cut.bounds.min.z > 0,
-                "Corte and Juramento require a unit crescent pointing along Unity +Z.");
-
             var data = new SerializedObject(kit);
             var cues = data.FindProperty("cues");
             var profiles = Enumerable.Range(0, cues.arraySize).Select(cues.GetArrayElementAtIndex).ToArray();
             var usedMeshes = profiles.Select(cue => cue.FindPropertyRelative("Mesh").objectReferenceValue).ToArray();
-            Require(usedMeshes.All(mesh => mesh != null) && meshes.Where(m => m.name != "Hunter_Chip").All(usedMeshes.Contains),
-                "Every authored cue must have a mesh, and every energy mesh must be in use.");
+            Require(usedMeshes.All(mesh => mesh is Mesh authored && meshes.Contains(authored)),
+                "Every live cue requires a mesh from the authored VFX kit.");
             Require(profiles.All(cue => cue.FindPropertyRelative("Color").colorValue.a > 0 &&
                 cue.FindPropertyRelative("Accent").colorValue.a > 0 && cue.FindPropertyRelative("Flame").floatValue is >= 0 and <= 1),
                 "All cues must have an authored body, core and flame amount.");
@@ -100,9 +96,9 @@ namespace ContractSlayers.Editor
                 var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
                 var sweep = renderers.Single(r => r.name == "Blade sweep");
                 generated = sweep.GetComponent<MeshFilter>().sharedMesh;
-                rig.SampleBlade(HunterAction.Light2, 12, Vector3.up, Vector3.up + Vector3.forward, 0, false, false, false);
+                rig.SampleBlade(HunterAction.Light2, 12, Vector3.up, Vector3.up + Vector3.forward, 0, false, false);
                 var tip = new Vector3(1, 1, .8f);
-                rig.SampleBlade(HunterAction.Light2, 12, Vector3.up, tip, .025f, false, false, false);
+                rig.SampleBlade(HunterAction.Light2, 12, Vector3.up, tip, .025f, false, false);
                 root.transform.position += Vector3.right * 2;
                 rig.Advance(.05f);
                 Require(sweep.enabled && generated.GetIndexCount(0) == 6 &&
@@ -118,7 +114,7 @@ namespace ContractSlayers.Editor
                 float extension = Vector3.Distance(sweep.transform.TransformPoint(generated.vertices[3]), tip);
                 Require(extension is > .03f and < .16f && properties.GetFloat(motionId) == 1,
                     "The outer flame edge must stay close to the blade's sampled path.");
-                rig.SampleBlade(HunterAction.Light3, 13, Vector3.up, tip, .08f, false, false, false);
+                rig.SampleBlade(HunterAction.Light3, 13, Vector3.up, tip, .08f, false, false);
                 rig.Advance(.09f);
                 Require(!sweep.enabled, "The next strike must not connect the ribbon across unrelated poses.");
 

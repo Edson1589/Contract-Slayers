@@ -97,16 +97,6 @@
                     "priority": 0
                 },
                 {
-                    "name": "Ability",
-                    "type": "Button",
-                    "id": "4f9b06ce-2874-4ea0-8b6c-227c78d25f82",
-                    "expectedControlType": "",
-                    "processors": "",
-                    "interactions": "",
-                    "initialStateCheck": false,
-                    "priority": 0
-                },
-                {
                     "name": "Interact",
                     "type": "Button",
                     "id": "a22fd06e-56ea-47f8-860c-07c6b0b3bcfe",
@@ -280,17 +270,6 @@
                     "processors": "",
                     "groups": "",
                     "action": "Heal",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
-                    "id": "725a4a4a-6a8c-4dd0-a520-2a106d991836",
-                    "path": "<Keyboard>/e",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Ability",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

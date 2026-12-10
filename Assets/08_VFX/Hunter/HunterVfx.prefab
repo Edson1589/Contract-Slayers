@@ -14632,11 +14632,6 @@ MonoBehaviour:
     Inner: 0.01
     Lifetime: 0.205
     Strength: 1.28
-  - Body: {r: 0.48, g: 0.26, b: 0.93, a: 0.83}
-    Edge: {r: 2.07, g: 0.79, b: 0.24, a: 1}
-    Inner: 0.13
-    Lifetime: 0.23
-    Strength: 1.07
   ashBlade:
     Body: {r: 1.1, g: 0.115, b: 0.019, a: 0.93}
     Edge: {r: 2.62, g: 1.18, b: 0.25, a: 1}
@@ -14835,56 +14830,6 @@ MonoBehaviour:
     Lifetime: 0.74
     Strength: 1.08
     Priority: 6
-  - Mesh: {fileID: -9021027966504995350, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 1.37, g: 0.37, b: 0.057, a: 0.91}
-    Accent: {r: 2.43, g: 1.75, b: 0.95, a: 1}
-    Flame: 0.84
-    Rise: 0
-    StartScale: {x: 0.19, y: 0.19, z: 0.19}
-    EndScale: {x: 0.61, y: 0.61, z: 0.61}
-    Lifetime: 0.34
-    Strength: 0.84
-    Priority: 3
-  - Mesh: {fileID: 1137929056124967099, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 0.18, g: 0.92, b: 0.75, a: 0.83}
-    Accent: {r: 0.86, g: 1.36, b: 1.73, a: 1}
-    Flame: 0.54
-    Rise: 0
-    StartScale: {x: 0.5, y: 0.5, z: 0.5}
-    EndScale: {x: 0.96, y: 0.96, z: 0.96}
-    Lifetime: 0.49
-    Strength: 0.88
-    Priority: 3
-  - Mesh: {fileID: 1137929056124967099, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 0.48, g: 0.26, b: 0.93, a: 0.83}
-    Accent: {r: 1.44, g: 0.87, b: 1.61, a: 1}
-    Flame: 0.52
-    Rise: 0
-    StartScale: {x: 0.59, y: 0.59, z: 0.59}
-    EndScale: {x: 0.59, y: 0.59, z: 0.59}
-    Lifetime: 0.45
-    Strength: 0.97
-    Priority: 3
-  - Mesh: {fileID: 102490463561608229, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 0.48, g: 0.26, b: 0.93, a: 0.83}
-    Accent: {r: 1.44, g: 0.87, b: 1.61, a: 1}
-    Flame: 0.81
-    Rise: 0
-    StartScale: {x: 0.44, y: 0.44, z: 0.44}
-    EndScale: {x: 1.11, y: 1.11, z: 1.11}
-    Lifetime: 0.34
-    Strength: 1.07
-    Priority: 3
-  - Mesh: {fileID: -4293319426669821473, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 1.38, g: 0.58, b: 0.093, a: 0.91}
-    Accent: {r: 0.91, g: 1.53, b: 0.81, a: 1}
-    Flame: 0.76
-    Rise: 0
-    StartScale: {x: 0.37, y: 0.5, z: 0.37}
-    EndScale: {x: 0.72, y: 1.52, z: 0.72}
-    Lifetime: 0.57
-    Strength: 0.79
-    Priority: 3
   - Mesh: {fileID: -8709007704937887597, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
     Color: {r: 0.18, g: 0.92, b: 0.75, a: 0.83}
     Accent: {r: 2.14, g: 1.37, b: 0.6, a: 1}
@@ -14895,46 +14840,6 @@ MonoBehaviour:
     Lifetime: 0.31
     Strength: 0.84
     Priority: 2
-  - Mesh: {fileID: -9033172811476408804, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 0.42, g: 0.58, b: 0.79, a: 0.77}
-    Accent: {r: 0.86, g: 1.36, b: 1.73, a: 1}
-    Flame: 0.38
-    Rise: 0
-    StartScale: {x: 1.03, y: 1.68, z: 0.99}
-    EndScale: {x: 1, y: 1, z: 1}
-    Lifetime: 0.23
-    Strength: 1.15
-    Priority: 4
-  - Mesh: {fileID: -9021027966504995350, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 0.42, g: 0.58, b: 0.79, a: 0.77}
-    Accent: {r: 2.14, g: 1.37, b: 0.6, a: 1}
-    Flame: 0.72
-    Rise: 0
-    StartScale: {x: 0.61, y: 0.61, z: 0.61}
-    EndScale: {x: 1.36, y: 1.36, z: 1.36}
-    Lifetime: 0.33
-    Strength: 0.78
-    Priority: 3
-  - Mesh: {fileID: 5733511479509605972, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 0.48, g: 0.26, b: 0.93, a: 0.83}
-    Accent: {r: 2.07, g: 0.79, b: 0.24, a: 1}
-    Flame: 0.89
-    Rise: 0
-    StartScale: {x: 0.83, y: 0.56, z: 0.48}
-    EndScale: {x: 0.93, y: 0.6, z: 1}
-    Lifetime: 0.28
-    Strength: 1.18
-    Priority: 4
-  - Mesh: {fileID: 5733511479509605972, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
-    Color: {r: 0.48, g: 0.26, b: 0.93, a: 0.83}
-    Accent: {r: 1.44, g: 0.87, b: 1.61, a: 1}
-    Flame: 0.92
-    Rise: 0
-    StartScale: {x: 0.77, y: 0.47, z: 0.42}
-    EndScale: {x: 0.83, y: 0.49, z: 1}
-    Lifetime: 0.32
-    Strength: 1.03
-    Priority: 4
   - Mesh: {fileID: -8658685410344839099, guid: 976d86f52ac372e47b20f6abeb089c75, type: 3}
     Color: {r: 0.72, g: 0.11, b: 0.032, a: 0.75}
     Accent: {r: 2.07, g: 0.79, b: 0.24, a: 1}

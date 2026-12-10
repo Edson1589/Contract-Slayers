@@ -14,7 +14,7 @@ namespace ContractSlayers
         private Vector3 shieldGripPosition;
         private Quaternion shieldGripRotation;
         private float shieldCarryWeight;
-        private int lastParrySequence = -1, lastImpactSequence = -1, lastTechniqueSequence = -1;
+        private int lastParrySequence = -1, lastImpactSequence = -1;
         private int lastPerfectDodgeSequence = -1, bladeStamp = int.MinValue;
         private int lastDefenseTick, lastFlasks, lastLoadout;
         private int lastDodge = int.MinValue, lastRelease = int.MinValue;
@@ -22,7 +22,7 @@ namespace ContractSlayers
         private float previousHealth, previousStamina;
         private HunterLifeState previousLife;
         private AttemptPhase previousPhase;
-        private bool observed, reduced, bastionActive;
+        private bool observed, reduced;
         private float now;
         private static readonly Color Silver = new Color(.79f, .89f, 1);
         private static readonly Color Gold = new Color(1, .73f, .32f);
@@ -52,7 +52,6 @@ namespace ContractSlayers
             bool parry = AcceptParry(hunter.ParrySequence);
             bool impact = AcceptSequence(ref lastImpactSequence, hunter.ImpactSequence);
             bool perfect = AcceptSequence(ref lastPerfectDodgeSequence, hunter.PerfectDodgeSequence);
-            bool technique = AcceptSequence(ref lastTechniqueSequence, hunter.TechniqueSequence);
             UpdateHealingEquipment(action);
             if (bladeStamp != hunter.VisualActionStamp)
             {
@@ -63,7 +62,6 @@ namespace ContractSlayers
                 parryAudio.PlayOneShot(parryAudio.clip);
             if (impact) PlayImpactAudio(hunter.ImpactKind);
             if (perfect && parryAudio != null && perfectDodgeAudio != null) parryAudio.PlayOneShot(perfectDodgeAudio, .80f);
-            if (technique && parryAudio != null && lightImpact != null) parryAudio.PlayOneShot(lightImpact, .32f);
             if (effects == null || !effects.IsConfigured) return;
             effects.ReducedMotion = reduced;
 
@@ -74,14 +72,12 @@ namespace ContractSlayers
             int flasks = hunter.FlaskUses;
             bool ended = phase is AttemptPhase.Victory or AttemptPhase.Defeat or AttemptPhase.Abandoned;
             bool changedLife = observed && life != previousLife;
-            bool returned = technique && hunter.EquippedAbility == ActiveAbility.ReturnStep;
             bool clear = !observed || phase != previousPhase || loadout != lastLoadout || flasks < lastFlasks ||
-                changedLife || !returned && (position - previousPosition).sqrMagnitude > 2.4f * 2.4f;
+                changedLife || (position - previousPosition).sqrMagnitude > 2.4f * 2.4f;
             if (clear)
             {
                 effects.Clear();
                 ResetMovement(position);
-                bastionActive = false;
             }
             if (!observed)
             {
@@ -98,7 +94,7 @@ namespace ContractSlayers
                 if (perfect && !ended) PlayPerfectDodge();
                 if (defense && (!ended || phase != previousPhase) && !(perfect && hunter.LastOutcome == DamageOutcome.Evaded))
                 {
-                    if (hunter.LastOutcome is DamageOutcome.Hit or DamageOutcome.Blocked or DamageOutcome.GuardBroken or DamageOutcome.Absorbed)
+                    if (hunter.LastOutcome is DamageOutcome.Hit or DamageOutcome.Blocked or DamageOutcome.GuardBroken)
                         PlayEncounterContact(hunter.LastOutcome);
                     PlayDefense(hunter.LastOutcome);
                 }
@@ -108,11 +104,9 @@ namespace ContractSlayers
 
             if (!ended && hunter.IsStanding)
             {
-                if (returned) effects.ClearBlade();
                 DrawAttacks(action, window);
                 DrawHealing(action, window, observed && flasks > lastFlasks && phase == previousPhase);
-                DrawTechnique(technique, returned ? previousPosition : position);
-                DrawMovement(action, clear || returned);
+                DrawMovement(action, clear);
                 DrawVitals();
                 DrawRescue();
             }
@@ -121,11 +115,6 @@ namespace ContractSlayers
                 float breath = reduced ? .54f : .51f + .12f * Mathf.Sin(now * 4);
                 effects.Hold(HunterVfxLoop.Downed, HunterVfxCue.Downed, position + Vector3.up * .055f,
                     Quaternion.identity, 1, breath);
-            }
-            else if (technique && phase != previousPhase && phase == AttemptPhase.Victory &&
-                hunter.EquippedAbility == ActiveAbility.Corte)
-            {
-                DrawTechnique(true, position);
             }
 
             effects.Advance(now);
@@ -142,8 +131,8 @@ namespace ContractSlayers
         private void UpdateHealingEquipment(HunterAction action)
         {
             bool healing = action == HunterAction.Heal;
-            float pose = healing ? HunterController.TimedPose(hunter.Timing, hunter.VisualElapsedTickTime,
-                hunter.Runner.DeltaTime, HunterController.FlaskApplicationPose, HunterController.FlaskFollowThroughPose) : 0;
+            float pose = healing ? HunterController.TimedPose(hunter.CurrentActionTicks, hunter.VisualElapsedTickTime,
+                HunterController.FlaskApplicationPose, HunterController.FlaskFollowThroughPose) : 0;
             float carry = healing ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.02f, .21f, pose)) *
                 (1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.84f, 1, pose))) : 0;
             if (flask != null)
@@ -165,14 +154,11 @@ namespace ContractSlayers
             int stamp = hunter.VisualActionStamp;
             if (action is HunterAction.Staggered or HunterAction.Dodge or HunterAction.Heal or HunterAction.Block)
                 effects.ClearBlade();
-            var timing = hunter.Timing;
-            float elapsed = hunter.VisualElapsedTickTime * hunter.Runner.DeltaTime;
             float windup = attack ? Mathf.Clamp01(hunter.VisualElapsedTickTime /
-                Mathf.Max(1, CombatRules.Ticks(timing.Windup, hunter.Runner.DeltaTime))) : 0;
+                Mathf.Max(1, hunter.CurrentActionTicks.Windup)) : 0;
             bool finisher = action == HunterAction.Light3;
             bool active = attack && window == ActionWindow.Active;
-            bool techniqueCut = action == HunterAction.TechniqueCut && elapsed < .16f;
-            bool sweep = active || attack && window == ActionWindow.Windup && windup >= .68f || techniqueCut;
+            bool sweep = active || attack && window == ActionWindow.Windup && windup >= .68f;
             bool charging = heavy && window == ActionWindow.Windup;
             var blade = bladeTip.position - bladeBase.position;
             if (charging || sweep)
@@ -186,7 +172,7 @@ namespace ContractSlayers
 
             if (sweep)
                 effects.SampleBlade(action, stamp, bladeBase.position, bladeTip.position, now, hunter.AshSword,
-                    hunter.JuramentoSwing || (hunter.EquippedAbility == ActiveAbility.Impulso && hunter.AbilityActiveSeconds > 0), reduced);
+                    reduced);
             if (active && stamp > lastRelease)
             {
                 lastRelease = stamp;
@@ -202,13 +188,8 @@ namespace ContractSlayers
                         WarmSpark, heavy ? 6 : 3, .95f, .066f, .23f);
                 if (heavy && hunter.CryptGauntlets)
                     effects.Burst(HunterVfxCue.CryptGauntlets, swordPivot.position, Facing(transform.forward), now, .85f, MotionGain());
-                if (hunter.JuramentoSwing)
-                {
-                    float reach = hunter.Combat.GetAttack(action).Range + ActiveAbilityState.JuramentoReach(hunter.Tree);
-                    effects.Burst(HunterVfxCue.Juramento, hunter.AimPoint, SliceRotation(action), now, reach, MotionGain());
-                }
             }
-            DrawSceneryContact(attack && (active || window == ActionWindow.Windup) || techniqueCut, active || techniqueCut, stamp, heavy);
+            DrawSceneryContact(attack && (active || window == ActionWindow.Windup), active, stamp, heavy);
         }
 
         private void PlayImpactAudio(HunterImpact impact)
@@ -300,10 +281,6 @@ namespace ContractSlayers
                     if (!reduced)
                         Spray(HunterVfxParticle.Dust, shieldFace.position, Vector3.up * .72f, CinderSmoke, 3, .56f, .25f, .27f);
                     break;
-                case DamageOutcome.Absorbed:
-                    effects.Burst(HunterVfxCue.BastionBreak, hunter.AimPoint + forward * .53f, rotation, now, .79f, MotionGain());
-                    Spray(HunterVfxParticle.Mote, hunter.AimPoint + forward * .53f, forward * 1.2f, Silver, 6, 1.4f, .09f, .28f);
-                    break;
                 case DamageOutcome.Hit:
                     effects.Burst(HunterVfxCue.Contact, hunter.AimPoint, rotation, now, .52f + .39f * force, .7f * MotionGain());
                     if (force > .68f || hunter.Action == HunterAction.Staggered)
@@ -331,15 +308,7 @@ namespace ContractSlayers
             return Quaternion.LookRotation(direction.normalized, Mathf.Abs(direction.normalized.y) > .96f ? Vector3.forward : Vector3.up);
         }
 
-        private Quaternion SliceRotation(HunterAction action) => transform.rotation * (action switch
-        {
-            HunterAction.Light2 => Quaternion.Euler(12, -10, -19),
-            HunterAction.Light3 => Quaternion.Euler(-14, 0, 44),
-            HunterAction.Heavy => Quaternion.Euler(-16, 0, 58),
-            _ => Quaternion.Euler(8, 0, 13)
-        });
-
-        private int LoadoutKey() => System.HashCode.Combine(hunter.EquippedAbility, hunter.SwordRank, hunter.ShieldRank,
+        private int LoadoutKey() => System.HashCode.Combine(hunter.EquippedTechnique, hunter.SwordRank, hunter.ShieldRank,
             hunter.GauntletsRank, hunter.ArmorRank, hunter.BootsRank, hunter.FlaskRank,
             (hunter.AshSword ? 1 : 0) | (hunter.HeathAmulet ? 2 : 0) | (hunter.MonolithShield ? 4 : 0) |
             (hunter.CryptGauntlets ? 8 : 0) | (hunter.RuinArmor ? 16 : 0));
@@ -350,7 +319,7 @@ namespace ContractSlayers
         {
             if (effects != null) effects.Clear();
             observed = false;
-            lastParrySequence = lastImpactSequence = lastTechniqueSequence = -1;
+            lastParrySequence = lastImpactSequence = -1;
             lastPerfectDodgeSequence = -1;
             bladeStamp = int.MinValue;
             shieldCarryWeight = 0;

@@ -16,6 +16,8 @@ namespace ContractSlayers
         [Networked] public int Step { get; private set; }
         [Networked] public int Phase { get; private set; }
         [Networked] public float Posture { get; private set; }
+        [Networked] private TickTimer PostureRearm { get; set; }
+        internal bool PostureProtected => !PostureRearm.ExpiredOrNotRunning(Runner);
         [Networked] public AttemptPhase Result { get; private set; }
         [Networked] public NetworkObject Target { get; private set; }
         [Networked] public int StartedTick { get; private set; }
@@ -127,6 +129,7 @@ namespace ContractSlayers
             Health = MaxHealth;
             Phase = 1;
             Posture = 0;
+            PostureRearm = TickTimer.None;
             SequenceNumber = 0;
             if (IsAshGuardian) RestoreAshCombat();
             if (IsBeast) RestoreBeast();
@@ -198,6 +201,8 @@ namespace ContractSlayers
                     if (State == BossState.PhaseTransition && NeedsPhaseTransition(Health)) { StartPhaseTransition(); return; }
                     if (State != BossState.Overloaded && State != BossState.BeastExhausted &&
                         (!IsBeast || !BeastCollisionStunned || Posture >= MaxPosture)) Posture = 0;
+                    if (ParticipantCount > 1 && State == BossState.Staggered && !(IsBeast && BeastCollisionStunned))
+                        PostureRearm = TickTimer.CreateFromSeconds(Runner, BossRules.CooperativePostureRearmSeconds);
                     if (State == BossState.Overloaded) AshHeat = 0;
                     if (IsBeast) BeastCollisionStunned = false;
                     Target = null;
@@ -417,7 +422,7 @@ namespace ContractSlayers
             if (IsSovereign) multiplier *= SovereignIncomingMultiplier();
             float damage = attack.Damage * multiplier * EncounterConditionRules.IncomingDamageMultiplier(Fury.Stage);
             var hunter = source.GetComponentInParent<HunterController>();
-            float posture = CombatRules.RoundApplied((hunter != null ? hunter.SwordPosture(attack, InFinalRecovery) : attack.PostureContribution) *
+            float posture = PostureProtected ? 0 : CombatRules.RoundApplied((hunter != null ? hunter.SwordPosture(attack, InFinalRecovery) : attack.PostureContribution) *
                 definition.HeavyPostureMultiplier * (AshOverload ? Ash.OverloadPostureMultiplier : 1) *
                 (IsMonolith && coreHit ? Monolith.CorePostureMultiplier : 1) *
                 (IsSovereign && coreHit ? Sovereign.CorePosture : 1) *
@@ -463,7 +468,7 @@ namespace ContractSlayers
                     if (!TransitionPending)
                     {
                         TransitionAfterTick = attacker != null && CombatRules.IsAttack(attacker.Action) ?
-                            BossRules.ImpactEndTick(attacker.Timing, attacker.ActionElapsedTicks, Runner.Tick.Raw, Runner.DeltaTime) : Runner.Tick.Raw;
+                            attacker.AttackImpactEndTick : Runner.Tick.Raw;
                         TransitionPending = true;
                     }
                 }
@@ -492,7 +497,8 @@ namespace ContractSlayers
 
         private void AddPosture(float contribution)
         {
-            if (Health <= 0 || IsExhausted || State == BossState.Staggered || State == BossState.PhaseTransition || State == BossState.Dead || AttemptFinished) return;
+            if (Health <= 0 || PostureProtected || IsExhausted || State == BossState.Staggered ||
+                State == BossState.PhaseTransition || State == BossState.Dead || AttemptFinished) return;
             Posture = BossRules.AddPosture(Posture, contribution, MaxPosture);
             if (Posture < MaxPosture) return;
             if (AshOverload) AshHeat = 0;

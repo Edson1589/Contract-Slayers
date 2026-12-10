@@ -29,9 +29,10 @@ Use the [current boss tactics guide](references/tactics.md) for attack availabil
 
 - Separate target selection, windup, active attack, recovery, posture exposure, phase transition, and death as needed by existing code. Keep decisions readable rather than building a generic AI framework.
 - Choose a target between sequences using proximity and recent damage. Lock target and direction once an attack starts unless that attack explicitly telegraphs tracking.
-- Resolve Desafío at a sequence boundary. If the committed target disappears, use a defined safe finish or cancel policy; never snap an active hit onto another hunter.
+- If the committed target disappears, use a defined safe finish or cancel policy and keep the active hit on its committed direction.
 - Bosses I-IV change phase once at 50%; V has three phases with thresholds at 55% and 20%. Latch every threshold. Resolve death before transition before posture break. Nonlethal hits crossing multiple thresholds queue transitions in order before attacks resume.
 - Transitions interrupt the remaining sequence, clear old hazards, reset posture, ignore incoming impacts, and signal for 1.2 s without dealing damage. A threshold crossed during a posture break enters transition after the crossing impact action ends.
+- After an ordinary posture break in co-op, apply a two-second posture rearm period. Preserve authored attack timings and special vulnerability windows.
 - Freeze player-count scaling at attempt start. Use the boss's unique encounter definition; difficulty variants and mandatory conditions are outside the active design.
 - Keep hurtboxes, parry flags, warning shapes, audio cues, and actual active hit windows consistent. Do not add touch damage.
 - Run defeat and reward handoff once on authority. Encounter code reports the result; it must not also implement a second progression ledger.

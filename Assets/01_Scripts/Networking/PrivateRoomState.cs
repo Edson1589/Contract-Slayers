@@ -125,6 +125,7 @@ namespace ContractSlayers
                 return;
             }
             if (ProfileInUse(info.Source, loadout.ProfileId)) return;
+            bool firstLoadout = !member.ProfileReceived;
             // Only copy progression values; RPC payloads cannot grant readiness, payment or participation.
             loadout.ProfileReceived = true; loadout.CanSave = canSave; loadout.ProfileRevision = revision;
             loadout.SceneGeneration = member.SceneGeneration;
@@ -134,7 +135,7 @@ namespace ContractSlayers
             Members.Set(info.Source, member);
             ClearReady();
             if (Runner.TryGetPlayerObject(info.Source, out var obj) && obj.TryGetComponent<HunterController>(out var hunter))
-                hunter.ApplyNetworkLoadout(member);
+                hunter.ApplyNetworkLoadout(member, initializeResources: firstLoadout);
         }
 
         [Rpc(RpcSources.All, RpcTargets.StateAuthority, HostMode = RpcHostMode.SourceIsHostPlayer, TickAligned = false)]

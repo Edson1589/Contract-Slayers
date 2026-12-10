@@ -86,14 +86,6 @@ namespace ContractSlayers.Editor
 
         private static void CheckOptions()
         {
-            Check(ActiveAbilityState.Duration(ActiveAbility.Bastion, default) == 3 &&
-                CampaignRules.AbilityCooldown(ActiveAbility.Bastion) == 40, "Bastion's defensive window and cooldown.");
-            var hit = CombatRules.ResolveDefense(new AttackDefinition { Unblockable = true }, false, true, true, false, 0,
-                .2f, 35, bastion: true);
-            Check(hit.Outcome == DamageOutcome.Absorbed && hit.Damage == 0 && hit.StaminaCost == 0,
-                "Bastion absorbs an unblockable hit without claiming an evade or parry.");
-            Near(ActiveAbilityState.Cut(default).Damage, 20);
-            Near(ActiveAbilityState.Cut(default).PostureContribution, 32);
             Near(UpgradeTreeRules.Posture(default, 22, true, crypt: true, finalRecovery: true), 23.76f);
             Near(UpgradeTreeRules.Posture(default, 22, true, crypt: true), 21.34f);
             Near(UpgradeTreeRules.Block(default, 0, true, true) * 50, 46);
@@ -123,7 +115,7 @@ namespace ContractSlayers.Editor
             int coins = p.Profile.Coins;
             Check(p.TryReward(receipt, out _) && p.Profile.Coins == coins, "Duplicate receipt cannot pay again.");
             Check(p.TryCraftBossPiece(boss) && p.TryCraftBossPiece(boss) && p.Profile.Coins == coins - 140 && EquipmentRules.Material(p.Profile, boss) == 0, "One craft spends two exclusive materials and 140 coins.");
-            Check(p.TryEquipBossPiece(boss, true) && p.TryEquipAbility(boss == 3 ? ActiveAbility.Bastion : ActiveAbility.Corte), "Earned equipment and technique.");
+            Check(p.TryEquipBossPiece(boss, true) && p.TryEquipTechnique(boss == 3 ? HunterTechnique.Bastion : HunterTechnique.Corte), "Earned equipment and technique.");
             var reload = new PlayerProgression(new ProfileStore(path));
             Check(EquipmentRules.PieceEquipped(reload.Profile, boss) && reload.Profile.Achievements.Contains(emblem) && reload.Profile.ProfileId == p.Profile.ProfileId, "Reload preserves independent progress.");
             var member = PrivateRoomRules.Loadout(reload.Profile); Check(PrivateRoomRules.ValidLoadout(member), "Actual equipped loadout validates.");
@@ -149,14 +141,13 @@ namespace ContractSlayers.Editor
         {
             var old = new PlayerProfile { Version = 6, TutorialSkipped = true, Coins = 432, ShieldRank = 2 };
             old.Seals.AddRange(CampaignRules.BossIds.Take(4)); CampaignRules.Synchronize(old);
-            old.UnlockedAbilities.Remove("bastion-del-monolito"); old.UnlockedAbilities.Remove("corte-de-la-cripta");
+            old.EquippedAbility = "corte-de-la-cripta";
             string payload = JsonUtility.ToJson(old), digest;
             using (var hash = System.Security.Cryptography.SHA256.Create()) digest = Convert.ToBase64String(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(payload)));
             File.WriteAllText(path, JsonUtility.ToJson(new Envelope { Version = 6, Payload = payload, Checksum = digest }));
             var migrated = new PlayerProgression(new ProfileStore(path));
             Check(migrated.CanSave && migrated.Profile.ProfileId == old.ProfileId && migrated.Profile.Coins == 432 && migrated.Profile.ShieldRank == 2 &&
-                !migrated.Profile.MonolithShieldOwned && !migrated.Profile.CryptGauntletsOwned && migrated.Profile.UnlockedAbilities.Contains("corte-de-la-cripta") &&
-                migrated.Profile.UnlockedAbilities.Contains("bastion-del-monolito"), "v6 migrates without retroactive payment or fabricated pieces.");
+                !migrated.Profile.MonolithShieldOwned && !migrated.Profile.CryptGauntletsOwned && migrated.Profile.EquippedTechnique == HunterTechnique.Corte, "v6 migrates without retroactive payment or fabricated pieces.");
             Check(new PlayerProgression(new ProfileStore(path)).Profile.Coins == 432, "Migration remains idempotent.");
         }
 

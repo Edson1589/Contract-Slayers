@@ -235,7 +235,7 @@ namespace ContractSlayers.Editor
                 profile.Fangs == 3 && profile.Cores == 0 && profile.ArchivedCores == 2 && profile.SwordRank == 2 && profile.ShieldRank == 1 && profile.GuildFragments == 0,
                 "Migration must preserve mapped resources and sword/shield ranks without retroactive payment.");
             Check(profile.Hunts.Count == 2 && profile.Hunts.All(h => h.Victories == 1) && profile.CreditedPm == 4 && profile.Seals.Count == 2 &&
-                profile.Recipes.Count == 2 && profile.Techniques.Contains("replica-de-ceniza"), "Historical difficulties merge into one win and two PM per recognized boss.");
+                profile.Recipes.Count == 2 && TechniqueRules.Available.Count == 8, "Historical difficulties merge into one win and two PM per recognized boss.");
             Check(Directory.GetFiles(Path.GetDirectoryName(path), Path.GetFileName(path) + ".legacy-*.json").Any(p => File.ReadAllText(p) == original), "Archive must preserve the exact old envelope.");
             var again = new PlayerProgression(new ProfileStore(path));
             Check(again.Profile.ProfileId == profile.ProfileId && again.Profile.CreditedPm == 4 && again.Profile.Coins == 67 && again.Profile.Rewards.Count == 0,

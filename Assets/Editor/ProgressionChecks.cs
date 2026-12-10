@@ -21,7 +21,7 @@ namespace ContractSlayers.Editor
             {
                 CheckTransactions(Path.Combine(directory, "transactions.json"));
                 CheckFailureAndRecovery(Path.Combine(directory, "recovery.json"));
-                CheckImpulsoAndEquipment();
+                CheckEquipment();
                 ValidateBuildConfiguration();
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TrialSetup.PrefabPath);
                 Check(prefab != null && prefab.GetComponent<HunterController>() != null, "The existing Hunter prefab must be retained.");
@@ -36,69 +36,84 @@ namespace ContractSlayers.Editor
                     Path.GetFileName(directory).StartsWith("ContractSlayersPhase5Checks-", StringComparison.Ordinal), "Unsafe fixture cleanup path.");
                 Directory.Delete(directory, true);
             }
-            Debug.Log("Phase 5 edit-mode checks passed: coherent payments/reload/deduplication, independent upgrades, failed writes, backup recovery, corrupt/future saves, tutorial/equipment selection, base-stat bonuses, Impulso timing and build configuration. No gameplay or personal saves were used.");
+            Debug.Log("Phase 5 edit-mode checks passed: coherent payments/reload/deduplication, independent upgrades, failed writes, backup recovery, corrupt/future saves, tutorial/equipment selection, base-stat bonuses, passive loadouts and build configuration. No gameplay or personal saves were used.");
         }
 
         private static void CheckTransactions(string path)
         {
             var progression = new PlayerProgression(new ProfileStore(path));
-            Check(progression.CanSave && progression.Profile.IsValid() && progression.Profile.Level == 1, "New profile defaults must be valid.");
-            Check(!progression.TryUpgrade(EquipmentSlot.Sword) && !File.Exists(path), "Unaffordable purchases cannot write or deduct.");
-            var first = Reward("attempt-1");
-            Check(progression.TryReward(first, out var receipt) && receipt.Coins == 100, "A normal victory must pay its confirmed reward.");
-            Check(File.Exists(path) && File.Exists(path + ".bak"), "A saved profile must retain a backup.");
+            Check(progression.CanSave && progression.Profile.IsValid() && progression.Profile.EquippedTechnique == HunterTechnique.None,
+                "A valid new profile starts with an empty technique slot.");
+            string initialSave = File.ReadAllText(path);
+            Check(!progression.TryUpgrade(EquipmentSlot.Sword) && File.ReadAllText(path) == initialSave,
+                "Unaffordable purchases cannot change the saved profile.");
+            foreach (var technique in TechniqueRules.Available)
+                Check(progression.TryEquipTechnique(technique) && PrivateRoomRules.ValidLoadout(PrivateRoomRules.Loadout(progression.Profile)),
+                    "Every technique can be equipped and confirmed without seals or PM.");
+            Check(progression.TryEquipTechnique(HunterTechnique.PasoEspectral) && progression.TryCompleteTutorial(),
+                "Technique choice and introduction completion persist.");
+            var member = PrivateRoomRules.Loadout(progression.Profile);
+            Check(member.Technique == HunterTechnique.PasoEspectral, "The wire snapshot carries the confirmed technique.");
+            member.Technique = (HunterTechnique)99;
+            Check(!PrivateRoomRules.ValidLoadout(member), "Authority rejects an unknown technique.");
+
+            var first = Reward(progression.Profile);
+            Check(progression.TryReward(first, out var receipt) && receipt.Coins == 120, "A normal victory pays its confirmed reward.");
+            Check(File.Exists(path + ".bak"), "A saved profile retains a backup.");
             var reloaded = new PlayerProgression(new ProfileStore(path));
-            Check(reloaded.TryReward(first, out _) && reloaded.Profile.Coins == 100 && reloaded.Profile.Rewards.Count == 1,
-                "Duplicate completion after reload must not pay twice.");
-            Check(reloaded.TryReward(Reward("attempt-2"), out _) && reloaded.TryUpgrade(EquipmentSlot.Sword), "Two victories must afford the first sword rank.");
-            Check(reloaded.Profile.Coins == 50 && reloaded.Profile.Iron == 2 && reloaded.Profile.SwordRank == 1 && reloaded.Profile.ShieldRank == 0,
-                "Sword purchase must deduct one recipe without upgrading the shield.");
+            Check(reloaded.Profile.EquippedAbility == "desafio" && reloaded.TryReward(first, out _) &&
+                reloaded.Profile.Coins == 120 && reloaded.Profile.Rewards.Count == 1,
+                "Reload preserves the legacy ID and duplicate completion pays once.");
+            Check(reloaded.TryUpgrade(EquipmentSlot.Sword) && reloaded.Profile.Coins == 20 && reloaded.Profile.GuildFragments == 0 &&
+                reloaded.Profile.SwordRank == 1 && reloaded.Profile.ShieldRank == 0, "Sword purchase spends only its slot resources.");
             string snapshot = JsonUtility.ToJson(reloaded.Profile);
-            Check(!reloaded.TryUpgrade(EquipmentSlot.Sword) && !reloaded.TryUpgrade(EquipmentSlot.Shield) &&
-                JsonUtility.ToJson(reloaded.Profile) == snapshot, "Repeat or unaffordable purchases must leave all values unchanged.");
-            Check(reloaded.TryReward(Reward("attempt-3"), out _) && reloaded.TryUpgrade(EquipmentSlot.Shield), "A third win must afford the separate shield rank.");
-            Check(reloaded.Profile.Coins == 0 && reloaded.Profile.Iron == 2 && reloaded.Profile.Experience == 300 && reloaded.Profile.Level == 3,
-                "Payment values and banked XP advancement must be exact.");
-            Check(reloaded.TryCompleteTutorial() && reloaded.TryEquipAbility(ActiveAbility.Aliento) && !reloaded.TryEquipAbility(ActiveAbility.Zarpazo), "Aliento is available from the start and Zarpazo still requires its seal.");
+            Check(reloaded.TryUpgrade(EquipmentSlot.Sword, 1) && !reloaded.TryUpgrade(EquipmentSlot.Shield) &&
+                JsonUtility.ToJson(reloaded.Profile) == snapshot, "Repeated or unaffordable purchases leave balances and ranks unchanged.");
+            Check(reloaded.TryReward(Reward(reloaded.Profile), out _) && reloaded.TryUpgrade(EquipmentSlot.Shield) &&
+                reloaded.TryReward(Reward(reloaded.Profile), out _), "Separate victories fund the independent shield rank.");
+
             var final = new PlayerProgression(new ProfileStore(path));
-            Check(final.Profile.TutorialCompleted && final.Profile.SwordRank == 1 && final.Profile.ShieldRank == 1 && final.Profile.EquippedAbility == CampaignRules.AbilityId(ActiveAbility.Aliento),
-                "Tutorial, equipment and ability choice must survive reload.");
-            Check(final.TryEquipAbility(ActiveAbility.Impulso) && new PlayerProgression(new ProfileStore(path)).Profile.EquippedAbility == PlayerProfile.ImpulsoId,
-                "Impulso selection must survive reload.");
-            Check(final.Profile.Rewards.Count == 3 && final.Profile.Victories.Count == 1, "Distinct attempts pay independently; repeat contracts are one distinct victory.");
-            var invalid = Reward("invalid"); invalid.Coins = -1;
+            Check(final.Profile.TutorialCompleted && final.Profile.SwordRank == 1 && final.Profile.ShieldRank == 1 &&
+                final.Profile.Coins == 160 && final.Profile.Iron == 6 && final.Profile.Experience == 0 &&
+                final.Profile.Rewards.Count == 3 && final.Profile.Victories.Count == 1,
+                "Three distinct attempts pay without duplicating contract unlocks or adding XP.");
+            Check(final.TryEquipTechnique(HunterTechnique.None) &&
+                new PlayerProgression(new ProfileStore(path)).Profile.EquippedTechnique == HunterTechnique.None,
+                "Unequipping persists without selecting a fallback.");
+            var invalid = Reward(final.Profile); invalid.Coins = -1;
             Check(!final.TryReward(invalid, out _), "Negative rewards must be rejected.");
-            var conflict = Reward("attempt-1"); conflict.ContractId = "other-contract";
+            var conflict = HuntResultRules.Create(final.Profile.ProfileId, first.AttemptId, 2, AttemptPhase.Victory, default, 1, 120, true);
             Check(!final.TryReward(conflict, out _), "An attempt cannot be reassigned to another contract.");
             var rich = final.Profile.Copy(); rich.Coins = int.MaxValue;
             var storage = new ProfileStore(path); storage.Load();
             Check(storage.TrySave(rich, out _), "Overflow fixture must save.");
             var overflow = new PlayerProgression(new ProfileStore(path));
-            Check(!overflow.TryReward(Reward("overflow"), out _) && overflow.Profile.Rewards.Count == 3 && overflow.Profile.Coins == int.MaxValue,
-                "Overflow must not partially apply a payment or ledger entry.");
+            Check(!overflow.TryReward(Reward(overflow.Profile), out _) && overflow.Profile.Rewards.Count == 3 &&
+                overflow.Profile.Coins == int.MaxValue, "Overflow cannot partially apply a payment or ledger entry.");
         }
 
         private static void CheckFailureAndRecovery(string path)
         {
             var store = new ProfileStore(path);
-            var seed = store.Load(); seed.Coins = 200; seed.Iron = 4;
+            var seed = store.Load(); seed.Coins = 200; seed.Iron = 4; seed.GuildFragments = 1;
             Check(store.TrySave(seed, out _), "Save fixture must initialize.");
             var progression = new PlayerProgression(new ProfileStore(path));
+            var reward = Reward(progression.Profile);
             string original = File.ReadAllText(path);
             using (var locked = new FileStream(path + ".tmp", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None))
             {
                 Check(!progression.TryUpgrade(EquipmentSlot.Sword) && progression.Profile.Coins == 200 && progression.Profile.SwordRank == 0,
                     "A failed save must not spend currency or grant a rank.");
-                Check(!progression.TryReward(Reward("retry-payment"), out _) && progression.Profile.Rewards.Count == 0,
+                Check(!progression.TryEquipTechnique(HunterTechnique.BrasaVital) && progression.Profile.EquippedTechnique == HunterTechnique.None,
+                    "A failed save cannot equip a technique.");
+                Check(!progression.TryReward(reward, out _) && progression.Profile.Rewards.Count == 0,
                     "A failed save must not mark a reward processed.");
             }
             Check(File.ReadAllText(path) == original, "Failed writes must preserve the primary.");
-            Check(new PlayerProgression(new ProfileStore(path)).Profile.Coins == 200,
-                "An interrupted temporary write must not override a valid committed profile.");
-            Check(progression.TryReward(Reward("retry-payment"), out _) && progression.Profile.Coins == 300,
-                "Retry after a failed save must apply one complete payment.");
+            Check(new ProfileStore(path).Load().Coins == 200, "The interrupted write leaves the committed profile intact.");
             var afterRetry = new PlayerProgression(new ProfileStore(path));
-            Check(afterRetry.TryReward(Reward("retry-payment"), out _) && afterRetry.Profile.Coins == 300, "A saved retry must remain deduplicated.");
+            Check(afterRetry.Profile.Coins == 320 && afterRetry.TryReward(reward, out _) && afterRetry.Profile.Coins == 320,
+                "The pending receipt recovers once and remains deduplicated.");
             File.WriteAllText(path, "{truncated");
             var recoveryStore = new ProfileStore(path);
             var recovered = recoveryStore.Load();
@@ -129,9 +144,8 @@ namespace ContractSlayers.Editor
             Check(!invalid.IsValid(), "Out-of-range equipment must fail validation.");
         }
 
-        private static void CheckImpulsoAndEquipment()
+        private static void CheckEquipment()
         {
-            CombatRuleChecks.CheckImpulso();
             var attack = new AttackDefinition { Damage = 20, BlockCost = 35, Parryable = false };
             var block = CombatRules.ResolveDefense(attack, false, true, true, false, 34, 0.2f, 30, EquipmentRules.BlockCostMultiplier(1));
             Check(block.Outcome == DamageOutcome.Blocked && Mathf.Approximately(block.StaminaCost, 33.25f) && Mathf.Approximately(block.Damage, 4),
@@ -165,8 +179,8 @@ namespace ContractSlayers.Editor
             Debug.Log("Phase 5 Windows build prepared at Builds/Phase5/ContractSlayers.exe. It was not launched.");
         }
 
-        private static RewardReceipt Reward(string id) => new RewardReceipt
-        { AttemptId = id, ContractId = PlayerProfile.InitialContractId, RewardId = PlayerProfile.InitialContractId + ":" + id, Coins = 100, Iron = 2, Experience = 100 };
+        private static RewardReceipt Reward(PlayerProfile profile) =>
+            HuntResultRules.Create(profile.ProfileId, Guid.NewGuid().ToString("N"), 1, AttemptPhase.Victory, default, 1, 120, true);
         private static void Check(bool condition, string message) { if (!condition) throw new InvalidOperationException(message); }
     }
 }

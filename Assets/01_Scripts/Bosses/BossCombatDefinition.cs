@@ -270,6 +270,8 @@ namespace ContractSlayers
 
     public static class BossRules
     {
+        public const float CooperativePostureRearmSeconds = 2f;
+
         public static float AshRecovery(BossCombatDefinition data, BossPattern pattern, int step, int count) =>
             pattern == BossPattern.Combo && step + 1 < count ? 0 :
             pattern == BossPattern.Combo && count == 1 ? data.Ash.SingleSlashRecovery :

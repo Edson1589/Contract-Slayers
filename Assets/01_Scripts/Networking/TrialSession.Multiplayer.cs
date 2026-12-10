@@ -124,7 +124,7 @@ namespace ContractSlayers
             var obj = runner.Spawn(hunterPrefab, position, point.rotation, player);
             runner.SetPlayerObject(player, obj);
             if (Room != null && Room.Members.TryGet(player, out var member) && member.ProfileReceived)
-                obj.GetComponent<HunterController>().ApplyNetworkLoadout(member);
+                obj.GetComponent<HunterController>().ApplyNetworkLoadout(member, initializeResources: true);
         }
 
         private void UpdateOnlineSession()
@@ -202,7 +202,7 @@ namespace ContractSlayers
                     (Room.ResultConfirmed && pair.Value.Participant ? ExpeditionHud.MemberResultDescription(pair.Value, DisplayedResult) :
                     PrivateRoomRules.AccessBlocker(pair.Value, Contract, Room.SceneGeneration) ??
                     (pair.Value.Saved ? "pago guardado" : pair.Value.Ready ? "Listo" : "Pendiente")) +
-                    (loadout ? $"\nEspada {pair.Value.SwordRank}/Escudo {pair.Value.ShieldRank} · {CampaignRules.AbilityName(pair.Value.Ability)}" : "") + "\n";
+                    (loadout ? $"\nEspada {pair.Value.SwordRank}/Escudo {pair.Value.ShieldRank} · {TechniqueRules.Name(pair.Value.Technique)}" : "") + "\n";
             return text.TrimEnd();
         }
 

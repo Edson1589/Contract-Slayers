@@ -27,7 +27,7 @@ namespace ContractSlayers
                 var seal = Artwork(map, "BranchSeal" + branch, 37, y - 40, 68, 68, guildCrest, color, true);
                 seal.rectTransform.SetSiblingIndex(3);
                 Inscription(map, "Branch" + branch, UpgradeTreeRules.Branches[branch], 119, y - 38, 205, 76, 26, color, true, TextAlignmentOptions.MidlineLeft);
-                if (start == UpgradeTreeRules.TechniqueRhythm)
+                if (start == UpgradeTreeRules.TechniqueBalance)
                 {
                     centers[start] = new Vector2(548, y - 12);
                     centers[start + 1] = new Vector2(842, y - 12);
@@ -93,12 +93,6 @@ namespace ContractSlayers
             bool technique = alternative >= 0;
             bool switching = technique && profile.Tree.Rank(alternative) > 0;
             string effect = UpgradeTreeRules.Effects[selected] + (technique ? "" : " por rango");
-            if (selected == UpgradeTreeRules.TechniquePower)
-            {
-                var preview = default(TreeAllocation);
-                preview.Set(UpgradeTreeRules.TechniquePower, 1);
-                effect = TechniqueEffect(CampaignRules.Ability(profile.EquippedAbility), preview);
-            }
             Inscription(detail, "Effect", effect, 28, 246, 506, 79, 28, alignment: TextAlignmentOptions.Center);
             Inscription(detail, "Requirement", technique ? "Alternativa · " + UpgradeTreeRules.Names[alternative] :
                 "Requisitos · " + UpgradeTreeRules.Requirement(selected), 28, 328, 506, 49, 26, UiPalette.Muted);

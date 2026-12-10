@@ -24,7 +24,6 @@ namespace ContractSlayers
         private HunterController observedHunter;
         private int charges;
         private HunterLifeState life;
-        private bool abilityCooling;
         private bool watchingConnection;
         private const string ReducedMotionKey = "ContractSlayers.Ui.ReducedMotion";
         private static bool? reducedMotion;
@@ -143,14 +142,12 @@ namespace ContractSlayers
             var hunter = session.Hunter;
             if (hunter != null && hunter.Object != null && hunter.Object.IsValid)
             {
-                bool cooling = hunter.AbilityCooldownSeconds > 0;
                 if (observedHunter == hunter)
                 {
                     if (life != hunter.Cooperation.Life) Notify(UiSound.Notice, hunter.IsStanding ? "CAZADOR EN PIE" : hunter.IsDowned ? "DERRIBADO · ESPERA AYUDA" : "ESPECTADOR");
-                    else if (abilityCooling && !cooling) Notify(UiSound.Notice, "HABILIDAD DISPONIBLE · E");
                     else if (charges != hunter.HealingCharges) Play(UiSound.Notice);
                 }
-                observedHunter = hunter; charges = hunter.HealingCharges; life = hunter.Cooperation.Life; abilityCooling = cooling;
+                observedHunter = hunter; charges = hunter.HealingCharges; life = hunter.Cooperation.Life;
             }
             else observedHunter = null;
         }

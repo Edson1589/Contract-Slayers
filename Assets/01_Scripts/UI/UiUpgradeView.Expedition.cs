@@ -18,11 +18,11 @@ namespace ContractSlayers
             Inscription(equipment, "Heading", "EQUIPO", 22, 19, 371, 47, 32, Gold, true);
             HunterSlots(equipment, profile, 20, 83, 376, 1);
             MoveAction(0, 68, 731, 376, primary: true, icon: equipmentIcons[0]);
-            MoveAction(2, 68, 801, 376, icon: techniqueGlyphs[(int)CampaignRules.Ability(profile.EquippedAbility)]);
+            MoveAction(2, 68, 801, 376, icon: TechniqueGlyph(profile.EquippedTechnique));
             var figure = Plaque(page, "Hunter", 488, 134, 706, 761);
             PreviewModel(figure, "Model", 24, 28, 658, 653, PortraitModel(0), portraits[0], PrivateRoomRules.Loadout(profile),
                 rotation: false);
-            Inscription(figure, "Gear", $"Frascos · {UpgradeTreeRules.FlaskFraction(profile.FlaskRank) * 100:0}% de vida por carga", 26, 690, 654, 53,
+            Inscription(figure, "Gear", $"Frascos · {new HunterStats(session.HunterTemplate.Definition, profile.Tree, profile.EquippedTechnique).FlaskFraction(profile.FlaskRank) * 100:0}% de vida por carga", 26, 690, 654, 53,
                 27, Gold, alignment: TextAlignmentOptions.Center);
             var briefing = Plaque(page, "Briefing", 1216, 134, 544, 761);
             Inscription(briefing, "Attributes", "ATRIBUTOS", 23, 20, 496, 47, 32, Gold, true);
@@ -52,16 +52,16 @@ namespace ContractSlayers
 
         private void HunterSlots(Transform parent, PlayerProfile profile, float x, float y, float width, int columns)
         {
-            string[] slots = { "Espada", "Escudo", "Amuleto", "Técnica activa" };
-            var ability = CampaignRules.Ability(profile.EquippedAbility);
+            string[] slots = { "Espada", "Escudo", "Amuleto", "Técnica" };
+            var technique = profile.EquippedTechnique;
             string[] values =
             {
                 (profile.AshSwordEquipped ? EquipmentRules.PieceNames[0] : EquipmentRules.GuildNames[0]) + $" · R{profile.SwordRank}",
                 (profile.MonolithShieldEquipped ? EquipmentRules.PieceNames[2] : EquipmentRules.GuildNames[2]) + $" · R{profile.ShieldRank}",
                 profile.HeathAmuletEquipped ? EquipmentRules.PieceNames[1] : EquipmentRules.GuildNames[1],
-                CampaignRules.AbilityName(ability)
+                TechniqueRules.Name(technique)
             };
-            Sprite[] icons = { equipmentIcons[0], equipmentIcons[1], profile.HeathAmuletEquipped ? brezalAmulet : guildCrest, techniqueGlyphs[(int)ability] };
+            Sprite[] icons = { equipmentIcons[0], equipmentIcons[1], profile.HeathAmuletEquipped ? brezalAmulet : guildCrest, TechniqueGlyph(technique) };
             float cell = (width - (columns - 1) * 13) / columns;
             for (int i = 0; i < slots.Length; i++)
             {

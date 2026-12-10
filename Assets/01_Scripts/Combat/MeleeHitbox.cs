@@ -30,16 +30,16 @@ namespace ContractSlayers
             LastPostureContribution = 0;
         }
 
-        public void Resolve(AttackDefinition attack, float extraReach = 0, bool terrainCoverOnly = false)
+        public void Resolve(AttackDefinition attack, bool terrainCoverOnly = false)
         {
-            ResolveTargets(attack, false, Vector2.zero, extraReach: extraReach, coverOrigin: terrainCoverOnly ? Origin : null);
+            ResolveTargets(attack, false, Vector2.zero, coverOrigin: terrainCoverOnly ? Origin : null);
         }
 
-        internal void ResolveSword(AttackDefinition attack, Vector3 from, Vector3 to, Vector3 forward, float extraReach)
+        internal void ResolveSword(AttackDefinition attack, Vector3 from, Vector3 to, Vector3 forward)
         {
             if (!HasStateAuthority) return;
             Physics.SyncTransforms();
-            ResolveTargets(attack, false, Vector2.zero, extraReach: extraReach, swordFrom: from, swordTo: to, swordForward: forward);
+            ResolveTargets(attack, false, Vector2.zero, swordFrom: from, swordTo: to, swordForward: forward);
         }
 
         internal Vector3 AssistDirection(Vector3 origin, Vector3 forward, float reach, float angle)
@@ -98,7 +98,7 @@ namespace ContractSlayers
         }
 
         private void ResolveTargets(AttackDefinition attack, bool box, Vector2 size, bool ring = false,
-            float previous = 0, float current = 0, float thickness = 0, bool collapse = false, float extraReach = 0,
+            float previous = 0, float current = 0, float thickness = 0, bool collapse = false,
             System.Action<HunterController> onHunterHit = null, float ringArc = 360, Vector3? coverOrigin = null,
             Vector3? swordFrom = null, Vector3 swordTo = default, Vector3 swordForward = default)
         {
@@ -109,7 +109,7 @@ namespace ContractSlayers
             var hunter = owner as HunterController;
             HunterAction swing = swordFrom.HasValue && hunter != null ? hunter.Action : HunterAction.Ready;
             int swingTick = swordFrom.HasValue && hunter != null ? hunter.VisualActionStamp : -1;
-            float reach = attack.Range + extraReach;
+            float reach = attack.Range;
             float targetTravelLimit = SwordTargetSpeedLimit * Runner.DeltaTime;
             bool melee = !box && !ring && !collapse && !attack.IsArea;
             bool areaSight = ring || attack.IsArea || coverOrigin.HasValue;
@@ -168,7 +168,7 @@ namespace ContractSlayers
                 float postureBefore = owner is BossController sourceBoss ? sourceBoss.Posture : 0;
                 if (result.Outcome == DamageOutcome.Parried && owner is BossController boss && boss.IsAdapted)
                     result = new HitResolution(result.Outcome, result.Damage, result.StaminaCost,
-                        boss.Health <= 0 ? 0 : BossRules.EffectivePosture(boss.Posture, result.PostureContribution, boss.MaxPosture, boss.State));
+                        boss.Health <= 0 || boss.PostureProtected ? 0 : BossRules.EffectivePosture(boss.Posture, result.PostureContribution, boss.MaxPosture, boss.State));
                 LastOutcome = result.Outcome;
                 LastPostureContribution = result.PostureContribution;
                 if (hunter != null && result.Damage > 0)

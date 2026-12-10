@@ -32,7 +32,7 @@ namespace ContractSlayers
         public int HealthPoints;
         public int StaminaPoints;
         public int SpeedPoints;
-        public ActiveAbility Ability;
+        public HunterTechnique Technique;
         public int NormalVictories;
         public int DifficultVictories;
         public int Seals;
@@ -47,8 +47,8 @@ namespace ContractSlayers
         public const float DepartureSeconds = 3f;
         public const string Alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         // Peers must share scene indices, Fusion state layouts and authored combat timings.
-        public const string Protocol = "CS04C:41";
-        public const string SessionPrefix = "CS04C41-";
+        public const string Protocol = "CS04C:42";
+        public const string SessionPrefix = "CS04C42-";
         public static string NormalizeHunterName(string name)
         {
             var valid = new StringBuilder(HunterNameLimit);
@@ -85,7 +85,7 @@ namespace ContractSlayers
             member.ArmorRank >= 0 && member.ArmorRank <= 2 && member.BootsRank >= 0 && member.BootsRank <= 2 &&
             member.FlaskRank >= 0 && member.FlaskRank <= 1 && (!member.RuinArmor || (member.Seals & 16) != 0) &&
             CampaignRules.ValidProgress(member.NormalVictories, member.DifficultVictories, member.Seals) &&
-            CampaignRules.AbilityUnlocked(member.Ability, member.NormalVictories);
+            TechniqueRules.Valid(member.Technique);
         public static bool Eligible(RoomMember member, int boss, int difficulty) => ValidLoadout(member) &&
             CampaignRules.Eligible(boss, difficulty, member.NormalVictories, member.DifficultVictories, member.Seals, member.Introduction);
         public static string AccessBlocker(RoomMember member, ContractDefinition contract, int sceneGeneration)
@@ -104,7 +104,7 @@ namespace ContractSlayers
             HeathAmulet = profile.HeathAmuletEquipped,
             MonolithShield = profile.MonolithShieldEquipped, CryptGauntlets = profile.CryptGauntletsEquipped, GauntletsRank = profile.GauntletsRank,
             ArmorRank = profile.ArmorRank, BootsRank = profile.BootsRank, FlaskRank = profile.FlaskRank, RuinArmor = profile.RuinArmorEquipped,
-            Ability = CampaignRules.Ability(profile.EquippedAbility), NormalVictories = CampaignRules.VictoryMask(profile, 0),
+            Technique = profile.EquippedTechnique, NormalVictories = CampaignRules.VictoryMask(profile, 0),
             DifficultVictories = CampaignRules.VictoryMask(profile, 1), Seals = CampaignRules.SealMask(profile)
         };
         public static bool CanDepart(IEnumerable<RoomMember> members, bool proposed, int boss = 1, int difficulty = 0)

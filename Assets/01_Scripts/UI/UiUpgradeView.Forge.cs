@@ -134,11 +134,11 @@ namespace ContractSlayers
 
         private Sprite SmithIcon(SmithItem item) => item.Slot switch
         {
-            EquipmentSlot.Sword => item.Variant ? techniqueGlyphs[(int)ActiveAbility.Replica] : equipmentIcons[0],
+            EquipmentSlot.Sword => item.Variant ? ashSwordSymbol : equipmentIcons[0],
             EquipmentSlot.Shield => equipmentIcons[1],
             EquipmentSlot.Amulet => item.Variant ? brezalAmulet : guildCrest,
             EquipmentSlot.Flasks => equipmentIcons[2],
-            EquipmentSlot.Boots => abilityIcons[(int)ActiveAbility.Aliento],
+            EquipmentSlot.Boots => breathSymbol,
             EquipmentSlot.Armor => item.Variant ? materialIcons[4] : equipmentIcons[1],
             _ => item.Variant ? materialIcons[3] : equipmentIcons[0]
         };

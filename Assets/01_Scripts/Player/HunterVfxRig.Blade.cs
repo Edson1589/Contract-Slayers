@@ -55,13 +55,12 @@ namespace ContractSlayers
         }
 
         public void SampleBlade(HunterAction action, int stamp, Vector3 inner, Vector3 tip, float now,
-            bool ashSword, bool empowered, bool reduced)
+            bool ashSword, bool reduced)
         {
             if (ribbon == null) return;
             var style = trailStyles[action switch
             {
-                HunterAction.Light2 => 1, HunterAction.Light3 => 2, HunterAction.Heavy => 3,
-                HunterAction.TechniqueCut => 4, _ => 0
+                HunterAction.Light2 => 1, HunterAction.Light3 => 2, HunterAction.Heavy => 3, _ => 0
             }];
             if (ashSword)
             {
@@ -71,7 +70,6 @@ namespace ContractSlayers
                 style.Lifetime = Mathf.Lerp(style.Lifetime, ashBlade.Lifetime, .25f);
                 style.Strength *= ashBlade.Strength;
             }
-            if (empowered) style.Edge = Color.Lerp(style.Edge, new Color(2.3f, 1.54f, .72f), .40f);
             if (reduced) style.Lifetime *= .68f;
             var sample = new BladeSample { Inner = Vector3.Lerp(inner, tip, style.Inner), Tip = tip, Time = now };
 
@@ -85,7 +83,7 @@ namespace ContractSlayers
             }
             ribbonStamp = stamp;
             ribbonStyle = style;
-            trailGain = (reduced ? .68f : 1) * (empowered ? 1.12f : 1);
+            trailGain = reduced ? .68f : 1;
             samples[(firstSample + sampleCount) % TrailSamples] = sample;
             if (sampleCount == TrailSamples) firstSample = (firstSample + 1) % TrailSamples;
             else sampleCount++;
