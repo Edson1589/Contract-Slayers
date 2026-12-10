@@ -4,6 +4,7 @@ using ContractSlayers;
 using TMPro;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
 namespace ContractSlayers.Editor
@@ -11,15 +12,14 @@ namespace ContractSlayers.Editor
     public static class UiFeedbackSetup
     {
         public const string AudioPath = "Assets/06_Audio/SFX/UI/";
-        private static readonly string[] ClipNames = { "handleSmallLeather", "metalClick", "metalLatch", "bookClose", "bookOpen", "bookClose", "bookFlip1",
-            "handleCoins", "handleCoins2", "creak2", "beltHandle2", "cloth1", "cloth2", "metalLatch" };
+        private static readonly string[] LicensedClips = { "handleCoins2", "cloth1", "cloth2", "metalClick" };
 
         [MenuItem("Contract Slayers/UI/Apply Audiovisual Feedback")]
         public static void Apply()
         {
             Require(!EditorApplication.isPlayingOrWillChangePlaymode, "UI feedback setup is edit-mode only.");
             for (int i = 0; i < SceneManager.sceneCount; i++) Require(!SceneManager.GetSceneAt(i).isDirty, "Save open scenes before UI feedback setup.");
-            foreach (string name in ClipNames.Distinct())
+            foreach (string name in LicensedClips)
             {
                 var importer = AssetImporter.GetAtPath(AudioPath + name + ".ogg") as AudioImporter;
                 Require(importer != null, "Import the licensed UI audio first: " + name);
@@ -59,7 +59,7 @@ namespace ContractSlayers.Editor
                 voices[i].volume = .25f; voices[i].priority = 192; voices[i].dopplerLevel = 0;
             }
             SetArray(feedback, "voices", voices);
-            SetArray(feedback, "clips", ClipNames.Select(name => AssetDatabase.LoadAssetAtPath<AudioClip>(AudioPath + name + ".ogg")).ToArray());
+            ConfigureAudio(feedback, BeastSetup.AudioGroup("Interface"));
             CreateNotification(root, feedback);
             foreach (var control in canvas.GetComponentsInChildren<UnityEngine.UI.Selectable>(true))
                 StyleControl(control);
@@ -78,8 +78,59 @@ namespace ContractSlayers.Editor
                 if (panel != null && panel.GetComponent<UiPanelMotion>() == null) panel.gameObject.AddComponent<UiPanelMotion>();
             }
             var expedition = canvas.GetComponent<ExpeditionHud>();
-            if (expedition != null) ConfigureVolume(root, expedition);
+            if (expedition != null)
+            {
+                ConfigureVolume(root, expedition);
+                ConfigureAmbienceVolume(expedition);
+            }
             root.Find("InterfaceNotification").SetAsLastSibling();
+        }
+
+        internal static void ConfigureAudio(UiFeedback feedback, AudioMixerGroup mixer)
+        {
+            var data = new SerializedObject(feedback);
+            var voices = data.FindProperty("voices");
+            for (int i = 0; i < voices.arraySize; i++)
+            {
+                var source = (AudioSource)voices.GetArrayElementAtIndex(i).objectReferenceValue;
+                source.outputAudioMixerGroup = mixer;
+                source.bypassReverbZones = true;
+            }
+            var clips = data.FindProperty("clips");
+            var variations = data.FindProperty("variants");
+            clips.arraySize = variations.arraySize = (int)UiSound.Count;
+            for (int i = 0; i < clips.arraySize; i++)
+            {
+                var cue = (UiSound)i;
+                var assets = cue switch
+                {
+                    UiSound.Reward => Licensed("handleCoins2"),
+                    UiSound.Damage => Licensed("cloth1"),
+                    UiSound.Stamina => Licensed("cloth2"),
+                    UiSound.ForgeSelect => Licensed("metalClick"),
+                    UiSound.ForgeOpen => ExpeditionAudioSetup.Takes(ExpeditionAudioSetup.Environment + "MetalHandling"),
+                    _ => ExpeditionAudioSetup.Takes(ExpeditionAudioSetup.Interface + (cue switch
+                    {
+                        UiSound.Click or UiSound.Setting => "Select",
+                        UiSound.Contract or UiSound.ContractReceived or UiSound.BoardClose => "Parchment",
+                        UiSound.Purchase => "Upgrade",
+                        UiSound.BoardOpen => "Board",
+                        UiSound.ContractSeal or UiSound.CombatStart => "Seal",
+                        UiSound.ForgeClose or UiSound.Reset => "Repair",
+                        UiSound.RoomJoin => "Room",
+                        UiSound.RoomLeave => "Cancel",
+                        UiSound.BossTitle or UiSound.Defeat => "Warning",
+                        UiSound.Victory => "Unlock",
+                        UiSound.Result => "Open",
+                        _ => cue.ToString()
+                    }))
+                };
+                clips.GetArrayElementAtIndex(i).objectReferenceValue = assets[0];
+                ExpeditionAudioSetup.SetClips(variations.GetArrayElementAtIndex(i).FindPropertyRelative("Clips"), assets);
+            }
+            data.ApplyModifiedPropertiesWithoutUndo();
+
+            static AudioClip[] Licensed(string name) => new[] { ExpeditionAudioSetup.Clip("SFX/UI/" + name + ".ogg") };
         }
 
         public static void StyleControl(UnityEngine.UI.Selectable control)
@@ -120,6 +171,35 @@ namespace ContractSlayers.Editor
             var invert = (RectTransform)options.Find("InvertY");
             invert.anchorMin = invert.anchorMax = invert.pivot = new Vector2(0, 1); invert.anchoredPosition = new Vector2(12, -478);
             TrialSetup.Set(hud, "interfaceVolume", volume.GetComponent<UnityEngine.UI.Slider>());
+        }
+
+        internal static void ConfigureAmbienceVolume(ExpeditionHud hud)
+        {
+            var options = hud.transform.Find("ExpeditionMenu/Options");
+            var control = options.Find("AmbienceVolume");
+            if (control == null)
+            {
+                control = UnityEngine.Object.Instantiate(options.Find("InterfaceVolume").gameObject, options).transform;
+                control.name = "AmbienceVolume";
+                var label = UnityEngine.Object.Instantiate(options.Find("InterfaceVolumeLabel").gameObject, options).transform;
+                label.name = "AmbienceVolumeLabel";
+                label.GetComponent<TMP_Text>().text = "Ambiente";
+                ((RectTransform)control).anchoredPosition = new Vector2(490, -472);
+                ((RectTransform)label).anchoredPosition = new Vector2(12, -468);
+                ((RectTransform)options.Find("InvertY")).anchoredPosition = new Vector2(12, -552);
+            }
+            var slider = control.GetComponent<UnityEngine.UI.Slider>();
+            slider.SetValueWithoutNotify(1);
+            TrialSetup.Set(hud, "ambienceVolume", slider);
+            StyleControl(slider);
+
+            var view = hud.GetComponent<UiUpgradeView>();
+            if (view == null || control.Find("Readout") == null) return;
+            var serialized = new SerializedObject(view);
+            var readouts = serialized.FindProperty("settingValues");
+            readouts.arraySize = 7;
+            readouts.GetArrayElementAtIndex(6).objectReferenceValue = control.Find("Readout").GetComponent<TMP_Text>();
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static void CreateNotification(Transform parent, UiFeedback feedback)

@@ -32,6 +32,7 @@ namespace ContractSlayers
 
         private void Awake()
         {
+            TryGetComponent(out audio);
             if (shieldPivot == null) return;
             shieldGripPosition = shieldPivot.localPosition;
             shieldGripRotation = shieldPivot.localRotation;
@@ -58,10 +59,6 @@ namespace ContractSlayers
                 bladeStamp = hunter.VisualActionStamp;
                 trackingBlade = false;
             }
-            if (parry && !PlayEncounterContact(DamageOutcome.Parried) && parryAudio != null && parryAudio.clip != null)
-                parryAudio.PlayOneShot(parryAudio.clip);
-            if (impact) PlayImpactAudio(hunter.ImpactKind);
-            if (perfect && parryAudio != null && perfectDodgeAudio != null) parryAudio.PlayOneShot(perfectDodgeAudio, .80f);
             if (effects == null || !effects.IsConfigured) return;
             effects.ReducedMotion = reduced;
 
@@ -89,14 +86,32 @@ namespace ContractSlayers
             if (defense) lastDefenseTick = hunter.FeedbackTick;
             if (observed)
             {
-                if (impact && (!ended || phase != previousPhase)) PlayImpact(hunter.ImpactKind, hunter.ImpactPoint);
-                if (parry && !ended) PlayParry();
-                if (perfect && !ended) PlayPerfectDodge();
+                if (impact && (!ended || phase != previousPhase))
+                {
+                    PlayImpactAudio(hunter.ImpactKind);
+                    PlayImpact(hunter.ImpactKind, hunter.ImpactPoint);
+                }
+                if (parry && !ended)
+                {
+                    var point = shieldFace != null ? shieldFace.position : hunter.AimPoint;
+                    if (!PlayEncounterContact(DamageOutcome.Parried) &&
+                        !PlaySound(HunterSound.Parry, point, .85f, 21) && parryAudio != null && parryAudio.clip != null)
+                        parryAudio.PlayOneShot(parryAudio.clip);
+                    PlayParry();
+                }
+                if (perfect && !ended)
+                {
+                    if (!PlaySound(HunterSound.PerfectDodge, hunter.AimPoint, .80f, 22) && parryAudio != null && perfectDodgeAudio != null)
+                        parryAudio.PlayOneShot(perfectDodgeAudio, .80f);
+                    PlayPerfectDodge();
+                }
                 if (defense && (!ended || phase != previousPhase) && !(perfect && hunter.LastOutcome == DamageOutcome.Evaded))
                 {
-                    if (hunter.LastOutcome is DamageOutcome.Hit or DamageOutcome.Blocked or DamageOutcome.GuardBroken)
-                        PlayEncounterContact(hunter.LastOutcome);
-                    PlayDefense(hunter.LastOutcome);
+                    var outcome = hunter.LastOutcome;
+                    bool themed = (outcome is DamageOutcome.Hit or DamageOutcome.Blocked or DamageOutcome.GuardBroken) &&
+                        PlayEncounterContact(outcome);
+                    PlayDefenseAudio(outcome, themed);
+                    PlayDefense(outcome);
                 }
                 if (changedLife && (life == HunterLifeState.Standing || previousLife == HunterLifeState.Standing))
                     PlayLifeChange(life);
@@ -104,6 +119,7 @@ namespace ContractSlayers
 
             if (!ended && hunter.IsStanding)
             {
+                DrawActionAudio(action, window);
                 DrawAttacks(action, window);
                 DrawHealing(action, window, observed && flasks > lastFlasks && phase == previousPhase);
                 DrawMovement(action, clear);
@@ -115,6 +131,11 @@ namespace ContractSlayers
                 float breath = reduced ? .54f : .51f + .12f * Mathf.Sin(now * 4);
                 effects.Hold(HunterVfxLoop.Downed, HunterVfxCue.Downed, position + Vector3.up * .055f,
                     Quaternion.identity, 1, breath);
+            }
+            if (clear && (!hunter.IsStanding || ended))
+            {
+                audio?.Stop(HunterSound.SwordReady);
+                audio?.Stop(HunterSound.Drink);
             }
 
             effects.Advance(now);
@@ -177,6 +198,7 @@ namespace ContractSlayers
             {
                 lastRelease = stamp;
                 var point = Vector3.Lerp(bladeBase.position, bladeTip.position, .73f);
+                PlayReleaseAudio(action, point);
                 var tint = hunter.AshSword ? WarmSpark : Gold;
                 float size = heavy ? 1 : finisher ? .84f : .61f;
                 effects.Burst(heavy ? HunterVfxCue.HeavyRelease : HunterVfxCue.CutGlint, point,
@@ -194,6 +216,17 @@ namespace ContractSlayers
 
         private void PlayImpactAudio(HunterImpact impact)
         {
+            var point = hunter.ImpactPoint;
+            float gain = impact switch
+            {
+                HunterImpact.Light => .67f,
+                HunterImpact.Finisher => .80f,
+                _ => .94f
+            };
+            int priority = impact == HunterImpact.PostureBreak || hunter.ImpactWasWeakPoint ? 24 : 35;
+            if (impact == HunterImpact.PostureBreak) PlaySound(HunterSound.PostureBreak, point, .85f, priority);
+            if (hunter.ImpactWasWeakPoint) PlaySound(HunterSound.Technique, point, .38f, priority, 1.17f);
+            if (PlaySound(HunterAudio.Contact(hunter.ImpactSurface), point, gain, priority, impact >= HunterImpact.Heavy ? .90f : 1)) return;
             var clip = impact == HunterImpact.Light ? lightImpact : impact == HunterImpact.Finisher ? finisherImpact : heavyImpact;
             if (parryAudio != null && clip != null)
                 parryAudio.PlayOneShot(clip, impact == HunterImpact.Light ? .60f : impact == HunterImpact.Finisher ? .75f : .90f);
@@ -317,6 +350,8 @@ namespace ContractSlayers
 
         private void ResetPresentation()
         {
+            audio?.Stop();
+            ResetActionAudio();
             if (effects != null) effects.Clear();
             observed = false;
             lastParrySequence = lastImpactSequence = -1;

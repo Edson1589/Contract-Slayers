@@ -27,7 +27,8 @@ namespace ContractSlayers
             }
             if (!IsMusic)
             {
-                source.volume = baseVolume * session.Options.EffectsVolume;
+                bool ambience = source.outputAudioMixerGroup != null && source.outputAudioMixerGroup.name == "Ambience";
+                source.volume = baseVolume * (ambience ? session.Options.AmbienceVolume : session.Options.EffectsVolume);
                 return;
             }
             var boss = session.Boss;
@@ -44,7 +45,7 @@ namespace ContractSlayers
             var boss = inArena ? session.Boss : null;
             bool playing = inArena && (boss == null || boss.Object != null && boss.Object.IsValid && !boss.AttemptFinished);
             ambienceGain = Mathf.MoveTowards(ambienceGain, playing ? 1 : 0, Time.unscaledDeltaTime * (playing ? 1.5f : 3.5f));
-            source.volume = baseVolume * ambienceGain * (session != null ? session.Options.EffectsVolume : 1);
+            source.volume = baseVolume * ambienceGain * (session != null ? session.Options.AmbienceVolume : 1);
             if (playing && !source.isPlaying) source.Play();
             else if (ambienceGain <= 0 && source.isPlaying) source.Stop();
         }

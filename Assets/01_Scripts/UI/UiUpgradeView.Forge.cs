@@ -53,6 +53,7 @@ namespace ContractSlayers
             Tabs(page, SmithTabs, smithCategory, category =>
             {
                 if (smithCategory == category) return;
+                GetComponent<UiFeedback>()?.Play(UiSound.ForgeSelect);
                 smithCategory = category;
                 smithSelection = 0;
                 hud.RefreshMenu();
@@ -66,6 +67,7 @@ namespace ContractSlayers
                 int index = i;
                 var choice = Choice(list, "Item" + i, product.Name, 15, 17 + i * 113, 415, 101,
                     () => { smithSelection = index; hud.RefreshMenu(); }, smithSelection == i);
+                choice.GetComponent<UiControlFeedback>().Cue = UiSound.ForgeSelect;
                 choice.gameObject.SetActive(true);
                 Artwork(choice.transform, "Icon", 14, 16, 59, 61, SmithIcon(product), Paper, true);
                 Inscription(choice.transform, "Label", product.Name, 86, 13, 306, 42, 25, Paper);

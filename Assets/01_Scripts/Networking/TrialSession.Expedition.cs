@@ -45,7 +45,11 @@ namespace ContractSlayers
             contracts = Array.FindAll(contracts, item => item != null && item.IsAvailable);
             if (IsExpedition && Active != null && Active != this) { Destroy(transform.root.gameObject); return; }
             Active = this;
-            if (IsExpedition) DontDestroyOnLoad(transform.root.gameObject);
+            if (IsExpedition)
+            {
+                DontDestroyOnLoad(transform.root.gameObject);
+                options.LoadAudio();
+            }
             InitializeProgression();
         }
 

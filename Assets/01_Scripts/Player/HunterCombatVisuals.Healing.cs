@@ -26,6 +26,7 @@ namespace ContractSlayers
             if (applied)
             {
                 var point = transform.position;
+                PlaySound(HunterSound.Heal, flaskHand.position, hunter.FlaskRank > 0 ? .80f : .68f, 34);
                 effects.Burst(HunterVfxCue.Heal, point, transform.rotation, now, hunter.FlaskRank > 0 ? 1.12f : 1,
                     MotionGain(), follow: true);
                 effects.Burst(HunterVfxCue.Rescue, point + Vector3.up * .053f, transform.rotation, now, .68f, .62f * MotionGain());

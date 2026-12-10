@@ -33,6 +33,8 @@ namespace ContractSlayers
             }
             else if (!grounded && airbornePeak - position.y > .24f && Ground(position, out var landing))
             {
+                PlaySound(HunterSound.Land, landing.point, .68f, 57);
+                PlaySound(HunterAudio.Step(SurfaceAt(landing.collider)), landing.point, .35f, 97, .88f);
                 GroundBurst(landing, -direction, 1.35f, true);
                 nextGroundAccent = now + .20f;
             }
@@ -50,6 +52,8 @@ namespace ContractSlayers
                 bool launch = speed > 4.2f && oldSpeed < 1.2f;
                 if (now >= nextGroundAccent && (skid || launch) && Ground(position, out var skidHit))
                 {
+                    if (skid) PlaySound(HunterSound.Skid, skidHit.point, .53f, 87);
+                    else PlayFootAudio(skidHit, true);
                     GroundBurst(skidHit, skid ? -previousTravel.normalized : -direction, .95f, skid);
                     nextGroundAccent = now + .23f;
                     stride = 0;
@@ -66,6 +70,7 @@ namespace ContractSlayers
                         levels.x < levels.y ? leftFoot : rightFoot;
                     if (Ground(foot.position, out var step) && foot.position.y - step.point.y < .28f)
                     {
+                        PlayFootAudio(step, sprint);
                         GroundBurst(step, -direction, sprint ? .79f : .49f, false);
                         if (hunter.EquippedTechnique == HunterTechnique.Zarpazo)
                             effects.Burst(HunterVfxCue.WindGust, step.point + step.normal * .034f,
@@ -91,6 +96,8 @@ namespace ContractSlayers
                 lastDodge = stamp;
                 dashWakePosition = reset ? position : previousPosition;
                 dashWakes = 0;
+                PlaySound(HunterSound.Dash, position + Vector3.up * .55f, .73f, 43);
+                if (hunter.HeathAmulet) PlaySound(HunterSound.Technique, hunter.AimPoint, .33f, 60, 1.12f);
                 DashFlame(dashWakePosition, direction, true);
                 if (hunter.HeathAmulet)
                     effects.Burst(HunterVfxCue.HeathAmulet, hunter.AimPoint, Facing(direction), now, .65f, MotionGain());
@@ -166,8 +173,10 @@ namespace ContractSlayers
                 !EncounterObstacle.BlocksPath(hit.collider)) return;
             sceneryStamp = stamp;
             var point = hit.point + hit.normal * .028f;
-            var surface = effects.Look(SurfaceAt(hit.collider));
+            var material = SurfaceAt(hit.collider);
+            var surface = effects.Look(material);
             float force = heavy ? 1.18f : .75f;
+            PlaySound(HunterAudio.Contact(material), point, .45f * force, 78, heavy ? .91f : 1.05f);
             if (surface.Particle == HunterVfxParticle.Spark || heavy)
                 effects.Burst(HunterVfxCue.Contact, point, Facing(hit.normal), now, .55f * force, .75f * MotionGain());
             Spray(surface.Particle, point, hit.normal * 2.1f + Vector3.up, surface.Fleck,
@@ -272,7 +281,11 @@ namespace ContractSlayers
                 nextStamina = now + 1.1f;
                 effects.Burst(HunterVfxCue.Exhausted, position + Vector3.up * .06f, transform.rotation, now, .65f, MotionGain());
             }
-            if (hunter.VisualMovementSlowRemaining > 0 && now >= nextSlow)
+            bool slowed = hunter.VisualMovementSlowRemaining > 0;
+            if (slowed && !slowSound)
+                PlaySound(HunterSound.Release, position, .29f, 73, .89f);
+            slowSound = slowed;
+            if (slowed && now >= nextSlow)
             {
                 nextSlow = now + .7f;
                 bool roots = hunter.VisualArena == "Heath";
@@ -282,7 +295,11 @@ namespace ContractSlayers
                     roots ? new Color(.55f, .62f, .35f) : new Color(.58f, .65f, .94f), 4, .52f, .059f, .29f);
             }
             var pull = hunter.VisualEncounterPull;
-            if (pull.sqrMagnitude > .25f && now >= nextPull)
+            bool pulled = pull.sqrMagnitude > .25f;
+            if (pulled && !pullSound)
+                PlaySound(HunterSound.Dash, position, .33f, 80, .74f);
+            pullSound = pulled;
+            if (pulled && now >= nextPull)
             {
                 nextPull = now + .42f;
                 var point = position + Vector3.up * .065f;
@@ -297,16 +314,19 @@ namespace ContractSlayers
             {
                 float progress = hunter.RescueProgress;
                 var point = hunter.RescueTarget.transform.position + Vector3.up * .061f;
+                if (!rescueSound) PlaySound(HunterSound.Rescue, point, .60f, 53);
                 effects.Hold(HunterVfxLoop.Rescue, HunterVfxCue.Rescue, point, Quaternion.identity,
                     1 - .28f * progress, (.34f + .46f * progress) * MotionGain());
             }
             else effects.Hide(HunterVfxLoop.Rescue);
+            rescueSound = hunter.IsRescuing;
         }
 
         private void PlayLifeChange(HunterLifeState life)
         {
             var point = transform.position + Vector3.up * .055f;
             bool revived = life == HunterLifeState.Standing;
+            PlaySound(revived ? HunterSound.Return : HunterSound.Downed, point, .83f, 25);
             effects.Burst(revived ? HunterVfxCue.Revived : HunterVfxCue.Fall, point,
                 transform.rotation, now, 1, MotionGain());
             Spray(revived ? HunterVfxParticle.Mote : HunterVfxParticle.Dust, point, Vector3.up * (revived ? 1.7f : .3f),

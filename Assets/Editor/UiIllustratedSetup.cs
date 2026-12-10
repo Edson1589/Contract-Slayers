@@ -256,18 +256,20 @@ namespace ContractSlayers.Editor
         private static void SpaceOptions(Transform menu)
         {
             var options = Rect(menu, "Options", 64, -180, 1312, 640);
-            for (int i = 0; i < 6; i++)
+            int count = options.Find("AmbienceVolume") != null ? 7 : 6;
+            int spacing = count == 7 ? 82 : 92;
+            for (int i = 0; i < count; i++)
             {
-                var label = (RectTransform)options.Find(i < 5 ? "Label" + i : "InterfaceVolumeLabel");
-                Place(label, 16, -12 - i * 92, 460, 42);
-                var slider = options.Find(i < 5 ? "Slider" + i : "InterfaceVolume").GetComponent<UnityEngine.UI.Slider>();
-                Place((RectTransform)slider.transform, 512, -16 - i * 92, 760, 30);
+                var label = (RectTransform)options.Find(i < 5 ? "Label" + i : i == 5 ? "InterfaceVolumeLabel" : "AmbienceVolumeLabel");
+                Place(label, 16, -12 - i * spacing, 460, 42);
+                var slider = options.Find(i < 5 ? "Slider" + i : i == 5 ? "InterfaceVolume" : "AmbienceVolume").GetComponent<UnityEngine.UI.Slider>();
+                Place((RectTransform)slider.transform, 512, -16 - i * spacing, 760, 30);
                 var handle = slider.handleRect;
                 // Slider drives vertical stretch, so 14 extra pixels plus the 30 px track yield a 44 px handle.
                 handle.anchorMin = new Vector2(handle.anchorMin.x, 0); handle.anchorMax = new Vector2(handle.anchorMax.x, 1);
                 handle.pivot = Vector2.one * .5f; handle.anchoredPosition = Vector2.zero; handle.sizeDelta = new Vector2(18, 14);
             }
-            Place((RectTransform)options.Find("InvertY"), 16, -560, 500, 44);
+            Place((RectTransform)options.Find("InvertY"), 16, -8 - count * spacing, 500, 44);
         }
 
         private static void StyleHud(Transform root, UiUpgradeView view)

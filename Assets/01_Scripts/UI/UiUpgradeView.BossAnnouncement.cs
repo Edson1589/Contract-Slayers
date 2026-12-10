@@ -92,6 +92,7 @@ namespace ContractSlayers
 
         private void ShowBossAnnouncement(BossCombatDefinition definition, int phase, BossAnnouncement announcement, float now)
         {
+            GetComponent<UiFeedback>()?.Play(UiSound.Notice);
             if (announcementGroup == null)
             {
                 var plaque = Plaque(bossCard.transform, "BossAnnouncement", 0, 0, AnnouncementMaxWidth, AnnouncementHeight);

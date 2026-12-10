@@ -5,13 +5,20 @@ using UnityEngine;
 
 namespace ContractSlayers
 {
-    public enum UiSound { Hover, Click, Confirm, Cancel, Open, Close, Contract, Purchase, Reward, Error, Locked, Damage, Stamina, Notice, Count }
+    public enum UiSound
+    {
+        Hover, Click, Confirm, Cancel, Open, Close, Contract, Purchase, Reward, Error, Locked, Damage, Stamina, Notice,
+        Setting, BoardOpen, BoardClose, ForgeOpen, ForgeClose, ForgeSelect, ContractSeal, ContractReceived, Unlock, Reset,
+        RoomJoin, RoomLeave, Ready, Countdown, BossTitle, CombatStart, Victory, Defeat, Result, LowHealth, LowStamina, Count
+    }
 
     [DisallowMultipleComponent]
-    public sealed class UiFeedback : MonoBehaviour
+    public sealed partial class UiFeedback : MonoBehaviour
     {
         [SerializeField] private TrialSession session;
         [SerializeField] private AudioClip[] clips;
+        [SerializeField] private SoundVariations[] variants;
+        [SerializeField] private ExpeditionScore score;
         [SerializeField] private AudioSource[] voices;
         [SerializeField] private CanvasGroup notification;
         [SerializeField] private TMP_Text notificationText;
@@ -20,6 +27,8 @@ namespace ContractSlayers
         private readonly float[] nextSound = new float[(int)UiSound.Count];
         private readonly HashSet<string> rewards = new HashSet<string>();
         private readonly UiSound[] activeCue = new UiSound[3];
+        private readonly int[] lastTake = new int[(int)UiSound.Count];
+        private readonly System.Random variation = new();
         private Sequence noticeTween;
         private HunterController observedHunter;
         private int charges;
@@ -39,6 +48,12 @@ namespace ContractSlayers
         public static readonly Color Red = new Color(.82f, .30f, .32f);
         public float Volume => session != null ? Mathf.Clamp01(session.Options.InterfaceVolume) : .75f;
 
+        private void Awake()
+        {
+            System.Array.Fill(lastTake, -1);
+            if (session != null) session.SessionInterrupted += OnSessionInterrupted;
+        }
+
         public static void SetReducedMotion(bool value)
         {
             if (ReducedMotion == value) return;
@@ -51,7 +66,14 @@ namespace ContractSlayers
         {
             int index = (int)cue;
             if (index < 0 || index >= nextSound.Length || time < nextSound[index]) return false;
-            nextSound[index] = time + (cue == UiSound.Hover ? .07f : cue == UiSound.Damage || cue == UiSound.Stamina ? .6f : .15f);
+            nextSound[index] = time + (cue switch
+            {
+                UiSound.Hover => .07f,
+                UiSound.Damage or UiSound.Stamina => .6f,
+                UiSound.LowHealth or UiSound.LowStamina => 4f,
+                UiSound.Setting => .22f,
+                _ => .15f
+            });
             return true;
         }
 
@@ -59,20 +81,39 @@ namespace ContractSlayers
         {
             if (!Application.isPlaying || !AcceptSound(cue, Time.unscaledTime)) return;
             int index = (int)cue;
-            if (clips == null || index >= clips.Length || clips[index] == null || voices == null || voices.Length != 3) return;
-            int channel = cue == UiSound.Hover ? 0 : cue == UiSound.Click || cue == UiSound.Confirm || cue == UiSound.Cancel || cue == UiSound.Contract || cue == UiSound.Open || cue == UiSound.Close ? 1 : 2;
+            if (clips == null || index >= clips.Length || clips[index] == null || voices == null || voices.Length != activeCue.Length || Volume <= 0) return;
+            int priority = Priority(cue);
+            int channel = cue == UiSound.Hover ? 0 : priority == 0 ? 1 : 2;
             var voice = voices[channel];
-            if (channel == 2 && voice.isPlaying && Priority(activeCue[channel]) > Priority(cue)) return;
+            if (voice == null || channel == 2 && voice.isPlaying && Priority(activeCue[channel]) > priority) return;
             voice.Stop();
             activeCue[channel] = cue;
-            voice.clip = clips[index];
+            var takes = variants != null && index < variants.Length ? variants[index] : null;
+            voice.clip = takes?.Pick(variation, ref lastTake[index]) ?? clips[index];
+            voice.pitch = Mathf.Lerp(.978f, 1.025f, (float)variation.NextDouble());
+            voice.priority = channel == 2 ? 144 : channel == 1 ? 182 : 215;
             voice.volume = Volume * Gain(cue);
             voice.Play();
         }
 
-        private static float Gain(UiSound cue) => cue == UiSound.Hover ? .16f : cue == UiSound.Reward ? .5f :
-            cue == UiSound.Damage || cue == UiSound.Stamina ? .15f : .32f;
-        private static int Priority(UiSound cue) => cue == UiSound.Reward || cue == UiSound.Error || cue == UiSound.Locked ? 3 : cue == UiSound.Notice ? 2 : 1;
+        private static float Gain(UiSound cue) => cue switch
+        {
+            UiSound.Hover or UiSound.Stamina or UiSound.Damage => .16f,
+            UiSound.Setting or UiSound.Countdown => .25f,
+            UiSound.Reward or UiSound.Purchase or UiSound.Unlock or UiSound.Victory => .50f,
+            UiSound.LowHealth or UiSound.LowStamina => .35f,
+            _ => .36f
+        };
+
+        private static int Priority(UiSound cue) => cue switch
+        {
+            UiSound.Error or UiSound.Victory or UiSound.Defeat => 4,
+            UiSound.Reward or UiSound.Purchase or UiSound.Unlock or UiSound.BossTitle or UiSound.CombatStart or UiSound.Locked => 3,
+            UiSound.Ready or UiSound.Countdown or UiSound.ContractReceived => 2,
+            UiSound.Notice or UiSound.Damage or UiSound.Stamina or UiSound.RoomJoin or UiSound.RoomLeave or
+                UiSound.LowHealth or UiSound.LowStamina or UiSound.Result => 1,
+            _ => 0
+        };
 
         public void Notify(UiSound cue, string message)
         {
@@ -96,8 +137,12 @@ namespace ContractSlayers
         {
             // A saved receipt may be rendered many times, including after a save retry.
             if (receipt == null || string.IsNullOrEmpty(receipt.RewardId) || !rewards.Add(receipt.RewardId)) return false;
-            Notify(receipt.Result == AttemptPhase.Victory && receipt.Eligible ? UiSound.Reward : UiSound.Notice,
+            bool victory = receipt.Result == AttemptPhase.Victory && receipt.Eligible;
+            bool milestone = victory && (receipt.GrantedSupremeGuild || !string.IsNullOrEmpty(receipt.GrantedSeal) ||
+                receipt.GrantedPm > 0 || !string.IsNullOrEmpty(receipt.GrantedAchievements));
+            Notify(milestone ? UiSound.Unlock : victory ? UiSound.Reward : UiSound.Notice,
                 $"RESULTADO GUARDADO · +{receipt.Coins} monedas · +{receipt.GuildFragments} fragmento de gremio");
+            if (milestone && Application.isPlaying) score?.PlayMilestone();
             return true;
         }
 
@@ -112,10 +157,11 @@ namespace ContractSlayers
             if (watchingConnection && session != null && !session.Busy)
             {
                 watchingConnection = false;
-                Notify(session.IsRunning ? UiSound.Confirm : UiSound.Error,
+                Notify(session.IsRunning ? UiSound.RoomJoin : UiSound.Error,
                     session.IsRunning ? "SESIÓN PREPARADA" : session.Status);
             }
             ObserveHud();
+            ObserveSessionAudio();
         }
 
         public void Advance(float seconds)
@@ -134,6 +180,9 @@ namespace ContractSlayers
         {
             noticeTween?.Kill(); noticeTween = null;
             if (notification != null) { notification.alpha = 0; notification.gameObject.SetActive(false); }
+            if (voices != null)
+                foreach (var voice in voices)
+                    if (voice != null) voice.Stop();
         }
 
         private void ObserveHud()
@@ -145,11 +194,17 @@ namespace ContractSlayers
                 if (observedHunter == hunter)
                 {
                     if (life != hunter.Cooperation.Life) Notify(UiSound.Notice, hunter.IsStanding ? "CAZADOR EN PIE" : hunter.IsDowned ? "DERRIBADO · ESPERA AYUDA" : "ESPECTADOR");
-                    else if (charges != hunter.HealingCharges) Play(UiSound.Notice);
+                    else if (charges < hunter.HealingCharges) Play(UiSound.Notice);
                 }
+                ObserveVitals(hunter, observedHunter == hunter);
                 observedHunter = hunter; charges = hunter.HealingCharges; life = hunter.Cooperation.Life;
             }
             else observedHunter = null;
+        }
+
+        private void OnDestroy()
+        {
+            if (session != null) session.SessionInterrupted -= OnSessionInterrupted;
         }
     }
 }

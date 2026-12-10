@@ -11,6 +11,7 @@ namespace ContractSlayers
         private bool visible = true;
         private int contentKey = int.MinValue;
         private UiFeedback feedback;
+        private UiSound closeSound = UiSound.Close;
         private Tween transition;
         private UiSurfaceEffect atmosphere;
         private Vector2 fitSize;
@@ -21,7 +22,8 @@ namespace ContractSlayers
             if (group != null) Apply();
         }
 
-        public void SetVisible(bool value, int key, UiSurfaceEffect.Style effect = UiSurfaceEffect.Style.Steel, UiSound openCue = UiSound.Open)
+        public void SetVisible(bool value, int key, UiSurfaceEffect.Style effect = UiSurfaceEffect.Style.Steel,
+            UiSound openCue = UiSound.Open, UiSound closeCue = UiSound.Close)
         {
             if (group == null) group = GetComponent<CanvasGroup>();
             if (feedback == null) feedback = GetComponentInParent<UiFeedback>();
@@ -45,9 +47,10 @@ namespace ContractSlayers
                     atmosphere.Play(effect, UiSurfaceEffect.Accent(effect), continuous);
                 }
                 else if (atmosphere != null) atmosphere.enabled = false;
+                closeSound = closeCue;
                 feedback?.Play(openCue);
             }
-            else if (closing) feedback?.Play(UiSound.Close);
+            else if (closing) feedback?.Play(closeSound);
             if (opening || closing)
             {
                 transition?.Kill();

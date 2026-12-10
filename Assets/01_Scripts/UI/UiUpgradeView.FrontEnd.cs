@@ -170,7 +170,12 @@ namespace ContractSlayers
                 Inscription(graphics, "Heading", "Calidad de renderizado", 36, 36, 1140, 54, 37, Gold, true);
                 Inscription(graphics, "Description", "Ajusta el detalle, las sombras y los efectos según el rendimiento de tu equipo.", 36, 104, 1100, 95, 30);
                 Tabs(graphics, QualitySettings.names, QualitySettings.GetQualityLevel(),
-                    index => { QualitySettings.SetQualityLevel(index, true); hud.RefreshMenu(); }, 39, 226, 1148, "QualityPresets");
+                    index =>
+                    {
+                        QualitySettings.SetQualityLevel(index, true);
+                        GetComponent<UiFeedback>()?.Play(UiSound.Setting);
+                        hud.RefreshMenu();
+                    }, 39, 226, 1148, "QualityPresets");
             }
             if (settingsTab == 3)
             {
@@ -181,23 +186,23 @@ namespace ContractSlayers
             if (settingsTab == 1 || settingsTab == 2)
             {
                 bool audio = settingsTab == 1;
-                int first = audio ? 2 : 0, last = audio ? 6 : 2;
-                string[] names = { "Sensibilidad horizontal", "Sensibilidad vertical", "Volumen maestro", "Música y ambiente", "Efectos", "Interfaz" };
+                int first = audio ? 2 : 0, last = audio ? Mathf.Min(7, settingValues.Length) : 2;
+                string[] names = { "Sensibilidad horizontal", "Sensibilidad vertical", "Volumen maestro", "Música", "Efectos", "Interfaz", "Ambiente" };
                 for (int i = first; i < last; i++)
                 {
-                    float y = 28 + (i - first) * 120;
-                    var label = panel.Find(i == 5 ? "InterfaceVolumeLabel" : "Label" + i).GetComponent<TMP_Text>();
+                    float y = 28 + (i - first) * (audio ? 101 : 120);
+                    var label = panel.Find(i == 6 ? "AmbienceVolumeLabel" : i == 5 ? "InterfaceVolumeLabel" : "Label" + i).GetComponent<TMP_Text>();
                     label.gameObject.SetActive(true);
                     Position(label.rectTransform, 39, y, 460, 65);
                     StyleText(label, false, 32, 23, Paper);
                     label.text = names[i];
-                    var slider = panel.Find(i == 5 ? "InterfaceVolume" : "Slider" + i).GetComponent<Slider>();
+                    var slider = panel.Find(i == 6 ? "AmbienceVolume" : i == 5 ? "InterfaceVolume" : "Slider" + i).GetComponent<Slider>();
                     slider.gameObject.SetActive(true);
                     Position((RectTransform)slider.transform, 520, y + 12, 556, 36);
                     var readout = settingValues[i];
                     Position(readout.rectTransform, 582, -11, 126, 54);
                     StyleText(readout, false, 28, 22, Gold);
-                    Artwork(panel, "Underline" + i, 39, y + 91, 1150, 1, null, new Color(.4f, .36f, .27f, .75f)).gameObject.SetActive(true);
+                    Artwork(panel, "Underline" + i, 39, y + 82, 1150, 1, null, new Color(.4f, .36f, .27f, .75f)).gameObject.SetActive(true);
                 }
                 if (!audio) ShowToggle(panel, "InvertY", 39, 291);
             }

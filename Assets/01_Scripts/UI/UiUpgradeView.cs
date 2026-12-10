@@ -113,13 +113,15 @@ namespace ContractSlayers
 
         public void RenderOptions(ExpeditionOptions options)
         {
-            if (settingValues == null || settingValues.Length != 6) return;
+            if (settingValues == null || settingValues.Length < 6) return;
             settingValues[0].text = options.HorizontalSensitivity.ToString("0.00");
             settingValues[1].text = options.VerticalSensitivity.ToString("0.00");
             settingValues[2].text = Mathf.RoundToInt(options.MasterVolume * 100) + "%";
             settingValues[3].text = Mathf.RoundToInt(options.MusicVolume * 100) + "%";
             settingValues[4].text = Mathf.RoundToInt(options.EffectsVolume * 100) + "%";
             settingValues[5].text = Mathf.RoundToInt(options.InterfaceVolume * 100) + "%";
+            if (settingValues.Length > 6 && settingValues[6] != null)
+                settingValues[6].text = Mathf.RoundToInt(options.AmbienceVolume * 100) + "%";
         }
 
 

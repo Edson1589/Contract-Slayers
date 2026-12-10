@@ -26,6 +26,7 @@ namespace ContractSlayers
         [SerializeField] private UnityEngine.UI.Slider music;
         [SerializeField] private UnityEngine.UI.Slider effects;
         [SerializeField] private UnityEngine.UI.Slider interfaceVolume;
+        [SerializeField] private UnityEngine.UI.Slider ambienceVolume;
         [SerializeField] private UnityEngine.UI.Toggle invert;
         [SerializeField] private TMP_Text interactionHint;
         [SerializeField] private TMP_Text practiceHint;
@@ -53,7 +54,7 @@ namespace ContractSlayers
         {
             if (screen != ExpeditionScreen.Smith || session.Busy) return;
             SmithVariant = (SmithVariant + 1) % 5;
-            feedback?.Play(UiSound.Click);
+            feedback?.Play(UiSound.ForgeSelect);
             RenderScreen();
         }
         private bool confirmTreeReset;
@@ -61,6 +62,7 @@ namespace ContractSlayers
         private TextOverflowModes defaultOverflow;
         private UiFeedback feedback;
         private UiUpgradeView presentation;
+        private float saveAudioAt = float.PositiveInfinity;
         private UnityEngine.UI.Toggle motionToggle;
         public ExpeditionScreen Screen => screen;
         public int SelectedTreeNode => treeNode;
@@ -81,12 +83,14 @@ namespace ContractSlayers
             session.InteractionRequested += ShowService;
             horizontal.onValueChanged.AddListener(value => { session.Options.HorizontalSensitivity = value; ApplyOptions(); });
             vertical.onValueChanged.AddListener(value => { session.Options.VerticalSensitivity = value; ApplyOptions(); });
-            master.onValueChanged.AddListener(value => { session.Options.MasterVolume = value; ApplyOptions(); });
-            music.onValueChanged.AddListener(value => { session.Options.MusicVolume = value; ApplyOptions(); });
-            effects.onValueChanged.AddListener(value => { session.Options.EffectsVolume = value; ApplyOptions(); });
+            master.onValueChanged.AddListener(value => { session.Options.MasterVolume = value; ApplyAudioOptions(); });
+            music.onValueChanged.AddListener(value => { session.Options.MusicVolume = value; ApplyAudioOptions(); });
+            effects.onValueChanged.AddListener(value => { session.Options.EffectsVolume = value; ApplyAudioOptions(); });
             if (interfaceVolume != null) interfaceVolume.onValueChanged.AddListener(value =>
-            { session.Options.InterfaceVolume = value; presentation?.RenderOptions(session.Options); feedback?.Play(UiSound.Click); });
-            invert.onValueChanged.AddListener(value => { session.Options.InvertY = value; ApplyOptions(); });
+            { session.Options.InterfaceVolume = value; ApplyAudioOptions(); });
+            if (ambienceVolume != null) ambienceVolume.onValueChanged.AddListener(value =>
+            { session.Options.AmbienceVolume = value; ApplyAudioOptions(); });
+            invert.onValueChanged.AddListener(value => { session.Options.InvertY = value; ApplyOptions(); feedback?.Play(UiSound.Setting); });
             roomCodeInput.characterLimit = 6;
             roomCodeInput.onValidateInput += (_, _, character) =>
             {
@@ -106,6 +110,21 @@ namespace ContractSlayers
         {
             session.Options.Apply(cameraDriver);
             presentation?.RenderOptions(session.Options);
+        }
+
+        private void ApplyAudioOptions()
+        {
+            ApplyOptions();
+            session.Options.StoreAudio();
+            saveAudioAt = Time.unscaledTime + .3f;
+            feedback?.Play(UiSound.Setting);
+        }
+
+        private void SaveAudioOptions()
+        {
+            if (float.IsPositiveInfinity(saveAudioAt)) return;
+            PlayerPrefs.Save();
+            saveAudioAt = float.PositiveInfinity;
         }
         private void OnMenuChanged(bool open)
         {
@@ -166,6 +185,7 @@ namespace ContractSlayers
             if (value == ExpeditionScreen.Conditions) value = ExpeditionScreen.Contracts;
             if (screen != value)
             {
+                if (screen == ExpeditionScreen.Options) SaveAudioOptions();
                 var events = UnityEngine.EventSystems.EventSystem.current;
                 var selected = events != null ? events.currentSelectedGameObject : null;
                 if (selected != null && selected.transform.IsChildOf(panel.transform)) events.SetSelectedGameObject(null);
@@ -202,7 +222,7 @@ namespace ContractSlayers
             if (screen != ExpeditionScreen.Attributes || session.Busy || node < 0 || node >= UpgradeTreeRules.Ids.Length) return;
             treeNode = node;
             confirmTreeReset = false;
-            feedback?.Play(UiSound.Click);
+            feedback?.Play(UiSound.ForgeSelect);
             RenderScreen();
         }
         public void BrowseRecordBoss(int boss)
@@ -223,7 +243,6 @@ namespace ContractSlayers
         {
             if (screen != ExpeditionScreen.Contracts || session.Busy || index < 0 || index >= session.Contracts.Length) return;
             contractIndex = index;
-            feedback?.Play(UiSound.Contract);
             OpenPage(ExpeditionScreen.ContractDetails);
         }
 
@@ -274,7 +293,7 @@ namespace ContractSlayers
             if (!session.IsOnline)
             {
                 Action(0, "Iniciar expedición", () => session.BeginExpedition(viewed.Id),
-                    session.IsRefuge && session.CanAccessContract(viewed), UiSound.Confirm);
+                    session.IsRefuge && session.CanAccessContract(viewed), UiSound.ContractSeal);
                 return;
             }
 
@@ -290,7 +309,7 @@ namespace ContractSlayers
             {
                 Action(0, "Cancelar preparación", () => session.SetPreparation(false, viewed.Id, revision), true, UiSound.Cancel);
                 if (session.IsHost && session.PartyReady && !session.CountingDown)
-                    Action(1, "Iniciar expedición", () => session.BeginExpedition(viewed.Id, revision), session.HostCanDepart, UiSound.Confirm);
+                    Action(1, "Iniciar expedición", () => session.BeginExpedition(viewed.Id, revision), session.HostCanDepart, UiSound.ContractSeal);
             }
             else if (session.CanAccessContract(viewed))
                 Action(0, "Estoy listo", () => session.SetPreparation(true, viewed.Id, revision),
@@ -303,7 +322,7 @@ namespace ContractSlayers
             button.gameObject.SetActive(true);
             button.GetComponentInChildren<TMP_Text>().text = label;
             button.interactable = enabled && !session.Busy;
-            bool profileAction = cue == UiSound.Purchase || cue == UiSound.Confirm &&
+            bool profileAction = (cue is UiSound.Purchase or UiSound.Unlock) || cue == UiSound.Confirm &&
                 (screen == ExpeditionScreen.Record || screen == ExpeditionScreen.Attributes || screen == ExpeditionScreen.Smith);
             var presentation = button.GetComponent<UiControlFeedback>();
             if (presentation != null)
@@ -346,8 +365,19 @@ namespace ContractSlayers
                 _ => Effect.Steel
             };
             if (panel.TryGetComponent<UiPanelMotion>(out var motion))
-                motion.SetVisible(screen != ExpeditionScreen.None || busy, (int)screen + (busy ? 100 : 0), style,
-                    style == Effect.Parchment || style == Effect.Ink ? UiSound.Contract : style == Effect.Forge ? UiSound.Click : UiSound.Open);
+                motion.SetVisible(screen != ExpeditionScreen.None || busy, (int)screen + (busy ? 100 : 0), style, screen switch
+                {
+                    ExpeditionScreen.Contracts => UiSound.BoardOpen,
+                    ExpeditionScreen.ContractDetails or ExpeditionScreen.Preparation or ExpeditionScreen.Record or ExpeditionScreen.Inventory => UiSound.Contract,
+                    ExpeditionScreen.Smith => UiSound.ForgeOpen,
+                    ExpeditionScreen.Result => UiSound.Result,
+                    _ => UiSound.Open
+                }, screen switch
+                {
+                    ExpeditionScreen.Smith => UiSound.ForgeClose,
+                    ExpeditionScreen.Contracts or ExpeditionScreen.ContractDetails => UiSound.BoardClose,
+                    _ => UiSound.Close
+                });
             else panel.SetActive(screen != ExpeditionScreen.None || busy);
             optionsPanel.SetActive(screen == ExpeditionScreen.Options && !busy);
             if (roomCodeInput != null) roomCodeInput.gameObject.SetActive(screen == ExpeditionScreen.Join && !busy && !creatingRoom);
@@ -379,7 +409,8 @@ namespace ContractSlayers
                     Action(2, "Unirse mediante código", () => OpenRoomEntry(false));
                     Action(3, "Opciones", OpenOptions);
                     Action(4, session.PendingVictory ? "Reintentar guardado pendiente" : "Salir",
-                        session.PendingVictory ? session.RetryProfileSave : session.QuitApplication);
+                        session.PendingVictory ? session.RetryProfileSave : session.QuitApplication,
+                        true, session.PendingVictory ? UiSound.Confirm : UiSound.Cancel);
                     break;
                 case ExpeditionScreen.Join:
                     title.text = creatingRoom ? "CREAR SALA PRIVADA" : "UNIRSE A SALA PRIVADA";
@@ -396,7 +427,7 @@ namespace ContractSlayers
                     if (session.IsRefuge && session.ContractProposed)
                         Action(1, "Ver contrato", OpenProposedContract, true, UiSound.Contract);
                     Action(3, "Continuar", () => Show(ExpeditionScreen.None));
-                    Action(4, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
+                    Action(4, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession, true, UiSound.Cancel);
                     break;
                 case ExpeditionScreen.Pause:
                     title.text = "EXPEDICIÓN";
@@ -468,9 +499,15 @@ namespace ContractSlayers
                     if (alternative >= 0) proposedTree.Set(alternative, 0);
                     proposedTree.Set(treeNode, rankToBuy);
                     Action(2, $"Confirmar {UpgradeTreeRules.Ids[treeNode]} R{rankToBuy}", () => session.BuyNode(selectedNode, rankToBuy),
-                        session.Progression.CanSave && rankToBuy <= UpgradeTreeRules.MaxRank(treeNode) && UpgradeTreeRules.Valid(proposedTree, session.Progression.Profile.CreditedPm), UiSound.Confirm);
+                        session.Progression.CanSave && rankToBuy <= UpgradeTreeRules.MaxRank(treeNode) && UpgradeTreeRules.Valid(proposedTree, session.Progression.Profile.CreditedPm), UiSound.Unlock);
                     Action(3, confirmTreeReset ? "Confirmar reinicio gratuito" : "Reasignar todos los PM", () =>
-                    { if (confirmTreeReset) { session.ResetTree(); confirmTreeReset = false; } else confirmTreeReset = true; }, session.Progression.CanSave, UiSound.Click);
+                    {
+                        if (!confirmTreeReset) { confirmTreeReset = true; return; }
+                        var before = session.Progression.Profile;
+                        session.ResetTree();
+                        confirmTreeReset = false;
+                        feedback?.Notify(session.Progression.Profile != before ? UiSound.Reset : UiSound.Error, session.Progression.Message);
+                    }, session.Progression.CanSave, UiSound.Click);
                     break;
                 case ExpeditionScreen.Preparation:
                     title.text = "MESA DE PREPARACIÓN";
@@ -506,6 +543,7 @@ namespace ContractSlayers
                     music.SetValueWithoutNotify(session.Options.MusicVolume);
                     effects.SetValueWithoutNotify(session.Options.EffectsVolume);
                     if (interfaceVolume != null) interfaceVolume.SetValueWithoutNotify(session.Options.InterfaceVolume);
+                    if (ambienceVolume != null) ambienceVolume.SetValueWithoutNotify(session.Options.AmbienceVolume);
                     invert.SetIsOnWithoutNotify(session.Options.InvertY);
                     ConfigureMotionToggle();
                     break;
@@ -527,7 +565,7 @@ namespace ContractSlayers
                     }
                     else Action(0, "Volver al inicio", () => Show(ExpeditionScreen.Main), !session.PendingVictory);
                     if (session.PendingVictory) Action(2, "Reintentar guardado del resultado", session.RetryProfileSave);
-                    if (session.IsOnline) Action(3, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession);
+                    if (session.IsOnline) Action(3, session.IsHost ? "Cerrar sala" : "Salir de la sala", session.StopSession, true, UiSound.Cancel);
                     break;
             }
             if (session.UsingTestProfile) body.text = "PERFIL DE PRUEBA · DATOS AISLADOS\n" + body.text;
@@ -553,7 +591,7 @@ namespace ContractSlayers
                 motionToggle = Instantiate(invert, invert.transform.parent);
                 motionToggle.name = "ReducedMotion";
                 motionToggle.onValueChanged = new UnityEngine.UI.Toggle.ToggleEvent();
-                motionToggle.onValueChanged.AddListener(UiFeedback.SetReducedMotion);
+                motionToggle.onValueChanged.AddListener(value => { UiFeedback.SetReducedMotion(value); feedback?.Play(UiSound.Setting); });
                 var rect = (RectTransform)motionToggle.transform;
                 rect.anchorMin += Vector2.right * .42f;
                 rect.anchorMax += Vector2.right * .42f;
@@ -565,6 +603,7 @@ namespace ContractSlayers
         private void Emit(TrainingAttack attack) { Show(ExpeditionScreen.None); session.StopPractice(); input.RequestTestAttack(attack); }
         private void Update()
         {
+            if (Time.unscaledTime >= saveAudioAt) SaveAudioOptions();
             bool ready = session.Hunter != null && session.Hunter.Object != null && session.Hunter.Object.IsValid;
             bool presenting = session.PresentingEncounter;
             if (presenting && screen != ExpeditionScreen.None) Show(ExpeditionScreen.None);
@@ -774,6 +813,7 @@ namespace ContractSlayers
         };
         private void OnDestroy()
         {
+            SaveAudioOptions();
             if (input != null) input.MenuChanged -= OnMenuChanged;
             if (session != null) session.InteractionRequested -= ShowService;
         }

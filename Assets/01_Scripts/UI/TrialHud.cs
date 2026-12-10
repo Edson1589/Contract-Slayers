@@ -36,6 +36,7 @@ namespace ContractSlayers
         [SerializeField] private TMP_Text cooperativeText;
         [SerializeField] private GameObject cooperativePanel;
         private UiUpgradeView presentation;
+        private bool observedLock;
 
         private void Awake()
         {
@@ -99,7 +100,11 @@ namespace ContractSlayers
             healthText.text = ready ? $"VIDA  {hunter.Health:0} / {hunter.MaxHealth:0}" : "VIDA  —";
             staminaText.text = ready ? $"RESISTENCIA  {hunter.Stamina:0} / {hunter.MaxStamina:0}" : "RESISTENCIA  —";
             statusText.text = (session.UsingTestProfile ? "PERFIL DE PRUEBA · " : "") + $"{session.Status} · Intento {session.AttemptNumber}";
-            lockText.text = hunterCamera.IsLocked ? "OBJETIVO FIJADO" : "Botón central: fijar objetivo";
+            bool locked = hunterCamera.IsLocked;
+            if (ready && hunter.IsStanding && locked != observedLock)
+                GetComponent<UiFeedback>()?.Play(locked ? UiSound.Confirm : UiSound.Cancel);
+            observedLock = locked;
+            lockText.text = locked ? "OBJETIVO FIJADO" : "Botón central: fijar objetivo";
             if (ready && hunter.IsSpectating)
             {
                 var viewed = hunterCamera.SpectatedHunter;

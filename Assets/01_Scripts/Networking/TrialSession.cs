@@ -156,9 +156,12 @@ namespace ContractSlayers
             else if (Boss.Result == AttemptPhase.Combat) LastAttemptResult = AttemptPhase.Abandoned;
         }
         public void OnInputMissing(NetworkRunner source, PlayerRef player, NetworkInput networkInput) => networkInput.Set(default(HunterNetworkInput));
+        internal event Action SessionInterrupted;
+
         public void OnShutdown(NetworkRunner source, ShutdownReason reason)
         {
             if (source != runner || destroying) return;
+            if (IsOnline && !roomDisconnected) SessionInterrupted?.Invoke();
             CaptureLocalAbandonment();
             SettleVictory();
             roomDisconnected = true;
@@ -206,6 +209,7 @@ namespace ContractSlayers
         public void OnDisconnectedFromServer(NetworkRunner source, NetDisconnectReason reason)
         {
             if (source != runner || !IsOnline) return;
+            if (!roomDisconnected) SessionInterrupted?.Invoke();
             roomDisconnected = true;
             CaptureLocalAbandonment();
             Status = "Conexión finalizada: " + reason + ". Los pagos ya guardados se conservan.";

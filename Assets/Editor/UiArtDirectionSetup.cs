@@ -125,10 +125,10 @@ namespace ContractSlayers.Editor
             }
             var options = menu.Find("Options");
             var data = new SerializedObject(menu.GetComponentInParent<UiUpgradeView>());
-            var readouts = data.FindProperty("settingValues"); readouts.arraySize = 6;
-            for (int i = 0; i < 6; i++)
+            var readouts = data.FindProperty("settingValues"); readouts.arraySize = options.Find("AmbienceVolume") != null ? 7 : 6;
+            for (int i = 0; i < readouts.arraySize; i++)
             {
-                var slider = options.Find(i < 5 ? "Slider" + i : "InterfaceVolume").GetComponent<UnityEngine.UI.Slider>();
+                var slider = options.Find(i < 5 ? "Slider" + i : i == 5 ? "InterfaceVolume" : "AmbienceVolume").GetComponent<UnityEngine.UI.Slider>();
                 var handle = slider.handleRect.GetComponent<UnityEngine.UI.Image>();
                 handle.sprite = Surface; handle.type = UnityEngine.UI.Image.Type.Sliced; handle.color = UiPalette.Paper;
                 var colors = slider.colors; colors.highlightedColor = UiPalette.Gold; colors.selectedColor = UiPalette.Gold;

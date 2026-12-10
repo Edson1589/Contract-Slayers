@@ -40,6 +40,7 @@ namespace ContractSlayers
             {
                 observedProposal = room.ProposalNumber;
                 proposalDismissed = room.ProposedBy == room.Runner.LocalPlayer;
+                GetComponent<UiFeedback>()?.Play(proposalDismissed ? UiSound.ContractSeal : UiSound.ContractReceived);
             }
             if (counting || hud.ViewingProposal) proposalDismissed = true;
             bool wasVisible = ProposalNoticeVisible;
@@ -61,7 +62,7 @@ namespace ContractSlayers
                 countdownMotion?.SetVisible(false, 0, Effect.None);
                 if (wasCountingDown && inRefuge)
                 {
-                    GetComponent<UiFeedback>()?.Notify(UiSound.Notice, "Salida cancelada. Revisa la preparación del equipo.");
+                    GetComponent<UiFeedback>()?.Notify(UiSound.Cancel, "Salida cancelada. Revisa la preparación del equipo.");
                     hud.RefreshMenu();
                 }
             }
@@ -84,7 +85,7 @@ namespace ContractSlayers
             Inscription(card, "Shortcut", "F6", 294, 120, 41, 26, 18, UiPalette.Muted, alignment: TextAlignmentOptions.Center);
             Choice(card, "Close", "Cerrar", 352, 110, 111, 47, DismissProposal);
             if (proposalMotion == null) proposalMotion = card.gameObject.AddComponent<UiPanelMotion>();
-            proposalMotion.SetVisible(true, observedProposal, Effect.None, UiSound.Notice);
+            proposalMotion.SetVisible(true, observedProposal, Effect.None, UiSound.Count);
             card.SetAsLastSibling();
         }
 
@@ -136,7 +137,7 @@ namespace ContractSlayers
             var particles = new Color(accent.r, accent.g, accent.b, .87f);
             countdownMotes.Sample(theme?.Particles ?? Effect.Embers, particles, PrivateRoomRules.DepartureSeconds - seconds);
             countdownCancel.interactable = canCancel;
-            countdownMotion.SetVisible(true, countdownBoss, Effect.None, UiSound.Confirm);
+            countdownMotion.SetVisible(true, countdownBoss, Effect.None, UiSound.Count, UiSound.Count);
             root.SetAsLastSibling();
             var events = EventSystem.current;
             if (events != null && countdownCancel.interactable && events.currentSelectedGameObject != countdownCancel.gameObject)

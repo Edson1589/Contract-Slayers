@@ -37,6 +37,7 @@ namespace ContractSlayers
         private Transform head;
 
         internal Vector3 HeadPosition => head != null ? head.position : transform.position + Vector3.up * (IsDowned ? .3f : 1.7f);
+        internal HunterPose VisualUpperPose { get; private set; }
 
         public static bool IsUpperPose(HunterPose pose) => pose >= HunterPose.GuardEnter;
 
@@ -100,6 +101,7 @@ namespace ContractSlayers
             UpdateGroundPose(now);
             var full = SelectFullPose(elapsed, elapsedTicks, now, speed, velocity.y);
             var upper = full.pose == HunterPose.None ? SelectUpperPose(elapsed) : default;
+            VisualUpperPose = upper.pose;
             float fullBlend = Action == HunterAction.Dodge ? .025f : combat.AttackBlendSeconds;
             fullPose.Apply(animator, full.pose, full.progress, fullBlend, full.pose == HunterPose.Death ? .12f : fullBlend);
             upperPose.Apply(animator, upper.pose, upper.progress, .055f, .055f);

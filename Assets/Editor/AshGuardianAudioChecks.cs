@@ -51,8 +51,8 @@ namespace ContractSlayers.Editor
             Check(victory.length + .1f <= presentation.Victory.Seconds && defeat.length + .1f <= presentation.Defeat.Seconds,
                 "Result stingers must fit the presentation window, including DSP scheduling.");
             var systems = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/02_Prefabs/UI/ExpeditionSystems.prefab");
-            var refuge = systems.GetComponentsInChildren<SessionAudioVolume>(true).Single(volume => volume.name == "RefugeMusic");
-            Check(refuge.IsMusic && refuge.GetComponent<AudioSource>().loop,
+            var refuge = systems.GetComponentInChildren<ExpeditionScore>(true).GetComponent<AudioSource>();
+            Check(refuge.loop && !refuge.playOnAwake && refuge.outputAudioMixerGroup == Group(mixer, "Music"),
                 "The persistent refuge loop must use the music volume handoff.");
 
             var arena = EditorSceneManager.OpenPreviewScene(ExpeditionSetup.ArenaPath);
